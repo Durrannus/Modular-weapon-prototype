@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks for the Fault (fault_plan.gd, fault.gd): where the rockfall, the altar ground, the door and the cavern are put
 ## on a land, that nobody gets in round the door and no way is lost, the altar's three waves, leaving and coming back,
 ## the door, the copper seam, two players, and what the save keeps.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_fault.gd [-- only=plans|waves|left|two|saved]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_fault.gd [-- only=plans|ring|waves|left|two|saved]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -100,6 +100,8 @@ func _run() -> void:
 	await _frames(2)
 	if only in ["", "plans"]:
 		_plans()
+	if only in ["", "ring"]:
+		await _ring()
 	if only in ["", "waves"]:
 		await _waves()
 	if only in ["", "left"]:
@@ -137,7 +139,7 @@ func _set_of(rows: Array) -> Dictionary:
 
 
 func _plans() -> void:
-	var n := {"ok": 0, "same": 0, "fall": 0, "ways": 0, "sealed": 0, "veil": 0, "chest": 0, "seam": 0, "door": 0, "in": 0, "teaser": 0}
+	var n := {"ok": 0, "same": 0, "fall": 0, "ways": 0, "sealed": 0, "veil": 0, "chest": 0, "seam": 0, "door": 0, "in": 0, "teaser": 0, "ring": 0, "set": 0, "past": 0}
 	var words := ""
 	for seed_value in SEEDS:
 		var m := WorldGen.make(seed_value)
@@ -203,6 +205,29 @@ func _plans() -> void:
 		var near := seam.filter(func(t): return [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return inside.has(t + d)))
 		n["seam"] += 1 if seam.size() >= 24 and near.size() >= 8 and seam.all(func(t): return m.kind(t.x, t.y) == LandMap.COPPER and not m.fixed(t.x, t.y)) else 0
 		n["teaser"] += 1 if plan["crusts"].size() >= 1 and plan["glints"].size() >= 5 and plan["spill"].size() >= 4 and plan["crusts"].all(func(t): return m.fixed(t.x, t.y)) else 0
+		# The ring: whole on open ground, with a floor to fight on, and what stands round it and along the way shuts nothing.
+		var rite: Dictionary = plan["rite"]
+		var open := _set_of(plan["way"])
+		var half: Vector2 = FaultPlan.RING_HALF[rite["size"]]
+		var floor_: Array = plan["way"].filter(func(t): return ((Vector2(t) + Vector2(0.5, 0.5) - rite["mid"]) / half).length() < 1.0)
+		n["ring"] += 1 if floor_.size() >= 32 and range(72).all(func(k): return open.has(Vector2i(((rite["mid"] as Vector2) + Vector2.from_angle(k * TAU / 72.0) * half).floor()))) else 0
+		var stands := _set_of((rite["stones"] as Array).map(func(o): return o["tile"]) + (rite["stakes"] as Array).map(func(o): return o["tile"]))
+		n["set"] += 1 if rite["stones"].size() >= 4 and rite["stakes"].size() >= 4 and rite["drags"].size() >= 12 and not stands.has(front) and stands.keys().all(func(t): return ((Vector2(t) + Vector2(0.5, 0.5) - rite["mid"]) / half).length() > 1.05 and _set_of(rite["open"]).has(t)) else 0
+		var a_ := {}
+		for d in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT]:
+			a_[plan["altar"] + d] = true
+		var walk := {front: true}
+		var next: Array = [front]
+		while not next.is_empty():
+			var t: Vector2i = next.pop_back()
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if (open.has(t + d) or plan["crack"].has(t + d) and m.walkable(t.x + d.x, t.y + d.y)) and not stands.has(t + d) and not a_.has(t + d) and not walk.has(t + d):
+					walk[t + d] = true
+					next.append(t + d)
+		var cut_off: Array = open.keys().filter(func(t): return not walk.has(t) and not stands.has(t) and not a_.has(t))
+		n["past"] += 1 if cut_off.size() <= 2 and walk.has(plan["entrance"]) else 0
+		if cut_off.size() > 2 or not walk.has(plan["entrance"]):
+			words += " (%d: the rite shuts off %d tiles %s, the way in %s)" % [seed_value, cut_off.size(), cut_off.slice(0, 2), walk.has(plan["entrance"])]
 	var all := SEEDS.size()
 	_check(n["ok"] == all, "every land's Fault has its altar, its door and its cavern%s" % words)
 	_check(n["same"] == all, "the plan is the same every time, and making it changes nothing on the land")
@@ -215,6 +240,9 @@ func _plans() -> void:
 	_check(n["in"] == all, "inside, the crystals shut nothing off and the chest can be walked to (%d of %d)" % [n["in"], all])
 	_check(n["seam"] == all, "a rich copper seam in its walls, that can be dug (%d of %d)" % [n["seam"], all])
 	_check(n["teaser"] == all, "crusted Emberite in it that cannot, and copper lying along the crack (%d of %d)" % [n["teaser"], all])
+	_check(n["ring"] == all, "a whole ring round the altar, on open ground and big enough to fight in (%d of %d)" % [n["ring"], all])
+	_check(n["set"] == all, "black stones round it and stakes along the way, none in the ring or before the door (%d of %d)" % [n["set"], all])
+	_check(n["past"] == all, "and they shut nobody's way (%d of %d)%s" % [n["past"], all, words])
 
 
 # --- The altar ------------------------------------------------------------------------------------------------
@@ -223,7 +251,12 @@ func _kill(e) -> void:
 	e.take_hit(99999.0, Vector2.UP, 0.0, false, Color.WHITE)
 
 
-## Fells everybody of this wave as they come, or the first `most` of them.
+## Puts somebody inside the ring, well to one side of the altar (so that nothing it drops takes the prompt), or well outside it.
+func _bring(q, e, inside := true) -> void:
+	e.global_position = q.ring_mid() + (Vector2(-110, 20) if inside else Vector2(0, q.ring_half().y * 1.25)) - e._feet()
+
+
+## Fells everybody of this wave as they come, or the first `most` of them, inside the ring.
 func _fell(g, q, most := 99) -> void:
 	var n := 0
 	var w: int = q.wave
@@ -234,6 +267,7 @@ func _fell(g, q, most := 99) -> void:
 		for e in q.living():
 			if n < most and not e.summoned:
 				n += 1
+				_bring(q, e)
 				_kill(e)
 		if n >= most:
 			await _frames(2)
@@ -242,6 +276,75 @@ func _fell(g, q, most := 99) -> void:
 
 func _ground(q) -> Vector2:
 	return q.altar_at() + Vector2(0, 40)
+
+
+## Only what dies inside the ring counts, and whoever dies outside it is sent again, without loot.
+func _ring() -> void:
+	var g = _game(WORLD, 1, false)
+	await _frames(8)
+	var q = g.fault
+	var p = g.players[0]
+	p.unhurt = true
+	_check(is_equal_approx(q.ring_share(q.ring_mid() + Vector2(q.ring_half().x, 0)), 1.0) and q.inside(q.altar_at()) and not q.inside(q.door_at()) and not q.inside((Vector2(q.plan["entrance"]) + Vector2(0.5, 0.5)) * 32.0), "the altar is inside the ring, the door and the way in are not")
+	var rite: Dictionary = q.plan["rite"]
+	_check(rite["stones"].all(func(o): return not g.foes.nav.is_free(o["tile"])) and rite["stakes"].all(func(o): return not g.foes.nav.is_free(o["tile"])), "whoever finds a way goes round the stones and the stakes")
+	_check(LandLight.extra.filter(func(l): return l.has("rite")).size() >= 5, "candles burn there after dark")
+	_stand(p, _ground(q))
+	await _frames(6)
+	q.touch()
+	await _frames(int(60.0 * Fault.FIRST_AFTER) + 6)
+	var e = q.living()[0]
+	_bring(q, e, false)
+	_kill(e)
+	await _frames(4)
+	_check(q.fell.is_empty() and q.motes.is_empty() and q.due.size() == 1 and q.living().size() == 2 and q.wave == 0, "one killed outside the ring does not count")
+	_check("ring" in str(g.loot.said).to_lower(), "and it is said why: '%s'" % g.loot.said)
+	await _frames(int(60.0 * Fault.LATE) + 6)
+	_check(q.living().size() == 3 and q.due.is_empty(), "another comes in its place")
+	var again = q.living().filter(func(o): return o.has_meta("no_loot"))
+	_check(again.size() == 1 and again[0].kind == "goblin", "of the same kind, with nothing on it")
+	var had: int = g.loot.flies.size()
+	_bring(q, again[0], false)
+	_kill(again[0])
+	await _frames(2)
+	_check(g.loot.flies.size() <= had, "so killing them outside for loot is no use")
+	await _frames(int(60.0 * Fault.LATE) + 6)
+	await _fell(g, q)
+	_check(q.wave == 1 and q.fell.size() == 3 and q.spent.size() == 1, "killed inside, all three count and the next wave is called")
+	await _frames(int(60.0 * (Fault.WAVE_GAP + Fault.MOTE)) + 6)
+	_check(q.filled.size() == 3, "three stretches of the channel have filled")
+	# The slingers come into the ring by themselves and stay in it with somebody right on them.
+	var sling: Array = q.living().filter(func(o): return o.kind == "slinger")
+	for o in q.living():
+		if o.kind != "slinger":
+			o.global_position = (Vector2(g.map.spawn) + Vector2(0.5, 0.5)) * 32.0
+			o.set_physics_process(false)
+	for o in sling:
+		o.max_hp = 1e9
+		o.hp = 1e9
+	var there := 0
+	var ticks := 0
+	for k in 1500:
+		await physics_frame
+		# (the player runs at one of them the whole time)
+		var to: Vector2 = sling[k / 500 % 2].global_position - p.global_position
+		p.input.move = to.normalized() if to.length() > 30.0 else Vector2.ZERO
+		if k > 700:
+			ticks += 2
+			for o in sling:
+				there += 1 if q.inside(o.global_position + o._feet()) else 0
+	p.input.move = Vector2.ZERO
+	_check(there > ticks * 0.97, "the slingers come into the ring and are not chased out of it (%d of %d)" % [there, ticks])
+	# One still to come in another's place, and everybody leaves: nobody is left over.
+	sling[0].hp = 1.0
+	_bring(q, sling[0], false)
+	_kill(sling[0])
+	await _frames(3)
+	_check(q.due.size() == 1, "one more is due")
+	q._leave()
+	await _frames(int(60.0 * Fault.LATE) + 10)
+	_check(q.living().is_empty() and q.due.is_empty() and q.fell.size() == 3, "given up, nobody comes after all")
+	await _end(g)
 
 
 func _waves() -> void:
@@ -316,7 +419,7 @@ func _left() -> void:
 	_check(q.living().is_empty() and _prompt(g, "Touch the altar"), "nobody waits there, and it can be touched again")
 	await _press(p)
 	await _frames(int(60.0 * Fault.FIRST_AFTER) + 8)
-	_check(q.wave == 1 and q.living().size() == 4, "only the four still missing come")
+	_check(q.wave == 1 and q.living().size() == 4, "only the four still missing come (wave %d, %d here)" % [q.wave, q.living().size()])
 	await _end(g)
 
 
@@ -343,18 +446,21 @@ func _saved() -> void:
 	var q = g.fault
 	var p = g.players[0]
 	p.unhurt = true
-	_check(q.world_data() == {"fault": {"fell": []}}, "the save says nobody has fallen")
+	_check(q.world_data() == {"fault": {"fell": [], "spent": []}}, "the save says nobody has fallen")
 	_stand(p, _ground(q))
 	await _frames(6)
 	q.touch()
 	await _frames(int(60.0 * Fault.FIRST_AFTER) + 6)
+	_bring(q, q.living()[0], false)
+	_kill(q.living()[0])
+	await _frames(int(60.0 * Fault.LATE) + 10)
 	await _fell(g, q)
 	var part: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
 	await _end(g)
 	g = _game(WORLD, 1, false, part)
 	await _frames(8)
 	q = g.fault
-	_check(q.fell.size() == 3 and q.level() == 1 and not q.fighting() and not q.is_open(), "saved half way, the bowl keeps its blood and nobody is fighting")
+	_check(q.fell.size() == 3 and q.spent.size() == 1 and q.filled.size() == 3 and q.level() == 1 and not q.fighting() and not q.is_open(), "saved half way, the bowl keeps its blood and nobody is fighting")
 	for k in q.total():
 		q.fell[k] = true
 	part = JSON.parse_string(JSON.stringify(g._world_now()))
@@ -372,7 +478,7 @@ func _saved() -> void:
 	_check(g.fault.is_open() and g.fault.level() == 4 and g.fault.hoard.all(func(n): return n.visible), "opened, it is open when the world is opened again")
 	_check(g.map.walkable(t.x, t.y), "and the copper that was dug is gone")
 	await _end(g)
-	for odd in [null, 3, [], {"fell": "all"}, {"fell": [-2, 99, "a", null, 1.0]}]:
+	for odd in [null, 3, [], {"fell": "all"}, {"fell": [-2, 99, "a", null, 1.0]}, {"fell": [], "spent": [null, "x", 70]}]:
 		var save := {"seed": WORLD}
 		if odd != null:
 			save["fault"] = odd
