@@ -124,7 +124,7 @@
 		6
 	],
 	"scripts/highlands/fault_plan.gd::_furnish": [
-		129,
+		115,
 		6
 	],
 	"scripts/highlands/fault_plan.gd::make": [
@@ -172,7 +172,7 @@
 		6
 	],
 	"scripts/highlands/highlands.gd::_physics_process": [
-		120,
+		117,
 		3
 	],
 	"scripts/highlands/highlands.gd::_ready": [
@@ -180,7 +180,7 @@
 		3
 	],
 	"scripts/highlands/highlands.gd::lay_land": [
-		105,
+		99,
 		3
 	],
 	"scripts/highlands/land_grow.gd::_ctx": [
@@ -256,12 +256,12 @@
 		7
 	],
 	"scripts/highlands/painted_land.gd::_land": [
-		593,
+		587,
 		9
 	],
 	"scripts/highlands/painted_land.gd::paint": [
-		167,
-		7
+		165,
+		6
 	],
 	"scripts/highlands/quarry.gd::tick": [
 		42,
@@ -284,7 +284,7 @@
 		7
 	],
 	"scripts/highlands/tools.gd::plants_near": [
-		22,
+		23,
 		6
 	],
 	"scripts/highlands/watchpost_plan.gd::_ruin": [
@@ -360,7 +360,7 @@
 		6
 	],
 	"scripts/lab.gd::_build_rows": [
-		1056,
+		1066,
 		4
 	],
 	"scripts/player.gd::_do_move": [
@@ -376,7 +376,7 @@
 		4
 	],
 	"scripts/player.gd::_physics_process": [
-		89,
+		87,
 		3
 	],
 	"scripts/player.gd::_ready": [
@@ -406,10 +406,6 @@
 	"scripts/ui/pack_screen.gd::_draw_plain_character": [
 		84,
 		4
-	],
-	"scripts/ui/pack_screen.gd::_input": [
-		92,
-		5
 	],
 	"scripts/ui/swing_forge.gd::_cards": [
 		21,

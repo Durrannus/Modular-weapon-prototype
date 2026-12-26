@@ -53,6 +53,11 @@ const FACE_H := 64                # the painted face's height
 const BAND := 18                  # lit rock on top before the fade
 const RTOP := 62                  # where the top is black
 const LIP := 8                    # a face's top rows blend into the top behind
+const SIDE_IN := 5                # where a face ends sideways against rock, how far in its uneven edge lies as a rule ...
+const SIDE_WOB := 8               # ... how far the noise moves that edge from row to row ...
+const SIDE_MOST := 12             # ... and the most it takes off
+const SIDE_BACK := 4              # that much rock stays between a side and open ground beyond it (a sliver isn't widened)
+const SIDE_THIN := 28             # a face narrower than this along a row tapers away there (at 14 it is gone)
 const FOOT := 12                  # the face's foot rows dithered into the ground
 const SHADE := 7                  # and the contact shadow under it
 const FLOOR_RAG := 1.6            # how far the paths' noise moves a dug floor's edge against open ground (version 138:
@@ -761,12 +766,10 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 							TDA[i] = mini(hcol - up, 255)
 				i -= RW
 	# A face is at least 14 px wide along its row; thinner is a side edge, drawn as the top.
-	# Version 140 (the Overseer, of a tunnel dug along a thin ridge of rock: "a pale straight upright line with a
-	# square corner ... reads as a box"): where a face ends sideways against rock, not against open ground, it stopped
-	# in a dead straight upright edge, square at the top, with the top's bright rim drawn round it. SDA is how far a
-	# face pixel is, along its row, from such a side (255: none within LIP). There the face's last LIP pixels blend
-	# into the top behind as its top rows do, its top corner is rounded off (those pixels are top), and the top's
-	# bright rim is not drawn down a face's side (step 6, `_rim_lit`).
+	# Where it ends sideways against rock: `_face_ends` (its rounded corner) and `_uneven_sides` (after step 3). SDA
+	# is how far a face pixel is, along its row, from such a side (255: none within LIP): there the face's last LIP
+	# pixels blend into the top behind as its top rows do.
+	var ends := PackedInt32Array()      # the sides, four numbers each (`_face_ends`)
 	var SDA := PackedByteArray()
 	SDA.resize(N)
 	SDA.fill(255)
@@ -788,16 +791,7 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 				for q in range(s, x):
 					F[r + q] = 0
 				continue
-			for side in 2:
-				# (the run's left end, then its right: only where rock is past it)
-				if (s == 0 or O[r + s - 1] == 1) if side == 0 else (x == RW or O[r + x] == 1):
-					continue
-				for sd in LIP:
-					var q := s + sd if side == 0 else x - 1 - sd
-					SDA[r + q] = mini(int(SDA[r + q]), sd)
-					var td := int(TDA[r + q])
-					if td < LIP and (LIP - td) * (LIP - td) + (LIP - sd) * (LIP - sd) > LIP * LIP:
-						F[r + q] = 0
+			_face_ends(ends, O, F, TDA, r, s, x)
 	# 3. How far each rock pixel is (steps, four ways) from open ground or a face: the top's fade (D). And in the same
 	# two passes, how far each FACE pixel is from open ground going over the face itself, the rock's top in the way
 	# (G): the face's mark for the light (version 138). Straight up a wall that is its height above its foot; where a
@@ -887,6 +881,7 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 				if y > 0:
 					v = mini(v, int(D[i - RW]) + 1)
 				D[i] = mini(v, 255)
+	_uneven_sides(ends, O, F, D, SDA, TDA, nC, ox, oy)
 	# 4. Where the rock is copper or tin, for its top: each ore's tiles blurred (8 px) with noise, only near them.
 	var FC := PackedFloat32Array()
 	var FT := PackedFloat32Array()
@@ -1211,6 +1206,59 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 				out[o + 1] = mini(int(cg), 255)
 				out[o + 2] = mini(int(cb), 255)
 	return {"out": out, "floor": FL, "snow": SN, "open": O, "foot": FY0}
+
+
+## The two ends of a face's run along a row (pixels `s` to `x` - 1 of the row that starts at `r`), where rock is past
+## them. Version 140 (the Overseer, of a tunnel dug along a thin ridge of rock: "a pale straight upright line with a
+## square corner ... reads as a box"): where a face ended sideways against rock, not against open ground, it stopped in
+## a dead straight upright edge, square at the top, with the top's bright rim drawn round it. Its top corner is rounded
+## off here (those pixels are top), and the rim is not drawn down a face's side (step 6, `_rim_lit`). `ends` gets four
+## numbers a side: its outermost pixel, 1 or -1 (which way the face is), how wide the face is there, and how many of
+## the run's two ends are sides.
+static func _face_ends(ends: PackedInt32Array, O: PackedByteArray, F: PackedByteArray, TDA: PackedByteArray, r: int, s: int, x: int) -> void:
+	var on_l := s > 0 and O[r + s - 1] == 0
+	var on_r := x < RW and O[r + x] == 0
+	for step: int in [1, -1]:
+		if not (on_l if step == 1 else on_r):
+			continue
+		var from := r + s if step == 1 else r + x - 1
+		ends.append_array([from, step, x - s, 2 if on_l and on_r else 1])
+		for sd in LIP:
+			var td := int(TDA[from + sd * step])
+			if td < LIP and (LIP - td) * (LIP - td) + (LIP - sd) * (LIP - sd) > LIP * LIP:
+				F[from + sd * step] = 0
+
+
+## 3b. A FACE'S SIDE IS UNEVEN ROCK (version 167). Where a wall steps a tile forward, its face stopped sideways on the
+## tile's own line: in the dark that was a dead straight upright line against the lit top (just inside the Hound Den's
+## mouth). Now noise moves that edge in and out from row to row, as it does a face's top, and a face that grows narrow
+## toward its foot tapers away instead of stopping square. What is taken off is the rock's top: F 2, one step deep
+## (D 1), so that no other pixel's depth, and nothing painted by it, changes. Run after the depths are known. The new
+## edge blends into the top (SDA) as before.
+static func _uneven_sides(ends: PackedInt32Array, O: PackedByteArray, F: PackedByteArray, D: PackedByteArray, SDA: PackedByteArray, TDA: PackedByteArray, nC: PackedByteArray, ox: int, oy: int) -> void:
+	for e in range(0, ends.size(), 4):
+		var from := ends[e]
+		var step := ends[e + 1]
+		var wide := ends[e + 2]
+		var wx := ox - PL + from % RW
+		var wy := oy - PL + from / RW
+		var ni := (((wy & 511) << 9) | (wx & 511)) * 3 + 1
+		var cut := maxi(SIDE_THIN - wide, 0) / ends[e + 3] + clampi(SIDE_IN + (int(nC[ni]) - 128) * SIDE_WOB / 128, 0, SIDE_MOST)
+		cut += _h(wx, wy >> 2, 167) & 3         # (crumbs, four rows each)
+		cut = mini(mini(cut, wide), maxi(int(TDA[from]) - LIP, 0))      # (nothing off where the face's top itself runs down)
+		var room := 0
+		var x := from % RW - step
+		while room < cut + SIDE_BACK and x >= 0 and x < RW and O[from - (room + 1) * step] == 0:
+			room += 1
+			x -= step
+		cut = mini(cut, maxi(room - SIDE_BACK, 0))
+		for k in mini(cut + LIP, wide):
+			var q := from + k * step
+			if F[q] == 1 and k < cut:
+				F[q] = 2
+				D[q] = 1
+			elif F[q] == 1:
+				SDA[q] = mini(int(SDA[q]), k - cut)
 
 
 ## The ore of the tile a face hangs from (its foot is row `ftp` of the region) at the region's column `rx`: its kind, or

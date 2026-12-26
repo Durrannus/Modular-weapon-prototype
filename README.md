@@ -391,6 +391,7 @@ godot --headless --path . --fixed-fps 60 -s tests/highlands.gd                 #
 godot --headless --path . --fixed-fps 60 -s tests/highlands_tools.gd           # the Highlands' basic tools: the belt, the buttons, digging, mining, felling, the inventory's stacks, version 58's blows and bronze, version 92's two bars, version 139's approved moves of the pickaxe, axe and mallet, version 140's real picture of a broken tile at once (painted ahead, never on every thread), version 141's slower swing (the rule, its table for every tool and make, the frame at every length) and a rockslide's paint jobs under the cap
 godot --headless --path . --fixed-fps 60 -s tests/highlands_opening.gd         # version 141: a world opened behind the loading screen (on a thread, its first view painted ahead) is the same land and the same pictures as one opened in one go; the stages, a thread always left free, a save's digging
 godot --headless --path . --fixed-fps 60 -s tests/highlands_helper.gd          # version 142: the land helper gives the GDScript painter's pictures byte for byte (every sort of chunk, dug land, lamps), is this version's, and the game says so and still works without it; ore blocks wholly ore ("-- wide" compares hundreds of chunks in two worlds)
+godot --headless --path . --fixed-fps 60 -s tests/highlands_sides.gd           # version 167: a wall face that ends sideways against rock ends unevenly, not on a straight upright line (12 pieces of three worlds)
 godot --headless --path . --fixed-fps 60 -s tests/highlands_gear.gd            # the inventory, the Accessory Satchel and the twelve accessories, the inventory's screen for one and two players, the smoke over the Roost, version 92's bar in the inventory and its Character page
 godot --headless --path . --fixed-fps 60 -s tests/highlands_folk.gd            # Pip, his cage, the quests, his shop and the waystone
 godot --headless --path . --fixed-fps 60 -s tests/highlands_getabout.gd        # the waystones, granite, and what else Pip sells
@@ -596,6 +597,18 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## A cave wall's sides are uneven rock (for version 167, 26 December)
+
+Where a wall steps a tile forward, its painted face ends sideways against rock. It ended there on the tile's own line: a dead straight upright line, up to 57 pixels long, against the lit top. The Overseer saw it just inside the Hound Den's mouth, on the right, where the dark makes it plainest.
+
+- **What it does now.** Noise moves that edge in and out from row to row, as it does a face's top and its foot, with small crumbs on it four rows tall. A narrow face tapers away toward its foot instead of stopping square. The approved paintings are as they were: only where the face and the top meet has moved, by at most 15 pixels.
+- **What is left alone.** Where the face's top itself runs down to its side, where only a sliver of rock lies between the side and open ground, and where a face ends on open ground. Two kinds of rock beside each other in one wall (granite beside plain rock) still meet on a straight line: that is another thing.
+- **The light.** What the face loses is marked as the rock's top, one step in from its edge, so no other pixel's depth or mark changes.
+- **How much changes.** World 424242, all 819 pieces of land with open ground: 732 change, 0.2 pixels in a hundred, and every one of those is beside such a side. The longest straight side in three worlds is 20 rows; it was 57. A piece takes as long as before (15.7 thousandths of a second with the helper).
+- **Where.** `painted_land.gd` `_face_ends` (which ends are sides, and the rounded corner of version 140) and `_uneven_sides`; the same in `tools/land_helper/land.c`, both libraries built again. Check: `tests/highlands_sides.gd` (12 pieces of three worlds, each with a side of 50 rows or more before). `tests/highlands.gd` `_face_sides` now looks for the corner at the outermost column the face reaches, since the side below it is no longer straight; on version 166's painter it gives what it gave.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): how far the edge moves, the crumbs, and where a face counts as narrow.
 
 ## Darren's test of 165: the night, embers, tougher enemies, fangs, and Pip out loud (for version 166, 26 December)
 
@@ -4312,6 +4325,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**A cave wall's sides (version 167).** The Overseer's: that they end as uneven rock. Claude's: how far the edge moves (5 pixels in as a rule, up to 12, and crumbs of up to 3), and that a face narrower than 28 pixels tapers away.
 
 **Darren's test of 26 December (version 166).** Darren's: that an open chest does not stop the game, and the faults he named. Claude's, for a chest: a hit, a fall, being taken hold of, or the chest being taken up shuts it; whoever has it open stands still and swings, uses and swaps nothing, and the press that shuts it does nothing else; a line at the top, the smith's words and a card wait until it is shut; the land behind it is darkened by 45% of what the inventory's is (the kit had them the same), and with two on one screen not at all. For turning and digging: a blow follows your aim until 0.05 s before it lands, and you may turn after 30% of what is left of the swing (0.12 s after one that is over); you stand 20 off rock at your side, 14 below you, 8 above you, and 8 more off a tree or a boulder (a tile is 32). For a part's numbers: they are of your own weapon of that kind, against the part on it (the anvil) or the old part (the smith), and he leaves out a found part that would come out weaker.
 
