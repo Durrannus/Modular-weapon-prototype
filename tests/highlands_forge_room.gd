@@ -137,6 +137,7 @@ func _door() -> void:
 	await _down(g)
 	_check(g.room.holds(0) and not g.hall.is_open, "and leads down into the forge's room")
 	_check(str(g.room.spots[0]["words"].call(0)) == "The forge", "where the forge is \"The forge\"")
+	g.watchpost.journal = "given"    # (or a point waits for the smith's journal, and nobody speaks of it: trees_wait.gd)
 	g.levels.level = 1
 	_check(g.levels.points(0) > 0 and str(g.room.spots[0]["words"].call(0)).begins_with("The forge: ") and g.forge_words(0).begins_with("Go down to the forge: "), "(with what there is to do: \"%s\")" % str(g.room.spots[0]["words"].call(0)))
 	await _end(g)
