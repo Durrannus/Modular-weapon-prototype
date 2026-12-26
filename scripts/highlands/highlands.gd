@@ -101,6 +101,7 @@ const Errands := preload("res://scripts/highlands/errands.gd")
 const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
+const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 const Stashes := preload("res://scripts/highlands/stashes.gd")
 const Dowsing := preload("res://scripts/highlands/dowsing.gd")
 const Mites := preload("res://scripts/highlands/mites.gd")
@@ -182,6 +183,7 @@ var errands                           # the tongs, Shiny Things, Hide and Seek, 
 var streams                           # streams.gd
 var stashes                     # the accessory stashes (stashes.gd)
 var stash_plan: Array = []      # where they lie (StashPlan.make)
+var chests_moved := {}          # the chests that stepped out from behind something (chests_aside.gd): number -> tile
 var dowsing                     # the Dowsing Rod's glints (dowsing.gd)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
@@ -372,6 +374,7 @@ func lay_land() -> void:
 	herd_plan = Herd.take(map)
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
+	chests_moved = ChestsAside.step(map, chest_plan, _own_pieces(), _stood_on(), _built_on(fits), world_save.get("chests_aside") if fits else null)     # (no chest half behind something: covered ones step aside, and the save keeps where to)
 	WayThrough.clear_view(map, _to_take())     # (and no tree hides whoever stands before what they can take)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
@@ -410,6 +413,58 @@ func _to_take() -> Array:
 		if pages_plan[k] is Vector2i:
 			out.append(pages_plan[k])
 	return out
+
+
+## The tall pieces that the places stand themselves in the open where a chest may be behind them (chests_aside.gd).
+func _own_pieces() -> Array:
+	var out: Array = []
+	if cairn_plan.get("ok", false):
+		out.append(ChestsAside.piece("cairns/cairns.json", "carved", (Vector2(cairn_plan["stone"]) + Vector2(0.5, 0.6)) * 32.0))
+	if gorge_plan.get("ok", false):
+		out.append(ChestsAside.piece("gorge/gorge.json", "great", (Vector2(gorge_plan["great"]) + Vector2(0.5, 0.75)) * 32.0))
+	var camp: Dictionary = watchpost_plan.get("camp", {})
+	if camp.has("cart"):
+		out.append(ChestsAside.piece("watchpost/watchpost.json", "cart", (Vector2(camp["cart"]) + Vector2(0.5, 0.8)) * 32.0))
+	return out
+
+
+## Every tile that something stands on or is somebody's, for a chest that steps aside to keep clear of.
+func _stood_on() -> Array:
+	var out: Array = []
+	for t in _to_take():
+		if not chest_plan.any(func(c): return c["tile"] == t):
+			out.append(t)
+	for s in station_spots + waystone_plan + (quarry_plan.get("kegs", []) as Array) + (gorge_plan.get("bells", []) as Array) + (cairn_plan.get("loose", []) as Array) + (spark_plan.get("spots", []) as Array):
+		if s is Dictionary and s.get("tile") is Vector2i:
+			out.append(s["tile"])
+	for k in ["pip", "roost", "stone"]:
+		if (folk_plan.get(k, {}) as Dictionary).get("tile") is Vector2i:
+			out.append(folk_plan[k]["tile"])
+	for t in [cairn_plan.get("stone"), (cairn_plan.get("vault", {}) as Dictionary).get("front"), gorge_plan.get("great"), (gorge_plan.get("alcove", {}) as Dictionary).get("front"),
+			(watchpost_plan.get("cellar", {}) as Dictionary).get("front"), deep_plan.get("front"), den_plan.get("mouth")]:
+		if t is Vector2i:
+			out.append(t)
+	out.append_array((watchpost_plan.get("camp", {}) as Dictionary).values())
+	out.append_array(quarry_plan.get("fall", []))
+	out.append_array(FaultPlan.ways(fault_plan).keys())
+	var ground: Array = []
+	if watchpost_plan.get("ruin") is Rect2i:
+		ground.append(watchpost_plan["ruin"])
+	if cairn_plan.get("grid") is Vector2i:
+		ground.append(Rect2i((cairn_plan["grid"] as Vector2i) - CairnPlan.HALF, CairnPlan.HALF * 2 + Vector2i.ONE))
+	for s in sites_plan.get("sites", []):
+		ground.append(SitesPlan.ground(s["kind"], s["tile"], s["flip"]))
+	for r: Rect2i in ground:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				out.append(Vector2i(x, y))
+	out.append_array(map.tidy.keys())
+	return out
+
+
+## The tiles players have built on in a world that was played before (and one round each).
+func _built_on(fits: bool) -> Dictionary:
+	return DeepPlan.used(world_save, false) if fits else {}
 
 
 ## What the Forge Sparks' pockets keep clear of: the chests, the caches, the Fault's way, the Deep Quarry, the small
@@ -1220,6 +1275,7 @@ func _world_now() -> Dictionary:
 	world_save["uniques"] = uniques.duplicate()
 	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
+	world_save["chests_aside"] = ChestsAside.data(chests_moved)      # (a world without it: worked out once as it opens)
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
 	world_save["drops"] = loot.drops.data()
