@@ -6,17 +6,19 @@ extends RefCounted
 const DEVICE := 0
 
 var tree: SceneTree
+var device := DEVICE    # (batch 9's second player is a second pretend controller, device 1)
 var held := {}          # button -> true while it is held down
 var sticks := {}        # axis -> value
 
 
-func _init(tree_: SceneTree) -> void:
+func _init(tree_: SceneTree, device_ := DEVICE) -> void:
 	tree = tree_
+	device = device_
 
 
 func _button(b: JoyButton, down: bool) -> void:
 	var e := InputEventJoypadButton.new()
-	e.device = DEVICE
+	e.device = device
 	e.button_index = b
 	e.pressed = down
 	e.pressure = 1.0 if down else 0.0
@@ -31,7 +33,7 @@ func _axis(a: JoyAxis, v: float) -> void:
 	if is_equal_approx(float(sticks.get(a, 0.0)), v):
 		return
 	var e := InputEventJoypadMotion.new()
-	e.device = DEVICE
+	e.device = device
 	e.axis = a
 	e.axis_value = v
 	Input.parse_input_event(e)

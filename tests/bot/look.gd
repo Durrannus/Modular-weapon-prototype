@@ -432,10 +432,6 @@ func map(after_load := false) -> void:
 	menus.append(row)
 
 
-func _on_land(g, text: String) -> bool:
-	return g.interactables.any(func(it): return str(it.get("text", "")).begins_with(text))
-
-
 ## Walks to the thing whose interactable says `text`, and stands in its reach. False if it could not.
 func _walk_to_use(text: String) -> bool:
 	var g = b._game()
@@ -465,7 +461,9 @@ func _walk_to_use(text: String) -> bool:
 
 func forge() -> void:
 	var g = b._game()
-	if not await _walk_to_use("Use the forge" if _on_land(g, "Use the forge") else "Go down to the forge"):      # (its words until version 162)
+	# (Version 163: with the forge room switched off the door is "Use the forge" and opens the menu where you stand.)
+	var down: bool = g.get("room") != null and g.room != null and g.room.wanted()
+	if not await _walk_to_use("Go down to the forge" if down else "Use the forge"):
 		menus.append({"screen": "Forge", "button": "Y", "ok": false, "open_ms": -1.0, "notes": ["PROBLEM: the bot could not get to the forge's door"]})
 		return
 	await b.pad.frames(10)
@@ -488,7 +486,7 @@ func forge() -> void:
 			g.room.clear()
 
 
-## With the forge room on (versions 150 to 162, and since then the lab's switch): the door leads down. Down with Y, then over to the forge, on the stick.
+## Version 150: the door leads down into the forge's room. Down with Y, then over to the forge, on the stick.
 func _down_to_the_forge(g) -> bool:
 	await b.pad.press(JOY_BUTTON_Y)
 	await b.pad.frames(40)
@@ -782,3 +780,260 @@ func boss_film() -> void:
 
 func report() -> Dictionary:
 	return {"still_swaps": still_swaps, "menus": menus, "title_items": title_items, "tour": tour, "census": census, "blank": blank, "films": films}
+
+
+# --- Version 160's menus (the forge, the stations, the shop, the smith, the waystones redrawn) -------------------------
+
+## Every page of a station's board: the cross walks the slips, and walking off the board's side turns to the next page
+## (version 160); there is no "Leave" slip any more. A picture of each page.
+func station_pages(kind: String) -> void:
+	var g = b._game()
+	var scr = g.stations.screen
+	var row := {"screen": kind.capitalize() + " (every page)", "button": "opened by the bot", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	scr.open(0, kind)
+	await b.pad.frames(12)
+	if not scr.is_open:
+		row["ok"] = false
+		row["notes"].append("PROBLEM: the %s's screen did not open" % kind)
+		return
+	var pages: int = scr.pages().size() if scr.pages().size() > 0 else 1
+	for p in pages:
+		var names: Array = scr.rows()
+		if names.any(func(n): return str(n).to_lower().begins_with("leave")):
+			row["ok"] = false
+			row["notes"].append("PROBLEM: page %d of the %s still has a Leave slip" % [p + 1, kind])
+		await b._shot("menu160_%s_p%d" % [kind, p + 1])
+		var was_page: int = scr.page
+		var steps := 0
+		while scr.page == was_page and steps < 60:
+			await b.pad.press(JOY_BUTTON_DPAD_RIGHT, 3, 3)
+			steps += 1
+		if p < pages - 1:
+			if scr.page == was_page:
+				row["ok"] = false
+				row["notes"].append("PROBLEM: walking right off the %s's page %d did not turn to the next" % [kind, p + 1])
+				break
+			row["notes"].append("page %d (%d slips): %d presses right turned to page %d" % [p + 1, names.size(), steps, scr.page + 1])
+		else:
+			row["notes"].append("page %d (%d slips), the last: %s" % [p + 1, names.size(), "walking right went round to page %d" % (scr.page + 1) if scr.page != was_page else "walking right stays on it"])
+	await b.pad.press(JOY_BUTTON_B, 4, 14)
+	if scr.is_open:
+		row["ok"] = false
+		row["notes"].append("PROBLEM: B did not close the %s" % kind)
+		scr.close()
+	else:
+		row["notes"].append("closed with B")
+	for n in row["notes"]:
+		if str(n).begins_with("PROBLEM: "):
+			b._fail(str(n).substr(9))
+		else:
+			b._note(str(n))
+	await b.pad.frames(10)
+
+
+## A screen opened by the bot (its way there is another check's), looked round with the cross and LB/RB, pictured,
+## closed with B.
+func opened(name: String, opener: Callable, is_open: Callable, shot: String, turn := JOY_BUTTON_INVALID, turn_name := "") -> void:
+	var row := {"screen": name, "button": "opened by the bot", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	opener.call()
+	await b.pad.frames(14)
+	if not is_open.call():
+		row["ok"] = false
+		row["notes"].append("PROBLEM: %s did not open" % name)
+		b._fail("%s did not open" % name)
+		return
+	await b._shot(shot)
+	for d in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP]:
+		await b.pad.press(d, 3, 4)
+	if turn != JOY_BUTTON_INVALID:
+		await b.pad.press(turn, 4, 10)
+		await b._shot(shot + "_turned")
+		row["notes"].append("%s pressed and pictured" % turn_name)
+	var tries := 0
+	while is_open.call() and tries < 4:
+		await b.pad.press(JOY_BUTTON_B, 4, 14)
+		tries += 1
+	if is_open.call():
+		row["ok"] = false
+		row["notes"].append("PROBLEM: %s would not close with B" % name)
+		b._fail("%s would not close with B" % name)
+	else:
+		row["notes"].append("closed with B" + ("" if tries == 1 else " (%d presses)" % tries))
+	await b.pad.frames(10)
+	if b.paused:
+		row["ok"] = false
+		row["notes"].append("PROBLEM: the game stayed paused after %s closed" % name)
+		b._fail("the game stayed paused after %s closed" % name)
+		b.paused = false
+	for n in row["notes"]:
+		b._note(str(n))
+
+
+func menus160() -> void:
+	var g = b._game()
+	b.dbg.give(0, "tin_bar", 20)
+	b.dbg.give(0, "copper_bar", 20)
+	b.dbg.give(0, "wood", 20)
+	for k in ["smelter", "workbench", "anvil"]:
+		await station_pages(k)
+	var folk = g.folk
+	await opened("Pip's shop", func(): folk.kept_open = true; folk.shop.open(0), func(): return folk.shop.is_open, "menu160_shop", JOY_BUTTON_X, "X (to what he buys)")
+	var smith = g.errands.smith if g.get("errands") != null else null
+	if smith != null:
+		await opened("The smith", func(): smith.open(0), func(): return smith.screen.is_open, "menu160_smith", JOY_BUTTON_RIGHT_SHOULDER, "RB")
+	var ws = g.get("waystones")
+	if ws != null and not ws.stones.is_empty():
+		for s in ws.stones.slice(0, 3):
+			folk.stones[s.id] = true
+		await opened("The waystones' list", func(): ws.screen.open(0, ws.places("forge_test"), "forge_test"), func(): return ws.screen.is_open, "menu160_waystones")
+	await opened("The forge's hall", func(): g.hall.open(0), func(): return g.hall.is_open, "menu160_hall", JOY_BUTTON_RIGHT_SHOULDER, "RB")
+
+
+# --- The same screens on a keyboard (overnight 24 December 2026: "with controller and keyboard") -------------------
+
+func _key(code: Key, after := 8) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await b.pad.frames(3)
+	await b.pad.frames(after)
+
+
+## One screen on the keys: opened by `open_key` (or by the bot when it is KEY_NONE), the keys in `keys` pressed, then
+## `shut_key` until it closes. A row on the menus' table.
+func keyed(name: String, open_key: Key, opener: Callable, is_open: Callable, keys: Array, shut_key: Key, shot: String) -> void:
+	var row := {"screen": name + " (keyboard)", "button": OS.get_keycode_string(open_key) if open_key != KEY_NONE else "opened by the bot", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	if open_key != KEY_NONE:
+		await _key(open_key, 14)
+	else:
+		opener.call()
+		await b.pad.frames(14)
+	if not is_open.call():
+		row["ok"] = false
+		b._fail("%s did not open on the keyboard (%s)" % [name, row["button"]])
+		return
+	for k in keys:
+		await _key(k, 5)
+		if not is_open.call():
+			row["ok"] = false
+			b._fail("%s closed by itself when %s was pressed" % [name, OS.get_keycode_string(k)])
+			return
+	await b._shot(shot)
+	var tries := 0
+	while is_open.call() and tries < 3:
+		await _key(shut_key, 12)
+		tries += 1
+	if is_open.call():
+		row["ok"] = false
+		b._fail("%s would not close with %s" % [name, OS.get_keycode_string(shut_key)])
+	else:
+		b._note("%s on the keyboard: %s moved about, %s closed it" % [name, " ".join(keys.map(func(k): return OS.get_keycode_string(k))), OS.get_keycode_string(shut_key)])
+	await b.pad.frames(8)
+
+
+func keys160() -> void:
+	var g = b._game()
+	var folk = g.folk
+	var walk := [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP, KEY_D, KEY_S, KEY_A, KEY_W]
+	await keyed("The pause menu", KEY_ESCAPE, Callable(), func(): return g.pause_menu.is_open(), [KEY_DOWN, KEY_UP], KEY_ESCAPE, "keys_pause")
+	await keyed("The inventory", KEY_TAB, Callable(), func(): return g.packs.is_open(0), walk + [KEY_E, KEY_Q], KEY_TAB, "keys_inventory")
+	await keyed("The whole map", KEY_M, Callable(), func(): return g.charts.is_open, [], KEY_M, "keys_map")
+	for k in ["smelter", "workbench", "anvil"]:
+		var scr = g.stations.screen
+		await keyed("The " + k, KEY_NONE, func(): scr.open(0, k), func(): return scr.is_open, walk + [KEY_C, KEY_C], KEY_ESCAPE, "keys_" + k)
+	folk.kept_open = true
+	await keyed("Pip's shop", KEY_NONE, func(): folk.shop.open(0), func(): return folk.shop.is_open, walk + [KEY_TAB, KEY_TAB], KEY_ESCAPE, "keys_shop")
+	var smith = g.errands.smith if g.get("errands") != null else null
+	if smith != null:
+		await keyed("The smith", KEY_NONE, func(): smith.open(0), func(): return smith.screen.is_open, walk + [KEY_C], KEY_BACKSPACE, "keys_smith")
+	var ws = g.get("waystones")
+	if ws != null and not ws.places("forge_test").is_empty():
+		await keyed("The waystones' list", KEY_NONE, func(): ws.screen.open(0, ws.places("forge_test"), "forge_test"), func(): return ws.screen.is_open, [KEY_DOWN, KEY_S, KEY_UP, KEY_W], KEY_ESCAPE, "keys_waystones")
+	await keyed("The forge's hall", KEY_NONE, func(): g.hall.open(0), func(): return g.hall.is_open, [KEY_DOWN, KEY_DOWN, KEY_UP, KEY_S, KEY_W], KEY_ESCAPE, "keys_hall")
+
+
+# --- The role trees on the forge's screen, on the controller (the redone trees, 24 December 2026) -----------------
+
+## The cursor of the trees put on a tree's signature with the cross (it starts wherever it was).
+func _to_signature(hall, tree: int) -> void:
+	for k in 6:
+		await b.pad.press(JOY_BUTTON_DPAD_UP, 3, 4)
+	var tries := 0
+	while int(hall.tree) != tree and tries < 8:
+		await b.pad.press(JOY_BUTTON_DPAD_RIGHT, 3, 5)
+		tries += 1
+
+
+## Learning on the trees' page with A: two signatures are taken, a third tree's is refused with its reason, a row 2 perk
+## of a tree you follow is taken, the capstone without six points is refused. Each press is pictured.
+func trees_tour() -> void:
+	var g = b._game()
+	var lv = g.levels
+	if g.get("hall") == null or not lv.has_method("points"):
+		return
+	var Perks = load("res://scripts/highlands/perks.gd")
+	var row := {"screen": "The role trees (learning)", "button": "A", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	lv.perks[0] = []
+	lv.level = maxi(int(lv.level), 15)
+	g.hall.open(0)
+	await b.pad.frames(14)
+	var tries := 0
+	while g.hall.view != "trees" and tries < 8:
+		var names: Array = g.hall.rows()
+		if str(names[clampi(int(g.hall.row), 0, names.size() - 1)]) == "Role trees":
+			await b.pad.press(JOY_BUTTON_A, 4, 12)
+		else:
+			await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 6)
+		tries += 1
+	if g.hall.view != "trees":
+		b._fail("the forge's Role trees row did not open the trees with A")
+		row["ok"] = false
+		return
+	var want := [["striker", true], ["warden", true], ["mender", false]]
+	for w in want:
+		var t: int = Perks.TREES.find(w[0])
+		await _to_signature(g.hall, t)
+		var id: String = g.hall.perk_on()
+		await b.pad.press(JOY_BUTTON_A, 4, 20)
+		var has: bool = id in (lv.perks[0] as Array)
+		var said := str(g.hall.note)
+		await b._shot("trees_%s" % w[0])
+		if has != bool(w[1]):
+			row["ok"] = false
+			b._fail("GAME BUG: on the trees' page A on %s's signature (%s) %s" % [w[0], id, "was refused: \"%s\"" % said if w[1] else "learnt it: a third tree"])
+		else:
+			b._note("%s's signature %s: %s" % [w[0], id, "learnt" if has else "refused, \"%s\"" % said])
+	# A row 2 perk of the Striker, then its capstone with too few points in the tree.
+	await _to_signature(g.hall, Perks.TREES.find("striker"))
+	await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 6)
+	var r2: String = g.hall.perk_on()
+	await b.pad.press(JOY_BUTTON_A, 4, 20)
+	if not (r2 in (lv.perks[0] as Array)):
+		row["ok"] = false
+		b._fail("GAME BUG: the Striker's row 2 perk %s could not be learnt with its signature owned: \"%s\"" % [r2, str(g.hall.note)])
+	else:
+		b._note("the Striker's row 2 perk %s learnt" % r2)
+	for k in 4:
+		await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 4)
+	var cap: String = g.hall.perk_on()
+	await b.pad.press(JOY_BUTTON_A, 4, 20)
+	if cap in (lv.perks[0] as Array):
+		row["ok"] = false
+		b._fail("GAME BUG: the capstone %s was learnt with only %d points in its tree" % [cap, Perks.in_tree(lv.perks[0], "striker")])
+	else:
+		b._note("the capstone %s refused: \"%s\"" % [cap, str(g.hall.note)])
+	await b._shot("trees_capstone")
+	for k in 3:
+		if not g.hall.is_open:
+			break
+		await b.pad.press(JOY_BUTTON_B, 4, 12)
+	if g.hall.is_open:
+		g.hall.close()
+	lv.perks[0] = []

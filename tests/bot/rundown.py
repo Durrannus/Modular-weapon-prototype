@@ -22,6 +22,14 @@ SECTIONS = [
     ("Crafting", "Smelter, workbench, anvil and every recipe."),
     ("Fighting", "Goblins and hounds with each weapon and its runes."),
     ("Rattlecrown", "The four-phase boss fight, started the way the lab starts it (everybody taken into his Throne Room)."),
+    ("Co-op", "Two pretend controllers on one screen: joining, two characters, one world, mining, a fight, saving and loading."),
+    ("Goals", "The game's goals played in order from a new character, each one timed: walking, fighting and the rest."),
+    ("Mashing and awkward saves", "Every button pressed at random, fast, in a few places, and the game saved and loaded at awkward moments."),
+    ("Controller buttons", "Each controller button and stick pressed on its own, then buttons changed and pressed again."),
+    ("Many sessions", "Thousands of pretend play sessions built on the bots' measured numbers: where runs stall, which weapon carries people."),
+    ("Many worlds", "Random worlds made the way the game makes one and walked from the cave mouth: is every place, chest and ore reachable?"),
+    ("Older saved worlds", "A character and a world made and saved by each older version's own bot, opened in this version, played on, saved and opened again."),
+    ("The places", "Each named place built since version 140, walked in and finished on the controller, with a save halfway and every pickup tried with a full bag; falling inside the shut Scrapyard and the Wyrm's round."),
     ("Speed round the land", "The bot taken to each named place of the land, walking about it while every frame is timed."),
 ]
 LATER = {"Crafting": "batch 5 (every recipe)"}
@@ -37,6 +45,16 @@ try:
 except ImportError:
     _spec = _u.spec_from_file_location("long", os.path.join(os.path.dirname(os.path.abspath(__file__)), "long.py"))
     LONG = _u.module_from_spec(_spec); _spec.loader.exec_module(LONG)
+# Batches 8 on (each a module beside this one with CSS and section(runs); a missing one is skipped). Their sections come
+# after the overnight run's, in this order.
+EXTRAS = []
+for _name in ["duels", "coop", "seeds", "goals", "mash", "rebind", "swarm", "places"]:
+    _path = os.path.join(os.path.dirname(os.path.abspath(__file__)), _name + ".py")
+    if os.path.exists(_path):
+        import importlib.util as _u
+        _spec = _u.spec_from_file_location("bot_" + _name, _path)
+        _m = _u.module_from_spec(_spec); _spec.loader.exec_module(_m)
+        EXTRAS.append(_m)
 WEAPON = {"sword": "Sword", "bow": "Bow", "hammer": "Hammer", "staff": "Staff"}
 WHAT = {"goblins": "goblins", "hounds": "hounds", "creatures": "moor creatures", "wildlife": "wildlife"}
 END = {"won": "Won", "fell": "Fell", "time": "Out of time", "unreached": "Couldn't reach them", "gone": "Game closed"}
@@ -365,7 +383,7 @@ def main():
     bug_count = 0
     for name, what in SECTIONS:
         items = by.get(name, [])
-        if not items and all(r.get("sim") or r.get("long") for r in runs):
+        if not items and all(r.get("sim") or r.get("long") or r.get("focus") for r in runs):
             continue           # (the boss simulator plays only Rattlecrown: the other sections are not part of it)
         if not items:
             cards.append(dict(name=name, what=what, state="later", line="Not tested yet: comes in %s." % LATER.get(name, "a later batch"), probs=[], facts=[]))
@@ -502,6 +520,7 @@ h4{margin:16px 0 4px;color:var(--amber);font:400 15px/1.2 Silkscreen,monospace}
 footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 %(recipes_css)s
 %(long_css)s
+%(extras_css)s
 </style></head><body><div class="wrap">
 <div class="top"><div>
 <h1>%(headline)s</h1>
@@ -509,6 +528,7 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 <div class="big"><div class="%(bugcls)s"><b>%(bugs)d</b><span>game bugs</span></div><div class="%(errcls)s"><b>%(errs)d</b><span>script errors</span></div><div><b>%(steps_ok)d/%(steps)d</b><span>steps played clean</span></div></div>
 </div>%(hero)s</div>
 %(long)s
+%(extras)s
 <h2>Section by section</h2>
 <div class="grid">%(sections)s</div>
 %(recipes)s
@@ -517,7 +537,8 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 %(gallery)s
 <footer>The bot plays from the title screen with controller presses only, faster than real time and with no screen (pictures come from a second run with one). It can't judge feel, fun, balance or art, and it is not your Steam Deck: its timings are for spotting changes between versions.</footer>
 </div></body></html>""" % dict(
-        recipes_css=RECIPES.CSS, long_css=LONG.CSS, long=LONG.section(runs), title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s", ws="" if "," not in seeds else "s",
+        recipes_css=RECIPES.CSS, long_css=LONG.CSS, long=LONG.section(runs),
+        extras_css="".join(m.CSS for m in EXTRAS), extras="".join(m.section(runs) for m in EXTRAS), title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s", ws="" if "," not in seeds else "s",
         seeds=esc(seeds), bugs=bug_count, errs=len(errs), bugcls="bad" if bug_count else "", errcls="bad" if errs else "",
         steps_ok=sum(1 for r in runs for st in r["steps"] if st["ok"]), steps=sum(len(r["steps"]) for r in runs),
         hero='<img class="hero" src="%s" alt="The Highlands during the run">' % hero if hero else "",

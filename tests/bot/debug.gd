@@ -135,7 +135,18 @@ func equip(i: int, data: Array) -> bool:
 	g.builds[i].set_data(data)
 	g.builds[i].changed.emit()
 	g.tools.hold_weapon(i)
-	return str(g.builds[i].get_data()) == str(data)
+	return _same(g.builds[i].get_data(), data)
+
+
+## The same weapon, but for empty seats the build added (the Geode Crystal gives a staff a seat more).
+static func _same(a: Array, b: Array) -> bool:
+	var x := a.duplicate(true)
+	var y := b.duplicate(true)
+	for d in [x, y]:
+		if d.size() > 3 and d[3] is Array:
+			while not (d[3] as Array).is_empty() and str(d[3][-1]) == "":
+				(d[3] as Array).pop_back()
+	return str(x) == str(y)
 
 
 ## Every weapon head a player can make or find, each as a whole weapon to test (batch 3, Darren: "Do boss run each
