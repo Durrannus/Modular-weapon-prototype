@@ -13,7 +13,6 @@ extends Node2D
 ##   - the way in (26 December) is rock bridged over an opening up to three tiles wide, level with the snow: the land's
 ##     own floor runs out through it, the rock at its sides is the land's own and as solid, and you walk in under it. It
 ##     thins only while somebody stands right behind its brow, where they could not be seen.
-##   - the ribs and the stag's skull against the walls are solid, the beds of fur and the bones lie flat.
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/den/, tools/new_art/make_den.py).
 
@@ -234,7 +233,7 @@ func _make_groups() -> void:
 	var deep: Rect2i = plan["deep"]
 	var mid: Rect2i = plan["mid"]
 	den["home"] = Vector2(deep.position) + Vector2(deep.size) * 0.5
-	den["r"] = 5.0
+	den["r"] = 4.0
 	# (At the end of the list: what every other group is numbered stays as it was.)
 	for row in [["mid", Vector2(mid.position) + Vector2(mid.size) * 0.5, 3.0, MIDDLE], ["yard", outside, 5.0, OUTSIDE]]:
 		var members: Array = []

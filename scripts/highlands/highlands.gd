@@ -413,9 +413,9 @@ func _clear_sight(fits: bool) -> void:
 		var d: Vector2i = deep_plan["dir"]
 		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
 	WayThrough.clear_view(map, also)
-	# The Hound Den's tunnels are cut wider last of all, into what rock everybody left round them, so nobody's place
-	# moves in an older world; the save keeps what was cut.
-	DenPlan.widen(map, den_plan, _den_clear(fits), world_save.get("den_wide") if fits else null)
+	# The Hound Den's mouth is cut last of all, into what rock everybody left round it, so nobody's place moves in an
+	# older world; the save keeps how wide it is.
+	DenPlan.open_mouth(map, den_plan, _den_clear(fits), world_save.get("den_mouth") if fits else null)
 
 
 ## The tiles of what lies or stands on the land for somebody to take.
@@ -539,7 +539,7 @@ func _saved_sparks() -> Array:
 			.map(func(s): return Vector2i(int(s[0]), int(s[1])))
 
 
-## The rock the Hound Den's wider tunnels leave alone, besides what is built: a Forge Spark's pocket (every place one
+## The rock the Hound Den's mouth leaves alone, besides what is built: a Forge Spark's pocket (every place one
 ## could be, and where a saved world has them), a mites' nest and its vein, the rocks a stash is tucked in under. Three
 ## tiles stay standing round each.
 func _den_clear(fits: bool) -> Dictionary:
@@ -1328,7 +1328,7 @@ func _world_now() -> Dictionary:
 	world_save["uniques"] = uniques.duplicate()
 	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
-	world_save["den_wide"] = DenPlan.data(den_plan)
+	world_save["den_mouth"] = DenPlan.data(den_plan)
 	world_save["chests_aside"] = ChestsAside.data(chests_moved)      # (a world without it: worked out once as it opens)
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()

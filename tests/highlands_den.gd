@@ -17,7 +17,6 @@ const Folk := preload("res://scripts/highlands/folk.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
 const Nib := preload("res://scripts/highlands/nib.gd")
-const Mites := preload("res://scripts/highlands/mites.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -107,7 +106,6 @@ func _run() -> void:
 	await _frames(2)
 	if only in ["", "plans"]:
 		_plans()
-		_clear_of_others()
 	if only in ["", "inside"]:
 		await _inside()
 	if only in ["", "remains"]:
@@ -143,8 +141,7 @@ func _reach(m: LandMap, from: Vector2i, box: Rect2i, shut := {}) -> Dictionary:
 
 func _plans() -> void:
 	var n := {"ok": 0, "same": 0, "rock": 0, "whole": 0, "sealed": 0, "chest": 0, "chests": 0, "apart": 0, "size": 0, "caches": 0, "open": 0, "far": 0, "mouth": 0,
-			"kept": 0, "big": 0, "cut": 0, "again": 0, "built": 0, "sides": 0, "bed": 0}
-	var least := 9.0
+			"kept": 0, "cut": 0, "again": 0, "built": 0, "sides": 0}
 	var wides := {}
 	var words := ""
 	for seed_value in SEEDS:
@@ -169,22 +166,19 @@ func _plans() -> void:
 		n["rock"] += 1 if tiles.all(func(t): return m.kind(t.x, t.y) == LandMap.ROCK and m.veil_at(t.x, t.y) < 0) else 0
 		DenPlan.move_chest(m, plan, chests)
 		DenPlan.stamp(m, plan)
-		# Cut wider (26 December), the save's own cut again on a fresh land, and round what somebody hung on the rock.
+		# The mouth cut (26 December), the save's own cut again on a fresh land, and round what somebody hung on the rock.
 		var first := {}
 		for t in tiles:
 			first[t] = true
 		var stamped := m.kinds.duplicate()
-		var torch: Vector2i = plan["deep"].position + Vector2i(3, plan["deep"].size.y)
+		var torch: Vector2i = plan["gap"] + Vector2i(-2, -2)
 		var other := {"ok": true, "used": plan.duplicate(true), "kept": plan.duplicate(true)}
-		DenPlan.widen(m, plan)
+		DenPlan.open_mouth(m, plan)
 		var wide: Array = plan["wide"]
 		var now := m.kinds.duplicate()
 		n["cut"] += 1 if wide.all(func(t): return stamped[t.y * LandMap.SIZE + t.x] == LandMap.ROCK) else 0
 		tiles = DenPlan.tiles(plan)
 		n["kept"] += 1 if first.keys().all(func(t): return m.kind(t.x, t.y) == LandMap.FLOOR) and tiles.size() == first.size() + wide.size() else 0
-		var share := float(tiles.size()) / float(first.size())
-		least = minf(least, share)
-		n["big"] += 1 if share > 1.55 else 0
 		var cols: Vector2i = plan["cols"]
 		wides[cols.y - cols.x + 1] = int(wides.get(cols.y - cols.x + 1, 0)) + 1
 		var side := true
@@ -194,17 +188,16 @@ func _plans() -> void:
 				side = side and m.kind(plan["gap"].x + x, plan["gap"].y - k) == LandMap.FLOOR and m.walkable(plan["mouth"].x + x, plan["mouth"].y)
 		n["sides"] += 1 if side else 0
 		m.kinds = stamped.duplicate()
-		DenPlan.widen(m, other["kept"], {}, JSON.parse_string(JSON.stringify(DenPlan.data(plan))))
-		n["again"] += 1 if m.kinds == now and str(other["kept"]["props"]) == str(plan["props"]) and str(DenPlan.data(other["kept"])) == str(DenPlan.data(plan)) else 0
+		DenPlan.open_mouth(m, other["kept"], {}, JSON.parse_string(JSON.stringify(DenPlan.data(plan))))
+		n["again"] += 1 if m.kinds == now and str(DenPlan.data(other["kept"])) == str(DenPlan.data(plan)) else 0
 		m.kinds = stamped.duplicate()
 		var used := {}
 		for y in range(-1, 2):
 			for x in range(-1, 2):
 				used[torch + Vector2i(x, y)] = true
-		DenPlan.widen(m, other["used"], used)
+		DenPlan.open_mouth(m, other["used"], used)
 		n["built"] += 1 if used.keys().all(func(t): return m.kind(t.x, t.y) == stamped[t.y * LandMap.SIZE + t.x]) else 0
 		m.kinds = now
-		n["bed"] += 1 if plan["props"].all(func(q): return wide.has(q[0]) and not m.walkable(q[0].x, q[0].y - 1)) else 0
 		var box := Rect2i(plan["mouth"] - Vector2i(60, 60), Vector2i(120, 120))
 		var all := _reach(m, plan["mouth"], box)
 		n["whole"] += 1 if tiles.all(func(t): return all.has(t)) else 0
@@ -226,70 +219,14 @@ func _plans() -> void:
 	_check(n["rock"] == n["ok"], "they are cut out of plain rock only, never a hidden room or somebody else's place")
 	_check(n["whole"] == n["ok"], "every tile of them can be walked to from the mouth")
 	_check(n["sealed"] == n["ok"], "and only through the mouth")
-	_check(n["cut"] == n["ok"] and n["kept"] == n["ok"], "cut wider out of plain rock, every tile of the first tunnels is still floor")
-	_check(n["big"] == n["ok"], "and the cave is bigger on every land (the least %.1f times)" % least)
+	_check(n["cut"] == n["ok"] and n["kept"] == n["ok"], "the opening is cut out of plain rock, and every tile of the first tunnels is still floor")
 	_check(n["sides"] == n["ok"], "its opening is clear floor four deep between solid rock, level with the ground before it (tiles wide, and on how many lands: %s)" % str(wides))
-	_check(n["again"] == n["ok"], "a world's save cuts the very same tiles again")
+	_check(n["again"] == n["ok"], "a world's save opens it just as wide again")
 	_check(n["built"] == n["ok"], "the rock somebody has hung or built something on is left standing")
-	_check(n["bed"] == n["ok"], "the ribs and skulls stand against the new walls, never where the first tunnels ran")
 	_check(n["mouth"] == n["ok"], "the mouth stands on open ground, and the snow is told where it is")
 	_check(n["chest"] == n["ok"] and n["chests"] == n["ok"], "the Den's chest stands in the deepest chamber, and no chest changed its number")
 	_check(n["apart"] == n["ok"] and n["size"] == n["ok"], "the three chambers are apart, a fair walk in")
 	_check(n["caches"] == all_n and n["open"] == all_n and n["far"] == all_n, "ten caches lie buried in the open moor of every land, none near the cave (%d, %d, %d)" % [n["caches"], n["open"], n["far"]])
-
-
-## Cut wider, the tunnels leave three tiles of rock round everything buried or tucked in near them: worked out on whole
-## lands, and in a saved world whose own Forge Spark lies where a chamber would have grown.
-func _clear_of_others() -> void:
-	var lands := 0
-	var clear := 0
-	var words := ""
-	for seed_value in SEEDS:
-		var g = Highlands.new()
-		g.world_seed = seed_value
-		g.begin()
-		g.lay_land()
-		lands += 1
-		var near := _nearest_other(g)
-		clear += 1 if near == "" else 0
-		words += near
-		g.free()
-	_check(clear == lands, "the wider tunnels stay clear of every Forge Spark, mites' nest and stash (%d of %d lands%s)" % [clear, lands, words])
-	var g = Highlands.new()
-	g.world_seed = WORLD
-	g.begin()
-	g.lay_land()
-	var wide: Array = g.den_plan["wide"]
-	var first: Array = DenPlan.tiles(g.den_plan).filter(func(t): return not wide.has(t))
-	g.free()
-	var spot := Vector2i(-1, -1)
-	for t: Vector2i in wide:             # (a pocket of its own in what was rock before they were cut wider)
-		if not first.any(func(f): return maxi(absi(f.x - t.x), absi(f.y - t.y)) < 3) and spot.x < 0:
-			spot = t
-	g = Highlands.new()
-	g.world_seed = WORLD
-	g.world_save = {"seed": WORLD, "land": WorldGen.GEN, "sparks": {"spots": [[spot.x, spot.y, 0]]}}
-	g.begin()
-	g.lay_land()
-	wide = g.den_plan["wide"]
-	_check(spot.x >= 0 and not wide.is_empty() and wide.all(func(t): return maxi(absi(t.x - spot.x), absi(t.y - spot.y)) > 4), "and of the Sparks an older world's save has (one at %s)" % spot)
-	g.free()
-
-
-## What else lies nearer to a tile the tunnels were widened by than it may, in words, or "".
-func _nearest_other(g) -> String:
-	var others: Array = []               # [what, tile, how far each way must stay rock]
-	for s in g.spark_plan["spots"]:
-		others.append(["a Spark", s["tile"], 4])
-	for n in g.mite_plan:
-		others.append(["a nest", n["ore"], Mites.VEIN + 3])
-	for s in g.stash_plan:
-		others.append(["a stash", s["tile"], 3])
-	for t: Vector2i in g.den_plan["wide"]:
-		for o in others:
-			if maxi(absi(t.x - o[1].x), absi(t.y - o[1].y)) <= int(o[2]):
-				return "; %s at %s on %d" % [o[0], o[1], g.world_seed]
-	return ""
 
 
 # --- Who lives there, and the way in --------------------------------------------------------------------------------
@@ -584,6 +521,8 @@ func _saved() -> void:
 	await _end(g)
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "age": 12.0})
 	await _frames(8)
+	var saved: Dictionary = g._world_now()
+	_check(saved.get("den_mouth") == [g.den.cols().x, g.den.cols().y] and not saved.has("den_wide"), "the save keeps how wide its mouth is, and nothing of the tunnels")
 	_check(g.den.ok() and not g.den.searched and not g.den.nib.won and g.den.nib.mode == "hole", "a world saved before the tunnels has them all untouched")
 	await _end(g)
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "den": {"searched": 3, "nib": {"won": "yes", "caches": [4, [1], ["a", "b", "dug"]]}}})

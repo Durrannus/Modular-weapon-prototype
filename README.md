@@ -600,7 +600,7 @@ Four of Darren's test notes of 26 December.
 
 **Plants to gather** ("we should be able to dig up the mushrooms and thistles etc for ingredients later if not used now"). Thistles, toadstools, bog cotton, bracken and reeds are picked like heather and flowers, with any tool, and grow back the same way. Nothing is made with them yet, and each says so. Gorse and juniper are left alone.
 
-**The Hound Den** ("the hound den cave mouth we just phase through it, and it has stairs going down which isnt proper", "needs to be bigger also as the cave is tiny"). The mouth is an opening in the rock, level with the snow, two or three tiles wide with solid sides, and there are no stairs: you walk in. Inside there is mostly more than twice as much cave (at least 1.6 times) with wider tunnels, more chambers, bones and beds. Older worlds get it too: every tile that was cave still is, the chest, the fallen adventurer and the pup are where they were, and rock where somebody has built stays rock. It is never cut near a buried Forge Spark, a mites' nest or a stash: three tiles of rock stay standing round each.
+**The Hound Den's mouth** ("the hound den cave mouth we just phase through it, and it has stairs going down which isnt proper"). The mouth is an opening in the rock, level with the snow, two or three tiles wide with solid sides, and there are no stairs: you walk in. Older worlds get it too; rock where somebody has built stays rock. Its inside is as it was: Darren wants it to be "like a wee maze kinda where there's different patches", and that comes on its own.
 
 **The blood altar** ("the blood altar needs a ring around it on the floor and the enemies must die in there to count. also needs more visual appeal around it as looks bare, same with the walk to it make it feel like a blood ritual and sinister").
 
@@ -612,7 +612,7 @@ Four of Darren's test notes of 26 December.
 
 **Stand-in pictures:** all of it, the map's icons too, until proper art can be made (3 January).
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how big the Den is, its chambers and what lies in them; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (10%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how wide the Den's mouth is; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (10%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
 
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
@@ -4162,7 +4162,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**The map's icons, plants to gather, the Hound Den's mouth and the blood altar's ring (for version 166).** Darren's: smaller or no names and an icon for each place found, its name when pointed at; mushrooms and thistles to gather; a real, level cave mouth and a bigger Den; a ring on the altar's floor that enemies must die in to count, and a sinister look there and on the walk. Claude's: the icons; the five plants and their words; the Den's size, chambers and bones; another enemy in place of one killed outside the ring, after 2.5 seconds and without loot; the ring's size (about eleven tiles by seven); slingers and shamans held inside it; the channel filling in fourteen stretches; the horns, stones, stakes, blood trail and candles.
+**The map's icons, plants to gather, the Hound Den's mouth and the blood altar's ring (for version 166).** Darren's: smaller or no names and an icon for each place found, its name when pointed at; mushrooms and thistles to gather; a real, level cave mouth; a ring on the altar's floor that enemies must die in to count, and a sinister look there and on the walk. Claude's: the icons; the five plants and their words; how wide the Den's mouth is; another enemy in place of one killed outside the ring, after 2.5 seconds and without loot; the ring's size (about eleven tiles by seven); slingers and shamans held inside it; the channel filling in fourteen stretches; the horns, stones, stakes, blood trail and candles.
 
 **The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
