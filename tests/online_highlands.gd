@@ -1329,9 +1329,9 @@ func _clear(finished: Callable, limit: int, far := 700.0, ring := false) -> bool
 		var target = null
 		var near := far
 		for e in g.foes.all():
-			if ring and g.fault.spent.size() >= 2 and not g.fault.inside(e.global_position + e._feet()):
+			if not is_instance_valid(e) or e.dead or (ring and g.fault.spent.size() >= 2 and not g.fault.inside(e.global_position + e._feet())):
 				continue
-			if is_instance_valid(e) and not e.dead and e.global_position.distance_to(at) < near:
+			if e.global_position.distance_to(at) < near:
 				near = e.global_position.distance_to(at)
 				target = e
 		if target != null:
