@@ -376,36 +376,6 @@
    "note": "ADDITIVE. As slash_smear but -80 to +26 degrees and heavier",
    "fps": 40
   },
-  "crew_a_down": {
-   "file": "body/crew_a_down.png",
-   "frame": [
-    56,
-    56
-   ],
-   "frames": 3,
-   "origin": [
-    28,
-    52
-   ],
-   "glow": true,
-   "note": "3 frames: reeling, hitting the floor, lying; hold the last. No turning or greying needed. Play it backwards to get up",
-   "fps": 8
-  },
-  "crew_b_down": {
-   "file": "body/crew_b_down.png",
-   "frame": [
-    56,
-    56
-   ],
-   "frames": 3,
-   "origin": [
-    28,
-    52
-   ],
-   "glow": true,
-   "note": "3 frames: reeling, hitting the floor, lying; hold the last. No turning or greying needed. Play it backwards to get up",
-   "fps": 8
-  },
   "rock_fall": {
    "file": "cave/rock_fall.png",
    "frame": [

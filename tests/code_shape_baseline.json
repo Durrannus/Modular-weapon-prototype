@@ -143,10 +143,6 @@
 		84,
 		4
 	],
-	"scripts/highlands/folk.gd::column": [
-		32,
-		7
-	],
 	"scripts/highlands/forge_sparks.gd::_read": [
 		27,
 		6
@@ -380,7 +376,7 @@
 		3
 	],
 	"scripts/player.gd::_ready": [
-		110,
+		106,
 		2
 	],
 	"scripts/player.gd::_update_abilities": [
@@ -413,14 +409,6 @@
 	],
 	"scripts/ui/swing_forge.gd::_icon": [
 		39,
-		6
-	],
-	"scripts/ui/swing_forge.gd::_place_cards": [
-		86,
-		7
-	],
-	"scripts/ui/swing_forge.gd::_ring_picture": [
-		86,
 		6
 	],
 	"scripts/weapon/joined.gd::_blend_seams": [

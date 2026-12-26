@@ -25,7 +25,7 @@ extends RefCounted
 ## Bronze (23 December 2026; the Bible's "Bronze sets", 1 and 2 December): one body, one pair of legs, and five helms,
 ## one for each kind of weapon and one that only guards. The helms are the choice: Darren, 24 December, "Just remove it
 ## for now and have one set of bronze legs and chest, let the helmets do the change". (Until version 159 there was a
-## scale coat and leggings for who shoots: old_items.gd.) What the helms do besides is in armour_gifts.gd. There are no worn layers of bronze: only the old crew ever had any, and nobody has played them since
+## scale coat and leggings for who shoots: old_items.gd.) What the helms do besides is in armour_gifts.gd. There are no worn layers yet: only the old crew ever had any, and nobody has played them since
 ## version 115 (the new bodies wear no armour you can see yet, whatever its metal: it waits for proper art).
 ##
 ## Nothing in here is random, and it knows nothing about the screen.
@@ -33,7 +33,7 @@ extends RefCounted
 ## Where armour is worn, top first.
 const SLOTS := ["head", "body", "legs"]
 const SLOT_NAMES := {"head": "Head", "body": "Body", "legs": "Legs"}
-## The metal each piece is of: which of the worn layers draws it (art/body/worn/<crew>_<slot>_<make>.png).
+## The metal each piece is of: which of the worn layers draws it (art/body/worn/<body>_<slot>_<make>.png).
 const MAKES := ["scrap", "tin", "copper"]
 
 const PIECES := {

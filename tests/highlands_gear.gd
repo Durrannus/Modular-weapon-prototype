@@ -1364,7 +1364,7 @@ func _equipment() -> void:
 		_check(ItemArt.icon(id) != null and ItemArt.icon(id).get_size() == Vector2(24, 24), "(the Art builder's icon for the %s is in the game)" % Armour.name_of(id))
 	for slot in Armour.SLOTS:
 		_check(Art.texture("items/slot_%s.png" % slot) != null, "(and the empty %s slot's outline)" % slot)
-	# Version 95: head, body and legs; the boots' own place; the defence ladder; every piece drawn on both crew.
+	# Version 95: head, body and legs; the boots' own place; the defence ladder.
 	_check(Armour.SLOTS == ["head", "body", "legs"] and Art.texture("items/slot_boots.png") != null, "armour is worn on the head, the body and the legs, and the boots' place has its outline")
 	_check(Armour.name_of("tin_mail") == "Tin breastplate" and Armour.name_of("copper_mail") == "Copper breastplate" and Armour.name_of("scrap_boots") == "Scrap leg guards" and Armour.name_of("tin_boots") == "Tin leg plates" and Armour.name_of("copper_boots") == "Copper leg plates", "the pieces' new names: breastplates and leg armour")
 	var ladder := {}
@@ -1376,15 +1376,9 @@ func _equipment() -> void:
 		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 4, 2]
 		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"], "the defence ladder: what is made at the anvil guards more than found scrap (%s)" % str(ladder))
 	var worn_book: Dictionary = Art.json("body/worn/worn.json")
-	var body_book: Dictionary = Art.json("body/crew_a.json")
-	_check((worn_book.get("rows", []) as Array) == (body_book["strips"] as Dictionary).keys() + ["down"], "the worn sheets' rows are the body's strips, then the knocked-out one")
-	for crew in ["crew_a", "crew_b"]:
-		for slot in Armour.SLOTS:
-			for make in Armour.MAKES:
-				var rel := "body/worn/%s_%s_%s.png" % [crew, slot, make]
-				var sheet := Art.texture(rel)
-				var shine := Art.glow_texture(rel)
-				_check(sheet != null and shine != null and sheet.get_size() == Vector2(336, 2408) and shine.get_size() == sheet.get_size(), "(%s's %s %s is drawn, with its lit rim)" % [crew, make, slot])
+	for who in ["man", "woman"]:
+		var strips: Array = (Art.json("body/%s.json" % who)["strips"] as Dictionary).keys() + ["down"]
+		_check(strips.all(func(s): return s in (worn_book.get("rows", []) as Array)), "the worn sheets have a row for every strip of the %s, and the knocked-out one (their pictures are still to be drawn)" % who)
 	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * 50.0 / 56.0) and is_equal_approx(Armour.cut(100.0, 50), 50.0) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
 		"50 defence halves a hit, each point is worth less than the one before, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
@@ -2083,16 +2077,15 @@ func _saved() -> void:
 	_check(str(bag.data()) == bag_text and int(bag.pack) == 1 and bag.cap() == 30, "played again: the inventory and the backpack are as they were")
 	_check(str(gear.kit_data(0)) == kit_text and gear.size_of(0) == Vector2i(3, 4) and gear.has(0, "bandolier") and gear.has(0, "iron_bracer"), "and so are the satchel and what is worn in it, working")
 	_check(gear.worn_in(0, "legs") == "scrap_boots" and gear.defence(0) == Armour.defence_of("scrap_boots") and g.hands_empty(0) and not g.players[0].armed(), "and the leg guards, and the empty hands")
-	# (Version 115: the new look's bodies have no worn pictures yet, a known gap; the old crew's still do.)
-	var drawn_on: bool = g.players[0]._new_body() or g.players[0].worn_texture("legs") != null
-	_check(g.players[0].worn_look == {"legs": "scrap"} and drawn_on, "(and they are drawn on the character: %s)" % str(g.players[0].worn_look))
+	# (Version 115: the bodies have no worn pictures yet, a known gap.)
+	_check(g.players[0].worn_look == {"legs": "scrap"}, "(and the character is told to wear them: %s)" % str(g.players[0].worn_look))
 	var me_p = g.players[0]
 	var after_rim: bool = me_p.worn_layers.size() == 3 and me_p.worn_rims.size() == 3
 	for k in me_p.worn_layers.size():
 		after_rim = after_rim and me_p.worn_layers[k].get_index() > me_p.rim.get_index() and me_p.worn_rims[k].get_index() == me_p.worn_layers[k].get_index() + 1 and me_p.worn_rims[k].material != null and me_p.worn_layers[k].material == null
 	_check(after_rim and me_p.WORN_ORDER == ["legs", "body", "head"], "the worn layers are drawn over the body's lit rim: legs, body, head, each with its own unshaded rim after it")
 	var strips_found := true
-	for strip in (Art.json("body/crew_a.json")["strips"] as Dictionary).keys() + ["down"]:
+	for strip in (Art.json("body/man.json")["strips"] as Dictionary).keys() + ["down"]:
 		strips_found = strips_found and me_p.worn_row(str(strip)) >= 0
 	_check(strips_found, "(every body strip, and the knocked-out one, has its row in the worn sheets)")
 	_check(gear.visited.size() >= seen and not g.relaid, "and where the squad has been (the land is not laid out again)")

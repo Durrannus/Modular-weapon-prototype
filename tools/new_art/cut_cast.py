@@ -402,7 +402,7 @@ def main():
     psheet = np.asarray(Image.open(PLAYER_SHEET).convert("RGBA"))
     gsheet = np.asarray(Image.open(GOBLIN_SHEET).convert("RGBA"))
     for i, (name, old) in enumerate((("man", "crew_a"), ("woman", "crew_b"))):
-        ob = json.load(open(os.path.join(ROOT, "art", "body", old + ".json")))
+        ob = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), old + ".json")))
         F = player(psheet, i, name, ob)
         print(name, F.w, F.h, F.origin)
     fist()

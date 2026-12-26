@@ -689,8 +689,3 @@ func _in_the_arena() -> void:
 	var left: Vector2 = p._crystal_world() - p.global_position
 	_check(got.distance_to(want) < 0.01 and got.distance_to(crook) > 1.0 and absf(left.x + got.x - 2.0 * Player.FEET.x * p.SIZE) < 0.01 and absf(left.y - got.y) < 0.01,
 		"a staff's bolt leaves from the forged head's crystal (a spire's at %s, the crook's at %s), mirrored facing left" % [str(got.round()), str(crook.round())])
-	# The old crew is not touched.
-	p.character = "crew_a"
-	await _frames(3)
-	_check(p._held().is_empty() and not p._body_now().has("layers"), "the old crew's bodies hold their weapons as before")
-	p.character = "man"

@@ -122,7 +122,7 @@ const WALK := 0.35                  # walking speed while a tool swings
 ## and the woman, each tool of each make, 8 frames by 3 rows (seen from the south, east, north; west is east mirrored),
 ## each frame the whole picture: the body, both hands and the tool. While one plays, the player draws it in place of
 ## the body and nothing draws a tool or a fist beside it (player.gd `tool_look`, `_tool_frame`; `_draw_hand` here
-## draws nothing). The old crew have no such sheets and keep the tool turned in the hand.
+## draws nothing). A body without such sheets would have the tool turned in the hand.
 ## The frames keep the swing's own clock (the art is drawn for a blow of 0.8 s with the hit 0.45 s in, which is what
 ## `SWING` and `STRIKE` are since version 141; a swing of another length, see THE SLOWER SWING above, follows the
 ## hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same share so the
@@ -687,8 +687,8 @@ static func move_frame(swing: float, chained: bool, length := -1.0) -> int:
 	return last
 
 
-## The approved move's sheet for this body, tool and make: its name under art/ without ".png", or "" (a character
-## without the sheets: the old crew). A make without its own sheet takes the basic one's (the mallet has only the basic).
+## The approved move's sheet for this body, tool and make: its name under art/ without ".png", or "" (a body
+## without the sheets). A make without its own sheet takes the basic one's (the mallet has only the basic).
 static func move_sheet(who: String, tool: String, make: String) -> String:
 	if not who in moves().get("bodies", []):
 		return ""

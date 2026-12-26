@@ -222,7 +222,7 @@ var face_dir := Vector2.DOWN:  # where the body looks
 		body_left = _mirrored(way)
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
 var index := 0                 # 0 = player one
-var character := "crew_a"      # body strips: art/body/<character>_*.png
+var character := "man"         # body strips: art/body/<character>_*.png
 var look := {}:                # the colours and haircut of this body (scripts/look.gd; {}: as the art was approved)
 	set(value):
 		look = value
@@ -255,7 +255,7 @@ var work_box := Rect2()        # what it swings at (tools.gd `_stand_off`; no si
 var work_gap := 0.0
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
 var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
-                               # feet}; {}: none (the old crew), the tool is drawn in the hand as before
+                               # feet}; {}: none, the tool is drawn in the hand
 const TOOL_BREATH := 8.0       # eighths of a breath in a second while a tool is held still (as the standing strips)
 const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging tool's frame goes on walking legs
 ## The weapon on the equipment bar (version 96, tools.gd): while a tool or a thing of the bar is picked, the weapon is
@@ -345,9 +345,6 @@ var swing_way := Vector2.ZERO      # the way you were walking as the blow landed
 var landed_at := -9.0              # and when that was
 var weapon_layer: Node2D
 var weapon_group: CanvasGroup  # holds the sword so it gets one outline
-var arms_back: Node2D          # a two-handed hold's far forearm and fist, under the body (version 82)
-var arms_mid: Node2D           # forearms over the body but under the weapon (the bow side on)
-var arms_front: Node2D         # forearms and fists over the body and the weapon
 var anim_time := 0.0
 
 # Swing animation. The sword rests lowered at the side and only swings out on attack.
@@ -478,7 +475,7 @@ func _ready() -> void:
 	if input == null:
 		input = PlayerInput.new()
 	if Art.texture("body/%s_idle_down.png" % character) == null:
-		character = "crew_a"
+		character = "man"
 	spawn_point = global_position
 	# The sword is its own layer so it can sit behind the body when facing up.
 	# All sword parts and the hand go in one CanvasGroup so the outline shader
@@ -551,9 +548,6 @@ func _ready() -> void:
 	ghost_layer = Node2D.new()
 	ghost_group.add_child(ghost_layer)
 	ghost_layer.draw.connect(_draw_ghost)
-	# The forearms of a hold (version 82) on three layers round the weapon: under it, over it, and (added after it,
-	# so over it when it is behind the body too) under the body.
-	arms_mid = _arms_layer("ArmsUnder", "mid")
 	weapon_group = CanvasGroup.new()
 	weapon_group.name = "Weapon"
 	var mat := ShaderMaterial.new()
@@ -563,9 +557,6 @@ func _ready() -> void:
 	weapon_layer = Node2D.new()
 	weapon_group.add_child(weapon_layer)
 	weapon_layer.draw.connect(_draw_weapon)
-	arms_back = _arms_layer("ArmsBehind", "back")
-	arms_back.show_behind_parent = true
-	arms_front = _arms_layer("ArmsOver", "front")
 	staff_front = _glow_layer()
 	staff_front.draw.connect(_draw_orbs.bind(staff_front, true))
 	spirit = ForgeSpirit.new()
@@ -599,8 +590,8 @@ func _size_look() -> void:
 		body_circle.radius = RADIUS * SIZE
 	# (The new look's body and weapon are drawn one picture pixel to a window pixel whatever SIZE is, so they stay
 	# stepped: version 115.)
-	texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE if is_equal_approx(SIZE, 1.0) or _new_body() else CanvasItem.TEXTURE_FILTER_LINEAR
-	for n in [under_lit, under_bright, staff_back, spectre_group, rim, trail_layer, ghost_trail, ghost_group, arms_mid, weapon_group, arms_back, arms_front, staff_front, spirit]:
+	texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	for n in [under_lit, under_bright, staff_back, spectre_group, rim, trail_layer, ghost_trail, ghost_group, weapon_group, staff_front, spirit]:
 		if n != null:
 			n.scale = Vector2(SIZE, SIZE)
 	queue_redraw()
@@ -3854,7 +3845,6 @@ func _draw_spectre() -> void:
 	for off in _spectre_places():
 		if behind:
 			_draw_weapon_on(spectre_layer, off, {})
-		_draw_arms_on(spectre_layer, off, "back", Color.WHITE)
 		if b.is_empty():
 			spectre_layer.draw_circle(off, RADIUS, Color.WHITE)
 		else:
@@ -3863,10 +3853,8 @@ func _draw_spectre() -> void:
 			spectre_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			for slot in WORN_ORDER:      # (what you wear, version 95: its shape is yours)
 				_draw_worn_on(spectre_layer, off, b, slot, false, Color.WHITE)
-		_draw_arms_on(spectre_layer, off, "mid", Color.WHITE)
 		if not behind:
 			_draw_weapon_on(spectre_layer, off, {})
-		_draw_arms_on(spectre_layer, off, "front", Color.WHITE)
 
 
 ## How far this move reaches from the player's centre.
@@ -5704,7 +5692,6 @@ func _process(delta: float) -> void:
 	if is_down:
 		down_time += delta
 	_update_pose(delta)
-	_update_hold()
 	_update_worn()
 	if not head_glint.is_empty():
 		head_glint[0] += delta
@@ -5860,7 +5847,7 @@ func dressed(rel: String) -> Texture2D:
 	return tex
 
 
-## Whose frames this character is drawn with while carried (the old crew borrow the man's).
+## Whose frames this character is drawn with while carried (a body without its own borrows the man's).
 func carried_who() -> String:
 	return character if Art.json(GRABBED).get("strips", {}).has("%s_grabbed_east" % character) else "man"
 
@@ -6098,7 +6085,7 @@ func set_worn(look: Dictionary) -> void:
 		n.queue_redraw()
 
 
-## Each frame: the worn layers take the land's light on the body, as the forearms do.
+## Each frame: the worn layers take the land's light on the body.
 func _update_worn() -> void:
 	if worn_look.is_empty():
 		return
@@ -6180,7 +6167,7 @@ func _body_now() -> Dictionary:
 	var h := _held()
 	if not h.is_empty():
 		# A STEADY BODY (22 December 2026, Darren: "the character wobbles when attacking with the hammer"): the approved
-		# frames are drawn as they are. The lean and the squash of the old crew's blows (the hammer rocked the whole
+		# frames are drawn as they are. The lean and the squash of the old code's blows (the hammer rocked the whole
 		# picture 9 degrees back and forward and pulled it a tenth taller and wider, blow after blow) are not laid on them.
 		h = _blow_look(h)
 		var hf := _held_frame(h)
@@ -6300,7 +6287,7 @@ func tool_point(from_feet: Vector2) -> Vector2:
 
 
 ## The new look's body holding its weapon (version 117: Darren's approved animations, HeldArt): its look, or {} when it
-## is not shown (the old crew, empty hands, the weapon on the bar while a tool is picked or swinging, knocked out).
+## is not shown (empty hands, the weapon on the bar while a tool is picked or swinging, knocked out).
 ## Then the weapon, the fists and the smear are not drawn by the code: they are in the frames.
 func _held() -> Dictionary:
 	if not _holding_art():
@@ -6407,7 +6394,7 @@ func _stride_step(h: Dictionary, row: int, col: int) -> int:
 
 ## Is the new look drawn holding its weapon now (the held art: Darren's approved animations, version 117)?
 func _holding_art() -> bool:
-	return _new_body() and weapon.has("blade") and not stowed and tool_dir == Vector2.ZERO and not is_down and rise_timer <= 0.0
+	return weapon.has("blade") and not stowed and tool_dir == Vector2.ZERO and not is_down and rise_timer <= 0.0
 
 
 ## The lead-in before a blow whose wind-up the held art shows (HELD_WINDUP): what the approved readying (unless the blow
@@ -6474,11 +6461,6 @@ func _held_frame(h: Dictionary) -> Array:
 const SNIPE_RAISE := 0.22      # a Snipe's bow comes up and back to the jaw over this long
 
 
-## Is this character drawn in the new look (version 115)? Its book gives its own size of pixel ("px").
-func _new_body() -> bool:
-	return _body_data().has("px")
-
-
 ## World units to one of the body's picture pixels, before SIZE (which _draw and every layer scale by): the old crew
 ## Art.PIXEL; the new look's bodies so that one of their pixels is one window pixel whatever SIZE is (version 115:
 ## the Highlands' SIZE stays for the reach and the old pictures; the new body is drawn at the size it was drawn).
@@ -6495,50 +6477,24 @@ func _body_px() -> float:
 func _body_strip() -> Array:
 	var anim := "idle"
 	var frame := 0
-	var frames := 4
-	var fresh := _new_body()       # the new look (version 115): eight frames to a walk and a stand
+	var frames := 8           # (eight to a walk, a stand and a dodge: version 115)
 	if dodge_timer > 0.0:
 		anim = "dodge"
-		frames = 8 if fresh else 3
 		frame = clampi(int((1.0 - dodge_timer / DODGE_TIME) * float(frames)), 0, frames - 1)
 	elif is_down:
 		frame = 0
 	elif walk_vel.length() > 30.0 and hit_pause <= 0.0:
 		# The legs keep pace with the ground: faster when running, slower when easing off.
 		anim = "walk"
-		frames = 6
-		frame = int(walk_phase) % frames
-		if fresh:
-			frames = 8
-			frame = int(walk_phase * 8.0 / 6.0) % frames
+		frame = int(walk_phase * 8.0 / 6.0) % frames
 	else:
-		frame = int(anim_time * 6.0) % frames
-		if fresh:
-			frames = 8
-			frame = int(anim_time * 8.0) % frames
-	# Both hands on a hammer or a staff, or the bow held out side on: the body without those lower arms (version 82).
-	var suffix := _strip_suffix()
+		frame = int(anim_time * 8.0) % frames
 	if "_" in facing8:
 		var base := facing8.replace("left", "right")
 		if Art.texture("body/%s_%s_%s.png" % [character, anim, base]) != null:
-			var n := int((_body_data().get("strips", {}) as Dictionary).get("%s_%s" % [anim, base], {}).get("frames", frames)) if fresh else frames
-			return ["%s_%s%s" % [anim, base, _if_drawn("%s_%s" % [anim, base], suffix)], n, frame % maxi(n, 1), facing8.ends_with("left")]
-	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, fresh and body_left and facing != "left"]
-
-
-## The body strip's ending for the hold: "_two" (both lower arms off) for a hammer or a staff, "_bow" (the near one
-## off) for the bow side on, "" otherwise.
-func _strip_suffix() -> String:
-	match _hold_kind():
-		"hammer", "staff":
-			return "_two"
-		"bow":
-			return "_bow" if facing8 in ["right", "left"] else ""
-	return ""
-
-
-func _if_drawn(strip: String, suffix: String) -> String:
-	return suffix if suffix != "" and Art.texture("body/%s_%s%s.png" % [character, strip, suffix]) != null else ""
+			var n := int((_body_data().get("strips", {}) as Dictionary).get("%s_%s" % [anim, base], {}).get("frames", frames))
+			return ["%s_%s" % [anim, base], n, frame % maxi(n, 1), facing8.ends_with("left")]
+	return ["%s_%s" % [anim, facing], frames, frame, body_left and facing != "left"]
 
 
 func _body_data() -> Dictionary:
@@ -6671,19 +6627,11 @@ func _attack_pose() -> Array:
 # for a moment before it is lifted again. Still key poses and a smear: swinging
 # never moves you.
 
-## The hammer at rest, by facing: across the chest, its head up over one shoulder.
-const HAMMER_READY := {"right": -1.0, "down_right": -0.9, "down": -0.8, "down_left": -(PI - 0.9),
-	"left": -(PI - 1.0), "up_left": -(PI - 1.15), "up": -(PI - 0.8), "up_right": -1.15}
 const HAMMER_CHEST := Vector2(0, -11)   # where the lower fist holds it, from the player's centre
 const HAMMER_HANDS := 5.0              # art pixels from the lower fist to the upper one, along the haft
 const HAMMER_BACK := 2.2               # a swing is hauled this far round from the aim, in radians...
 const HAMMER_THROUGH := 1.1            # ...and swung through this far past it
 const HAMMER_LINGER := 0.22            # after a blow the head stays down this long before it is lifted
-
-
-func _hammer_rest() -> Array:
-	var a: float = HAMMER_READY.get(facing8, HAMMER_READY.get(facing, -1.0))
-	return [a, HAMMER_CHEST + Vector2(-4.0 * signf(cos(a)), 1.0)]
 
 
 ## Where the hammer is during a blow: [angle, lower fist, sweeping].
@@ -6789,30 +6737,6 @@ func _hammer_pose() -> Array:
 	return [angle, hand - Vector2.RIGHT.rotated(angle) * mid, sweeping]
 
 
-## Ready stance: the sword held up just in front of him, always in his right hand
-## (the body sprite's hand anchor), by facing (not the mouse). Angle: -PI/2 = up.
-## Facing down his right hand is on screen-left; facing up it is on screen-right;
-## facing left it is on his far side, so the sword is drawn behind him.
-const READY_ANGLE := {"right": -0.85, "left": -(PI - 0.85), "down": -1.85, "up": -1.3,
-	"down_right": -1.5, "down_left": -(PI - 1.5), "up_right": -1.1, "up_left": -(PI - 1.1)}
-
-func _rest_pose() -> Array:
-	if _new_body():
-		return _new_rest()
-	var held := _hold_entry(_weapon_kind())
-	if not held.is_empty():
-		# The Art builder's rest pose (version 82): the weapon's pivot (the bow's grip) from the hand point.
-		return [_hold_angle(float(held["angle"])), _hand_point() + _hold_pt(held["grip"] if _is_bow() else held["weapon_hand"])]
-	if _is_bow():
-		var a: float = BOW_READY.get(facing8, BOW_READY.get(facing, 0.2))
-		return [a, _hand_point() + Vector2(BOW_OUT * signf(cos(a)), 0.0)]
-	if _is_staff():
-		return [STAFF_READY.get(facing8, STAFF_READY.get(facing, -1.5)), _hand_point()]
-	if _is_hammer():
-		return _hammer_rest()
-	return [READY_ANGLE.get(facing8, READY_ANGLE.get(facing, -1.85)), _hand_point()]
-
-
 ## The new look's bodies at rest (version 115). Darren, 4 December: "the weapons are not being held correctly", then
 ## on the card "In the body's own hand tonight". The PixelLab bodies stand with their hands on their hips, so until
 ## holding poses are drawn the weapon is in the hand where the picture draws it (each frame's own hand point, found in
@@ -6821,23 +6745,17 @@ func _rest_pose() -> Array:
 ## tip down). No fist is drawn at rest for them (the body's own hand holds it). Claude's: the angles. The hand is the
 ## near one side on (version 116, the books' "hand" points read off the frames: tools/new_art/cut_cast.py NEAR).
 ## The bow (version 116, Darren 4 December 23:03 and 23:13, through the sprite thread: "when walking the bow is
-## horizontal and when shooting its vertical infront", "yep sorted"): flat in the near hand, its limbs fore and aft,
-## the string on top and drawn behind the body (so it runs behind the arm), a fist round the grip, rocking a little
-## with the arm (NEW_BOW_ROCK a pixel the hand is off the strip's middle). Facing down or up its limbs point toward or
-## away from you, so it is drawn short and narrow and turned out a little (NEW_BOW_TOWARD, NEW_BOW_EDGE, NEW_BOW_SPLAY:
-## Claude's). Shooting it is upright
-## in front at arm's length at shoulder height (NEW_BOW_SHOULDER, NEW_BOW_REACH), a fist round the grip and a hand
+## horizontal and when shooting its vertical infront", "yep sorted"): in the near hand, rocking a little with the arm
+## (NEW_BOW_ROCK a pixel the hand is off the strip's middle). Shooting it is upright in front at arm's length at shoulder height (NEW_BOW_SHOULDER, NEW_BOW_REACH), a fist round the grip and a hand
 ## on the string (no arms drawn yet: a stand-in until PixelLab's attack poses).
 const NEW_UP_LEAN := 0.35     # a sword or hammer upright: how far out from straight up
 const NEW_STAFF_LEAN := 0.45
 const NEW_HAFT_HOLD := 0.7
 const NEW_BOW_ROCK := 0.014       # radians a picture pixel (0.8 degrees: the sprite thread's)
-const NEW_BOW_LIFT := 3.0         # the fist holds the grip this far toward the back limb (bow pixels)
-const NEW_BOW_TOWARD := 0.85      # a limb pointing toward or away from you looks this long
-const NEW_BOW_EDGE := 1.0         # and the bow this wide (its curve kept, so it reads as a bow)
-const NEW_BOW_SPLAY := 0.8        # facing down or up, turned this far out to the hand's side (radians)
 const NEW_BOW_SHOULDER := 37.0    # shooting: the grip this high over the feet (picture pixels)
 const NEW_BOW_REACH := 15.0       # and this far out along the aim
+
+
 ## Which way the hand is from the body for the strip shown (+1 screen-right), from the middle of its hand points.
 func _hand_side() -> float:
 	var strip := _body_strip()
@@ -6867,69 +6785,24 @@ func _bow_rock() -> float:
 	return -NEW_BOW_ROCK * dx
 
 
-## The way the body shown faces, on the screen (0 right, PI/2 down): from its strip, so walking a diagonal (drawn
-## side on or face on) the bow lies the way the body is drawn.
-func _drawn_facing() -> float:
-	var strip := _body_strip()
-	var name_ := str(strip[0])
-	var a := 0.0
-	if name_.ends_with("down_right"):
-		a = PI * 0.25
-	elif name_.ends_with("up_right"):
-		a = -PI * 0.25
-	elif name_.ends_with("down"):
-		a = PI * 0.5
-	elif name_.ends_with("up"):
-		a = -PI * 0.5
-	elif name_.ends_with("left"):
-		a = PI
-	return PI - a if strip[3] else a
-
-
-## At rest, a new body's bow lies flat in its hand (version 116).
-func _bow_flat() -> bool:
-	return _new_body() and _hold_kind() == "bow" and _held_still() and return_t <= 0.0 and weapon.has("blade")
-
-
-## The flat bow's transform in the player's space (before `off`): bow space's +x (the arrow's way, the bow's back)
-## points down, +y (the lower limb) back along the way the body faces; limbs pointing toward or away from you short,
-## and the bow then narrow and tipped out to the hand's side so it does not shut to a line.
-func _flat_bow_xform() -> Transform2D:
-	var bp := BowArt.hand_px(str(weapon.get("blade", "")), SIZE)
-	var f := _drawn_facing()
-	var toward := absf(sin(f))
-	# Facing down or up it is also turned on the ground so its limb nearer you points out to the hand's side
-	# (NEW_BOW_SPLAY), so it shows beside the body.
-	var ground := Vector2(cos(f), sin(f)).rotated(-_hand_side() * NEW_BOW_SPLAY * toward)
-	var fwd := Vector2(ground.x, ground.y * NEW_BOW_TOWARD)
-	var back := Vector2(_hand_side() * 0.5 * toward, 1.0).normalized() * lerpf(1.0, NEW_BOW_EDGE, toward)
-	var rock := _bow_rock()
-	var x := back.rotated(rock) * bp
-	var y := -fwd.rotated(rock) * bp
-	var o := _on_pixels_new(pose_hand) - y * NEW_BOW_LIFT
-	return Transform2D(x, y, o)
-
-
 ## A place put on the new body's own pixels (version 116).
 func _on_pixels_new(p: Vector2) -> Vector2:
 	var u := _body_px()
 	return FEET + ((p - FEET) / u).round() * u
 
 
-## Where the bow is held shooting, aiming `dir`, from the player's centre: the crew in front of the chest; a new
-## body at arm's length at shoulder height (version 116).
+## Where the bow is held shooting, aiming `dir`, from the player's centre: at arm's length at shoulder height (version 116).
 func _bow_aim_hand(dir: Vector2) -> Vector2:
-	if _new_body():
-		return FEET + (Vector2(0.0, -NEW_BOW_SHOULDER) + dir * NEW_BOW_REACH) * _body_px()
-	return BOW_CHEST + dir * BOW_HOLD
+	return FEET + (Vector2(0.0, -NEW_BOW_SHOULDER) + dir * NEW_BOW_REACH) * _body_px()
 
 
-func _new_rest() -> Array:
+## Ready stance: [angle (-PI/2 = up), the hand]: the weapon at rest, by the way the body is drawn, not by the mouse.
+func _rest_pose() -> Array:
 	var hand := _hand_point()
 	var out := _hand_side()
 	if _is_bow():
-		# (Version 116: flat in the near hand, string on top; drawn by _flat_bow_xform. This angle is what the rest of
-		# the code reads: the way an arrow on it would point, down, rocked a little with the arm.)
+		# (Version 116: flat in the near hand, string on top. The angle: the way an arrow on it would point, down, rocked
+		# a little with the arm.)
 		return [PI * 0.5 + _bow_rock(), hand]
 	if _is_staff():
 		return [-PI * 0.5 + NEW_STAFF_LEAN * out, hand]
@@ -6944,20 +6817,6 @@ func _new_rest() -> Array:
 	return [a, hand]
 
 
-## A staff at rest stands upright in the hand, leaning a little the way you face.
-const STAFF_READY := {"right": -1.4, "left": -(PI - 1.4), "down": -1.66, "up": -1.48,
-	"down_right": -1.5, "down_left": -(PI - 1.5), "up_right": -1.4, "up_left": -(PI - 1.4)}
-
-
-## The bow at rest: held upright at the side in the same hand as the sword, its
-## back turned outwards and its string to the body, tipped a little forward. The
-## angle is the way an arrow on it would point (0 = right). Facing down that hand
-## is on screen-left and facing up on screen-right, as for the sword.
-const BOW_READY := {"right": 0.2, "down_right": 0.25, "up_right": 0.15, "up": 0.2,
-	"left": PI - 0.2, "down_left": PI - 0.25, "up_left": PI - 0.15, "down": PI - 0.2}
-const BOW_OUT := 4.0        # at rest it is held this far out from the hand's place
-const BOW_CHEST := Vector2(0, -10)
-const BOW_HOLD := 15.0      # shooting, the bow is held this far in front of the chest
 const BOW_RAISE := 0.05     # bringing it up from the side to the aim
 const BOW_SNAP := 0.03      # the string going back after the arrow leaves
 var bow_draw := 0.0         # how far the string is drawn, 0..1 (what is on screen)
@@ -7238,10 +7097,9 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 		SwordArt.draw(layer, blade, grip, [], hs, glow, -SwordArt.pivot(blade, grip, hs), _spirit_tint(layer),
 			str(weapon.get("pommel", "plain_pommel")), bool(look[1]) if hs != "hand" else (SwordArt.one_edged(blade) and _edge_flipped(angle)),
 			str(weapon.get("arrows", "")) if _is_staff() else "")
-	# The fist sits on the grip but is drawn upright, never spun with the sword. (Both hands on a hammer or a staff:
-	# the fists go with the forearms, on the hold's layers.)
+	# The fist sits on the grip but is drawn upright, never spun with the sword.
 	var fist := _fist_tex()
-	if fist != null and not hold_now.get("own_fists", false):
+	if fist != null:
 		layer.draw_set_transform(hand, 0.0, Vector2(_fist_px(), _fist_px()))
 		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 		if _is_hammer():
@@ -7251,14 +7109,13 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## The fist closed over a weapon's grip, and world units to its pixel (before SIZE): the new look's small one for a
-## new body (version 115), else the crew's.
+## The fist closed over a weapon's grip, and world units to its pixel (before SIZE): the new look's small one (version 115).
 func _fist_tex() -> Texture2D:
-	return dressed("body/new_fist.png") if _new_body() else Art.texture("body/hand.png")
+	return dressed("body/new_fist.png")
 
 
 func _fist_px() -> float:
-	return Art.NEW_PX / maxf(SIZE, 0.05) if _new_body() else Art.PIXEL
+	return Art.NEW_PX / maxf(SIZE, 0.05)
 
 
 ## The hand that holds the weapon, from the player's centre: where the forge
@@ -7315,67 +7172,33 @@ func _bow_point(local: Vector2) -> Vector2:
 func _draw_bow_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	var limbs: String = weapon["blade"]
 	var bp := BowArt.hand_px(limbs, SIZE)
-	var flat := hold_now.has("string")
-	if flat:
-		# (Version 116: lying flat in the near hand; its string is on the layer behind the body.)
-		var xf := _flat_bow_xform()
-		xf.origin += off
-		layer.draw_set_transform_matrix(xf)
-	else:
-		layer.draw_set_transform(off + pose_hand, pose_angle, Vector2(bp, -bp if _bow_flipped() else bp))
+	layer.draw_set_transform(off + pose_hand, pose_angle, Vector2(bp, -bp if _bow_flipped() else bp))
 	BowArt.draw_hand(layer, limbs, str(weapon["grip"]), str(weapon.get("pommel", "plain_string")), str(weapon.get("arrows", "")),
-		[], glow, bow_draw, bow_nocked, _spirit_tint(layer), not flat)
-	if _new_body() and not hold_now.get("own_fists", false):
-		# Shooting with a new body (version 116): a fist round the upright grip, its thumb on the arrow's side, and a
-		# hand hooked on the string at the nock while it is drawn (no arms yet: a stand-in).
-		var u := Art.NEW_PX / maxf(SIZE, 0.05)
-		var side := -1.0 if cos(pose_angle) < 0.0 else 1.0
-		var grip := dressed("body/new_fist_grip.png")
-		if grip != null:
-			layer.draw_set_transform(off + _on_pixels_new(pose_hand), 0.0, Vector2(u * side, u))
-			layer.draw_texture(grip, -Vector2(2, 3))
-		var hook := dressed("body/new_fist_draw.png")
-		if hook != null and (bow_nocked or bow_draw > 0.02):
-			layer.draw_set_transform(off + _on_pixels_new(_bow_point(BowArt.nock(limbs, bow_draw))), 0.0, Vector2(u, u))
-			layer.draw_texture(hook, -Vector2(1, 1))
-	else:
-		var fist := _fist_tex()
-		if fist != null and not hold_now.get("own_fists", false):
-			layer.draw_set_transform(off + pose_hand, 0.0, Vector2(_fist_px(), _fist_px()))
-			layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
+		[], glow, bow_draw, bow_nocked, _spirit_tint(layer), true)
+	# A fist round the upright grip, its thumb on the arrow's side, and a hand hooked on the string at the nock while it
+	# is drawn (version 116: no arms yet, a stand-in).
+	var u := Art.NEW_PX / maxf(SIZE, 0.05)
+	var side := -1.0 if cos(pose_angle) < 0.0 else 1.0
+	var grip := dressed("body/new_fist_grip.png")
+	if grip != null:
+		layer.draw_set_transform(off + _on_pixels_new(pose_hand), 0.0, Vector2(u * side, u))
+		layer.draw_texture(grip, -Vector2(2, 3))
+	var hook := dressed("body/new_fist_draw.png")
+	if hook != null and (bow_nocked or bow_draw > 0.02):
+		layer.draw_set_transform(off + _on_pixels_new(_bow_point(BowArt.nock(limbs, bow_draw))), 0.0, Vector2(u, u))
+		layer.draw_texture(hook, -Vector2(1, 1))
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-# --- Holding the hammer, the staff and the bow (version 82) -------------------------------------------------------
-# The Art builder's rest poses (art/body/holds.json, from holds2.py; Darren, 28 November 23:06Z: "Finally"). A hammer
-# rests on the shoulder and a staff across the body, both fists on it, with forearms from the elbows to the fists (the
-# body strips *_two have both lower arms off). The bow hangs in the hand at the side, its back out and its string to
-# the body; side on it is held a little in front on a short forearm (*_bow: the near lower arm off). Everything is in
-# screen px from the body's hand point; the left facings mirror the right ones (x -> -x, angle -> PI - angle).
-# Claude's: in a blow, a shot or while it eases back to rest the fists stay where they sit on the weapon and the
-# forearms reach from the same elbows to wherever they are (as the Art builder asked); a blow moves the hands (the
-# old blow places are now where the two fists' middle is); the weapon is then behind the body facing away or when a
-# hammer or staff is raised, with both arms (so it never hides the face or the chest), in front otherwise (the rest
-# poses' layers are for standing still); facing away the forearms show only in a blow, from holds2.py's elbows.
+# --- Holding the hammer and the staff (version 82) ----------------------------------------------------------------
+# The Art builder's rest poses (art/body/holds.json, from holds2.py; Darren, 28 November 23:06Z: "Finally"): both fists
+# on it. In screen px from the body's hand point; the left facings mirror the right ones (x -> -x, angle -> PI - angle).
+# Since Darren's approved frames (version 117) the hands are in the pictures; what is read here is where on the weapon
+# the two fists are (`_grip_mid`: a blow moves the hands, and the weapon is put so they hold it). The old bodies' drawn
+# forearms, their fists and the bodies without lower arms went on 26 December 2026.
 
 const HOLDS := "body/holds.json"
-const ARM_LINE := Color8(25, 20, 42)        # the forearm's outline (holds.json "forearm")
-## Facing away no forearm is drawn at rest (the hands are in front of him, out of sight). A blow brings the weapon
-## out to where they show: the elbows then, from holds2.py's ARMS (screen px from the hand point).
-const AWAY_ELBOWS := {"up": [Vector2(-20, -4), Vector2(2, -4)], "up_right": [Vector2(-20, -4), Vector2(0, -4)]}
-const RAISED := -0.5        # in a blow a hammer or staff with its head up this far (the sine of its angle) is behind you
-## The face, from the player's centre (screen px): its skin, 16 wide from the brow to the chin, its middle by facing
-## (the left ones mirrored). In a blow a hammer or staff that would lie over it is drawn behind you.
-const FACE_MIDDLE := {"down": 0.0, "down_right": 2.0, "right": 5.0}
-const FACE_TOP := -30.0
-const FACE_BOTTOM := -20.0
-## How the weapon is held this frame (worked out by _update_hold): {behind, own_fists, arms: [{from, to, on}],
-## fists: [{at, on}]}, with "on" the layer ("back", "mid", "front"). Empty: no hold (a sword, empty hands, a tool).
-var hold_now := {}
-static var _arm_cache := {}
 
-
-## The kind of weapon in the hand that has a hold: "hammer", "staff", "bow", or "".
 ## What a hit of this weapon counts for against a brute's shield (`scrap_brute.gd` `shield_hits`): 0 a rune's arrow or
 ## bolt (the brute counts those once a use), 2 a hammer's finisher, else 1.
 func _blow_weight(shot) -> int:
@@ -7386,6 +7209,7 @@ func _blow_weight(shot) -> int:
 	return 1
 
 
+## The kind of weapon in the hand that has a hold: "hammer", "staff", "bow", or "".
 func _weapon_kind() -> String:
 	if not weapon.has("blade") or stowed:
 		return ""
@@ -7396,13 +7220,6 @@ func _weapon_kind() -> String:
 	if _is_bow():
 		return "bow"
 	return ""
-
-
-## The same while it is in the hands now: not while a tool swings or you are down.
-func _hold_kind() -> String:
-	if tool_dir != Vector2.ZERO or is_down or rise_timer > 0.0:
-		return ""
-	return _weapon_kind()
 
 
 ## holds.json's pose of `kind` for the way the body faces (a left facing: the right one, mirrored by _hold_pt and
@@ -7462,228 +7279,6 @@ func _head_view() -> Array:
 	var aim := anim_dir.angle()
 	var c := absf(cos(aim))
 	return ["" if c > HEAD_SIDE_COS else ("q" if c > HEAD_END_COS else ("end" if sin(aim) > 0.0 else "back")), cos(aim) < 0.0]
-
-
-## Would the hammer or staff in the hand, as it is posed now, lie over the face? (From its butt to its head along
-## the pivot's line, a pixel either side.)
-func _hides_face() -> bool:
-	var base := facing8.replace("left", "right")
-	if not FACE_MIDDLE.has(base) or not weapon.has("blade"):
-		return false
-	var mx: float = FACE_MIDDLE[base] * (-1.0 if facing8.ends_with("left") else 1.0)
-	var face := Rect2(mx - 8.0, FACE_TOP, 16.0, FACE_BOTTOM - FACE_TOP).grow(1.0)
-	var blade: String = weapon["blade"]
-	var grip: String = weapon["grip"]
-	var hs: String = _head_look()[0]
-	var piv := SwordArt.pivot(blade, grip, hs)
-	var size := SwordArt.frame_size(blade, grip, hs)
-	var d := Vector2.RIGHT.rotated(pose_angle) * SwordArt.hand_px(SIZE)
-	var head := pose_hand + d * piv.y
-	var butt := pose_hand - d * (size.y - piv.y)
-	for k in 17:
-		if face.has_point(butt.lerp(head, float(k) / 16.0)):
-			return true
-	return false
-
-
-## Standing with it at rest: not in a blow, a shot, a spin or easing back after one.
-func _held_still() -> bool:
-	return current_step < 0 and hold_button < 0 and not _drawing_rune() and return_t <= 0.0
-
-
-## A place put on the body's own pixels (whole art pixels from the feet).
-static func _on_pixels(p: Vector2) -> Vector2:
-	return FEET + ((p - FEET) / Art.PIXEL).round() * Art.PIXEL
-
-
-## An elbow, going with the body when it leans or squashes in a blow.
-func _elbow(p: Vector2) -> Vector2:
-	return _on_pixels(FEET + ((p - FEET) * squash).rotated(lean))
-
-
-func _update_hold() -> void:
-	hold_now = {}
-	var kind := _hold_kind()
-	var e := _hold_entry(kind)
-	if _new_body() and _held_still():
-		e = {}      # (at rest the new look's body holds the weapon in its own hand: version 115)
-	if _bow_flat() and weapon_group.visible and not stowed:
-		# The flat bow (version 116): in front of the body but facing away, the string behind the body, the fist over it.
-		var xf := _flat_bow_xform()
-		var t := BowArt.tips(str(weapon["blade"]), 0.0)
-		hold_now = {"behind": facing8 in ["up", "up_left", "up_right"], "own_fists": true, "arms": [],
-			"fists": [{"at": _on_pixels_new(pose_hand), "on": "front", "pic": "flat"}],
-			"string": [xf * ((t[0] as Vector2) + Vector2(0.5, 0.5)), xf * ((t[1] as Vector2) + Vector2(0.5, 0.5))]}
-		weapon_group.show_behind_parent = hold_now["behind"]
-	elif not e.is_empty() and weapon_group.visible:
-		hold_now = _work_out_hold(kind, e)
-		weapon_group.show_behind_parent = hold_now["behind"]
-	for n in [arms_back, arms_mid, arms_front]:
-		n.visible = not hold_now.is_empty()
-		n.self_modulate = self_modulate     # the land's light on the body is on its forearms too
-		if n.visible:
-			n.queue_redraw()
-
-
-func _work_out_hold(kind: String, e: Dictionary) -> Dictionary:
-	var still := _held_still()
-	var layer := str(e.get("layer", "front"))
-	var away := facing8 in ["up", "up_left", "up_right"]
-	# In a blow a hammer or staff raised (its head up the screen: over the head, hauled back over the shoulder) is
-	# behind you with both arms, so it never hides the face or the chest.
-	var raised := not still and kind != "bow" and (away or sin(pose_angle) < RAISED)
-	var behind := (layer != "front") if still else (away or raised or (kind != "bow" and _hides_face()))
-	var out := {"behind": behind, "own_fists": false, "arms": [], "fists": []}
-	var hand := _hand_point()
-	if kind == "bow":
-		var grip := _on_pixels(pose_hand)
-		if _strip_suffix() == "_bow":
-			# Side on: a forearm from the near elbow to the grip, under the bow and its fist.
-			for fa in e.get("forearms", []):
-				out["arms"].append({"from": _elbow(hand + _hold_pt(fa["from_elbow"])), "to": grip, "on": "mid"})
-		if still and layer == "behind":
-			# At the side the bow is under the body and the fist over it, at the grip.
-			out["own_fists"] = true
-			out["fists"].append({"at": grip, "on": "front"})
-		return out
-	# A hammer or a staff: the fists where they sit on it at rest, turned with it.
-	out["own_fists"] = true
-	var rest_a := _hold_angle(float(e["angle"]))
-	var rest_at := _hold_pt(e["weapon_hand"])
-	var fists: Array = []
-	for f in e.get("fists", []):
-		fists.append(_on_pixels(pose_hand + (_hold_pt(f) - rest_at).rotated(pose_angle - rest_a)))
-	var arms: Array = e.get("forearms", [])
-	if not arms.is_empty():
-		for fa in arms:
-			var i := int(fa["to_fist"])
-			var on := "back" if fa.get("behind_body", false) or raised else "front"
-			out["arms"].append({"from": _elbow(hand + _hold_pt(fa["from_elbow"])), "to": fists[i], "on": on})
-			out["fists"].append({"at": fists[i], "on": on})
-	elif not still and fists.size() == 2:
-		# Facing away, in a blow: under the body, each elbow to the fist nearer it at rest.
-		var els: Array = AWAY_ELBOWS.get(facing8.replace("left", "right"), [])
-		if els.size() == 2:
-			var ea := hand + _hold_pt(els[0])
-			var eb := hand + _hold_pt(els[1])
-			var f0 := hand + _hold_pt(e["fists"][0])
-			var f1 := hand + _hold_pt(e["fists"][1])
-			var straight := ea.distance_to(f0) + eb.distance_to(f1) <= ea.distance_to(f1) + eb.distance_to(f0)
-			for pair in [[ea, 0 if straight else 1], [eb, 1 if straight else 0]]:
-				out["arms"].append({"from": _elbow(pair[0]), "to": fists[pair[1]], "on": "back"})
-				out["fists"].append({"at": fists[pair[1]], "on": "back"})
-	return out
-
-
-func _arms_layer(name_: String, on: String) -> Node2D:
-	var n := Node2D.new()
-	n.name = name_
-	n.visible = false
-	add_child(n)
-	n.draw.connect(func(): _draw_arms_on(n, Vector2.ZERO, on, _flash_tint()))
-	return n
-
-
-## The forearms and fists of the hold that are on layer `on`, moved by `off` (a Spectre's are yours again).
-func _draw_arms_on(layer: CanvasItem, off: Vector2, on: String, tint: Color) -> void:
-	if hold_now.is_empty() or not _held().is_empty():
-		return
-	if _new_body():
-		# The new look's body has its arms drawn already (version 115): only a fist, at the new size, closed over the
-		# weapon where the hold puts one (a stand-in until the new body's holds are drawn). The flat bow's string is
-		# drawn behind the body (version 116), so it runs behind the arm.
-		var s := Art.NEW_PX / maxf(SIZE, 0.05)
-		if on == "back" and hold_now.has("string"):
-			var cord := BowArt.string_color(str(weapon.get("pommel", "plain_string")))
-			var ends: Array = hold_now["string"]
-			var w := (ends[1] as Vector2) - (ends[0] as Vector2)
-			# Stepped pixel by pixel along it, one picture pixel square each, so it stays a crisp one-pixel line.
-			var n := int(ceilf(w.length() / s))
-			for k in n + 1:
-				var q := _on_pixels_new((ends[0] as Vector2) + w * (float(k) / maxf(float(n), 1.0)))
-				layer.draw_rect(Rect2(off + q - Vector2(s, s) * 0.5, Vector2(s, s)), Color(cord.r * tint.r, cord.g * tint.g, cord.b * tint.b, cord.a * tint.a))
-		for f in hold_now["fists"]:
-			if f["on"] != on:
-				continue
-			var nf := dressed("body/new_fist_%s.png" % f["pic"]) if f.has("pic") else dressed("body/new_fist.png")
-			if nf != null:
-				layer.draw_set_transform(off + (f["at"] as Vector2), 0.0, Vector2(s, s))
-				layer.draw_texture(nf, -(nf.get_size() * 0.5).floor(), tint)
-		layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	for a in hold_now["arms"]:
-		if a["on"] != on:
-			continue
-		var e := Vector2i((((a["from"] as Vector2) - FEET) / Art.PIXEL).round())
-		var f := Vector2i((((a["to"] as Vector2) - FEET) / Art.PIXEL).round())
-		var made := forearm_picture(character, e, f)
-		layer.draw_set_transform(off + FEET + Vector2(made[1]) * Art.PIXEL, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
-		layer.draw_texture(made[0], Vector2.ZERO, tint)
-	var fist := Art.texture("body/hand.png")
-	if fist != null:
-		for f in hold_now["fists"]:
-			if f["on"] != on:
-				continue
-			layer.draw_set_transform(off + (f["at"] as Vector2), 0.0, Vector2(Art.PIXEL, Art.PIXEL))
-			layer.draw_texture(fist, -(fist.get_size() * 0.5).floor(), tint)
-	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-## A forearm as the Art builder draws it (holds2.py `forearm`): a line 2 art px thick from the elbow to the fist, in
-## the shirt colour, the pixels on its lower and right edges in the shade, a 1 px outline round it. In art pixels from
-## the feet; the cells: 0 the shirt colour, 1 the shade, 2 the outline. (Rounded half to even, as Python rounds, so
-## it lands on the same pixels as the agreed pictures.)
-static func forearm_cells(e: Vector2i, f: Vector2i) -> Dictionary:
-	var fill := {}
-	var n := maxi(absi(f.x - e.x), absi(f.y - e.y)) * 2 + 1
-	for k in n + 1:
-		var t := float(k) / float(maxi(n, 1))
-		var x := _round_even(float(e.x) + float(f.x - e.x) * t)
-		var y := _round_even(float(e.y) + float(f.y - e.y) * t)
-		for dx in 2:
-			for dy in 2:
-				fill[Vector2i(x + dx, y + dy)] = true
-	var out := {}
-	for c in fill:
-		out[c] = 1 if not fill.has(c + Vector2i(0, 1)) or not fill.has(c + Vector2i(1, 0)) else 0
-	for c in fill:
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			if not fill.has(c + d):
-				out[c + d] = 2
-	return out
-
-
-static func _round_even(v: float) -> int:
-	if v - floorf(v) == 0.5:
-		return int(2.0 * roundf(v * 0.5))
-	return int(roundf(v))
-
-
-## The forearm's picture and its top left (art pixels from the feet), made once for each shape. (The rounding
-## depends on whether the elbow is on an odd or even pixel, so that is part of the shape.)
-static func forearm_picture(who: String, e: Vector2i, f: Vector2i) -> Array:
-	var par := Vector2i(posmod(e.x, 2), posmod(e.y, 2))
-	var key := "%s %d %d %d %d" % [who, f.x - e.x, f.y - e.y, par.x, par.y]
-	if not _arm_cache.has(key):
-		var cols: Dictionary = Art.json(HOLDS).get("colours", {}).get(who, {})
-		var shirt := _rgb(cols.get("W", []), Color8(170, 144, 112))
-		var shade := _rgb(cols.get("w", []), Color8(122, 96, 80))
-		var cells := forearm_cells(par, par + f - e)
-		var lo := Vector2i(1 << 20, 1 << 20)
-		var hi := -lo
-		for c in cells:
-			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
-			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
-		var img := Image.create(hi.x - lo.x + 1, hi.y - lo.y + 1, false, Image.FORMAT_RGBA8)
-		for c in cells:
-			img.set_pixelv(c - lo, [shirt, shade, ARM_LINE][int(cells[c])])
-		_arm_cache[key] = [ImageTexture.create_from_image(img), lo - par]
-	var made: Array = _arm_cache[key]
-	return [made[0], e + (made[1] as Vector2i)]
-
-
-static func _rgb(a, fallback: Color) -> Color:
-	return Color8(int(a[0]), int(a[1]), int(a[2])) if a is Array and a.size() >= 3 else fallback
 
 
 ## Where the other hand is: the sword hand's place mirrored across the body. Side
@@ -7761,7 +7356,7 @@ func _draw_ghost() -> void:
 
 
 ## GHOSTWIELD IN THE NEW LOOK (version 137, Darren: "the ghos wield animation is weird"): the old ghost was the old
-## look's sword picture at the old crew's other hand, with the old drawn smear, beside a body drawn from the approved
+## look's sword picture at the old bodies' other hand, with the old drawn smear, beside a body drawn from the approved
 ## frames. Now, while the body holds its forged weapon (HandArt), the ghost is that weapon itself as the approved frames
 ## hold and swing it, GHOST_DELAY later (when its copy of the swing lands), from the other side: mirrored about the feet
 ## facing us or away, and a step behind the body seen side on (the far hand). The slash comes with it; no old smear.

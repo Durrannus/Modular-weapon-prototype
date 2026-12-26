@@ -1482,9 +1482,9 @@ func _approved_moves() -> void:
 					missing.append("%s_%s%s" % [body, tool, end])
 	_check((book.get("tools", []) as Array).size() == 9 and missing.is_empty(), "each of the 18 approved sheets and its legless twin is there, 8 frames by 3 rows of 128 x 122 (missing: %s)" % str(missing))
 	_check(Tools.move_sheet("man", "pickaxe", "tin") == "body/tools/man_tin_pickaxe" and Tools.move_sheet("woman", "axe", "bronze") == "body/tools/woman_bronze_axe"
-		and Tools.move_sheet("man", "mallet", "bronze") == "body/tools/man_basic_mallet" and Tools.move_sheet("crew_a", "pickaxe", "basic") == "",
-		"a tool's sheet is its body's and its make's, the basic one where the make has none (the mallet), and the old crew have none (%s, %s, '%s')" % [
-			Tools.move_sheet("man", "pickaxe", "tin"), Tools.move_sheet("man", "mallet", "bronze"), Tools.move_sheet("crew_a", "pickaxe", "basic")])
+		and Tools.move_sheet("man", "mallet", "bronze") == "body/tools/man_basic_mallet" and Tools.move_sheet("nobody", "pickaxe", "basic") == "",
+		"a tool's sheet is its body's and its make's, the basic one where the make has none (the mallet), and a body the book does not know has none (%s, %s, '%s')" % [
+			Tools.move_sheet("man", "pickaxe", "tin"), Tools.move_sheet("man", "mallet", "bronze"), Tools.move_sheet("nobody", "pickaxe", "basic")])
 	# The legless twin is the approved frame with pixels taken out below the waist, and nothing else.
 	var stride: Dictionary = Art.json(Tools.MOVE_STRIDE)
 	for pair in [["man", "basic_pickaxe"], ["woman", "bronze_axe"]]:
@@ -1737,13 +1737,10 @@ func _approved_moves() -> void:
 	tools.give_tool(0, "pickaxe", "tin")
 	await _frames(2)
 	_check(p._body_now().get("tex") == Art.texture("body/tools/man_tin_pickaxe.png"), "a tin pickaxe swings the tin pickaxe's sheet")
-	# The woman has hers; the old crew, without sheets, keep the tool turned in the hand.
+	# The woman has hers.
 	p.character = "woman"
 	await _frames(2)
 	_check(p.tool_look.get("tex") == Art.texture("body/tools/woman_tin_pickaxe.png"), "the woman swings her own sheet")
-	p.character = "crew_a"
-	await _frames(2)
-	_check(h.swing >= 0.0 and p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "one of the old crew has no such sheet: the tool is drawn in the hand as before")
 	p.character = "man"
 	p.input.attack_held = false
 	await _frames(SWING_TICKS + 4)
