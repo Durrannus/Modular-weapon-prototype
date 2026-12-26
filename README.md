@@ -361,6 +361,7 @@ Run these after changes (they need no window):
 
 ```
 godot --headless --path . -s tests/test_swing_build.gd                         # the sword rules
+godot --headless --path . -s tests/code_shape.gd                               # no function longer or deeper than the limits ("-- baseline" writes the older ones down afresh)
 godot --headless --path . --fixed-fps 60 -s tests/feel_check.gd                # movement and swing feel
 godot --headless --path . --fixed-fps 60 -s tests/active_runes.gd              # Whirlwind, Leap and Ghostwield on their buttons (and Hook, the hammer's now, put on a sword by hand), the bands on them, that a held rune only starts on a full meter, and Weak Point
 godot --headless --path . --fixed-fps 60 -s tests/blade_shapes.gd              # the six blade shapes: reach, what each move hits, each lean, damage a second
@@ -600,6 +601,8 @@ Darren, 26 December, to the first three steps of the code review (https://claude
 
 - **Fire hurt him while nothing else could**: in the roar that calls his boys and in his war cries a blow did nothing, but a burn already on him went on taking health (60 of his 750 in one roar). It takes nothing now while he cannot be hurt, and burns down all the same, so fire set just before is partly wasted (`enemy.gd` `_update_burn`, `_fire_reaches`). The cave's burrower is the same under the ground. The Shale Wyrm is as it was: fire on it goes under with it.
 - **A big move without its warning**: if everybody left his room between the red form's two grabs, he went on thinking the second one was due, and his next big move, whatever it was, came with no line about it and was not counted for whose turn it is. With nobody left he now forgets it.
+
+**New code stays short.** `tests/code_shape.gd` measures every function (lines that are not blank or a comment, and how many blocks deep it goes). A new one may be 80 lines and 5 deep; the 116 that were past that on this version are written down in `tests/code_shape_baseline.json` and may shrink but never grow. It runs with the others, in under a second.
 
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 

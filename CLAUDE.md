@@ -22,6 +22,9 @@ The README is the long, plain-words story for Darren; this file is only for find
 ## Checks
 - `tests/run.sh [area ...]` runs the suites quietly: one line each, plus only what failed. Areas: `highlands`,
   `weapons`, `cave`, `all` (the default, about five minutes), or name single suites (`tests/run.sh lab`).
+- New functions stay at most 80 lines and 5 blocks deep; the older ones over that may shrink, never grow
+  (`tests/code_shape.gd`, under a second). It names what broke it: split it. When a tidy-up made some shorter, or a file
+  with long functions moved, write its list afresh in that commit: `-s tests/code_shape.gd -- baseline`.
   `--full` prints whole outputs; every suite's whole output is kept in `$CHECKS_LOG` (default `/tmp/checks`). A suite fails on a `FAIL` line, a bad exit, or (since version 120) a `SCRIPT ERROR` / `Parse Error` line: an error stops only the function it is in, so the suite would otherwise go on and end "0 failed".
   Needs `GODOT=/path/to/godot` unless `godot` is on the PATH.
 - While working, run the area you changed. Before each push run all of them, `tests/online.sh <godot> fast`, `tests/online_highlands.sh <godot> minutes=1`, `tests/online_lobby.sh <godot>`
