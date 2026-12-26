@@ -126,8 +126,7 @@ func _shut() -> void:
 	g.folk.kept_open = true
 	_check(g.folk.aim() == "Find the smith's journal in the old watchtower.", "then the goal is the watchtower (\"%s\")" % g.folk.aim())
 	_check(g.folk.aim_lines().size() <= 3, "in three lines at most")
-	g.watchpost.journal = "desk"
-	_check(g.folk.aim() == "Find the smith's journal in the old watchtower." and b.why().contains("lectern"), "the same once the ghost has been")
+	_check(b.why().contains("lectern"), "and the forge says it is on its lectern")
 	g.watchpost.take_journal(0)
 	g.ui.card_title = ""
 	_check(g.folk.aim() == "Bring the smith his journal." and b.why().contains("Bring") and b.shut(), "then the smith")
@@ -167,7 +166,6 @@ func _open() -> void:
 func _hand_in(g, line: String) -> void:
 	var lv = g.levels
 	var p = g.players[0]
-	g.watchpost.journal = "desk"
 	g.watchpost.take_journal(0)
 	g.ui.card_title = ""
 	p.global_position = g.folk.smith_home() + Vector2(0, 12)
@@ -230,7 +228,6 @@ func _two() -> void:
 	var lv = g.levels
 	lv.level = 2
 	_check(lv.learn(0, "punish") != "" and lv.learn(1, "kindle") != "", "two players: shut for both")
-	g.watchpost.journal = "desk"
 	g.watchpost.take_journal(1)
 	g.ui.card_title = ""
 	_check(g.watchpost.give_journal(1) and lv.learn(0, "punish") == "" and lv.learn(1, "kindle") == "", "player two brings it, and it is open for both")

@@ -1317,7 +1317,6 @@ func _ordered(i: int, cmd: Array) -> bool:
 			else:
 				g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
 		"test_journal":
-			g.watchpost.journal = "desk" if str(cmd[1]) == "take" else g.watchpost.journal
 			g.watchpost.call("take_journal" if str(cmd[1]) == "take" else "give_journal", i)
 		"test_done":
 			through[i] = true
