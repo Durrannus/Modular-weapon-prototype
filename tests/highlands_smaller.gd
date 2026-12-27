@@ -88,6 +88,7 @@ func _lands() -> void:
 	var broken: Array = []
 	var stray: Array = []
 	var foreign: Array = []
+	var long: Array = []
 	var dark := 0                        # from one sign to the next of a place, and how many of those are off the screen
 	var steps := 0
 	var posts := 0
@@ -109,6 +110,7 @@ func _lands() -> void:
 			var own := _off(m, name, spot)
 			if PLACES.any(func(n): return n != name and _off(m, n, spot) < minf(own, 40.0)):
 				foreign.append("%s at %s on %d" % [name, spot, seed_value])
+		long.append_array(_long(seed_value, m))
 		var chain := _chains(m)
 		steps += chain[0]
 		dark += chain[1]
@@ -123,6 +125,11 @@ func _lands() -> void:
 	_check(broken.is_empty(), "each main way is one unbroken path from the cave's own door to the place %s" % str(broken))
 	_check(stray.is_empty(), "a place's signs lie by its own main way %s" % str(stray))
 	_check(foreign.is_empty(), "and never on another place's ground %s" % str(foreign))
+	var kinds: Array = []
+	for name in WorldGen.SIGNS:
+		kinds.append_array(WorldGen.SIGNS[name])
+	_check(kinds.all(func(k): return kinds.count(k) == 1), "no two places share a kind of sign")
+	_check(long.is_empty(), "no main way runs on for 45 tiles with nothing on the screen that names its place %s" % str(long))
 	_check(steps > 200 and dark <= steps / 5, "from four signs in five and more the next is on the screen (%d of %d are not)" % [dark, steps])
 	_check(posts >= 40 and wrong.is_empty(), "%d signposts on ten lands, and each points the right way to all it names %s" % [posts, str(wrong)])
 	_check(idle <= open / 50, "hardly a place out there holds nothing and has nothing near (%d of %d)" % [idle, open])
@@ -161,6 +168,25 @@ func _broken(seed_value: int, m: LandMap) -> Array:
 		var off := way.filter(func(t): return not m.walkable(t.x, t.y)).size()
 		if not seen.keys().any(func(t): return Vector2(t).distance_to(m.sites[name]["at"]) < 10.0) or minf(from, _off(m, name, way[0])) > 14.0 or off > 0 or to > 400.0:
 			out.append("%s on %d" % [name, seed_value])
+	return out
+
+
+## The main ways of a land that run on too long with neither a sign of their place nor a post that names it on the screen.
+func _long(seed_value: int, m: LandMap) -> Array:
+	var out: Array = []
+	for name: String in m.main_ways:
+		var seen: Array = m.signs.keys().filter(func(at): return m.signs[at] == name)
+		for t in m.things:
+			if t.has("to") and t["to"].has(name):
+				seen.append(Vector2i(int(t["x"]) / 16, int(t["y"]) / 16))
+		var bare := 0
+		var most := 0
+		for at: Vector2i in m.main_ways[name]:
+			var near: bool = seen.any(func(o): return absi(o.x - at.x) <= 15 and absi(o.y - at.y) <= 8) or _off(m, name, at) < 14.0
+			bare = 0 if near else bare + 1
+			most = maxi(most, bare)
+		if most > 45:
+			out.append("%s on %d: %d" % [name, seed_value, most])
 	return out
 
 

@@ -252,6 +252,7 @@ func _day() -> void:
 	p.unhurt = true
 	_check(q.ok() and q.has_cellar() and q.group >= 0 and q.state == "camp", "by day the caravan camps at the Watchpost")
 	_check(q.camp.all(func(c): return c["node"].visible) and q.cart["node"].visible and q.camp[0]["feet"] in _fires(), "its fire, banner, barrel, pot and cart stand there")
+	_check(_filled(g, q).is_empty(), "whoever finds a way by the tiles is never sent where the ruin, the lectern or the cart stands %s" % str(_filled(g, q)))
 	var hole: Vector2i = (q.plan["ruin"] as Rect2i).position + Vector2i(4, 2)
 	var way: PackedVector2Array = g.foes.nav.path((Vector2(hole) + Vector2(1.5, 0.5)) * 32.0, (Vector2(hole) + Vector2(-1.5, 0.5)) * 32.0)
 	_check(not g.foes.nav.is_free(hole) and way.size() > 4, "the hole in the wall is too small for the camp: their way in is the doorway (%d steps)" % way.size())
@@ -628,3 +629,20 @@ func _older() -> void:
 				again = i
 		_check(again != group, "  (%s is another's)" % has)
 		await _end(g)
+
+
+## The tiles round the ruin that the way-finder calls free and nobody can stand in the middle of (version 168: the test bot
+## stood pushing at the cart, which is wider than its tile).
+func _filled(g, q) -> Array:
+	var out: Array = []
+	var ruin: Rect2i = q.plan["ruin"]
+	var p = g.players[0]
+	var was: Vector2 = p.global_position
+	for y in range(ruin.position.y - 5, ruin.end.y + 8):
+		for x in range(ruin.position.x - 8, ruin.end.x + 8):
+			p.global_position = (Vector2(x, y) + Vector2(0.5, 0.5)) * 32.0
+			var hit := KinematicCollision2D.new()
+			if g.foes.nav.is_free(Vector2i(x, y)) and p.test_move(p.global_transform, Vector2(0.01, 0), hit) and hit.get_collider() is StaticBody2D:
+				out.append(Vector2i(x, y))
+	p.global_position = was
+	return out

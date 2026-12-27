@@ -241,30 +241,30 @@ func _changes() -> void:
 ## an online game plays with the game's own numbers.
 func _file() -> void:
 	Lab.started = false
-	Lab.set_value("build:BOW_DAMAGE", 0.9)
+	Lab.set_value("build:BOW_DAMAGE", 0.85)
 	_check(not FileAccess.file_exists(FILE), "nothing is written before the real game starts the lab")
 	Lab.reset("build:BOW_DAMAGE")
 	Lab.start()
 	_check(Lab.started and Lab.changed_count() == 0, "started with no file: every number is the game's own")
-	Lab.set_value("build:BOW_DAMAGE", 0.9)
+	Lab.set_value("build:BOW_DAMAGE", 0.85)
 	Lab.set_value("guardian:HP", 400.0)
 	_check(FileAccess.file_exists(FILE), "a change is written to the file at once")
 	var text := Lab.summary()
-	_check(text.contains("Bow > Every bow > An arrow, against a sword hit in that metal: 95% -> 90%  [build:BOW_DAMAGE = 0.9]"), "the copied list says it in words and exactly: %s" % text)
+	_check(text.contains("Bow > Every bow > An arrow, against a sword hit in that metal: 90% -> 85%  [build:BOW_DAMAGE = 0.85]"), "the copied list says it in words and exactly: %s" % text)
 	_check(text.contains("[guardian:HP = 400]") and text.begins_with("Lab numbers changed (2)"), "...for both numbers")
 	# The game is started again: forget everything, then read the file.
 	Lab.changes = {}
 	Lab._apply_all()
-	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95), "(forgotten: the game's own number)")
+	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9), "(forgotten: the game's own number)")
 	Lab.started = false
 	Lab.start()
-	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9) and is_equal_approx(Guardian.HP, 400.0) and Lab.changed_count() == 2, "started again: both changes are back in force")
+	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.85) and is_equal_approx(Guardian.HP, 400.0) and Lab.changed_count() == 2, "started again: both changes are back in force")
 	# Online: the game's own numbers, and the lab remembers its own for afterwards.
 	Lab.set_in_force(false)
-	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95) and is_equal_approx(Guardian.HP, 255.0), "an online game plays with the game's own numbers")
+	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9) and is_equal_approx(Guardian.HP, 255.0), "an online game plays with the game's own numbers")
 	_check(Lab.changed_count() == 2, "...and the lab still remembers its own")
 	Lab.set_in_force(true)
-	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9) and is_equal_approx(Guardian.HP, 400.0), "back offline: the lab's numbers again")
+	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.85) and is_equal_approx(Guardian.HP, 400.0), "back offline: the lab's numbers again")
 	# A file with rubbish in it does no harm.
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"changes": {"build:BOW_DAMAGE": 99.0, "no:SUCH/number": 3.0, "guardian:HP": "big", "build:METALS/tin": float(SwingBuild.METALS["tin"])}}))
@@ -274,7 +274,7 @@ func _file() -> void:
 	_check(Lab.changed_count() == 1 and is_equal_approx(SwingBuild.BOW_DAMAGE, 5.0), "a bad file: numbers the game doesn't have are dropped, the rest kept inside their limits")
 	_check(is_equal_approx(Guardian.HP, 255.0), "...and the guardian's health is the game's own")
 	Lab.reset_all()
-	_check(Lab.changed_count() == 0 and is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95), "reset everything: all the game's own")
+	_check(Lab.changed_count() == 0 and is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9), "reset everything: all the game's own")
 	# A switch Darren turned round (version 163, the forge room): what an older version's file says of it does not count.
 	for id in Lab.TURNED:
 		_check(Lab.by_id.has(id) and int(Lab.TURNED[id]) <= Lab.Version.NUMBER + 1, "%s, turned round in version %d, is a number of the lab" % [id, Lab.TURNED[id]])

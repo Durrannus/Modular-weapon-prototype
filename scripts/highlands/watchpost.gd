@@ -48,6 +48,7 @@ const UNSEEN := 760.0                # world units from everybody: nobody sees i
 const SCREEN := Vector2(600, 390)    # half the screen and a little more: further than this either way is out of one player's sight
 const OFF_SCREEN := 26.0             # tiles from everybody: the whole camp is out of sight
 const REACH := 46.0                  # how near the lectern, the door or the smith you stand to use it
+const BODY := 14.0                   # nobody stands with their middle nearer to a wall or a cart than this (a player is 16 round)
 
 static var GHOST_PACE := 54.0        # world units a second
 static var GHOST_SEES := 12.0        # tiles: somebody this near the start of his walk, and he appears
@@ -212,8 +213,8 @@ func _make_ruin() -> void:
 		_put(n, "lectern_journal" if journal == "" else "lectern", Vector2(0, SORT_BIAS))
 	world.add_child(lectern)
 	_solid(lectern_foot() - Vector2(19, 12), Vector2(38, 12))
-	var under := lectern_foot() - Vector2(0, 6)
-	_block(Vector2i(floori(under.x / TILE), floori(under.y / TILE)))
+	for t in _tiles_of(Rect2(lectern_foot() - Vector2(19, 12), Vector2(38, 12))):
+		_block(t)
 	if game != null and "interactables" in game:
 		game.interactables.append({"at": lectern_foot() - Vector2(0, 4), "radius": REACH, "lift": 62.0, "text": "Take the journal",
 			"can": func(_i): return journal == "", "use": func(i): take_journal(i)})
@@ -233,6 +234,17 @@ func _solid(at: Vector2, size: Vector2) -> CollisionShape2D:
 	shape.position = at + size * 0.5
 	body.add_child(shape)
 	return shape
+
+
+## The tiles nobody can stand in the middle of for this box: its own, and any whose middle it comes too near.
+func _tiles_of(box: Rect2) -> Array:
+	var out: Array = []
+	var wide := box.grow(BODY)
+	for y in range(floori(wide.position.y / TILE), floori(wide.end.y / TILE) + 1):
+		for x in range(floori(wide.position.x / TILE), floori(wide.end.x / TILE) + 1):
+			if wide.has_point((Vector2(x, y) + Vector2(0.5, 0.5)) * TILE):
+				out.append(Vector2i(x, y))
+	return out
 
 
 func _block(tile: Vector2i, on := true) -> void:
@@ -294,7 +306,8 @@ func _make_camp() -> void:
 		var n := Piece.new()
 		n.draws = _draw_cart
 		world.add_child(n)
-		cart = {"node": n, "shape": _solid(home - Vector2(26, 16), Vector2(52, 16)), "at": home, "home": home, "tile": tile, "who": null, "up": false}
+		cart = {"node": n, "shape": _solid(home - Vector2(26, 16), Vector2(52, 16)), "at": home, "home": home, "who": null, "up": false,
+			"tiles": _tiles_of(Rect2(home - Vector2(26, 16), Vector2(52, 16))).filter(func(t): return t == tile or not t in spots.values())}
 
 
 func _draw_cart(n: Piece) -> void:
@@ -338,7 +351,8 @@ func _cart_up(up: bool) -> void:
 func _cart_solid(on: bool) -> void:
 	on = on and (cart["at"] as Vector2).distance_to(cart["home"]) < 1.0      # (it only stands in the way in its own place)
 	(cart["shape"] as CollisionShape2D).set_deferred("disabled", not on)
-	_block(cart["tile"], on)
+	for t in cart["tiles"]:
+		_block(t, on)
 
 
 func _place_cart() -> void:
