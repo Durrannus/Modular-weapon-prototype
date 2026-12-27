@@ -613,6 +613,11 @@ func _gate_shots(g) -> void:
 			p.input.attack_pressed = n % 20 == 0
 			if struck < 0:
 				e.global_position = foot - Vector2(0, 70)      # (one of them in line with the gateway)
+				# (And nobody else near it: an arrow glances off one onto the next, a tick after the bars are down. That
+				# wound is gone when the pack has calmed down, as the third check asks of them all.)
+				for m in _of_room(g, "gatehouse"):
+					if m != e and m.global_position.distance_to(e.global_position) < 130.0:
+						m.global_position = foot + Vector2(150.0 * (1.0 if m.global_position.x > foot.x else -1.0), -200)
 			await physics_frame
 			if struck < 0 and g.foes.packs[gi].alert:
 				struck = n
@@ -634,11 +639,13 @@ func _gate_shots(g) -> void:
 	crown.use_gate(0)
 	await _wait(func(): return crown.gate_up, 120)
 	var lost := 0.0
-	for n in 420:
+	for n in 1200:                       # (they cannot cross the gateway, so a blow lands only now and then: at 7 seconds one stand in ten had cost nothing yet)
 		p.global_position = foot + Vector2(0, 8)
 		var was: float = p.hp
 		await physics_frame
 		lost += maxf(was - p.hp, 0.0)
+		if n >= 420 and lost > 0.0:
+			break
 	_check(crown.gate_up and g.foes.packs[gi].alert and lost > 0.0, "somebody in the doorway: it stays up over them, and they are fought there (%.0f lost)" % lost)
 
 
