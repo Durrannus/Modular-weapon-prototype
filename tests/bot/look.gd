@@ -962,10 +962,11 @@ func keys160() -> void:
 
 # --- The role trees on the forge's screen, on the controller (the redone trees, 24 December 2026) -----------------
 
-## The cursor of the trees put on a tree's signature with the cross (it starts wherever it was).
+## The cursor of the trees put on a tree's signature with the cross (it starts wherever it was). The trees grow upward
+## since version 166: the signature at the foot of its stone, the capstone on top.
 func _to_signature(hall, tree: int) -> void:
 	for k in 6:
-		await b.pad.press(JOY_BUTTON_DPAD_UP, 3, 4)
+		await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 4)
 	var tries := 0
 	while int(hall.tree) != tree and tries < 8:
 		await b.pad.press(JOY_BUTTON_DPAD_RIGHT, 3, 5)
@@ -1016,7 +1017,7 @@ func trees_tour() -> void:
 			b._note("%s's signature %s: %s" % [w[0], id, "learnt" if has else "refused, \"%s\"" % said])
 	# A row 2 perk of the Striker, then its capstone with too few points in the tree.
 	await _to_signature(g.hall, Perks.TREES.find("striker"))
-	await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 6)
+	await b.pad.press(JOY_BUTTON_DPAD_UP, 3, 6)
 	var r2: String = g.hall.perk_on()
 	await b.pad.press(JOY_BUTTON_A, 4, 20)
 	if not (r2 in (lv.perks[0] as Array)):
@@ -1025,7 +1026,7 @@ func trees_tour() -> void:
 	else:
 		b._note("the Striker's row 2 perk %s learnt" % r2)
 	for k in 4:
-		await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 4)
+		await b.pad.press(JOY_BUTTON_DPAD_UP, 3, 4)
 	var cap: String = g.hall.perk_on()
 	await b.pad.press(JOY_BUTTON_A, 4, 20)
 	if cap in (lv.perks[0] as Array):
