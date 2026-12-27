@@ -1,0 +1,1 @@
+build:METALS/copper=6.0,build:METALS/bronze=7.25,armour:DEFENCE/copper_mail=5,armour:DEFENCE/bronze_cuirass=7,armour:DEFENCE/bronze_scale_coat=6,armour:DEFENCE/bronze_legplates=4,armour:DEFENCE/bronze_leggings=3,wyrm:HP=1200,wyrm:TOUCH=0.55,wyrm:BREACH=0.58
