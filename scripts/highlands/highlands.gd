@@ -619,6 +619,7 @@ func _add_waymarks() -> void:
 	waymarks.name = "Waymarks"
 	waymarks.game = self
 	waymarks.players = players
+	waymarks.folk = folk
 	waymarks.ui = ui
 	add_child(waymarks)
 	waymarks.setup(map)

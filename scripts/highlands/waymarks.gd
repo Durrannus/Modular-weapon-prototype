@@ -15,8 +15,12 @@ const OVER := 50.0                # how far over the post's foot the lowest line
 const LINE := 11.0                # dots from a line to the next
 const A_ROW := 2                  # names on one line
 const HOME := "The cave"
+const SCREEN := Rect2(0, 0, 640, 360)
+const GAP := 3.0                  # dots kept between the words and whoever they make way for
+const UNDER := 24.0               # and from a post's foot down to its words, where they go under it (past the feet of whoever reads there)
 
 var game
+var folk                          # who stands on the land (folk.gd `standing`): the words never cover them
 var players: Array = []
 var ui                            # the screen everything over the world is drawn on (cave_ui.gd): where a place in the world is on it
 var posts: Array = []             # [{at: its foot in the world, rows: [[the way or null, words]]}]
@@ -69,17 +73,66 @@ func _process(_delta: float) -> void:
 		root.queue_redraw()
 
 
+## Where a post's words stand on the screen: over its boards, or aside or under it where they would cover somebody.
+func box_of(k: int) -> Rect2:
+	var rows: Array = posts[k]["rows"]
+	var wide := 0.0
+	for row in rows:
+		wide = maxf(wide, Plain.width(row[1], "small"))
+	var over: Vector2 = ui._to_screen(posts[k]["at"] - Vector2(0, OVER))
+	var under: Vector2 = ui._to_screen(posts[k]["at"])
+	var x := clampf(roundf(over.x - wide * 0.5), 14.0, 634.0 - wide)
+	var y := maxf(roundf(over.y - rows.size() * LINE), 4.0)
+	return place(Rect2(x - 14, y - 2, wide + 20, rows.size() * LINE + 4), under + Vector2(0, UNDER), taken())
+
+
+## What the words must not cover, on the screen: the smith, Pip, his cage, the waystone, and the prompt of what you can use.
+func taken() -> Array:
+	var out: Array = []
+	if folk != null:
+		for r: Rect2 in folk.standing():
+			var from: Vector2 = ui._to_screen(r.position)
+			out.append(Rect2(from, ui._to_screen(r.end) - from))
+	for pr in ui.prompts:
+		out.append(ui.prompt_box(pr))
+	return out
+
+
+## `home` where it covers nothing of `off`; else slid aside, the shorter way that keeps it on the screen and still over
+## the post (`foot`: under its foot); else under the post.
+static func place(home: Rect2, foot: Vector2, off: Array) -> Rect2:
+	var best := home
+	var least := INF
+	for way in [0.0, 1.0, -1.0]:
+		var box := _aside(home, way, off)
+		var far := absf(box.position.x - home.position.x)
+		if far < least and _free(box, off) and SCREEN.encloses(box) and foot.x > box.position.x and foot.x < box.end.x:
+			best = box
+			least = far
+	return best if least < INF else Rect2(Vector2(home.position.x, foot.y), home.size)
+
+
+## The box moved one way past everything it meets, and past what it meets there.
+static func _aside(box: Rect2, way: float, off: Array) -> Rect2:
+	for _i in (off.size() if way != 0.0 else 0):
+		for r: Rect2 in off:
+			if box.intersects(r):
+				box.position.x = r.end.x + GAP if way > 0.0 else r.position.x - GAP - box.size.x
+	return box
+
+
+static func _free(box: Rect2, off: Array) -> bool:
+	return not off.any(func(r): return box.intersects(r))
+
+
 func _draw_words() -> void:
 	for k: int in shown:
 		var rows: Array = posts[k]["rows"]
 		var clear: float = shown[k]
-		var foot: Vector2 = ui._to_screen(posts[k]["at"] - Vector2(0, OVER))
-		var wide := 0.0
-		for row in rows:
-			wide = maxf(wide, Plain.width(row[1], "small"))
-		var x := clampf(roundf(foot.x - wide * 0.5), 14.0, 634.0 - wide)
-		var y := maxf(roundf(foot.y - rows.size() * LINE), 4.0)
-		Plain.shade(root, Rect2(x - 14, y - 2, wide + 20, rows.size() * LINE + 4), clear * 0.55)
+		var box := box_of(k)
+		var x := box.position.x + 14.0
+		var y := box.position.y + 2.0
+		Plain.shade(root, box, clear * 0.55)
 		for row in rows:
 			if row[0] != null:
 				_arrow(Vector2(x - 7, y + 5), float(row[0]) * PI * 0.25, Color(Plain.BRONZE_HEAD, clear))

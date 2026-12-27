@@ -267,6 +267,43 @@ func _words() -> void:
 	await _frames(10)
 	_check(w.shown.is_empty(), "nor from farther off")
 	await _end(g)
+	await _nobody_covered()
+
+
+## The words make way for the smith, Pip, the waystone and a prompt: on several lands, before Pip is freed and with him
+## in his camp, from every side of each post near them.
+func _nobody_covered() -> void:
+	var home := Rect2(200, 100, 200, 40)
+	var foot := Vector2(300, 170)
+	_check(Waymarks.place(home, foot, []) == home and Waymarks.place(home, foot, [Rect2(190, 90, 20, 40)]).position == Vector2(210 + Waymarks.GAP, 100)
+		and Waymarks.place(home, foot, [Rect2(390, 90, 20, 40)]).end.x == 390 - Waymarks.GAP, "a post's words go aside, the shorter way, where somebody stands behind them")
+	_check(Waymarks.place(home, foot, [Rect2(290, 90, 20, 40)]) == Rect2(200, 170, 200, 40), "and under the post where that would take them away from it")
+	var aside := 0
+	var looks := 0
+	var over: Array = []
+	for seed_value in [424242, 3, 10, 52]:
+		var g = _game(seed_value)
+		await _frames(10)
+		var w = g.get_node("Waymarks")
+		for pip in [0, 2]:
+			g.folk.pip = pip
+			g.folk._show()
+			for k in w.posts.size():
+				var at: Vector2 = w.posts[k]["at"]
+				if at.distance_to(g.folk.smith_home()) > 700.0 and at.distance_to(g.folk.stone_feet()) > 700.0:
+					continue
+				for side in 8:
+					g.players[0].global_position = at + Vector2.from_angle(side * PI * 0.25) * 40.0
+					g.rig.snap()
+					await _frames(2)
+					var box: Rect2 = w.box_of(k)
+					var off: Array = w.taken()
+					looks += 1
+					aside += int(absf(box.get_center().x + 4.0 - g.ui._to_screen(at).x) > 4.0 or box.position.y > g.ui._to_screen(at).y)
+					if off.any(func(r): return box.intersects(r)):
+						over.append("post %d of world %d, side %d, Pip %d" % [k, seed_value, side, pip])
+		await _end(g)
+	_check(looks >= 60 and aside >= 20 and over.is_empty(), "on four lands they never cover the smith, Pip, the waystone or a prompt (%d looks, %d of them aside) %s" % [looks, aside, str(over)])
 
 
 # --- Out through the edge ------------------------------------------------------------------------------------------------
