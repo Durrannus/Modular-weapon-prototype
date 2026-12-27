@@ -15,6 +15,7 @@ const Art := preload("res://scripts/art.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WholeLand := preload("res://scripts/highlands/whole_land.gd")
+const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -739,8 +740,11 @@ func _finds() -> void:
 	var placed := 0
 	var by_place := 0
 	var clear := 0
+	var in_cellar := 0
 	for seed_value in [13, 25, 52, 72, 4242]:
-		var map: LandMap = WholeLand.make(seed_value)["map"]
+		var whole: Dictionary = WholeLand.make(seed_value)
+		var map: LandMap = whole["map"]
+		in_cellar += 1 if WatchpostPlan.find_spots(whole["watchpost"]).has("wider") else 0
 		var groups := FoePlan.make(map)
 		var chests := LootPlan.make(map, groups)
 		var folk := FolkPlan.make(map, groups, chests)
@@ -777,9 +781,10 @@ func _finds() -> void:
 								best = at.distance_to(middle)
 								want = at
 					none = none and want == middle
+				# (A place too cramped for a cairn and for its posts, world 52: by the place's middle, as finds.gd says. Until the
+				# signs along the ways went, a sign's post stood in for them here.)
 				if none:
-					print("      seed %d: no cairn at the %s" % [seed_value, f["site"]])
-					want = Vector2(-999, -999)
+					print("      seed %d: no cairn or post at the %s: by its middle" % [seed_value, f["site"]])
 			var in_cut: bool = str(f["id"]) == "split" and s.has("cut") and (s["cut"] as Rect2i).grow(2).has_point(t)
 			if in_cut or Vector2(t).distance_to(want) <= 6.0:
 				by_place += 1
@@ -787,6 +792,7 @@ func _finds() -> void:
 				print("      seed %d: %s at %s, %.1f tiles from %s" % [seed_value, f["id"], str(t), Vector2(t).distance_to(want), str(want)])
 	_check(all == 5, "every world has its two finds, the same each time it is made (%d of 5)" % all)
 	_check(placed == 10 and clear == 10, "each lies on open ground, clear of the chests, the waystone and Pip (%d, %d of 10)" % [placed, clear])
+	_check(in_cellar == 5, "in the game the Wider thread lies in the Watchpost's cellar, which every new world has (%d of 5)" % in_cellar)
 	_check(by_place == 10, "the Wider thread by its place's cairn, the Split thread in the Quarry's old cut (%d of 10)" % by_place)
 
 	# Taking one: a stand-in for the Highlands scene.
