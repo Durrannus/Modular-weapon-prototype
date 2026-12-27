@@ -11,6 +11,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const DenThings := preload("res://scripts/highlands/den_things.gd")
+const DenFloor := preload("res://scripts/highlands/den_floor.gd")
 const Rooms := preload("res://scripts/highlands/den_rooms.gd")
 const Hunt := preload("res://scripts/highlands/den_hunt.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
@@ -380,6 +381,51 @@ func _look() -> void:
 	_check(g.den_plan["props"].all(func(row): return row.size() > 2 or row[1] == "embers" or not g.foes.nav.is_free(row[0])), "and the way-finding goes round it")
 	await _floors_lit(g)
 	await _end(g)
+	_floors_kept_in()
+
+
+## Where the rock between a place and the moor outside is no wider than a tile, its floor stops short of the moor (in world
+## 424242 a square of the hall's lay out in the snow, by the way to the Den).
+func _floors_kept_in() -> void:
+	var g = _land(424242)
+	var map: LandMap = g.map
+	var tiles: Array = g.den_plan["rooms"]["hall"]
+	var moor := func(t: Vector2i): return map.walkable(t.x, t.y) and map.kind(t.x, t.y) != LandMap.FLOOR
+	var out: Array = []
+	for rule: Callable in [Callable(), moor]:
+		var f := DenFloor.new()
+		f.moor = rule
+		f.setup("den/floor_hall.png", tiles, DenThings.middle(tiles), func(t: Vector2i): return map.kind(t.x, t.y) == LandMap.FLOOR)
+		out.append(_out_on_the_moor(f, map, moor))
+		f.free()
+	_check(out[0].x > 0 and out[1].x == 0 and out[1].y > 0, "and none of it lies out on the moor (%d spots without the rule, %d with it; %d in against the rock)" % [out[0].x, out[1].x, out[1].y])
+	g.free()
+
+
+## How many spots of this floor lie on a rock's tile nearer to the moor's middle than to the floor's (x), and how many the
+## other way about (y).
+func _out_on_the_moor(f, map: LandMap, moor: Callable) -> Vector2i:
+	var m: ShaderMaterial = f.parts[0].material
+	var shape: Image = m.get_shader_parameter("shape").get_image()
+	var from: Vector2 = m.get_shader_parameter("from") + Vector2(f.box.position) * DenFloor.ART
+	var out := Vector2i.ZERO
+	for y in shape.get_height():
+		for x in shape.get_width():
+			var at := (from + (Vector2(x, y) + Vector2(0.5, 0.5)) * float(DenFloor.ART) / DenFloor.FINE) / DenFloor.ART
+			var t := Vector2i(at.floor())
+			if shape.get_pixel(x, y).r < 0.5 or map.walkable(t.x, t.y):
+				continue
+			var near := Vector2(INF, INF)                    # (the moor, the floor)
+			for j in range(-1, 2):
+				for i in range(-1, 2):
+					var n := t + Vector2i(i, j)
+					var off := at.distance_to(Vector2(n) + Vector2(0.5, 0.5))
+					if moor.call(n):
+						near.x = minf(near.x, off)
+					elif map.walkable(n.x, n.y):
+						near.y = minf(near.y, off)
+			out += Vector2i(1, 0) if near.x < near.y else Vector2i(0, 1)
+	return out
 
 
 ## Carried into each place at once from far off: no floor shows before its land does, nor in any other light than the

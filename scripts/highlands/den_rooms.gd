@@ -123,6 +123,7 @@ func _make_floors() -> void:
 
 func _floor(picture: String, tiles: Array, mid: Vector2, own := false):
 	var f := DenFloor.new()
+	f.moor = func(t: Vector2i): return map.walkable(t.x, t.y) and not _on_floor(t)
 	f.setup(picture, tiles, mid, _on_floor, own)
 	world.add_child(f)
 	f.add_to_group("unlit")              # (it is lit corner by corner: den_floor.gd)

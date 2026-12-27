@@ -1527,10 +1527,15 @@ func _take(thing: String) -> void:
 
 func _snow_out() -> void:
 	var r = g.den.rooms
-	var front: Vector2 = r.snow_front(_me().global_position)
-	await _to(front - Vector2(0, 14), "to the packed snow", 14.0)
-	await _tool("pickaxe")
-	await _work(front + r.snow_way(front) * 24.0, func(): return r.snow_open, 60 * 20)
+	for tries in 4:                      # (as in _take: a hound shoves whoever digs, or knocks them down)
+		var front: Vector2 = r.snow_front(_me().global_position)
+		await _to(front - Vector2(0, 14), "to the packed snow", 14.0)
+		await _tool("pickaxe")
+		await _work(front + r.snow_way(front) * 24.0, func(): return r.snow_open, 60 * 20)
+		if over or r.snow_open:
+			break
+		await _weapon()
+		await _clear(func(): return false, 60 * 10)
 	_count("the packed snow dug out" if r.snow_open else "the packed snow not done")
 	await _weapon()
 

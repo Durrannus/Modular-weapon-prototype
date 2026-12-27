@@ -15,6 +15,7 @@ const ART := 40                      # the pictures' pixels to a tile
 const FINE := 2                      # the shape's pixels to a tile
 const SPILL := 2.6                   # how far it reaches out into a tunnel (tiles)
 const ROUND := 1.7                   # (see _round)
+const ROUND_ABOUT := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 const AT_ONCE := 10                  # corners whose light is looked at again each frame, while somebody could see it
 
 
@@ -31,6 +32,7 @@ class Part extends Node2D:
 
 
 var land                             # land_view.gd, or null
+var moor := Callable()               # is this tile open ground that is no floor (Callable(tile) -> bool)? None of it lies there
 var box := Rect2i()                  # the tiles it covers
 var parts: Array = []
 var _light := PackedColorArray()     # by corner, row by row
@@ -144,14 +146,30 @@ func _shape(cover: Dictionary, open: Callable, from: Vector2, size: Vector2i, in
 				much = _round(cover, at)
 			elif rock.get(t, false):
 				# (what of the rock's tile is ground after all belongs to the tile beside it)
-				for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+				for d: Vector2i in ROUND_ABOUT:
 					much = maxf(much, cover.get(t + d, 0.0))
+				if much > 0.0 and _is_moor(cover, at):
+					much = 0.0
 				far = 0.0
 			elif much > 0.0:
 				far = _off_rock(rock, at)
 			raw[(y * w + x) * 2] = int(much * 255.0)
 			raw[(y * w + x) * 2 + 1] = int(clampf(far, 0.0, 1.0) * 255.0)
 	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RG8, raw))
+
+
+## What of the rock between a place and the moor outside is ground belongs to the moor where that is the nearer of the two.
+func _is_moor(cover: Dictionary, at: Vector2) -> bool:
+	var t := Vector2i(at.floor())
+	var inside := INF
+	var outside := INF
+	for d: Vector2i in ROUND_ABOUT:
+		var off := at.distance_to(at.clamp(Vector2(t + d), Vector2(t + d) + Vector2.ONE))
+		if cover.has(t + d):
+			inside = minf(inside, off)
+		elif moor.is_valid() and moor.call(t + d):
+			outside = minf(outside, off)
+	return outside < inside
 
 
 ## How far this spot is from the rock beside its tile (tiles; 1 with none there).
