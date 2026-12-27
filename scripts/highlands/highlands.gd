@@ -83,7 +83,6 @@ const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
-const Waymarks := preload("res://scripts/highlands/waymarks.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
 const DenThings := preload("res://scripts/highlands/den_things.gd")
@@ -613,19 +612,7 @@ func _add_delver() -> void:
 		p.delver = delver
 
 
-## The old signposts' words (waymarks.gd): nobody asks it anything, so it is only added.
-func _add_waymarks() -> void:
-	var waymarks := Waymarks.new()
-	waymarks.name = "Waymarks"
-	waymarks.game = self
-	waymarks.players = players
-	waymarks.folk = folk
-	waymarks.ui = ui
-	add_child(waymarks)
-	waymarks.setup(map)
-
-
-## What is out in the open: the Forge Sparks, the embers that fall by night and the old signposts' words.
+## What is out in the open: the Forge Sparks, and the embers that fall by night.
 func _add_open_things() -> void:
 	sparks = ForgeSparks.new()
 	sparks.name = "ForgeSparks"
@@ -645,7 +632,6 @@ func _add_open_things() -> void:
 	ember_fall.players = players
 	ember_fall.on = with_events
 	add_child(ember_fall)
-	_add_waymarks()
 
 
 func _ready() -> void:

@@ -1,9 +1,9 @@
 extends SceneTree
 ## The smaller Highlands (version 168; Darren, 26 December 2026: "the highlands is too big it has to much boring empty
-## space in the outer ring that does nothing"): how far the land goes, that no way leads to nothing, the main ways, their
-## signs and the old signposts, the copper there is, digging out through the edge, and that a world from before keeps the
+## space in the outer ring that does nothing"): how far the land goes, that no way leads to nothing, the main ways and the
+## carved stones that say where each goes (27 December: "have it's symbol same as on map carved into a rock"), the copper there is, digging out through the edge, and that a world from before keeps the
 ## land it had.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_smaller.gd [-- only=lands|words|edge|older]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_smaller.gd [-- only=lands|stones|edge|older]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -12,7 +12,8 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
-const Waymarks := preload("res://scripts/highlands/waymarks.gd")
+const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
 
 const TILE := 32.0
@@ -35,7 +36,7 @@ func _init() -> void:
 
 func _run() -> void:
 	await process_frame
-	for part in [["lands", _lands], ["words", _words], ["edge", _edge], ["older", _older]]:
+	for part in [["lands", _lands], ["stones", _stones], ["edge", _edge], ["older", _older]]:
 		if only == "" or only == part[0]:
 			await part[1].call()
 	print("%s  the smaller Highlands: %d checks, %d failed" % ["FAIL" if fails > 0 else "PASS", checks, fails])
@@ -87,11 +88,11 @@ func _end(g) -> void:
 func _lands() -> void:
 	var broken: Array = []
 	var stray: Array = []
-	var foreign: Array = []
 	var long: Array = []
-	var dark := 0                        # from one sign to the next of a place, and how many of those are off the screen
-	var steps := 0
-	var posts := 0
+	var splits := 0
+	var bare: Array = []
+	var stones: Array = []
+	var benches: Array = []
 	var wrong: Array = []
 	var idle := 0
 	var open := 0
@@ -103,18 +104,15 @@ func _lands() -> void:
 		if m.form != WorldGen.SMALL or not is_equal_approx(m.rings[3], EDGE) or not PLACES.all(func(n): return m.sites.has(n) and m.main_ways.has(n)):
 			bad += " %d" % seed_value
 		broken.append_array(_broken(seed_value, m))
-		for spot: Vector2i in m.signs:
-			var name: String = m.signs[spot]
-			if not (m.main_ways[name] as Array).any(func(t): return maxi(absi(t.x - spot.x), absi(t.y - spot.y)) <= 4):
-				stray.append("%s at %s on %d" % [name, spot, seed_value])
-			var own := _off(m, name, spot)
-			if PLACES.any(func(n): return n != name and _off(m, n, spot) < minf(own, 40.0)):
-				foreign.append("%s at %s on %d" % [name, spot, seed_value])
+		stray.append_array(_strays(seed_value, g))
 		long.append_array(_long(seed_value, m))
-		var chain := _chains(m)
-		steps += chain[0]
-		dark += chain[1]
-		posts += m.things.filter(func(t): return t.has("to")).size()
+		var parted := _parted(seed_value, m)
+		splits += parted[0]
+		bare.append_array(parted[1])
+		for b in m.things.filter(func(t): return t["n"] in ["smelter", "anvil", "workbench"]):
+			if m.things.any(func(t): return t.has("to") and Vector2(int(t["x"]) - int(b["x"]), int(t["y"]) - int(b["y"])).length() < 48.0):
+				benches.append("%s on %d" % [b["n"], seed_value])
+		stones.append(m.things.filter(func(t): return t.has("to")).size())
 		wrong.append_array(_posts(seed_value, m))
 		var empty := _empty(WholeLand.make(seed_value))
 		idle += empty[0]
@@ -123,15 +121,12 @@ func _lands() -> void:
 		g.free()
 	_check(bad == "", "a new world goes %d tiles out and has a main way to every named place%s" % [EDGE, bad])
 	_check(broken.is_empty(), "each main way is one unbroken path from the cave's own door to the place %s" % str(broken))
-	_check(stray.is_empty(), "a place's signs lie by its own main way %s" % str(stray))
-	_check(foreign.is_empty(), "and never on another place's ground %s" % str(foreign))
-	var kinds: Array = []
-	for name in WorldGen.SIGNS:
-		kinds.append_array(WorldGen.SIGNS[name])
-	_check(kinds.all(func(k): return kinds.count(k) == 1), "no two places share a kind of sign")
-	_check(long.is_empty(), "no main way runs on for 45 tiles with nothing on the screen that names its place %s" % str(long))
-	_check(steps > 200 and dark <= steps / 5, "from four signs in five and more the next is on the screen (%d of %d are not)" % [dark, steps])
-	_check(posts >= 40 and wrong.is_empty(), "%d signposts on ten lands, and each points the right way to all it names %s" % [posts, str(wrong)])
+	_check(benches.is_empty(), "no stone stands within three tiles of the smelter, the anvil or the workbench %s" % str(benches))
+	_check(stray.is_empty(), "the carved stones stand beside their ways, on nobody's ground, before no chest and nowhere you could not walk round %s" % str(stray))
+	_check(splits >= 80 and bare.size() <= splits / 20, "wherever two main ways part a stone at the start of each has its places' symbols and not the other's (%d of %d without) %s" % [bare.size(), splits, str(bare)])
+	_check(long.is_empty(), "no main way runs on for 60 tiles with no stone of its place on the screen %s" % str(long))
+	stones.sort()
+	_check(stones[0] >= 35 and stones[-1] <= 85 and wrong.is_empty(), "%d to %d stones a land, and each stands where the way to all it names goes on %s" % [stones[0], stones[-1], str(wrong)])
 	_check(idle <= open / 50, "hardly a place out there holds nothing and has nothing near (%d of %d)" % [idle, open])
 	copper.sort()
 	_check(copper[0] >= 1400, "copper enough for four on every land (%d tiles of it at the least, %d at the most)" % [copper[0], copper[-1]])
@@ -171,11 +166,11 @@ func _broken(seed_value: int, m: LandMap) -> Array:
 	return out
 
 
-## The main ways of a land that run on too long with neither a sign of their place nor a post that names it on the screen.
+## The main ways of a land that run on too long with no stone of their place on the screen.
 func _long(seed_value: int, m: LandMap) -> Array:
 	var out: Array = []
 	for name: String in m.main_ways:
-		var seen: Array = m.signs.keys().filter(func(at): return m.signs[at] == name)
+		var seen: Array = []
 		for t in m.things:
 			if t.has("to") and t["to"].has(name):
 				seen.append(Vector2i(int(t["x"]) / 16, int(t["y"]) / 16))
@@ -185,49 +180,58 @@ func _long(seed_value: int, m: LandMap) -> Array:
 			var near: bool = seen.any(func(o): return absi(o.x - at.x) <= 15 and absi(o.y - at.y) <= 8) or _off(m, name, at) < 14.0
 			bare = 0 if near else bare + 1
 			most = maxi(most, bare)
-		if most > 45:
+		if most > 60:
 			out.append("%s on %d: %d" % [name, seed_value, most])
 	return out
 
 
-## Along each place's own signs, from the one nearest it outwards: how many steps from one to the next, and how many of
-## those lead off the screen (32 by 18 tiles, with whoever walks there in the middle).
-func _chains(m: LandMap) -> Array:
-	var steps := 0
-	var dark := 0
-	for name: String in m.main_ways:
-		var way: Array = m.main_ways[name].duplicate()
-		var along: Array = []            # [how far along the way, the sign]
-		for spot: Vector2i in m.signs:
-			if m.signs[spot] == name:
-				var best := 0
-				for k in way.size():
-					if Vector2(way[k]).distance_to(spot) < Vector2(way[best]).distance_to(spot):
-						best = k
-				along.append([best, spot])
-		along.sort_custom(func(a, b): return a[0] > b[0])
-		for k in range(1, along.size()):
-			if absi(int(along[0][0]) - int(along[k][0])) > 100:
-				break
-			steps += 1
-			var off: Vector2i = ((along[k][1] as Vector2i) - along[k - 1][1]).abs()
-			if off.x > 16 or off.y > 9:
-				dark += 1
-	return [steps, dark]
+## The carved stones of a land that stand on a trail, on a named place's ground or the cave's doorstep, off every way of the
+## places they name, against rock on both sides, or before a chest.
+func _strays(seed_value: int, g) -> Array:
+	var m: LandMap = g.map
+	var out: Array = []
+	for t in m.things:
+		if not t.has("to"):
+			continue
+		var at := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
+		var ways: Array = t["to"].keys().filter(func(n): return n != "home").map(func(n): return m.main_ways[n])
+		var by := ways.all(func(way): return way.any(func(o): return (o - at).length() < 5.0))
+		var ground := PLACES.any(func(n): return _off(m, n, at) < WorldGen.OWN_GROUND) or Vector2(at - m.mouth).length() < 7.0
+		var wall := (m.is_rock(at.x - 1, at.y) and m.is_rock(at.x + 1, at.y)) or (m.is_rock(at.x, at.y - 1) and m.is_rock(at.x, at.y + 1))
+		var chest: bool = g.chest_plan.any(func(c): return absi(c["tile"].x - at.x) <= 1 and c["tile"].y <= at.y and c["tile"].y > at.y - 2)
+		if not by or ground or wall or chest or m.kind(at.x, at.y) == LandMap.PATH:
+			out.append("%s at %s on %d%s" % [t["n"], at, seed_value, " before a chest" if chest else ""])
+	return out
 
 
-## What the signposts of a land have wrong: the first of them (before the cave's door, or where the one way out of the
-## clearing parts) names every place, and each way it shows is the one the main way takes from there.
+## Wherever the main ways of two places part: [how many there are, those where one of the two has no stone of its own, that
+## does not name the other, within sight of where they part].
+func _parted(seed_value: int, m: LandMap) -> Array:
+	var many := 0
+	var out: Array = []
+	for a: String in PLACES:
+		for b: String in PLACES:
+			var way: Array = m.main_ways[a]
+			var k := 0
+			while k < mini(way.size(), m.main_ways[b].size()) and way[k] == m.main_ways[b][k]:
+				k += 1
+			if a == b or k >= way.size() - 30 or k >= m.main_ways[b].size() - 30:
+				continue
+			many += 1
+			var told: bool = m.things.any(func(t): return t.has("to") and t["to"].has(a) and not t["to"].has(b) and Vector2(int(t["x"]) / 16, int(t["y"]) / 16).distance_to(way[k]) < 24.0)
+			if not told:
+				out.append("%s from %s at %s on %d" % [a, b, way[k], seed_value])
+	return [many, out]
+
+
+## The stones of a land that stand where the way to a place they name does not go on: from the way beside a stone, the next
+## thirty tiles go where its "to" says.
 func _posts(seed_value: int, m: LandMap) -> Array:
 	var out: Array = []
-	var home := false
 	for t in m.things:
 		if not t.has("to"):
 			continue
 		var at := Vector2(t["x"], t["y"]) / 16.0
-		home = home or PLACES.all(func(n): return t["to"].has(n))
-		if at.distance_to(m.mouth) > 16.0 and not t["to"].has("home"):
-			out.append("no way home at %s on %d" % [at, seed_value])
 		for name: String in t["to"]:
 			if name == "home":
 				continue
@@ -236,16 +240,8 @@ func _posts(seed_value: int, m: LandMap) -> Array:
 			for j in way.size():
 				if Vector2(way[j]).distance_to(at) < Vector2(way[k]).distance_to(at):
 					k = j
-			if Vector2(way[k]).distance_to(at) > 12.0:
-				out.append("%s: not by its way at %s on %d" % [name, at, seed_value])
-				continue
-			var ahead := false           # (somewhere in the next thirty tiles the way goes there)
-			for j in range(k, mini(k + 30, way.size())):
-				ahead = ahead or (Vector2(way[j]).distance_to(at) > 5.0 and absf((Vector2(way[j]) - at).angle_to(t["to"][name])) < PI * 0.25)
-			if not ahead:
+			if not range(k, mini(k + 30, way.size())).any(func(j): return Vector2(way[j]).distance_to(at) > 5.0 and absf((Vector2(way[j]) - at).angle_to(t["to"][name])) < PI / 3.0):
 				out.append("%s: wrong way at %s on %d" % [name, at, seed_value])
-	if not home:
-		out.append("none that names all of them on %d" % seed_value)
 	return out
 
 
@@ -270,88 +266,73 @@ func _empty(land: Dictionary) -> Array:
 	return out
 
 
-# --- What a signpost says ------------------------------------------------------------------------------------------------
+# --- What a stone shows ---------------------------------------------------------------------------------------------------
 
-func _words() -> void:
-	var rows := Waymarks.rows_of({"roost": Vector2(1, 0.1), "den": Vector2(1, -0.1), "gorge": Vector2(1, 0), "quarry": Vector2(0, -1), "home": Vector2(-1, 0)})
-	_check(rows.size() == 4 and rows[0][0] == 0 and rows[1][0] == null and rows.any(func(r): return r[1] == Waymarks.HOME and r[0] == 4) and str(rows[0][1]).ends_with(","),
-		"places that lie one way share an arrow, and the way back is the cave (%s)" % str(rows))
+## The map's own symbols, pixel for pixel and twice as big, and nothing more (Darren: "Don't have arrows on them just the
+## symbol"); a stone stands in the world and stops you, and says no words.
+func _stones() -> void:
+	Painter.load_kit()
+	var icons := Art.image("res://art/ui/map/icons.png")
+	var order: Array = Art.json("ui/map/icons.json")["order"]
+	var wrong: Array = []
+	for name: String in PLACES:
+		var on_map := {}
+		for y in range(4, 13):
+			for x in range(3, 14):
+				var c := icons.get_pixel(order.find(name) * 16 + x, y)
+				if c.a > 0.0 and c.r + c.g + c.b < 1.68:
+					on_map[Vector2i(x, y)] = true
+		for snow in [false, true]:
+			if _cut_in("signstone_" + name, snow) != _twice(on_map):
+				wrong.append(name + (" in the snow" if snow else ""))
+	_check(wrong.is_empty(), "each place's stone has the very symbol the map has for it, and no arrow %s" % str(wrong))
+	var pairs := 0
+	for a in PLACES.size():
+		for b in PLACES.size():
+			var name := "signstone_%s_%s" % [WorldGen.CARVED[a], WorldGen.CARVED[b]]
+			if a < b and Painter.art.has(name) and Painter.painted_snow.has(name) and _cut_in(name, false).size() == _cut_in("signstone_" + WorldGen.CARVED[a], false).size() + _cut_in("signstone_" + WorldGen.CARVED[b], false).size():
+				pairs += 1
+	_check(pairs == 28, "and every two that can share a stone have one (%d)" % pairs)
 	var g = _game(424242)
 	await _frames(10)
-	var w = g.get_node("Waymarks")
-	_check(w.posts.size() >= 3 and w.shown.is_empty(), "the land's signposts are read (%d), and none from the cave's door" % w.posts.size())
-	var p = g.players[0]
-	p.global_position = w.posts[0]["at"] + Vector2(0, 26)
+	var t: Dictionary = g.map.things.filter(func(o): return o.has("to"))[0]
+	var foot := Vector2(t["x"], t["y"]) * 2.0
+	_check(g.foes.nav.is_free(Vector2i(t["x"], t["y"]) / 16) == false or Painter.things[t["n"]].has("solid"), "a stone stops whoever walks into it")
+	g.players[0].global_position = foot + Vector2(0, 30)
 	await _frames(20)
-	_check(w.shown.get(0, 0.0) > 0.9 and w.shown.size() == 1, "whoever comes near one reads it")
-	g.packs.open(0)
-	for i in 3:
-		await process_frame
-	_check(g._covered() and paused and w.shown.is_empty(), "and not while the inventory is open over the land")
-	g.packs.close_all()
-	p.global_position = w.posts[0]["at"] + Vector2(0, 200)
-	await _frames(10)
-	_check(w.shown.is_empty(), "nor from farther off")
+	_check(g.ui.prompts.is_empty() and not g.has_node("Waymarks"), "and says nothing to whoever stands before it")
 	await _end(g)
-	await _nobody_covered()
 
 
-## The words make way for the smith, Pip, the waystone and a prompt: on several lands, before Pip is freed and with him
-## in his camp, from every side of each post near them.
-func _nobody_covered() -> void:
-	var home := Rect2(200, 100, 200, 40)
-	var foot := Vector2(300, 170)
-	_check(Waymarks.place(home, foot, []) == home and Waymarks.place(home, foot, [Rect2(190, 90, 20, 40)]).position == Vector2(210 + Waymarks.GAP, 100)
-		and Waymarks.place(home, foot, [Rect2(390, 90, 20, 40)]).end.x == 390 - Waymarks.GAP, "a post's words go aside, the shorter way, where somebody stands behind them")
-	_check(Waymarks.place(home, foot, [Rect2(290, 90, 20, 40)]) == Rect2(200, 170, 200, 40), "and under the post where that would take them away from it")
-	var aside := 0
-	var looks := 0
-	var over: Array = []
-	for seed_value in [424242, 3, 10, 52]:
-		var g = _game(seed_value)
-		await _frames(10)
-		var w = g.get_node("Waymarks")
-		for pip in [0, 2]:
-			g.folk.pip = pip
-			g.folk._show()
-			for k in w.posts.size():
-				var at: Vector2 = w.posts[k]["at"]
-				if at.distance_to(g.folk.smith_home()) > 700.0 and at.distance_to(g.folk.stone_feet()) > 700.0:
-					continue
-				for side in 8:
-					g.players[0].global_position = at + Vector2.from_angle(side * PI * 0.25) * 40.0
-					g.rig.snap()
-					await _frames(2)
-					var box: Rect2 = w.box_of(k)
-					var off: Array = w.taken()
-					looks += 1
-					aside += int(absf(box.get_center().x + 4.0 - g.ui._to_screen(at).x) > 4.0 or box.position.y > g.ui._to_screen(at).y)
-					if off.any(func(r): return box.intersects(r)):
-						over.append("post %d of world %d, side %d, Pip %d" % [k, seed_value, side, pip])
-		await _end(g)
-	_check(looks >= 60 and aside >= 20 and over.is_empty(), "on four lands they never cover the smith, Pip, the waystone or a prompt (%d looks, %d of them aside) %s" % [looks, aside, str(over)])
-	await _no_chest_covered()
+## The dark pixels cut into the dressed part of a stone's face, from the first of them.
+func _cut_in(name: String, snow: bool) -> Dictionary:
+	var info: Dictionary = Painter.art_info(name, snow)
+	var sheet: Image = Painter.sheets[info["sheet"]]
+	var out := {}
+	for y in range(21, 60):
+		for x in range(17, 39):
+			var c := sheet.get_pixel(int(info["rect"][0]) + x, int(info["rect"][1]) + y)
+			if c.r + c.g + c.b < 0.75:
+				out[Vector2i(x, y)] = true
+	return _from_corner(out)
 
 
-## Nor a chest that stands by a post, where there is room to go aside or under it.
-func _no_chest_covered() -> void:
-	var by := 0
-	var over: Array = []
-	for seed_value in [8, 5]:
-		var g = _game(seed_value)
-		await _frames(10)
-		var w = g.get_node("Waymarks")
-		for k in w.posts.size():
-			g.players[0].global_position = w.posts[k]["at"] + Vector2(-30, 20)
-			g.rig.snap()
-			await _frames(2)
-			var chests: Array = w.chests_by(k)
-			by += int(not chests.is_empty())
-			var box: Rect2 = w.box_of(k)
-			if (chests + w.taken()).any(func(r): return box.intersects(r)):
-				over.append("post %d of world %d" % [k, seed_value])
-		await _end(g)
-	_check(by >= 4 and over.is_empty(), "nor a chest that stands by a post (%d posts with one) %s" % [by, str(over)])
+func _twice(cells: Dictionary) -> Dictionary:
+	var out := {}
+	for c: Vector2i in cells:
+		for d in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+			out[c * 2 + d] = true
+	return _from_corner(out)
+
+
+func _from_corner(cells: Dictionary) -> Dictionary:
+	var least := Vector2i(999, 999)
+	for c: Vector2i in cells:
+		least = least.min(c)
+	var out := {}
+	for c: Vector2i in cells:
+		out[c - least] = true
+	return out
 
 
 # --- Out through the edge ------------------------------------------------------------------------------------------------
@@ -425,7 +406,7 @@ func _older() -> void:
 	hash.update(kinds)
 	_check(m.form == WorldGen.FIRST and g.relaid == false and hash.finish().hex_encode().left(16) == str(was["kinds"]), "a world version 166 saved has the land it had, tile for tile, its digging with it")
 	_check(m.dug.size() == int(was["dug"]) and str(m.mouth) == str(was["mouth"]) and str(m.region) == str(was["region"]), "its %d dug tiles, its edge and its cave" % int(was["dug"]))
-	_check(m.things.size() == int(was["n_things"]) and m.signs.is_empty() and not m.things.any(func(t): return t.has("to")), "everything that stood on it, and no signposts")
+	_check(m.things.size() == int(was["n_things"]) and not m.things.any(func(t): return t.has("to")), "everything that stood on it, and no carved stones")
 	_check(str(JSON.parse_string(JSON.stringify(g.homes.data()))) == str(was["built"]), "what was built in it")
 	var chests: Array = []
 	for c in g.loot.chests:

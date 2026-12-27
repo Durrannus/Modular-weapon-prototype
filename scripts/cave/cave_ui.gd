@@ -473,18 +473,6 @@ func _to_screen(world: Vector2) -> Vector2:
 	return ((world - cam.get_screen_center_position()) * cam.zoom.x + Vector2(320, 180)).round()
 
 
-## Where a prompt's plate stands on the screen (it bobs a dot higher).
-func prompt_box(pr: Dictionary) -> Rect2:
-	var at := _to_screen(pr["at"])
-	var w: float = Art.font("Silkscreen-Regular").get_string_size(str(pr["text"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var x := at.x - (w + 22.0) * 0.5
-	if int(pr.get("side", 0)) < 0:
-		x = at.x - w - 25.0
-	elif int(pr.get("side", 0)) > 0:
-		x = at.x + 3.0
-	return Rect2(x - 3, at.y - 10, w + 28, 18)
-
-
 func _draw_ui() -> void:
 	if cutting():
 		_draw_cut()
@@ -494,12 +482,15 @@ func _draw_ui() -> void:
 	for pr in ([] if covered.is_valid() and bool(covered.call()) else prompts):
 		var at := _to_screen(pr["at"])
 		var text: String = pr["text"]
-		var plate := prompt_box(pr)
-		var x := plate.position.x + 3.0
+		var w := silk.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var x := at.x - (w + 22.0) * 0.5
+		if int(pr.get("side", 0)) < 0:
+			x = at.x - w - 25.0
+		elif int(pr.get("side", 0)) > 0:
+			x = at.x + 3.0
 		var bob := 1.0 if fmod(t, 0.8) < 0.4 else 0.0
-		plate.position.y -= bob
-		if not Art.draw_nine(root, "cave/ui/prompt_plate.png", plate, 4):
-			root.draw_rect(plate, PLATE)
+		if not Art.draw_nine(root, "cave/ui/prompt_plate.png", Rect2(x - 3, at.y - 10 - bob, w + 28, 18), 4):
+			root.draw_rect(Rect2(x - 3, at.y - 10 - bob, w + 28, 18), PLATE)
 		var down := fmod(t, 0.8) > 0.6
 		# (A prompt may name its controller button: "y" while A is only the dodge, the Highlands, version 138.)
 		var piece := "prompt_pad_%s" % str(pr.get("button", "a")) if pr["pad"] else "prompt_e"

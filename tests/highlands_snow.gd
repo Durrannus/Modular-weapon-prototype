@@ -88,13 +88,13 @@ func _kit() -> void:
 		# fol_: the moor's foliage, while the snow has its own; the crafting stations, version 86: only by the cave mouth;
 		# a felled tree's stump, and since version 138 each painted tree's own: their snowy pictures are the painted
 		# look's "<stump>_snow" pieces, checked in tests/highlands_tools.gd)
-		# (the big bones, the signposts and the Fault's crystals are painted only: their snowy pictures are pieces too, looked at just below)
+		# (the Fault's crystals and the carved stones are painted only: their snowy pictures are looked at just below)
 		var by_mouth := str(Painter.things[name].get("sheet", "")) == "stations"
-		if not Painter.snow_things.has(name) and not by_mouth and not str(name).begins_with("pine_stump") and not name in Painter.OWN_STUMPS and not name in Painter.BIG_BONES and not name in Painter.SIGNPOSTS and not name in Painter.SHARDS + Painter.TALL_SHARDS and not str(name).begins_with("flower_") and not str(name).begins_with("heap_") and not str(name).begins_with("fol_"):
+		if not Painter.snow_things.has(name) and not by_mouth and not str(name).begins_with("pine_stump") and not name in Painter.OWN_STUMPS and not name in Painter.SHARDS and not str(name).begins_with(Painter.SIGNSTONE) and not str(name).begins_with("flower_") and not str(name).begins_with("heap_") and not str(name).begins_with("fol_"):
 			missing.append(name)
 	_check(missing.is_empty(), "every thing on the land has its snowy picture (missing: %s)" % str(missing))
-	var bare: Array = (Painter.BIG_BONES + Painter.SIGNPOSTS + Painter.SHARDS + Painter.TALL_SHARDS).filter(func(name): return not Painted.pieces.has(name + "_snow"))
-	_check(bare.is_empty(), "and so have the big bones, the signposts and the Fault's crystals, among the painted pieces (missing: %s)" % str(bare))
+	var bare: Array = Painter.things.keys().filter(func(name): return (name in Painter.SHARDS or str(name).begins_with(Painter.SIGNSTONE)) and not Painter.painted_snow.has(name))
+	_check(bare.is_empty(), "and so have the Fault's crystals and the carved stones, among the painted pieces (missing: %s)" % str(bare))
 	for name in ["den", "trample", "tracks_e", "tracks_se", "tracks_ne"]:
 		_check(Painter.snow_things.has(name) and not Painter.things.has(name), "the Den's %s is in the snow kit only" % name)
 	_check(Painter.snow_things.get("den", {}).has("solid"), "the Den's mouth stops you")

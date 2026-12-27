@@ -928,8 +928,9 @@ func _cut_way(i: int, j: int, dice: RandomNumberGenerator, tunnel_share := 0.15,
 # Darren, 26 December 2026: "it would get like that [going nowhere] if I couldn't see where I was going". The forge
 # marks nothing on the map (the Game Bible), so the land itself points the way: the shortest way from the cave to each
 # named place is a MAIN WAY, wide and well trodden, and every other is a narrow gap with a faint trail in it or none.
-# Along the last stretch of each lie its place's own signs, thicker the nearer you are (SIGNS, _signs). Claude's idea and
-# numbers.
+# Where ways part stand stones with the map's own symbols cut into them (_signs). Darren, 27 December, on every place's
+# own signs and on the wooden signposts that stood here first: "No to each place having own signs, but instead of signpost
+# have it's symbol same as on map carved into a rock or something". Where they stand and how many is Claude's.
 
 const MAIN_WIDE := 4           # tiles a main way is wide at its narrowest (another way: 2 or 3)
 const TARNS := 2               # tarns a land has at least
@@ -938,24 +939,20 @@ const WANDER := 2.4            # how far it swings to either side of the middle 
 const DEN_HILL := Rect2(-24, -44, 46, 36)       # tiles, from the middle of the open place before the Hound Den
 const OTHERS_GROUND := 48.0        # tiles round a named place that the main way to another one keeps out of where it can
 const OTHERS_COST := 3.0
-const SIGNS_FROM := 120.0      # a place's signs start this many tiles before it, along its main way ...
-const FORK_SIGN := 9           # tiles past where the ways part that the right one has a sign of its own
-const POST_LOOKS := 14         # a signpost points at where each way is this many tiles on
-const SIGNS_APART := 9.0       # ... at least this far apart, and as soon as the last one is off the screen's middle:
-const SIGNS_ALL_THE_WAY := "fault"      # (the longest way, and for most of it nobody else's: its signs go on as far as it is alone ...
-const SHARDS_APART := 6.0      # ... and as near to each other as this where it runs up or down the screen, which is not high)
-const SIGNS_SEEN := Vector2i(12, 5)   # further from it than this, so that from each the next is on the screen, where there is room for one
-## What lies along each place's way, and in the open places round it: nowhere else on a small land (see _dress), so that
-## a thing that points somewhere always points there. A kind of its own for each: no two places share one (the test bot,
-## which went by what a sign is, was led astray by the Roost's barrels on the way to the Quarry).
-const SIGNS := {"den": ["big_ribs", "big_skull"], "cairns": ["cairn_0", "cairn_1"], "gorge": ["stone_0", "stone_1"], "watchpost": ["post"], "fault": ["shard_2", "shard_3"], "quarry": ["rubble"],
-	"roost": ["barrel"], "scrapyard": ["heap_2", "heap_1"]}
-const LONG_WAY := 36           # nowhere does a main way go on for more tiles than this, or little more, with nothing on the screen that names its place
-const TRIES := 6               # tiles further on that a sign is looked room for, before a signpost stands there after all
-const ON_SCREEN := Vector2i(13, 7)       # (this near, and a sign is well on it)
+const CARVED := ["quarry", "watchpost", "roost", "den", "cairns", "gorge", "fault", "scrapyard"]       # the order symbols stand in on a stone, the upper first
+const ON_A_STONE := 2          # symbols: where a way leads to more places another stone stands beside it
+const STONE_FROM := 5          # tiles down a way that its stone stands at the nearest ...
+const STONE_TO := 14           # ... and at the farthest: where the ways are WAYS_APART tiles from each other, or the screen ends
+const WAYS_APART := 5.0
+const STONE_LOOKS := 14        # a stone's "to" is where its way is this many tiles on
+const LONG_WAY := 40           # a main way that goes on for this many tiles with no stone of its place on the screen gets one there
+const ON_SCREEN := Vector2i(13, 7)       # (this near, and a stone is well on it)
+const OWN_GROUND := 15.0       # tiles round a named place where no stone stands
+const BENCHES := [Vector2i(-4, 4), Vector2i(-4, 7), Vector2i(4, 5)]      # from the cave's mouth: where the smelter, the anvil and the workbench mostly come to stand (stations.gd `stamp`)
 var to_cut: Array = []         # for every way still to be cut, in the order of m.links: [its dice, its share of tunnels, always a trail?]
 var middles: Array = []        # and once they are cut: the tiles down the middle of each
 var routes := {}               # named place -> the ways from the cave to it, nearest the cave first: [[way, from its a to its b?]]
+var carved: Array = []         # the carved stones: [tile, the places on it ("home" the cave)]
 var gaps := {}                 # the number of a gap's place -> the tiles down the gap, from the clearing out
 
 
@@ -1134,302 +1131,192 @@ func _lay_main(middle: Array) -> void:
 					_lay([t], PATH)
 
 
-## The signs along each place's main way: from the place back toward the cave, beside the trail and never on it, and
-## where two places share a way only the nearer one's. Wherever ways part there is one a few steps down each main way,
-## however far off its place is: that is where you have to choose.
+## The carved stones (things "signstone_<symbols>", each with a "to": {place: the way it lies from there}, "home" the
+## cave): wherever a main way parts from another path, one on the verge at the start of each main way, with the symbols of
+## the places down it, so that where it stands says where to go; where main ways part, one with the cave's on the way back
+## too; and one on a long way where none of that comes for LONG_WAY tiles.
 func _signs() -> void:
 	if form == FIRST:
 		return
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([m.seed_value, "the signs along the main ways"])
 	var stood := {}
 	for t in m.things:
 		stood[Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)] = true
-	var owner := {}                  # way -> [how far before its place, the place]
-	for name: String in routes:
-		var left := 0.0
-		for k in range(routes[name].size() - 1, -1, -1):
-			var w: int = routes[name][k][0]
-			if not owner.has(w) or left < float(owner[w][0]):
-				owner[w] = [left, name]
-			left += float((middles[w] as Array).size())
-	var trod := _trodden()
-	_sign_posts(stood, dice)
-	for name: String in routes:
-		var next := 14.0 if name != SIGNS_ALL_THE_WAY else 5.0             # (the place itself has its own things; a crack in the ground is seen late)
-		var last := Vector2i(-99, -99)
-		var gone := 0.0
-		for k in range(routes[name].size() - 1, -1, -1):
-			var w: int = routes[name][k][0]
-			var tiles: Array = (middles[w] as Array).duplicate()
-			if bool(routes[name][k][1]):
-				tiles.reverse()
-			var parts := maxi(tiles.size() - FORK_SIGN, tiles.size() / 2)      # where the ways part is at the end nearer the cave
-			for n in tiles.size():
-				gone += 1.0
-				var here: bool = n >= parts and n < parts + 4 and gone > 14.0
-				var off: Vector2i = (tiles[n] - last).abs()
-				if owner[w][1] != name or (not here and ((gone > SIGNS_FROM and name != SIGNS_ALL_THE_WAY) or gone < next or (off.x <= SIGNS_SEEN.x and off.y <= SIGNS_SEEN.y))):
-					continue
-				var spot := _sign(tiles[n], name, stood, trod[w], dice)
-				if name == SIGNS_ALL_THE_WAY:
-					spot = _shards(spot, tiles[n], gone <= SIGNS_FROM, stood)
-				if spot.x < 0:
-					continue
-				if here:
-					parts = -9
-				next = gone + (SIGNS_APART if name != SIGNS_ALL_THE_WAY else SHARDS_APART)
-				last = spot
-	_signs_between(stood, trod)
-
-
-## And where a main way still runs on for LONG_WAY tiles with nothing on the screen that names its place: one lone sign of
-## it; or a signpost where other places' main ways run there too (it names them all), on the ground of another place (whose
-## signs are the only ones there), and where the way is too narrow for a sign.
-func _signs_between(stood: Dictionary, trod: Dictionary) -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([m.seed_value, "the signs between"])
+	var legs := {}                   # a way (a gap out of the clearing: -1 - its place) -> {tiles: from the cave out, names: the places down it}
+	var out_of := {}                 # an open place (-1 the clearing) -> [the ways its main ways leave by]
+	var came_by := {}                # and the way by which they come to it
 	var down := {}                   # name -> [[tile, the way it is on]] from the cave's door out to the place
-	var users := {}                  # way -> the places whose main way it is on
-	for name: String in routes:
-		if routes[name].is_empty():
+	for name: String in CARVED:
+		if not routes.has(name) or routes[name].is_empty():
 			continue
 		var first: Array = routes[name][0]
 		var gate := int(m.links[first[0]]["a" if first[1] else "b"])
-		down[name] = (_from_door(gate) + gaps.get(gate, [])).map(func(at): return [at, first[0]])
-		for step: Array in routes[name]:
-			var tiles: Array = (middles[step[0]] as Array).duplicate()
-			if not step[1]:
+		var from := -1
+		down[name] = []
+		for step: Array in [[-1 - gate, true]] + routes[name]:
+			var w: int = step[0]
+			if not legs.has(w):
+				var tiles: Array = _from_door(gate) + gaps.get(gate, []) if w < 0 else (middles[w] as Array).duplicate()
+				if not step[1]:
+					tiles.reverse()
+				legs[w] = {"tiles": tiles, "names": []}
+				out_of.get_or_add(from, []).append(w)
+			legs[w]["names"].append(name)
+			down[name].append_array(legs[w]["tiles"].map(func(at): return [at, w]))
+			from = gate if w < 0 else int(m.links[w]["b" if step[1] else "a"])
+			came_by[from] = w
+	for parted in [true, false]:     # (where main ways part first: one of theirs may do for another path close by)
+		for from: int in out_of:
+			if parted == (out_of[from].size() > 1):
+				_stones_at(from, out_of[from], came_by, legs, stood)
+	_stones_between(down, legs, stood)
+
+
+## The stones where the ways part in one open place.
+func _stones_at(from: int, ways: Array, came_by: Dictionary, legs: Dictionary, stood: Dictionary) -> void:
+	var back: Array = []             # the way back, from here
+	if came_by.has(from):
+		back = (legs[came_by[from]]["tiles"] as Array).duplicate()
+		back.reverse()
+	var all: Array = ways.map(func(w): return legs[w]["tiles"])
+	var others: Array = [back] if not back.is_empty() else []
+	for w in m.links.size():
+		if from >= 0 and not w in ways and w != came_by.get(from) and m.links[w].get("trail", false) and from in [int(m.links[w]["a"]), int(m.links[w]["b"])]:
+			var tiles: Array = (middles[w] as Array).duplicate()
+			if int(m.links[w]["b"]) == from:
 				tiles.reverse()
-			for at in tiles:
-				down[name].append([at, step[0]])
-			users.get_or_add(step[0], []).append(name)
-	for name: String in down:
-		var seen: Array = m.signs.keys().filter(func(at): return m.signs[at] == name)
-		for t in m.things:
-			if t.has("to") and t["to"].has(name):
-				seen.append(Vector2i(int(t["x"]) / 16, int(t["y"]) / 16))
-		var bare := 0
-		for n in down[name].size():
-			var at: Vector2i = down[name][n][0]
-			var w: int = down[name][n][1]
-			bare = 0 if seen.any(func(o): return absi(o.x - at.x) <= ON_SCREEN.x and absi(o.y - at.y) <= ON_SCREEN.y) else bare + 1
-			if bare < LONG_WAY:
-				continue
-			var spot := Vector2i(-1, -1)
-			if users[w].size() > 1 or _on_others_ground(at, name) or bare > LONG_WAY + TRIES:
-				spot = _post_between(at, name, down, users[w], stood, dice)
-			elif name == SIGNS_ALL_THE_WAY:
-				spot = _shards(_sign(at, name, stood, trod[w], dice), at, false, stood)
-			else:
-				spot = _sign(at, name, stood, trod[w], dice)
-			if spot.x >= 0:
-				seen.append(spot)
-				bare = 0
+			others.append(tiles)
+	if all.size() < 2 and others.size() < 2:
+		return
+	for w: int in ways:
+		var tiles: Array = legs[w]["tiles"]
+		var off: Array = others + all.filter(func(o): return o != tiles)
+		var n := _start_of(tiles, off)
+		var names: Array = legs[w]["names"]
+		if all.size() < 2:
+			names = names.filter(func(name): return not _named_near(name, tiles[0]))
+		_stand_stones(tiles, n, names, off, stood)
+	if all.size() > 1 and not back.is_empty():
+		_stand_stones(back, _start_of(back, others.slice(1) + all), ["home"], others.slice(1) + all, stood)
 
 
-## A signpost beside this tile of the main way to `coming`: where each main way that runs there goes on to, and the way back.
-func _post_between(at: Vector2i, coming: String, down: Dictionary, names: Array, stood: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
-	var spot := _post_spot(at, stood, dice)
-	if spot.x < 0:
-		spot = _against_rock(at, stood)
-	if spot.x < 0:
-		return spot
-	var to := {}
-	for name in names:
-		var tiles: Array = down[name].map(func(step): return step[0])
-		var n := tiles.find(at)          # (they may have come to this way by others)
-		if n >= 0:
-			to[name] = Vector2(tiles[mini(n + POST_LOOKS, tiles.size() - 1)] - spot).normalized()
-		if name == coming:
-			to["home"] = Vector2(tiles[maxi(n - POST_LOOKS, 0)] - spot).normalized()
-	_stand_post(spot, to, stood)
-	return spot
+## How many tiles down a way it is well apart from the others that leave the same open place, and still on the screen there.
+func _start_of(tiles: Array, others: Array) -> int:
+	var best := mini(STONE_FROM, tiles.size() - 1)
+	var most := 0.0
+	for n in range(STONE_FROM, mini(STONE_TO, tiles.size() - 1) + 1):
+		var off: Vector2i = (tiles[n] - tiles[0]).abs()
+		if n > STONE_FROM and (off.x > ON_SCREEN.x or off.y > ON_SCREEN.y):
+			break
+		var apart := _from_ways(tiles[n], others)
+		if apart > most + 0.5:
+			most = apart
+			best = n
+		if apart >= WAYS_APART:
+			break
+	return best
+
+
+## How far a tile is from the nearest of these ways, over their first stretch.
+func _from_ways(at: Vector2i, ways: Array) -> float:
+	var near := INF
+	for tiles: Array in ways:
+		for n in mini(tiles.size(), STONE_TO + 12):
+			near = minf(near, Vector2(tiles[n] - at).length())
+	return near
+
+
+## The stones that name all of `names`, beside the way from its n-th tile on, each beside the one before where there is room.
+func _stand_stones(tiles: Array, n: int, names: Array, others: Array, stood: Dictionary) -> bool:
+	var all := true
+	var last := Vector2i(-1, -1)
+	for k in range(0, names.size(), ON_A_STONE):
+		var on: Array = names.slice(k, k + ON_A_STONE)
+		var spot := _stone_spot(tiles, n, others, stood, last)
+		if spot.x < 0:
+			all = false
+			continue
+		var to := {}
+		for name in on:
+			to[name] = Vector2((tiles[mini(n + STONE_LOOKS, tiles.size() - 1)] if name == "home" else _on_from(m.main_ways[name], spot)) - spot).normalized()
+		_thing("signstone_" + ("cave" if on == ["home"] else "_".join(on)), spot)
+		m.things[-1]["to"] = to
+		carved.append([spot, on])
+		for i in [-1, 0, 1]:
+			stood[spot + Vector2i(i, 0)] = true
+		last = spot
+	return all
+
+
+## Where a main way is STONE_LOOKS tiles on from where it passes a stone.
+func _on_from(way: Array, spot: Vector2i) -> Vector2i:
+	var k := 0
+	for j in way.size():
+		if (way[j] - spot).length_squared() < (way[k] - spot).length_squared():
+			k = j
+	return way[mini(k + STONE_LOOKS, way.size() - 1)]
+
+
+## A tile beside the way, from its n-th tile on, with ground to walk on all round it, nearer this way than any other and
+## not on a named place's ground; or (-1, -1). Rather on the far side of the way than on the near one, where a stone hides
+## who walks there; and beside `sister` if there is one.
+func _stone_spot(tiles: Array, n: int, others: Array, stood: Dictionary, sister: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var least := INF
+	for k in range(n, mini(n + 9, tiles.size())):
+		for y in range(-3, 4):
+			for x in range(-3, 4):
+				var o: Vector2i = tiles[k] + Vector2i(x, y)
+				var far := Vector2(x, y).length()
+				if far < 1.9 or far > 3.7 or not _by_trail(o) or stood.has(o + Vector2i.LEFT) or stood.has(o) or stood.has(o + Vector2i.RIGHT) or stood.has(o + Vector2i.UP) or stood.has(o + Vector2i.DOWN):
+					continue
+				var cost := far + float(k - n) * 1.2 + (1.5 if y > 0 and absi(x) < 3 else 0.0)
+				if sister.x >= 0:
+					cost += Vector2(o - sister).length() * 1.5
+				if cost < least and _on_no_ground(o) and _from_ways(o, others) > far + 1.0:
+					least = cost
+					best = o
+	return best if best.x >= 0 else _against_rock(tiles, n, others, stood)
 
 
 ## In a narrow way: a tile off the trail against the rock, with three to walk on beside it; or (-1, -1).
-func _against_rock(at: Vector2i, stood: Dictionary) -> Vector2i:
-	for j in range(-2, 3):
-		for i in range(-3, 4):
-			var o := at + Vector2i(i, j)
-			if stood.has(o) or not m.kind(o.x, o.y) in [GRASS, SCRUB, HEATH]:
-				continue
-			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if m.is_rock(o.x + d.x, o.y + d.y) and range(1, 4).all(func(k): return m.walkable(o.x - d.x * k, o.y - d.y * k) and not stood.has(o - d * k)):
+func _against_rock(tiles: Array, n: int, others: Array, stood: Dictionary) -> Vector2i:
+	for k in range(n, mini(n + 9, tiles.size())):
+		for y in range(-3, 4):
+			for x in range(-3, 4):
+				var o: Vector2i = tiles[k] + Vector2i(x, y)
+				if stood.has(o) or not m.kind(o.x, o.y) in [GRASS, SCRUB, HEATH] or not _on_no_ground(o) or _from_ways(o, others) < Vector2(x, y).length() + 1.0:
+					continue
+				if [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(d): return m.is_rock(o.x + d.x, o.y + d.y) and range(1, 4).all(func(i): return m.walkable(o.x - d.x * i, o.y - d.y * i) and not stood.has(o - d * i))):
 					return o
 	return Vector2i(-1, -1)
 
 
-func _stand_post(spot: Vector2i, to: Dictionary, stood: Dictionary) -> void:
-	var sides := {}
-	for name in to:
-		if str(name) != "home":
-			sides["e" if to[name].x > 0.0 else "w"] = true
-	_thing("signpost_b" if sides.size() > 1 else "signpost_" + str(sides.keys()[0]), spot)
-	m.things[-1]["to"] = to
-	stood[spot] = true
+## No named place's own ground, nor the cave's doorstep, nor where its workbench and the others stand.
+func _on_no_ground(o: Vector2i) -> bool:
+	if Vector2(o - m.mouth).length() < 7.0 or BENCHES.any(func(b): return Vector2(o - m.mouth - b).length() < 4.5) or yard.grow(3).has_point(o):
+		return false
+	return m.sites.keys().all(func(name): return Vector2(o).distance_to(m.pockets[int(m.sites[name]["pocket"])]["at"]) > OWN_GROUND)
 
 
-## Every main way (a gap out of the clearing: -1 - its place) -> its own tiles and those beside them.
-func _trodden() -> Dictionary:
-	var trod := {}
-	for i: int in gaps:
-		if m.pockets[i].has("main"):
-			trod[-1 - i] = _beside(_from_door(i) + gaps[i])
-	for w in m.links.size():
-		if m.links[w].has("main"):
-			trod[w] = _beside(middles[w])
-	return trod
-
-
-func _beside(middle: Array) -> Dictionary:
-	var out := {}
-	for at: Vector2i in middle:
-		for j in range(-1, 3):
-			for i in range(-1, 3):
-				out[at + Vector2i(i, j)] = true
-	return out
-
-
-## An old signpost wherever main ways part, the first of them before the cave's own door: it says which way leads to
-## what (waymarks.gd says it to whoever comes near). Each is a thing with a "to": {place: the way it lies from there}.
-func _sign_posts(stood: Dictionary, dice: RandomNumberGenerator) -> void:
-	var out_of := {}                 # an open place (-1 the clearing) -> {name: the tiles its main way leaves by}
-	var came_by := {}                # and the tiles by which the main ways come to it
-	for name: String in routes:
-		if routes[name].is_empty():
-			continue
-		var first: Array = routes[name][0]
-		var gate := int(m.links[first[0]]["a" if first[1] else "b"])
-		var before: Array = _from_door(gate) + gaps.get(gate, [])
-		_leads(out_of, -1, name, before)
-		for step: Array in routes[name]:
-			var from := int(m.links[step[0]]["a" if step[1] else "b"])
-			var tiles: Array = (middles[step[0]] as Array).duplicate()
-			if not step[1]:
-				tiles.reverse()
-			_leads(out_of, from, name, tiles)
-			came_by[from] = before
-			before = tiles
-	for from: int in out_of:
-		var ways := {}
-		for name in out_of[from]:
-			ways[out_of[from][name][out_of[from][name].size() / 2]] = true
-		if ways.size() < 2:
-			continue
-		var at: Vector2i = (out_of[from].values()[0] as Array)[0]
-		if from < 0:
-			at = m.mouth + Vector2i(0, 5)
-		var spot := _post_spot(at, stood, dice)
-		if spot.x < 0:
-			continue
-		var to := {}
-		for name in out_of[from]:
-			var tiles: Array = out_of[from][name]
-			to[name] = Vector2(tiles[mini(POST_LOOKS, tiles.size() - 1)] - spot).normalized()
-		if came_by.has(from):
-			var back: Array = came_by[from]
-			to["home"] = Vector2(back[maxi(back.size() - 1 - POST_LOOKS, 0)] - spot).normalized()
-		_stand_post(spot, to, stood)
-
-
-func _leads(out_of: Dictionary, from: int, name: String, tiles: Array) -> void:
-	if not out_of.has(from):
-		out_of[from] = {}
-	out_of[from][name] = tiles
-
-
-## Where a signpost stands: the nearest tile to where the ways part with ground all round it, off every trail.
-func _post_spot(at: Vector2i, stood: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
-	var best := Vector2i(-1, -1)
-	var near := INF
-	for y in range(-6, 7):
-		for x in range(-7, 8):
-			var o := at + Vector2i(x, y)
-			var far := Vector2(x, y).length() + dice.randf()
-			if far < 1.8 or far >= near or not _by_trail(o):
+func _stones_between(down: Dictionary, legs: Dictionary, stood: Dictionary) -> void:
+	for name: String in down:
+		var bare := 0
+		for n in down[name].size():
+			var at: Vector2i = down[name][n][0]
+			if bare == 0 or _named_near(name, at):
+				bare = 0 if _named_near(name, at) else 1
 				continue
-			var free := true
-			for j in range(-1, 2):
-				for i in range(-1, 2):
-					free = free and not stood.has(o + Vector2i(i, j))
-			if free:
-				near = far
-				best = o
-	return best
+			bare += 1
+			if bare < LONG_WAY or Vector2(at).distance_to(m.pockets[int(m.sites[name]["pocket"])]["at"]) < OWN_GROUND + 9.0:
+				continue
+			var rest: Array = down[name].slice(n).map(func(step): return step[0])
+			if _stand_stones(rest, 0, legs[down[name][n][1]]["names"].filter(func(o): return not _named_near(o, at)), [], stood):
+				bare = 0
 
 
-## One sign beside this tile of a place's way, if there is room for it: where it lies, or (-1, -1).
-func _sign(at: Vector2i, name: String, stood: Dictionary, trod: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
-	if _on_others_ground(at, name):
-		return Vector2i(-1, -1)
-	var spot := _beside_way(at, stood, trod, dice)
-	if spot.x < 0:
-		return Vector2i(-1, -1)
-	var what: Array = SIGNS[name]
-	var one := str(what[dice.randi() % what.size()])
-	if name != SIGNS_ALL_THE_WAY:
-		_thing(one, spot)            # (the Fault's crystals stand there in a moment: _shards)
-	m.signs[spot] = name
-	stood[spot] = true
-	if one == "rubble":
-		# (Small and flat: two or three together, or nobody sees them.)
-		for more in 1 + dice.randi() % 2:
-			var o := spot + Vector2i(1 if more == 0 else -1, dice.randi_range(-1, 1))
-			if _by_trail(o):
-				_thing(one, o, dice.randi_range(3, 13), dice.randi_range(7, 14))
-				stood[o] = true
-	return spot
-
-
-## The Fault's own crystals along its way (the Overseer's idea, 27 December: the moor has scree of its own, so the rubble that
-## lay there before said nothing): a tall one, and on the last stretch (`near`) one or two small ones beside it.
-## Where the way is too narrow for a sign (`spot` is nowhere) a small one grows at its edge all the same: nobody bumps into
-## it. Their own dice: every other place's signs stay where they were. Returns where the sign is.
-func _shards(spot: Vector2i, at: Vector2i, near: bool, stood: Dictionary) -> Vector2i:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([m.seed_value, "the Fault's crystals", at])
-	if spot.x < 0:
-		var edge := Vector2i(-1, -1) if _on_others_ground(at, "fault") else _edge_of_way(at, stood, dice)
-		if edge.x >= 0:
-			_thing("shard_%d" % (dice.randi() % 2), edge, 8, 11)
-			m.signs[edge] = "fault"
-			stood[edge] = true
-		return edge
-	_thing("shard_%d" % (2 + dice.randi() % 2), spot)
-	for more in (1 + dice.randi() % 2 if near else 0):
-		var o := _edge_of_way(spot, stood, dice)
-		if o.x >= 0:
-			_thing("shard_%d" % (dice.randi() % 2), o, dice.randi_range(5, 11), dice.randi_range(8, 13))
-			stood[o] = true
-	return spot
-
-
-## A tile of grass near this one that nothing stands on; where the trodden earth fills the way from wall to wall, one of its
-## tiles against the rock. Or (-1, -1).
-func _edge_of_way(at: Vector2i, stood: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
-	var by_wall := Vector2i(-1, -1)
-	for t in 30:
-		var o := at + Vector2i(dice.randi_range(-3, 3), dice.randi_range(-3, 3))
-		if stood.has(o):
-			continue
-		if m.kind(o.x, o.y) in [GRASS, SCRUB, HEATH]:
-			return o
-		if m.kind(o.x, o.y) == PATH and [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)].any(func(d): return m.is_rock(o.x + d.x, o.y + d.y)):
-			by_wall = o
-	return by_wall
-
-
-## Is this spot of a way to `name` on the ground of another place, nearer to that one? No sign lies there: a cairn beside
-## the Hound Den would lead those who look for the Den away from it, and bones those who look for the cairns to it.
-func _on_others_ground(at: Vector2i, name: String) -> bool:
-	var near: float = Vector2(at).distance_to(m.pockets[int(m.sites[name]["pocket"])]["at"])
-	for other in m.sites:
-		if str(other) != name:
-			var far: float = Vector2(at).distance_to(m.pockets[int(m.sites[other]["pocket"])]["at"])
-			if far < OTHERS_GROUND and far < near:
-				return true
-	return false
+## Is a stone with the place's symbol on the screen from here?
+func _named_near(name: String, at: Vector2i) -> bool:
+	return carved.any(func(s): return s[1].has(name) and absi(s[0].x - at.x) <= ON_SCREEN.x and absi(s[0].y - at.y) <= ON_SCREEN.y)
 
 
 ## Grass that no trail runs over, with ground to walk on all round it: whatever stands here can be walked round.
@@ -1440,24 +1327,6 @@ func _by_trail(o: Vector2i) -> bool:
 			if not (k == GRASS or k == SCRUB or k == HEATH or (k == PATH and (i != 0 or j != 0))):
 				return false
 	return true
-
-
-## A tile two or three from this one with ground all round it and nothing near, and by no trail but this way (`own`: a
-## sign by another would point down that one), or (-1, -1).
-func _beside_way(at: Vector2i, stood: Dictionary, own: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
-	for t in 40:
-		var o := at + Vector2i(dice.randi_range(-3, 3), dice.randi_range(-3, 3))
-		if maxi(absi(o.x - at.x), absi(o.y - at.y)) < 2 or not _by_trail(o):
-			continue
-		var free := true
-		for j in range(-3, 4):
-			for i in range(-3, 4):
-				var q := o + Vector2i(i, j)
-				if (stood.has(q) and maxi(absi(i), absi(j)) < 3) or (m.kind(q.x, q.y) == PATH and not own.has(q)):
-					free = false
-		if free:
-			return o
-	return Vector2i(-1, -1)
 
 
 ## True if a straight line between places i and j would cut across a way that is already there.
@@ -2477,8 +2346,8 @@ func _rare_one(rows: Array, dice: RandomNumberGenerator) -> String:
 			if int(row[2]) > 0:
 				one = one % (dice.randi() % int(row[2]))
 			break
-	if form != FIRST and one != "" and one != "stump":
-		one = "boulder_%d" % (dice.randi() % 6)      # (there the rest are signs, and point the way: SIGNS)
+	if form != FIRST and (one.begins_with("stone") or one == "post"):
+		one = "boulder_%d" % (dice.randi() % 6)      # (there a standing stone by itself says where a way goes: _signs)
 	return one
 
 
@@ -2517,7 +2386,7 @@ func _dress_quarry(_p: Dictionary, _spots: Dictionary, _taken: Array) -> void:
 	_thing("lantern", lamp, 8, 12)
 	var barrel := _take(floors, used, 2.0)
 	if barrel.x >= 0:
-		_thing(_own_kind("quarry", ["barrel"])[0], barrel, 8, 12)
+		_thing("barrel", barrel, 8, 12)
 	for i in 2:
 		var at := _take(floors, used, 2.0)
 		if at.x >= 0:
@@ -2541,16 +2410,6 @@ func _band(list: Array, p: Dictionary, from: float, to: float) -> Array:
 	return out
 
 
-## What lies about a named place itself, on a small land: nothing that is another place's sign (SIGNS), its own instead.
-func _own_kind(place: String, names: Array) -> Array:
-	if form == FIRST:
-		return names
-	var others: Array = []
-	for other: String in SIGNS:
-		others += SIGNS[other] if other != place else []
-	return SIGNS[place] if names.any(func(n): return n in others) else names
-
-
 func _strew(names: Array, n: int, list: Array, taken: Array, apart: float) -> void:
 	for i in n:
 		var t := _take(list, taken, apart, far)
@@ -2570,11 +2429,11 @@ func _dress_roost(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 	var hollow := _band(spots["roomy"], p, 0.5, 1.05)
 	var canyon := _band(spots["roomy"], p, 1.3, 9.0)
 	_strew(["boulder_0", "boulder_1", "boulder_2", "boulder_3", "boulder_4", "boulder_5"], 5, hollow, taken, 2.6)
-	_strew(_own_kind("roost", ["rubble"]), 3, hollow, taken, 2.2)
+	_strew(["rubble"], 3, hollow, taken, 2.2)
 	_strew(["barrel"], 1, hollow, taken, 2.2)
 	_strew(["bones"], 1, hollow, taken, 2.2)
 	_strew(["boulder_0", "boulder_1", "boulder_2", "boulder_3", "boulder_4", "boulder_5"], 4, canyon, taken, 4.0)
-	_strew(_own_kind("roost", ["rubble"]), 2, canyon, taken, 3.0)
+	_strew(["rubble"], 2, canyon, taken, 3.0)
 
 
 ## The Hound Den ("a hollow ringed by rock"): gnawed bones all over it and a couple of boulders at its edge.
@@ -2586,7 +2445,7 @@ func _dress_den(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 ## Cairn Field ("open, flat ground" with cairns across it): eight cairns and two of the keepers' standing stones.
 func _dress_cairns(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 	_strew(["cairn_0", "cairn_1"], 8, _band(spots["roomy"], p, 0.0, 0.95), taken, 3.4)
-	_strew(_own_kind("cairns", ["stone_0", "stone_1"]), 2, _band(spots["roomy"], p, 0.5, 1.1), taken, 3.4)
+	_strew(["stone_0", "stone_1"], 2, _band(spots["roomy"], p, 0.5, 1.1), taken, 3.4)
 
 
 ## Echo Gorge ("a gorge with rims on both sides"): the keepers marked it. A post at each end and a cairn in between.
@@ -2603,15 +2462,15 @@ func _dress_gorge(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 				best_d = far_off
 				best = t
 		if best.x >= 0:
-			_thing(_own_kind("gorge", ["post"])[0], best, 8, 11)
+			_thing("post", best, 8, 11)
 			taken.append(best)
-	_strew(_own_kind("gorge", ["cairn_0", "cairn_1"]), 1, _band(spots["roomy"], p, 0.0, 2.0), taken, 3.0)
-	_strew(_own_kind("gorge", ["rubble"]), 2, spots["roomy"], taken, 4.0)
+	_strew(["cairn_0", "cairn_1"], 1, _band(spots["roomy"], p, 0.0, 2.0), taken, 3.0)
+	_strew(["rubble"], 2, spots["roomy"], taken, 4.0)
 
 
 ## The Fault's mouth: fallen stone where the crack leaves the open ground.
 func _dress_fault(_p: Dictionary, spots: Dictionary, taken: Array) -> void:
-	_strew(_own_kind("fault", ["rubble"]), 3, spots["roomy"], taken, 2.2)
+	_strew(["rubble"] if form == FIRST else ["shard_2", "shard_3"], 3, spots["roomy"], taken, 2.2)
 	_strew(["bones"], 1, spots["roomy"], taken, 2.2)
 	_strew(["boulder_1", "boulder_3"], 1, spots["roomy"], taken, 3.0)
 
@@ -2627,9 +2486,8 @@ func _dress_forecourt(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 	# room all round it (moor two tiles either side and one above and below), so no way is shut.
 	var room: Array = sides.filter(func(t): return _roomy(t.x - 1, t.y) and _roomy(t.x + 1, t.y))
 	_strew(["heap_0", "heap_1", "heap_2"], 2 if form == FIRST else 3, room, taken, 6.0)
-	if form == FIRST:                # (barrels and rubble are other places' signs on a small land: SIGNS)
-		_strew(["barrel"], 2, sides, taken, 2.6)
-		_strew(["rubble"], 3, sides, taken, 2.2)
+	_strew(["barrel"], 2, sides, taken, 2.6)
+	_strew(["rubble"], 3, sides, taken, 2.2)
 	_strew(["bones"], 2, sides, taken, 2.2)
 
 
@@ -2651,8 +2509,6 @@ func _tell(p: Dictionary, spots: Dictionary, taken: Array, marks: Array) -> void
 		return
 	var what: Array = {"roost": ["rubble", "bones", "barrel"], "den": ["bones"], "cairns": ["cairn_0", "cairn_1"], "gorge": ["post", "cairn_0"],
 		"fault": ["rubble"], "scrapyard": ["rubble", "barrel", "bones"]}[near]
-	if form != FIRST:
-		what = SIGNS[near]
 	_strew(what, 1 + far.randi() % 2, spots["roomy"], taken, 3.0)
 
 

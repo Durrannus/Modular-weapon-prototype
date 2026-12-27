@@ -189,13 +189,14 @@ func _wild() -> void:
 		for i in range(m.region.position.x, m.region.end.x, 6):
 			for w in WildPlants.near(m, Vector2(i + 3, j + 3) * TILE, 3.0 * TILE):
 				many[w["item"]] = int(many.get(w["item"], 0)) + 1
-				if spots.has(w["item"]):
-					continue
-				var stand := Vector2(float(w["x"]), float(w["y"])) * 2.0 + Vector2(-26.0, -4.0)
-				var t := Vector2i((stand / TILE).floor())
-				var alone: bool = tools.plants_near(stand).filter(func(q): return Vector2(int(q["x"]) - int(w["x"]), int(q["y"]) - int(w["y"])).length() < 16.0).size() == 1
-				if m.walkable(t.x, t.y) and m.kind(t.x, t.y) != LandMap.WATER and _clear(m, stand) and alone:
-					spots[w["item"]] = [w, stand]
+				for off: Vector2 in [Vector2(-26, -4), Vector2(26, -4), Vector2(0, -26), Vector2(0, 26)]:
+					if spots.has(w["item"]):
+						break
+					var stand := Vector2(float(w["x"]), float(w["y"])) * 2.0 + off
+					var t := Vector2i((stand / TILE).floor())
+					var alone: bool = tools.plants_near(stand).filter(func(q): return Vector2(int(q["x"]) - int(w["x"]), int(q["y"]) - int(w["y"])).length() < 16.0).size() == 1
+					if m.walkable(t.x, t.y) and m.kind(t.x, t.y) != LandMap.WATER and _clear(m, stand) and alone:
+						spots[w["item"]] = [w, stand]
 	print("  (seed %d has about: %s)" % [SEED, many])
 	for item in WildPlants.ITEMS:
 		_check(spots.has(item), "%s grows on this land with room to stand beside it" % item)

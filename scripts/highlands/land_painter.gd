@@ -102,23 +102,34 @@ static var snow_shade: Image       # and the same in shadow, two steps darker
 ## Each painted tree's own stump (version 138: the art thread's approved felling), things of their own on the land
 ## (tools.gd `stump_of`). In the old look they are the old stump's picture.
 const OWN_STUMPS := ["stump_pine", "stump_pine_b", "stump_rowan"]
-## What is left of something big, lying along the ways to the Hound Den and the Roost: painted pieces only, told to the
-## kit as the small bones are (nobody bumps into them).
-const BIG_BONES := ["big_ribs", "big_skull"]
-## The old signposts where the main ways part (boards to the west, the east or both): the keepers' post to the kit.
-const SIGNPOSTS := ["signpost_w", "signpost_e", "signpost_b"]
-## The Fault's crystals along the way to it (world_gen.gd `_shards`): the small ones, that nobody bumps into, and the tall
-## ones, that stop you as a barrel does.
-const SHARDS := ["shard_0", "shard_1"]
-const TALL_SHARDS := ["shard_2", "shard_3"]
+## The Fault's crystals on its own ground, that stop you as a barrel does.
+const SHARDS := ["shard_2", "shard_3"]
+## The stones with the map's symbols cut into them (version 168: world_gen.gd `_signs`): a sheet of their own, and in all else,
+## what stops you, foot, shadow, the approved standing stone they are cut from (tools/new_art/make_signstones.py; stand-ins).
+const SIGNSTONES := "highlands/painted/signstones.json"
+const SIGNSTONE := "signstone_"
 
 
 ## The things that have a painted picture and none of the kit's: to the kit they are what they are most like.
 static func _painted_only() -> void:
-	for pair in [["bones", BIG_BONES + SHARDS], ["barrel", TALL_SHARDS], ["post", SIGNPOSTS], ["pine_stump", OWN_STUMPS]]:
+	var stones: Array = Art.json(SIGNSTONES).keys().filter(func(n): return not str(n).ends_with(Painted.SNOWY))
+	for pair in [["barrel", SHARDS], ["stone_0", stones], ["pine_stump", OWN_STUMPS]]:
 		if things.has(pair[0]):
 			for one in pair[1]:
 				things[one] = (things[pair[0]] as Dictionary).duplicate(true)
+
+
+## A carved stone's own pictures, in place of the plain one's.
+static func _carve() -> void:
+	var sheet: Image = Art.image("res://art/highlands/painted/signstones.png")
+	if sheet == null:
+		return
+	sheets["signstones"] = _rgba(sheet)
+	var book: Dictionary = Art.json(SIGNSTONES)
+	for name in things:
+		if book.has(name) and art[name].has("piece"):
+			art[name].merge({"rect": book[name], "sheet": "signstones"}, true)
+			painted_snow[name].merge({"rect": book[name + Painted.SNOWY], "sheet": "signstones"}, true)
 
 
 static func load_kit() -> void:
@@ -255,6 +266,7 @@ static func load_kit() -> void:
 				# (batch 3: the crisp cairns and standing stones stop you a quarter of their picture's width, as the
 				# 4 December ones did)
 				things[name]["solid"] = [roundi(float(p["rect"][2]) * 0.25), int(things[name]["solid"][1])]
+		_carve()
 		# The Hound Den's mouth (version 142; Darren, 22 December: "hound cave entrance old art"): the art thread's narrow
 		# mouth, half buried in its own drift. Only the snow kit has a "den" and it always stands in the snow, so its
 		# painted picture goes straight into that kit's: what stops you is as wide as the drift under the arch.
@@ -333,12 +345,10 @@ static func _piece_for(name: String) -> String:
 	# (Painted.VARIED: which of three, by where it lies), the goblins' barrel, the scrap heaps and the keepers' post.
 	if name in ["rubble", "bones"] and Painted.pieces.has(name + "_a"):
 		return name + "_a"
-	if name in BIG_BONES:
-		return name if Painted.pieces.has(name) else "bones_a"
-	if name in SHARDS + TALL_SHARDS:
+	if name in SHARDS:
 		return name if Painted.pieces.has(name) else "rubble_a"
-	if name in SIGNPOSTS:
-		return name if Painted.pieces.has(name) else "post"
+	if name.begins_with(SIGNSTONE):
+		return "stone_a" if Painted.pieces.has("stone_a") else ""
 	if name in ["barrel", "post"] and Painted.pieces.has(name):
 		return name
 	if name in ["heap_0", "heap_1", "heap_2"] and Painted.pieces.has("scrap_a"):

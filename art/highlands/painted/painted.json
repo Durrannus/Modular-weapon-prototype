@@ -1581,89 +1581,9 @@
    ],
    "kind": "low"
   },
-  "big_ribs": {
-   "rect": [
-    4491,
-    1,
-    50,
-    33
-   ],
-   "foot": [
-    25,
-    32
-   ],
-   "stands_x": 25,
-   "ground_shadow": true,
-   "low": [
-    2,
-    47,
-    32
-   ],
-   "kind": "low"
-  },
-  "big_ribs_snow": {
-   "rect": [
-    4542,
-    1,
-    50,
-    33
-   ],
-   "foot": [
-    25,
-    32
-   ],
-   "stands_x": 25,
-   "ground_shadow": true,
-   "low": [
-    2,
-    47,
-    32
-   ],
-   "kind": "low"
-  },
-  "big_skull": {
-   "rect": [
-    4593,
-    1,
-    45,
-    39
-   ],
-   "foot": [
-    22,
-    38
-   ],
-   "stands_x": 22,
-   "ground_shadow": true,
-   "low": [
-    8,
-    37,
-    38
-   ],
-   "kind": "low"
-  },
-  "big_skull_snow": {
-   "rect": [
-    4639,
-    1,
-    45,
-    39
-   ],
-   "foot": [
-    22,
-    38
-   ],
-   "stands_x": 22,
-   "ground_shadow": true,
-   "low": [
-    8,
-    37,
-    38
-   ],
-   "kind": "low"
-  },
   "scrap_a": {
    "rect": [
-    4685,
+    4491,
     1,
     137,
     74
@@ -1683,7 +1603,7 @@
   },
   "scrap_a_snow": {
    "rect": [
-    4823,
+    4629,
     1,
     137,
     74
@@ -1703,7 +1623,7 @@
   },
   "scrap_b": {
    "rect": [
-    4961,
+    4767,
     1,
     113,
     67
@@ -1723,7 +1643,7 @@
   },
   "scrap_b_snow": {
    "rect": [
-    5075,
+    4881,
     1,
     113,
     67
@@ -1743,7 +1663,7 @@
   },
   "scrap_c": {
    "rect": [
-    5189,
+    4995,
     1,
     92,
     63
@@ -1763,7 +1683,7 @@
   },
   "scrap_c_snow": {
    "rect": [
-    5282,
+    5088,
     1,
     92,
     63
@@ -1783,7 +1703,7 @@
   },
   "post": {
    "rect": [
-    5375,
+    5181,
     1,
     32,
     45
@@ -1803,7 +1723,7 @@
   },
   "post_snow": {
    "rect": [
-    5408,
+    5214,
     1,
     32,
     45
@@ -1821,209 +1741,9 @@
    ],
    "kind": "thing"
   },
-  "signpost_w": {
-   "rect": [
-    5441,
-    1,
-    57,
-    55
-   ],
-   "foot": [
-    28,
-    54
-   ],
-   "stands_x": 28,
-   "ground_shadow": true,
-   "low": [
-    25,
-    31,
-    54
-   ],
-   "kind": "thing"
-  },
-  "signpost_w_snow": {
-   "rect": [
-    5499,
-    1,
-    57,
-    55
-   ],
-   "foot": [
-    28,
-    54
-   ],
-   "stands_x": 28,
-   "ground_shadow": true,
-   "low": [
-    25,
-    31,
-    54
-   ],
-   "kind": "thing"
-  },
-  "signpost_e": {
-   "rect": [
-    5557,
-    1,
-    57,
-    55
-   ],
-   "foot": [
-    28,
-    54
-   ],
-   "stands_x": 28,
-   "ground_shadow": true,
-   "low": [
-    25,
-    31,
-    54
-   ],
-   "kind": "thing"
-  },
-  "signpost_e_snow": {
-   "rect": [
-    5615,
-    1,
-    57,
-    55
-   ],
-   "foot": [
-    28,
-    54
-   ],
-   "stands_x": 28,
-   "ground_shadow": true,
-   "low": [
-    25,
-    31,
-    54
-   ],
-   "kind": "thing"
-  },
-  "signpost_b": {
-   "rect": [
-    5673,
-    1,
-    57,
-    55
-   ],
-   "foot": [
-    28,
-    54
-   ],
-   "stands_x": 28,
-   "ground_shadow": true,
-   "low": [
-    25,
-    31,
-    54
-   ],
-   "kind": "thing"
-  },
-  "signpost_b_snow": {
-   "rect": [
-    5731,
-    1,
-    57,
-    55
-   ],
-   "foot": [
-    28,
-    54
-   ],
-   "stands_x": 28,
-   "ground_shadow": true,
-   "low": [
-    25,
-    31,
-    54
-   ],
-   "kind": "thing"
-  },
-  "shard_0": {
-   "rect": [
-    5789,
-    1,
-    20,
-    16
-   ],
-   "foot": [
-    10,
-    15
-   ],
-   "stands_x": 10,
-   "ground_shadow": true,
-   "low": [
-    2,
-    19,
-    15
-   ],
-   "kind": "thing"
-  },
-  "shard_0_snow": {
-   "rect": [
-    5810,
-    1,
-    20,
-    16
-   ],
-   "foot": [
-    10,
-    15
-   ],
-   "stands_x": 10,
-   "ground_shadow": true,
-   "low": [
-    2,
-    19,
-    15
-   ],
-   "kind": "thing"
-  },
-  "shard_1": {
-   "rect": [
-    5831,
-    1,
-    20,
-    16
-   ],
-   "foot": [
-    10,
-    15
-   ],
-   "stands_x": 10,
-   "ground_shadow": true,
-   "low": [
-    0,
-    17,
-    15
-   ],
-   "kind": "thing"
-  },
-  "shard_1_snow": {
-   "rect": [
-    5852,
-    1,
-    20,
-    16
-   ],
-   "foot": [
-    10,
-    15
-   ],
-   "stands_x": 10,
-   "ground_shadow": true,
-   "low": [
-    0,
-    17,
-    15
-   ],
-   "kind": "thing"
-  },
   "shard_2": {
    "rect": [
-    5873,
+    5247,
     1,
     42,
     41
@@ -2043,7 +1763,7 @@
   },
   "shard_2_snow": {
    "rect": [
-    5916,
+    5290,
     1,
     42,
     41
@@ -2063,7 +1783,7 @@
   },
   "shard_3": {
    "rect": [
-    5959,
+    5333,
     1,
     42,
     41
@@ -2083,7 +1803,7 @@
   },
   "shard_3_snow": {
    "rect": [
-    6002,
+    5376,
     1,
     42,
     41
@@ -2103,7 +1823,7 @@
   },
   "barrel": {
    "rect": [
-    6045,
+    5419,
     1,
     41,
     56

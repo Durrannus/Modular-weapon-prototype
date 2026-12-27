@@ -1,0 +1,446 @@
+{
+ "signstone_cave": [
+  0,
+  0,
+  55,
+  80
+ ],
+ "signstone_quarry": [
+  56,
+  0,
+  55,
+  80
+ ],
+ "signstone_watchpost": [
+  112,
+  0,
+  55,
+  80
+ ],
+ "signstone_roost": [
+  168,
+  0,
+  55,
+  80
+ ],
+ "signstone_den": [
+  224,
+  0,
+  55,
+  80
+ ],
+ "signstone_cairns": [
+  280,
+  0,
+  55,
+  80
+ ],
+ "signstone_gorge": [
+  336,
+  0,
+  55,
+  80
+ ],
+ "signstone_fault": [
+  392,
+  0,
+  55,
+  80
+ ],
+ "signstone_scrapyard": [
+  448,
+  0,
+  55,
+  80
+ ],
+ "signstone_quarry_watchpost": [
+  504,
+  0,
+  55,
+  80
+ ],
+ "signstone_quarry_roost": [
+  560,
+  0,
+  55,
+  80
+ ],
+ "signstone_quarry_den": [
+  616,
+  0,
+  55,
+  80
+ ],
+ "signstone_quarry_cairns": [
+  0,
+  81,
+  55,
+  80
+ ],
+ "signstone_quarry_gorge": [
+  56,
+  81,
+  55,
+  80
+ ],
+ "signstone_quarry_fault": [
+  112,
+  81,
+  55,
+  80
+ ],
+ "signstone_quarry_scrapyard": [
+  168,
+  81,
+  55,
+  80
+ ],
+ "signstone_watchpost_roost": [
+  224,
+  81,
+  55,
+  80
+ ],
+ "signstone_watchpost_den": [
+  280,
+  81,
+  55,
+  80
+ ],
+ "signstone_watchpost_cairns": [
+  336,
+  81,
+  55,
+  80
+ ],
+ "signstone_watchpost_gorge": [
+  392,
+  81,
+  55,
+  80
+ ],
+ "signstone_watchpost_fault": [
+  448,
+  81,
+  55,
+  80
+ ],
+ "signstone_watchpost_scrapyard": [
+  504,
+  81,
+  55,
+  80
+ ],
+ "signstone_roost_den": [
+  560,
+  81,
+  55,
+  80
+ ],
+ "signstone_roost_cairns": [
+  616,
+  81,
+  55,
+  80
+ ],
+ "signstone_roost_gorge": [
+  0,
+  162,
+  55,
+  80
+ ],
+ "signstone_roost_fault": [
+  56,
+  162,
+  55,
+  80
+ ],
+ "signstone_roost_scrapyard": [
+  112,
+  162,
+  55,
+  80
+ ],
+ "signstone_den_cairns": [
+  168,
+  162,
+  55,
+  80
+ ],
+ "signstone_den_gorge": [
+  224,
+  162,
+  55,
+  80
+ ],
+ "signstone_den_fault": [
+  280,
+  162,
+  55,
+  80
+ ],
+ "signstone_den_scrapyard": [
+  336,
+  162,
+  55,
+  80
+ ],
+ "signstone_cairns_gorge": [
+  392,
+  162,
+  55,
+  80
+ ],
+ "signstone_cairns_fault": [
+  448,
+  162,
+  55,
+  80
+ ],
+ "signstone_cairns_scrapyard": [
+  504,
+  162,
+  55,
+  80
+ ],
+ "signstone_gorge_fault": [
+  560,
+  162,
+  55,
+  80
+ ],
+ "signstone_gorge_scrapyard": [
+  616,
+  162,
+  55,
+  80
+ ],
+ "signstone_fault_scrapyard": [
+  0,
+  243,
+  55,
+  80
+ ],
+ "signstone_cave_snow": [
+  56,
+  243,
+  55,
+  80
+ ],
+ "signstone_quarry_snow": [
+  112,
+  243,
+  55,
+  80
+ ],
+ "signstone_watchpost_snow": [
+  168,
+  243,
+  55,
+  80
+ ],
+ "signstone_roost_snow": [
+  224,
+  243,
+  55,
+  80
+ ],
+ "signstone_den_snow": [
+  280,
+  243,
+  55,
+  80
+ ],
+ "signstone_cairns_snow": [
+  336,
+  243,
+  55,
+  80
+ ],
+ "signstone_gorge_snow": [
+  392,
+  243,
+  55,
+  80
+ ],
+ "signstone_fault_snow": [
+  448,
+  243,
+  55,
+  80
+ ],
+ "signstone_scrapyard_snow": [
+  504,
+  243,
+  55,
+  80
+ ],
+ "signstone_quarry_watchpost_snow": [
+  560,
+  243,
+  55,
+  80
+ ],
+ "signstone_quarry_roost_snow": [
+  616,
+  243,
+  55,
+  80
+ ],
+ "signstone_quarry_den_snow": [
+  0,
+  324,
+  55,
+  80
+ ],
+ "signstone_quarry_cairns_snow": [
+  56,
+  324,
+  55,
+  80
+ ],
+ "signstone_quarry_gorge_snow": [
+  112,
+  324,
+  55,
+  80
+ ],
+ "signstone_quarry_fault_snow": [
+  168,
+  324,
+  55,
+  80
+ ],
+ "signstone_quarry_scrapyard_snow": [
+  224,
+  324,
+  55,
+  80
+ ],
+ "signstone_watchpost_roost_snow": [
+  280,
+  324,
+  55,
+  80
+ ],
+ "signstone_watchpost_den_snow": [
+  336,
+  324,
+  55,
+  80
+ ],
+ "signstone_watchpost_cairns_snow": [
+  392,
+  324,
+  55,
+  80
+ ],
+ "signstone_watchpost_gorge_snow": [
+  448,
+  324,
+  55,
+  80
+ ],
+ "signstone_watchpost_fault_snow": [
+  504,
+  324,
+  55,
+  80
+ ],
+ "signstone_watchpost_scrapyard_snow": [
+  560,
+  324,
+  55,
+  80
+ ],
+ "signstone_roost_den_snow": [
+  616,
+  324,
+  55,
+  80
+ ],
+ "signstone_roost_cairns_snow": [
+  0,
+  405,
+  55,
+  80
+ ],
+ "signstone_roost_gorge_snow": [
+  56,
+  405,
+  55,
+  80
+ ],
+ "signstone_roost_fault_snow": [
+  112,
+  405,
+  55,
+  80
+ ],
+ "signstone_roost_scrapyard_snow": [
+  168,
+  405,
+  55,
+  80
+ ],
+ "signstone_den_cairns_snow": [
+  224,
+  405,
+  55,
+  80
+ ],
+ "signstone_den_gorge_snow": [
+  280,
+  405,
+  55,
+  80
+ ],
+ "signstone_den_fault_snow": [
+  336,
+  405,
+  55,
+  80
+ ],
+ "signstone_den_scrapyard_snow": [
+  392,
+  405,
+  55,
+  80
+ ],
+ "signstone_cairns_gorge_snow": [
+  448,
+  405,
+  55,
+  80
+ ],
+ "signstone_cairns_fault_snow": [
+  504,
+  405,
+  55,
+  80
+ ],
+ "signstone_cairns_scrapyard_snow": [
+  560,
+  405,
+  55,
+  80
+ ],
+ "signstone_gorge_fault_snow": [
+  616,
+  405,
+  55,
+  80
+ ],
+ "signstone_gorge_scrapyard_snow": [
+  0,
+  486,
+  55,
+  80
+ ],
+ "signstone_fault_scrapyard_snow": [
+  56,
+  486,
+  55,
+  80
+ ]
+}
