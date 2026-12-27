@@ -256,7 +256,7 @@ func _run() -> void:
 	_check(change == {"slots": "+1"}, "a twisted shaft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_cap")))
 	_check(change.size() == 2 and change.get("speed") == "+10%" and str(change.get("damage", "")).begins_with("-"), "a light cap casts faster, for a little damage: %s" % [change])
-	_check(forge.info_lines("iron_rod").size() <= forge.INFO_LINES and forge._name("iron_rod") == "Iron Spire", "the info plate names a part and says what it is in the lines it has")
+	_check(str(forge._desc("iron_rod")) != "" and forge._name("iron_rod") == "Iron Spire", "the tag names a part and says what it is (that it fits: tests/smoke_forge.gd)")
 	# Fitting parts from the tray.
 	forge._set_tab(0)
 	var tray: Array = forge._cards()

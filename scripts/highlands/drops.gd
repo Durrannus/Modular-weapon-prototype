@@ -130,7 +130,12 @@ func lift_for(d: Dictionary, i: int) -> float:
 	var base := 30.0 if Rarity.of(str(d["item"])) == "" else 44.0
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]):
 		return base
-	var gap: Vector2 = (d["at"] as Vector2) - (players[i].global_position as Vector2)
+	return clear_of(d["at"], base, players[i])
+
+
+## How high the prompt over this spot must be to clear the head of somebody standing right behind it.
+static func clear_of(at: Vector2, base: float, p: Node2D) -> float:
+	var gap := at - p.global_position
 	if gap.y > 4.0 and absf(gap.x) < OVER_W:
 		return maxf(base, gap.y + OVER_HEAD)
 	return base

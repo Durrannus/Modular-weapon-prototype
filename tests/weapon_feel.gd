@@ -320,16 +320,16 @@ func _own_blows() -> void:
 		if line:
 			lines = lines and Player.BLOW_ART.get(mv, [""])[0] in ["thrust", "lunge", "jab"]
 	_check(lines, "every move that hits in a line is a thrust, a lunge or a jab")
-	# With no pictures of its own a move is the approved blow. (`BLOWS` off is the same whatever is in the folder.)
+	# With no pictures of its own a move is the approved blow. (A book with no blow in it is the same whatever is in the folder.)
 	SwingBuild.know("rapier~common~tin~0")
-	HandArt.BLOWS = false
+	HandArt.blow_book_now = {"bodies": {}}
 	await _give("sword", ["rapier~common~tin~0"])
 	p.input.stick_aim = Vector2.RIGHT
 	p.current_step = 0
 	_check(p._blow_name(0) == "thrust" and p._blow_name(2) == "lunge", "a rapier thrusts, thrusts and lunges (%s, %s, %s)" % [p._blow_name(0), p._blow_name(1), p._blow_name(2)])
 	_check(is_same(p._blow_look(p._held()), p._held()), "while a thrust has no pictures it is the approved blow")
 	p.current_step = -1
-	HandArt.BLOWS = true
+	HandArt.blow_book_now = {}
 	# And with them it is drawn from them. (Made up here: the approved blow's own ten columns under another name, in a book of the checks'.)
 	var rig: Dictionary = HandArt.book()["bodies"]["man"]["sword"]
 	var track := []
@@ -529,7 +529,6 @@ func _half(kind: String, ids: Array) -> float:
 # --- 17: which way it works ------------------------------------------------------------------------------------------
 
 func _ways() -> void:
-	Forge.NEW_LOOK = true
 	await _give("hammer", ["", "bound_haft", "", ["twice", "", "quake", ""]])
 	m.open_forge(0) if m.has_method("open_forge") else null
 	await _frames(2)

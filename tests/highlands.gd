@@ -958,14 +958,21 @@ func _face_sides() -> void:
 			for side in 2:
 				if not Painted.is_top(d[(y * 640 + (s - 1 if side == 0 else x)) * 4 + 3]):
 					continue          # (open ground at that side, not rock)
+				# (since version 167 the side itself is uneven: the corner is at the outermost column the face reaches
+				# in the rows from here up to its top)
+				var out := -1 if side == 0 else 1
 				var x0 := s if side == 0 else x - 1
-				var x8 := x0 + (8 if side == 0 else -8)
-				var h0 := 0
-				while h0 <= y and Painted.face_up(d[((y - h0) * 640 + x0) * 4 + 3]) > 0:
-					h0 += 1
+				var x8 := x0 - out * 8
 				var h8 := 0
 				while h8 <= y and Painted.face_up(d[((y - h8) * 640 + x8) * 4 + 3]) > 0:
 					h8 += 1
+				var h0 := 0
+				for up in mini(h8, y + 1):
+					while x0 + out > 8 and x0 + out < 631 and Painted.face_up(d[((y - up) * 640 + x0 + out) * 4 + 3]) > 0:
+						x0 += out
+				for up in mini(h8, y + 1):
+					if Painted.face_up(d[((y - up) * 640 + x0) * 4 + 3]) > 0:
+						h0 = up + 1
 				if h8 < 12 or h8 > y:
 					continue
 				if h0 >= h8 - 2:
@@ -1951,6 +1958,7 @@ func _light_in_game() -> void:
 	# light everybody else would there, held at ACTOR_MIN so they can be seen, and no light of their own on top.
 	var want: Color = g.land.light_at(p.global_position)
 	_check(sm.r <= maxf(want.r, LandLight.ACTOR_MIN) + 0.03 and sm.g <= maxf(want.g, LandLight.ACTOR_MIN) + 0.03 and sm.b <= maxf(want.b, LandLight.ACTOR_MIN) + 0.03, "the player has no glow of their own down there (%s where the light is %s)" % [str(sm), str(want)])
+	await _who_takes_the_light(g, dark_at)
 	var peak := 0.0
 	p.hurt_flash = 0.0
 	p.invuln = 1.0
@@ -1989,6 +1997,31 @@ func _light_in_game() -> void:
 	g.queue_free()
 	await _frames(3)
 	_check(LandLight.extra.is_empty() and LandLight.night == 0.0, "leaving the Highlands takes their lights with them")
+
+
+## Version 167: who moves takes the light every frame, from the first one they are in the world; what stands takes it
+## within RELIGHT_EVERY frames; what is "unlit" never does. And only so many of the world's things are looked at in a
+## frame: until version 166 every one of them was, and each thing a far-off place stands there slowed every frame.
+func _who_takes_the_light(g, at: Vector2) -> void:
+	var made := []
+	for k in 3:
+		var n: Node2D = CharacterBody2D.new() if k == 0 else Node2D.new()
+		n.position = at + Vector2(8.0 * k, 0)
+		if k == 2:
+			n.add_to_group("unlit")
+		g.world.add_child(n)
+		made.append(n)
+	g.land._light(0.0)
+	_check(made[0].self_modulate.r < 0.999, "whoever comes into the world down there takes the dark in the very same frame (%s)" % str(made[0].self_modulate))
+	for f in g.land.RELIGHT_EVERY - 1:
+		g.land._light(0.0)
+	_check(made[1].self_modulate.r < 0.999 and made[2].self_modulate.is_equal_approx(Color.WHITE), "what stands there within %d frames, and an unlit thing never" % g.land.RELIGHT_EVERY)
+	var movers: Array = g.world.get_children().filter(func(n): return n is CharacterBody2D)
+	_check(g.land._movers.size() == movers.size() and movers.all(func(n): return g.land._movers.has(n)), "the land knows everybody who moves (%d of %d)" % [g.land._movers.size(), movers.size()])
+	g.world.remove_child(made[0])
+	_check(not g.land._movers.has(made[0]), "and lets go of who has left")
+	for n in made:
+		n.free()
 
 
 func _walking() -> void:

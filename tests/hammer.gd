@@ -225,7 +225,7 @@ func _run() -> void:
 	_check(change.size() == 2 and change.get("speed") == "+5%" and str(change.get("damage", "")).begins_with("-"), "a light counterweight swings faster, by a tenth of the maul's 45%%, for a little damage: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("heavy_weight")))
 	_check(change.size() == 2 and change.get("crit_damage") == "+0.4" and str(change.get("speed", "")).begins_with("-"), "a heavy one crits harder and swings a little slower: %s" % [change])
-	_check(forge.info_lines("iron_warhammer").size() <= forge.INFO_LINES and forge._name("iron_warhammer") == "Iron Warhammer", "the info plate names a part and says what it is in the lines it has")
+	_check(str(forge._desc("iron_warhammer")) != "" and forge._name("iron_warhammer") == "Iron Warhammer", "the tag names a part and says what it is (that it fits: tests/smoke_forge.gd)")
 	# Fitting parts from the tray.
 	forge._set_tab(0)
 	var tray: Array = forge._cards()

@@ -28,7 +28,6 @@ NEW = ["res://art/highlands/painted/", "res://art/highlands/objects", "res://art
        "res://art/foes/painted_wild"]
 KNOWN = {
     "res://art/dig_fx/dig_fx.png": "the old pine's shake and fall frames (logged bug: chopping a painted pine shows the old pine)",
-    "res://art/folk/folk.png": "Pip and his cage, old code art (new art drawn, waiting for Darren's picks)",
     "res://art/cave/smith_idle.png": "the smith, old art (new art drawn, Darren picked number 12)",
 }
 

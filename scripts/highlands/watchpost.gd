@@ -272,7 +272,7 @@ func _make_camp() -> void:
 	var folk = game.folk if game != null and "folk" in game else null
 	var spots: Dictionary = plan["camp"]
 	for pair in [["fire", "camp_fire"], ["banner", "banner"], ["barrel", "barrel"], ["pot", "cook_pot"]]:
-		if not spots.has(pair[0]) or folk == null or not folk.new_look() or not folk._new.has(pair[1]):
+		if not spots.has(pair[0]) or folk == null or not folk._new.has(pair[1]):
 			continue
 		var tile: Vector2i = spots[pair[0]]
 		var feet := (Vector2(tile) + Vector2(0.5, 0.75)) * TILE

@@ -2,7 +2,7 @@
 """Bakes Darren's approved player weapon animations (7 December 2026, "Pass all approved to prototype builder") into
 the game's sheets:
 
-    art/body/held/<body>_<item>_<metal>.png     one sheet per body, example weapon and metal
+    tests/pictures/held/<body>_<item>_<metal>.png     one sheet per body, example weapon and metal
     art/body/held/held.json                     the book: rows, timings, the blow's frame, feet, the staff's tip
 
 The frames come from the sprite thread's hand-off, /mnt/project-files/art/player-weapons-approved-v1/ (its README is
@@ -29,6 +29,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 SRC = "/mnt/project-files/art/player-weapons-approved-v1/"
 NOBOLT = "/mnt/project-files/art/player-weapons-approved-v1-nobolt/"
 OUT = os.path.join(ROOT, "art", "body", "held")
+PICTURES = os.path.join(ROOT, "tests", "pictures", "held")      # (the checks' only, since 26 December 2026)
 BODIES = {"man": "him", "woman": "her"}
 DIRS = ["south", "east", "north"]
 COLS = 18
@@ -96,6 +97,7 @@ def feet(who, item, d, box):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    os.makedirs(PICTURES, exist_ok=True)
     book = {"note": "Darren's approved player weapon animations (sprite thread hand-off, 7 Dec 2026), baked by "
                     "tools/new_art/cut_held.py. Rows: flow south, east, north, then walk south, east, north (west = east "
                     "mirrored). Flow columns 0-7 standing, 8-9 readying, 10-15 the blow, 16-17 back. 'ms' are the "
@@ -125,7 +127,7 @@ def main():
                         for c in range(8):
                             sheet[(3 + r) * h:(4 + r) * h, c * w:(c + 1) * w] = recolour(frame(who, item, "walk_%s_%d" % (d, c)), src, metal)
                     name = "%s_%s_%s.png" % (body, item, metal)
-                    Image.fromarray(sheet).save(os.path.join(OUT, name), optimize=True)
+                    Image.fromarray(sheet).save(os.path.join(PICTURES, name), optimize=True)
                     sheets[metal] = name
                 info = {"cell": [w, h], "feet": ft, "sheets": sheets}
                 if kind == "staff":

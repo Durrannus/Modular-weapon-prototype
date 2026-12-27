@@ -14,7 +14,7 @@ const NAME := "aldervast_land"
 const CLASS := "AldervastLand"
 ## The fingerprint of tools/land_helper/land.c the helper was built from (build.sh writes it): a file left over from
 ## another version is not used.
-const ID := 56406201695338
+const ID := 161451725329147
 ## The painter's kit in the order land.c reads it (its J_ names): what stays the same from chunk to chunk is laid in
 ## once by painted_land.gd (`lay_kit`); the rest is a job's own.
 enum { INTS, NUMS, KG, DP, NA, NB, NC, GRASS_A, GRASS_B, GRASS_C, EARTH, FLOOR, FACE, FOOT, TOP_G, TOP_C, TOP_T, GREY_L,

@@ -3,9 +3,12 @@ extends Node2D
 ## the fallen adventurer and the loose bones. Where they run is den_plan.gd's; Nib the pup and his buried caches are
 ## nib.gd's, which this makes (`nib`).
 ##
+## Since 26 December its tunnels are a small maze (den_maze.gd) of places that each look their own and have something to
+## do in them (den_things.gd, den_rooms.gd), and the leader hunts you through them (den_hunt.gd): Claude's too, all of it.
+##
 ## What the Bible does not say, and is Claude's (all of it in the README as Claude's choices):
-##   - two hounds lie in the snow outside, two sleep in the middle chamber, and the pack's leader with its three is in
-##     the deepest, where the Den's chest now stands. The leader still carries the Warhorn's mouthpiece.
+##   - two hounds lie in the snow outside, two sleep in the nest, and the pack's leader with its three is in
+##     her lair, the farthest in, where the Den's chest now stands. The leader still carries the Warhorn's mouthpiece.
 ##   - the fallen adventurer lies in the middle chamber. Searching the remains drops one found weapon part, rolled as a
 ##     hidden room's, once a world and the same one whoever searches.
 ##   - the bones by the remains give one bone at a time, while you have none: a second way to win Nib for whoever has
@@ -21,6 +24,9 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Nib := preload("res://scripts/highlands/nib.gd")
+const Rooms := preload("res://scripts/highlands/den_rooms.gd")
+const Hunt := preload("res://scripts/highlands/den_hunt.gd")
+const DenThings := preload("res://scripts/highlands/den_things.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const PX := Art.NEW_PX
@@ -29,7 +35,9 @@ const SORT_BIAS := 14.0              # as land_view.gd: players sort by their mi
 const REACH := 46.0
 const BONE := "bone"
 const OUTSIDE := 2                   # hounds in the snow before the mouth ...
-const MIDDLE := 2                    # ... and asleep in the middle chamber
+const MIDDLE := 2                    # ... and asleep in the nest (in the camp, where there is no nest)
+const DEEP_SLEEP := 0.15             # how far those two see and hear while they sleep, as a share of the usual
+const LAID_COINS := 50               # what is under him, beside the part, once his things lie with him
 const SEE_THROUGH := 0.55
 const UNDER := [44.0, 104.0]         # how far in (world units) the brow of the mouth hides whoever stands there
 
@@ -37,6 +45,7 @@ const SAYS := {
 	"first": "Somebody came this far, and no further.",
 	"searched": "The pack still held a weapon part.",
 	"bone": "You took a loose bone.",
+	"laid": "Nib's collar, his knife, his page. He came here for the pup.",
 }
 
 
@@ -57,13 +66,13 @@ var book := {}
 var mouth: Piece
 var mouth_sheet: Texture2D
 var mouth_book := {}
-var body: StaticBody2D               # what stops you in there but the rock: the ribs and the skulls
+var rooms                            # den_rooms.gd: the maze's places, and what there is to do in them
+var hunt                             # den_hunt.gd: the pack's leader comes at you out here before you reach her
 var remains: Piece
 var nib                              # nib.gd
 var searched := false
 var groups := {}                     # "deep", "mid", "yard" -> its number in the enemies' plan
 var inside := {}                     # every tile of the tunnels
-var _laid := {}                      # the packs already told to sleep
 var _told := false
 
 
@@ -83,11 +92,12 @@ func setup(plan_: Dictionary) -> void:
 		for t in DenPlan.tiles(plan):
 			inside[t] = true
 		_make_mouth()
-		_make_beds()
 		_make_bones()
-		_make_props()
 	_make_groups()
 	_make_remains()
+	if ok():
+		rooms = _make(Rooms, "Rooms")
+		hunt = _make(Hunt, "Hunt")
 	nib = Nib.new()
 	nib.name = "Nib"
 	nib.game = game
@@ -97,6 +107,19 @@ func setup(plan_: Dictionary) -> void:
 	nib.den = self
 	add_child(nib)
 	nib.setup(plan)
+
+
+func _make(what: GDScript, called: String):
+	var n = what.new()
+	n.name = called
+	n.game = game
+	n.map = map
+	n.world = world
+	n.players = players
+	n.den = self
+	add_child(n)
+	n.setup(plan)
+	return n
 
 
 func _foes():
@@ -151,41 +174,9 @@ func _make_mouth() -> void:
 	world.add_child(sill)
 
 
-## What lies flat where the hounds sleep.
-func _make_beds() -> void:
-	for row: Array in plan.get("beds", []):
-		var n := Piece.new()
-		n.z_index = -8
-		n.position = (row[0] as Vector2) * TILE
-		n.draws = func(p: Piece) -> void: put(p, "bed_%d" % int(row[1]), Vector2.ZERO)
-		world.add_child(n)
-
-
-## What was dragged in and stands against the walls: solid, and nobody's way through.
-func _make_props() -> void:
-	body = StaticBody2D.new()
-	body.collision_layer = 4             # (as the land's rock: land_view.gd)
-	body.collision_mask = 0
-	add_child(body)
-	for row: Array in plan.get("props", []):
-		var foot := (Vector2(row[0]) + Vector2(0.5, 0.8)) * TILE
-		var n := Piece.new()
-		n.position = foot - Vector2(0, SORT_BIAS)
-		n.draws = func(p: Piece) -> void: put(p, str(row[1]), Vector2(0, SORT_BIAS))
-		world.add_child(n)
-		var shape := CollisionShape2D.new()
-		var box := RectangleShape2D.new()
-		box.size = Vector2(36.0 if str(row[1]) == "ribs" else 18.0, 14.0)
-		shape.shape = box
-		shape.position = foot - Vector2(0, 8)
-		body.add_child(shape)
-		if _foes() != null and _foes().nav != null:
-			_foes().nav.block(row[0])
-
-
 ## Is this tile one of theirs (nothing is built there)?
 func holds(t: Vector2i) -> bool:
-	return (plan.get("props", []) as Array).any(func(row): return row[0] == t)
+	return rooms != null and rooms.holds(t)
 
 
 ## Gnawed bones along the walls, half sunk in the floor (flat on it: whoever walks there walks over them).
@@ -230,12 +221,10 @@ func _make_groups() -> void:
 		return
 	var den: Dictionary = foes.plan[int(groups["deep"])]
 	var outside: Vector2 = den["home"]
-	var deep: Rect2i = plan["deep"]
-	var mid: Rect2i = plan["mid"]
-	den["home"] = Vector2(deep.position) + Vector2(deep.size) * 0.5
+	den["home"] = DenThings.middle(plan["rooms"]["lair"])
 	den["r"] = 4.0
 	# (At the end of the list: what every other group is numbered stays as it was.)
-	for row in [["mid", Vector2(mid.position) + Vector2(mid.size) * 0.5, 3.0, MIDDLE], ["yard", outside, 5.0, OUTSIDE]]:
+	for row in [["mid", DenThings.middle(plan["rooms"][plan["nest"]]), 3.0, MIDDLE], ["yard", outside, 5.0, OUTSIDE]]:
 		var members: Array = []
 		for k in int(row[3]):
 			members.append(["hound", false])
@@ -243,20 +232,26 @@ func _make_groups() -> void:
 		foes.plan.append({"id": foes.plan.size(), "pocket": int(den["pocket"]), "home": row[1], "r": row[2], "members": members, "what": "hounds", "site": "den_" + str(row[0])})
 
 
-## The two in the middle chamber are asleep when you come: once each time they are put on the land.
+## The two in the nest are asleep when you come, and stay so until something wakes them (den_rooms.gd): they hear a
+## loose bone break, and otherwise see and hear only DEEP_SLEEP as far as one that is awake.
 func _tick_sleepers() -> void:
 	var foes = _foes()
 	if foes == null or not groups.has("mid"):
 		return
 	var pack = foes.packs.get(int(groups["mid"]))
-	if pack == null:
-		_laid.erase("mid")
+	if pack == null or pack.alert:
 		return
-	if _laid.has("mid") or pack.alert:
-		return
-	_laid["mid"] = true
 	for e in pack.members:
-		e._set_life("sleep", 240.0)
+		if is_instance_valid(e) and not e.dead and not e.summoned and (e.life != "sleep" or e.life_t < 2.0):
+			e._set_life("sleep", 240.0)
+			e.asleep = DEEP_SLEEP
+
+
+func wake_sleepers() -> void:
+	var foes = _foes()
+	var pack = foes.packs.get(int(groups["mid"])) if foes != null and groups.has("mid") else null
+	if pack != null and not pack.alert:
+		pack.wake()
 
 
 # --- The fallen adventurer ---------------------------------------------------------------------------------------
@@ -274,6 +269,9 @@ func _make_remains() -> void:
 	remains.draws = func(n: Piece) -> void:
 		put(n, "bone_pile", Vector2(-28, SORT_BIAS + 6))
 		put(n, "remains_bare" if searched else "remains", Vector2(0, SORT_BIAS))
+		if rooms != null and rooms.given:
+			for row in [["page", Vector2(-13, 5)], ["knife", Vector2(17, 4)], ["collar", Vector2(3, 8)]]:
+				rooms._put(n, row[0], Vector2(0, SORT_BIAS) + row[1])
 	world.add_child(remains)
 	if game == null or not ("interactables" in game):
 		return
@@ -282,6 +280,28 @@ func _make_remains() -> void:
 	game.interactables.append({"at": remains_at() + Vector2(-28, 0), "radius": REACH, "lift": 28.0, "text": "Take a loose bone",
 		"can": func(i): return searched and _tools() != null and _tools().bag_of(i).count(BONE) < 1 and _tools().bag_of(i).room(BONE) > 0,
 		"use": func(i): take_bone(i)})
+	game.interactables.append({"at": remains_at() - Vector2(-6, 6), "radius": REACH, "lift": 34.0, "text": "Lay his things beside him",
+		"can": func(_i): return can_lay(), "use": func(i): lay_down(i)})
+
+
+## His three things (den_rooms.gd), found by whoever of the squad, laid beside him: a found part and some coins, once.
+func can_lay() -> bool:
+	return searched and rooms != null and not rooms.given and rooms.has_all()
+
+
+func lay_down(i: int) -> bool:
+	if not can_lay() or i < 0 or i >= players.size():
+		return false
+	rooms.given = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map.seed_value, "the fallen adventurer's three things"])
+	game.loot.drop_part(LootPlan.roll_part("elite", [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()]), remains_at() + Vector2(4, 24), remains_at())
+	game.loot.give(i, "coins", LAID_COINS, remains_at())
+	tell(SAYS["laid"])
+	Sfx.play(game, "pickup", -8.0, 0.8)
+	show_remains()
+	save()
+	return true
 
 
 ## The part in the pack: worked out from the land's number, so it is the same one for whoever searches.
@@ -311,6 +331,12 @@ func take_bone(i: int) -> bool:
 	return true
 
 
+## The remains drawn again: what lies there has changed.
+func show_remains() -> void:
+	if remains != null:
+		remains.queue_redraw()
+
+
 func tell(text: String) -> void:
 	if game != null and "loot" in game and game.loot != null:
 		game.loot.say(text, 4.5)
@@ -333,14 +359,27 @@ func tick(delta: float) -> void:
 			if is_instance_valid(p) and p.global_position.distance_to(remains_at()) < 4.0 * TILE:
 				_told = true
 				tell(SAYS["first"])
+	if rooms != null:
+		rooms.tick(delta)
+		hunt.tick(delta)
 	if nib != null:
 		nib.tick(delta)
+
+
+## Everybody is in the world with what they carry (highlands.gd).
+func arrive() -> void:
+	if hunt != null:
+		hunt.arrive()
 
 
 func world_data() -> Dictionary:
 	if plan.is_empty():
 		return {}
-	return {"den": {"searched": searched, "nib": nib.data()}}
+	var out := {"searched": searched, "nib": nib.data()}
+	if rooms != null:
+		out["rooms"] = rooms.data()
+		out["hunt"] = hunt.data()
+	return {"den": out}
 
 
 func set_world_data(d) -> void:
@@ -349,10 +388,13 @@ func set_world_data(d) -> void:
 	var w: Dictionary = d["den"]
 	searched = w.get("searched") is bool and bool(w["searched"])
 	nib.set_data(w.get("nib"))
+	if rooms != null:
+		rooms.set_data(w.get("rooms"))
+		hunt.set_data(w.get("hunt"))
 	if remains != null:
 		remains.queue_redraw()
 
 
 ## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
 func net_state() -> Array:
-	return [searched] + (nib.net_state() if nib != null else [])
+	return [searched] + (nib.net_state() if nib != null else []) + (rooms.net_state() + hunt.net_state() if rooms != null else [])

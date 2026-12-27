@@ -244,7 +244,7 @@ static func foe(from: Node, what: String) -> bool:
 	return true
 
 
-## The voice of a player's body (the old crew have the man's).
+## The voice of a player's body (a body without its own has the man's).
 static func body(p: Node, what: String) -> void:
 	say(p, ("woman_" if str(p.get("character")) == "woman" else "man_") + what)
 

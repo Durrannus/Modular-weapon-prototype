@@ -35,6 +35,7 @@
 enum {
 	T = 40, CH = 16, PX = CH * T, PL = 80, PB = 140, RW = PX + PL * 2, RH = PX + PL + PB, TPL = 4, TPB = 6,
 	TW = CH + TPL * 2, TH = CH + TPL + TPB, RTW = RW / T, RTH = (RH + T - 1) / T, FACE_H = 64, RTOP = 62, LIP = 8,
+	SIDE_IN = 5, SIDE_WOB = 8, SIDE_MOST = 12, SIDE_BACK = 4, SIDE_THIN = 28,
 	FOOT = 12, SHADE = 7, ORE_UP = 110, TOP_A = 254, RIM_D = 40, RIM_A = 253, TOP_LOW = 200, FACE_MOST = 120,
 	N = RW * RH, NT = TW * TH, PO = PL / T
 };
@@ -121,6 +122,32 @@ static int around(const uint8_t *mask, int gi, int gj) {
 	return n;
 }
 
+/* 3b. A face's side against rock, uneven (painted_land.gd `_uneven_sides`). */
+static void uneven_sides(int32_t (*ends)[4], int n, const uint8_t *O, uint8_t *F, uint8_t *D, uint8_t *SDA, const uint8_t *TDA, const uint8_t *nC, int64_t ox, int64_t oy) {
+	for (int e = 0; e < n; e++) {
+		int from = ends[e][0], step = ends[e][1], wide = ends[e][2];
+		int64_t wx = ox - PL + from % RW, wy = oy - PL + from / RW;
+		int64_t ni = (((wy & 511) << 9) | (wx & 511)) * 3 + 1;
+		int cut = (int)maxi(SIDE_THIN - wide, 0) / ends[e][3] + (int)clampi(SIDE_IN + ((int)nC[ni] - 128) * SIDE_WOB / 128, 0, SIDE_MOST);
+		cut += (int)(hsh(wx, wy >> 2, 167) & 3);
+		cut = (int)mini(mini(cut, wide), maxi(TDA[from] - LIP, 0));
+		int room = 0, x = from % RW - step;
+		while (room < cut + SIDE_BACK && x >= 0 && x < RW && O[from - (room + 1) * step] == 0) {
+			room++;
+			x -= step;
+		}
+		cut = (int)mini(cut, maxi(room - SIDE_BACK, 0));
+		for (int k = 0; k < mini(cut + LIP, wide); k++) {
+			int q = from + k * step;
+			if (F[q] == 1 && k < cut) {
+				F[q] = 2;
+				D[q] = 1;
+			} else if (F[q] == 1)
+				SDA[q] = (uint8_t)mini(SDA[q], k - cut);
+		}
+	}
+}
+
 static int rim_lit(const uint8_t *O, const uint8_t *F, int i) {
 	if (F[i - 1] == 0 && F[i + 1] == 0 && F[i - 2] == 0 && F[i + 2] == 0)
 		return 1;
@@ -142,6 +169,7 @@ typedef struct {
 	float buf[T * T], buf2[T * T], bufs[T * T], other[T * T], scree[T * T], hx[T * 5];
 	int32_t RUN[N], UPA[N], FOOTA[N];
 	uint8_t F[N], TDA[N], SDA[N], D[N], G[N];
+	int32_t ends[RH * (RW / 14 + 1) * 2][4];
 	float FC[N], FT[N], WA[N];
 } Work;
 
@@ -361,6 +389,7 @@ static int64_t land(const void *job) {
 		}
 	}
 	memset(SDA, 255, N);
+	int n_ends = 0;
 	for (int y = 0; y < RH; y++) {
 		int r = y * RW, trow = (y / T) * RTW, x = 0;
 		while (x < RW) {
@@ -379,13 +408,17 @@ static int64_t land(const void *job) {
 				memset(F + r + s, 0, x - s);
 				continue;
 			}
+			int on_l = s > 0 && O[r + s - 1] == 0, on_r = x < RW && O[r + x] == 0;
 			for (int side = 0; side < 2; side++) {
-				if (side == 0 ? (s == 0 || O[r + s - 1] == 1) : (x == RW || O[r + x] == 1))
+				if (!(side == 0 ? on_l : on_r))
 					continue;
+				int32_t *e = W->ends[n_ends++];
+				e[0] = side == 0 ? r + s : r + x - 1;
+				e[1] = side == 0 ? 1 : -1;
+				e[2] = x - s;
+				e[3] = on_l && on_r ? 2 : 1;
 				for (int sd = 0; sd < LIP; sd++) {
-					int q = side == 0 ? s + sd : x - 1 - sd;
-					SDA[r + q] = (uint8_t)mini(SDA[r + q], sd);
-					int td = TDA[r + q];
+					int q = side == 0 ? s + sd : x - 1 - sd, td = TDA[r + q];
 					if (td < LIP && (LIP - td) * (LIP - td) + (LIP - sd) * (LIP - sd) > LIP * LIP)
 						F[r + q] = 0;
 				}
@@ -481,6 +514,7 @@ static int64_t land(const void *job) {
 			}
 		}
 	}
+	uneven_sides(W->ends, n_ends, O, F, D, SDA, TDA, nC, ox, oy);
 	/* 4. Where the rock is copper or tin, for its top. */
 	float *FC = W->FC, *FT = W->FT;
 	if (n_ore > 0)

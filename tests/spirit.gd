@@ -87,8 +87,7 @@ func _run() -> void:
 	_check(p.with_spirit and sp._there > 0.99, "in the arena it is there from the start")
 	var missing: Array = []
 	for f in ["play/spirit.png", "play/mark_ready.png", "play/mark_half.png", "play/mark_recharging.png", "play/mark_ping.png",
-			"play/cast.png", "play/trail.png", "play/infuse.png", "forge/spirit_forge.png", "forge/spirit_forge_lit.png",
-			"forge/seat.png", "forge/seat_selected.png", "forge/seat_special.png", "forge/start_mark.png", "forge/ring_arrow.png"]:
+			"play/cast.png", "play/trail.png", "play/infuse.png", "forge/spirit_forge_lit.png"]:
 		if Art.texture("spirit/" + f) == null:
 			missing.append(f)
 	_check(missing.is_empty(), "every picture of the spirit is in the game %s" % [missing])

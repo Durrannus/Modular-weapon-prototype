@@ -2140,15 +2140,7 @@
   }
  },
  "note": "The hammer: all its numbers. Built like a sword: head (the blades' format) on a haft (the grips' format) with a counterweight (the pommels' format). Hand pictures have no outline. Heads are centred on the frame's middle column; their 3 px neck carries the slot dots, listed bottom-up. On a haft the hold (pivot) is 7 px down, slots below it. Weights echo the four pommels: plain iron, keen blue steel, heavy bronze, light pale ring.",
- "ui": {
-  "stat_impact": {
-   "size": [
-    9,
-    9
-   ],
-   "note": "Impact: how big the patch of floor a slam hits; stat_impact_hot is its lit twin"
-  }
- },
+ "ui": {},
  "forge_note": "Forge pictures: heads are centred on the 45 frame (draw at x = (45 - width) / 2); their sockets sit on the neck, bottom-up. Hafts are 45 wide with a 13 px pole; the last 9 rows under pommel_at are empty, as on the sword grips. Icons are outlined; head icons lie down, head to the right.",
  "runes": {
   "momentum": {

@@ -532,7 +532,7 @@ func _draw_screen() -> void:
 
 	# Pip in his frame, and what he says on the sheet beside him.
 	Crafted.piece(root, "pip_frame", FRAME)
-	var face := Art.texture(folk.FACE if folk.new_look() else folk.OLD_FACE)
+	var face := Art.texture(folk.FACE)
 	if face != null:
 		root.draw_texture(face, (FRAME.get_center() - face.get_size() * 0.5).floor())
 	Crafted.piece(root, "speech", SPEECH)
