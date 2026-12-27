@@ -1697,6 +1697,16 @@ func _draw_under(ci: Node2D) -> void:
 		Art.draw_piece(ci, "shadow_m", 0, (ch["plan"]["foot"] as Vector2) * UNIT + Vector2(0, -3))
 
 
+## What of the land the chests this near a place fill, for whoever writes words over it (waymarks.gd).
+func standing(at: Vector2, near: float) -> Array:
+	var out: Array = []
+	for ch in chests:
+		var s = ch["sprite"]
+		if not bool(ch["veiled"]) and not bool(ch["gone"]) and is_instance_valid(s) and s.global_position.distance_to(at) < near:
+			out.append(s.get_global_transform() * s.get_rect())
+	return out
+
+
 ## The chest's numbers (foot, solid): the PixelLab chest's when it is there.
 func _chest_book() -> Dictionary:
 	return new_chest if new_sheet != null else book.get("chest", {})

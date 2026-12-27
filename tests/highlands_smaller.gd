@@ -304,6 +304,28 @@ func _nobody_covered() -> void:
 						over.append("post %d of world %d, side %d, Pip %d" % [k, seed_value, side, pip])
 		await _end(g)
 	_check(looks >= 60 and aside >= 20 and over.is_empty(), "on four lands they never cover the smith, Pip, the waystone or a prompt (%d looks, %d of them aside) %s" % [looks, aside, str(over)])
+	await _no_chest_covered()
+
+
+## Nor a chest that stands by a post, where there is room to go aside or under it.
+func _no_chest_covered() -> void:
+	var by := 0
+	var over: Array = []
+	for seed_value in [8, 5]:
+		var g = _game(seed_value)
+		await _frames(10)
+		var w = g.get_node("Waymarks")
+		for k in w.posts.size():
+			g.players[0].global_position = w.posts[k]["at"] + Vector2(-30, 20)
+			g.rig.snap()
+			await _frames(2)
+			var chests: Array = w.chests_by(k)
+			by += int(not chests.is_empty())
+			var box: Rect2 = w.box_of(k)
+			if (chests + w.taken()).any(func(r): return box.intersects(r)):
+				over.append("post %d of world %d" % [k, seed_value])
+		await _end(g)
+	_check(by >= 4 and over.is_empty(), "nor a chest that stands by a post (%d posts with one) %s" % [by, str(over)])
 
 
 # --- Out through the edge ------------------------------------------------------------------------------------------------
