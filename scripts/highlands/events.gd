@@ -220,6 +220,10 @@ func _may_fill(u: Vector2i) -> bool:
 		var foes = game.foes
 		if foes != null and foes.yard.size.x > 0.0 and foes.yard.grow(TILE * 4.0).has_point(at):
 			return false
+		# Not in the Hound Den's maze: it would shut its leader off from whoever she hunts, and lie over its prints and
+		# bones. Nor on anything a place has put on the land.
+		if game.den != null and game.den.in_tunnels(at) or foes != null and foes.nav.blocked.has(u.y * LandMap.SIZE + u.x):
+			return false
 	var cx := floori(float(u.x) / LandMap.CHUNK)
 	var cy := floori(float(u.y) / LandMap.CHUNK)
 	for dj in range(-1, 2):

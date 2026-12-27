@@ -67,16 +67,17 @@ func _run() -> void:
 	Painter.load_kit()
 	_rules()
 	await _slide()
+	await _not_in_the_den()
 	await _paint_race()
 	print("%s  the Highlands' events: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
-func _game(seed_value: int):
+func _game(seed_value: int, foes := false):
 	var g = Highlands.new()
 	g.inputs = [PlayerInput.make("script")]
 	g.world_seed = seed_value
-	g.with_foes = false
+	g.with_foes = foes
 	g.welcome = false
 	g.with_events = false
 	root.add_child(g)
@@ -298,6 +299,32 @@ func _rock_near(m: LandMap) -> Vector2i:
 
 const RACE_ROUNDS := 12
 const RACE_CHUNKS := 1        # chunks out from the dug spot each way: 3 x 3 painted at once
+
+
+## Version 168: nowhere in the Hound Den's maze, wherever in it somebody stands. (One shut the tunnel between two players
+## there, and the narrow ways of it were where most of them would have come down.)
+func _not_in_the_den() -> void:
+	var g = _game(SEED, true)
+	await _frames(4)
+	var q = g.player
+	var asked := 0
+	var crossed := 0
+	var fell: Array = []
+	var k := 0
+	for t: Vector2i in g.den.inside:
+		k += 1
+		if not g.events._cross(t, Vector2i(1, 0)).is_empty() or not g.events._cross(t, Vector2i(0, 1)).is_empty():
+			crossed += 1
+		if k % 9 != 0:
+			continue
+		asked += 1
+		q.global_position = Nav.middle_of(t)
+		for u: Vector2i in g.events.slide_spot(q).get("tiles", []):
+			if g.den.inside.has(u) or g.foes.nav.blocked.has(u.y * LandMap.SIZE + u.x):
+				fell.append(u)
+	_check(asked > 50 and crossed == 0 and fell.is_empty(), "no rockslide comes down in the Hound Den's maze (%d places asked, %s)" % [asked, str(fell)])
+	g.queue_free()
+	await _frames(3)
 
 
 func _paint_race() -> void:
