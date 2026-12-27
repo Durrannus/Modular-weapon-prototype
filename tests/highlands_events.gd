@@ -202,6 +202,9 @@ func _slide() -> void:
 	# A slide is plain rock, always (version 142, Darren: "a rockfall fell as ore, this has to be just rock").
 	await _frames(2)
 	var veins_before: int = map.veins.size()
+	# (From the same narrow way as the first: where he was thrown clear to may have none near.)
+	q.global_position = stand
+	q.reset_physics_interpolation()
 	_check(ev.start_slide(q), "another rockslide")
 	await _wait(func(): return ev.slide.is_empty() or bool(ev.slide["landed"]), int(Events.SLIDE_WARN * 60.0) + 30)
 	await _frames(2)

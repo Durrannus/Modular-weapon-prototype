@@ -1941,9 +1941,169 @@
    ],
    "kind": "thing"
   },
-  "barrel": {
+  "shard_0": {
    "rect": [
     5789,
+    1,
+    20,
+    16
+   ],
+   "foot": [
+    10,
+    15
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    2,
+    19,
+    15
+   ],
+   "kind": "thing"
+  },
+  "shard_0_snow": {
+   "rect": [
+    5810,
+    1,
+    20,
+    16
+   ],
+   "foot": [
+    10,
+    15
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    2,
+    19,
+    15
+   ],
+   "kind": "thing"
+  },
+  "shard_1": {
+   "rect": [
+    5831,
+    1,
+    20,
+    16
+   ],
+   "foot": [
+    10,
+    15
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    0,
+    17,
+    15
+   ],
+   "kind": "thing"
+  },
+  "shard_1_snow": {
+   "rect": [
+    5852,
+    1,
+    20,
+    16
+   ],
+   "foot": [
+    10,
+    15
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    0,
+    17,
+    15
+   ],
+   "kind": "thing"
+  },
+  "shard_2": {
+   "rect": [
+    5873,
+    1,
+    42,
+    41
+   ],
+   "foot": [
+    21,
+    40
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    1,
+    41,
+    40
+   ],
+   "kind": "thing"
+  },
+  "shard_2_snow": {
+   "rect": [
+    5916,
+    1,
+    42,
+    41
+   ],
+   "foot": [
+    21,
+    40
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    1,
+    41,
+    40
+   ],
+   "kind": "thing"
+  },
+  "shard_3": {
+   "rect": [
+    5959,
+    1,
+    42,
+    41
+   ],
+   "foot": [
+    21,
+    40
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    1,
+    41,
+    40
+   ],
+   "kind": "thing"
+  },
+  "shard_3_snow": {
+   "rect": [
+    6002,
+    1,
+    42,
+    41
+   ],
+   "foot": [
+    21,
+    40
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    1,
+    41,
+    40
+   ],
+   "kind": "thing"
+  },
+  "barrel": {
+   "rect": [
+    6045,
     1,
     41,
     56

@@ -942,6 +942,8 @@ const SIGNS_FROM := 120.0      # a place's signs start this many tiles before it
 const FORK_SIGN := 9           # tiles past where the ways part that the right one has a sign of its own
 const POST_LOOKS := 14         # a signpost points at where each way is this many tiles on
 const SIGNS_APART := 9.0       # ... at least this far apart, and as soon as the last one is off the screen's middle:
+const SIGNS_ALL_THE_WAY := "fault"      # (the longest way, and for most of it nobody else's: its signs go on as far as it is alone ...
+const SHARDS_APART := 6.0      # ... and as near to each other as this where it runs up or down the screen, which is not high)
 const SIGNS_SEEN := Vector2i(12, 5)   # further from it than this, so that from each the next is on the screen, where there is room for one
 ## What lies along each place's way, and in the open places round it: nowhere else on a small land (see _dress), so that
 ## a thing that points somewhere always points there.
@@ -1150,7 +1152,7 @@ func _signs() -> void:
 	var trod := _trodden()
 	_sign_posts(stood, dice)
 	for name: String in routes:
-		var next := 14.0             # (the place itself has its own things)
+		var next := 14.0 if name != SIGNS_ALL_THE_WAY else 5.0             # (the place itself has its own things; a crack in the ground is seen late)
 		var last := Vector2i(-99, -99)
 		var gone := 0.0
 		for k in range(routes[name].size() - 1, -1, -1):
@@ -1163,14 +1165,16 @@ func _signs() -> void:
 				gone += 1.0
 				var here: bool = n >= parts and n < parts + 4 and gone > 14.0
 				var off: Vector2i = (tiles[n] - last).abs()
-				if owner[w][1] != name or (not here and (gone > SIGNS_FROM or gone < next or (off.x <= SIGNS_SEEN.x and off.y <= SIGNS_SEEN.y))):
+				if owner[w][1] != name or (not here and ((gone > SIGNS_FROM and name != SIGNS_ALL_THE_WAY) or gone < next or (off.x <= SIGNS_SEEN.x and off.y <= SIGNS_SEEN.y))):
 					continue
 				var spot := _sign(tiles[n], name, stood, trod[w], dice)
+				if name == SIGNS_ALL_THE_WAY:
+					spot = _shards(spot, tiles[n], gone <= SIGNS_FROM, stood)
 				if spot.x < 0:
 					continue
 				if here:
 					parts = -9
-				next = gone + SIGNS_APART
+				next = gone + (SIGNS_APART if name != SIGNS_ALL_THE_WAY else SHARDS_APART)
 				last = spot
 
 
@@ -1288,6 +1292,44 @@ func _sign(at: Vector2i, name: String, stood: Dictionary, trod: Dictionary, dice
 				_thing(one, o, dice.randi_range(3, 13), dice.randi_range(7, 14))
 				stood[o] = true
 	return spot
+
+
+## The Fault's own crystals standing in the broken rock along its way (the Overseer's idea, 27 December: the moor has scree
+## of its own, so rubble alone says nothing): a tall one, and on the last stretch (`near`) one or two small ones beside it.
+## Where the way is too narrow for a sign (`spot` is nowhere) a small one grows at its edge all the same: nobody bumps into
+## it. Their own dice: every other place's signs stay where they were. Returns where the sign is.
+func _shards(spot: Vector2i, at: Vector2i, near: bool, stood: Dictionary) -> Vector2i:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([m.seed_value, "the Fault's crystals", at])
+	if spot.x < 0:
+		var edge := Vector2i(-1, -1) if _on_others_ground(at, "fault") else _edge_of_way(at, stood, dice)
+		if edge.x >= 0:
+			_thing("shard_%d" % (dice.randi() % 2), edge, 8, 11)
+			m.signs[edge] = "fault"
+			stood[edge] = true
+		return edge
+	_thing("shard_%d" % (2 + dice.randi() % 2), spot, 8, 6)
+	for more in (1 + dice.randi() % 2 if near else 0):
+		var o := _edge_of_way(spot, stood, dice)
+		if o.x >= 0:
+			_thing("shard_%d" % (dice.randi() % 2), o, dice.randi_range(5, 11), dice.randi_range(8, 13))
+			stood[o] = true
+	return spot
+
+
+## A tile of grass near this one that nothing stands on; where the trodden earth fills the way from wall to wall, one of its
+## tiles against the rock. Or (-1, -1).
+func _edge_of_way(at: Vector2i, stood: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
+	var by_wall := Vector2i(-1, -1)
+	for t in 30:
+		var o := at + Vector2i(dice.randi_range(-3, 3), dice.randi_range(-3, 3))
+		if stood.has(o):
+			continue
+		if m.kind(o.x, o.y) in [GRASS, SCRUB, HEATH]:
+			return o
+		if m.kind(o.x, o.y) == PATH and [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)].any(func(d): return m.is_rock(o.x + d.x, o.y + d.y)):
+			by_wall = o
+	return by_wall
 
 
 ## Is this spot of a way to `name` on the ground of another place, nearer to that one? No sign lies there: a cairn beside

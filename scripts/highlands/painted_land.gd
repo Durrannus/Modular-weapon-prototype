@@ -173,6 +173,7 @@ const TREES := ["pine", "pine_b", "rowan", "dead_tree"]
 const VARIED := {"rubble_a": ["rubble_a", "rubble_b", "rubble_c"], "bones_a": ["bones_a", "bones_b", "bones_c"]}
 const FEET_OF := ["pine", "pine_b", "rowan", "dead_tree", "stump", "log", "boulder", "boulder_b", "boulder_c",
 		"cairn_a", "cairn_b", "stone_a", "stone_b", "barrel", "scrap_a", "scrap_b", "scrap_c", "post", "signpost_w", "signpost_e", "signpost_b",
+		"shard_0", "shard_1", "shard_2", "shard_3",
 		"stump_pine", "stump_pine_b", "stump_rowan"]   # the standing pieces with grass at their feet (version 138: each tree's own stump)
 ## Lantern post A (version 138) stands on dug floor, where no grass grows: the floor round its foot is a little
 ## darker (SOOT) with a few chips of stone, and its contact shadow lies under it, but no grass is laid over its foot.

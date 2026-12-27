@@ -14,6 +14,8 @@ goblins' barrel, which until now were the 16 px kit's pictures made big, teal he
   - post: the keepers' marker post, a STAND-IN: an approved standing stone made small;
   - signpost_w, signpost_e, signpost_b: an old signpost where the main ways part (version 168), its boards pointing west,
     east or both ways: STAND-INS drawn by code;
+  - shard_0 to shard_3: the Fault's crystals (art/fault/fault.png, make_fault.py's stand-ins, copied as they are), two
+    small and two tall, which stand along the way to it (version 168);
   - barrel: the approved barrel of the Roost's camp (art/folk/new/folk.png), copied as it is.
 
 They go on the painted objects' sheet (art/highlands/painted/objects.png and painted.json), after what cut_world.py put
@@ -192,6 +194,22 @@ def signpost(boards):
     return im.crop((0, top[1], im.width, top[3]))
 
 
+SHARDS = {"shard_0": "crystal_0_0", "shard_1": "crystal_0_1", "shard_2": "crystal_1_0", "shard_3": "crystal_1_1"}
+LIGHT_SNOW = ("bones", "big_", "signpost", "shard")          # one row of snow, no more, or their shape is lost under it
+TIP = 6                                                  # and none on a board's last pixels: its point says where to go
+
+
+def snowed_post(im, boards, seed):
+    """A signpost in the snow: one row along the boards and on the post's top, none on a board's point."""
+    out = snowed(im, seed, 1)
+    ends = [27 + way * long for _, way, long in boards]
+    for end, way in zip(ends, [way for _, way, _ in boards]):
+        for x in range(im.width):
+            if (x - (end - way * TIP)) * way >= 0:
+                out.paste(im.crop((x, 0, x + 1, im.height)), (x, 0))
+    return out
+
+
 def snowed(im, seed, most=3):
     """The same picture with snow lying on it: the top drawn rows of each column, uneven (at least `most` - 1)."""
     rnd = random.Random(seed)
@@ -215,7 +233,7 @@ def main():
     path = os.path.join(PAINTED, "painted.json")
     book = json.load(open(path))
     objects = book["objects"]
-    mine = [a + b for a in list(HEAPS) + ["bones_a", "bones_b", "bones_c", "big_ribs", "big_skull"] + list(SCRAP) + ["post"] + list(SIGNPOSTS) for b in ("", "_snow")] + ["barrel"]
+    mine = [a + b for a in list(HEAPS) + ["bones_a", "bones_b", "bones_c", "big_ribs", "big_skull"] + list(SCRAP) + ["post"] + list(SIGNPOSTS) + list(SHARDS) for b in ("", "_snow")] + ["barrel"]
     for n in mine:
         objects.pop(n, None)
     end = max(e["rect"][0] + e["rect"][2] for e in objects.values()) + 1
@@ -238,8 +256,13 @@ def main():
     pics["post"] = cropped(outlined(small(cropped(piece("stone_b")), 0.56), INK))
     for n, boards in SIGNPOSTS.items():
         pics[n] = signpost(boards)
+    fault = json.load(open(os.path.join(ROOT, "art", "fault", "fault.json")))["pieces"]
+    rock = Image.open(os.path.join(ROOT, "art", "fault", "fault.png")).convert("RGBA")
+    for n, crystal in SHARDS.items():
+        x, y, w, h = fault[crystal]["box"]
+        pics[n] = cropped(rock.crop((x, y, x + w, y + h)))
     for k, n in enumerate(list(pics)):
-        pics[n + "_snow"] = snowed(pics[n], 70 + k, 1 if n.startswith(("bones", "big_")) else 3)
+        pics[n + "_snow"] = snowed_post(pics[n], SIGNPOSTS[n], 70 + k) if n in SIGNPOSTS else snowed(pics[n], 70 + k, 1 if n.startswith(LIGHT_SNOW) else 3)
     folk = json.load(open(os.path.join(ROOT, "art", "folk", "new", "folk.json")))["actors"]["barrel"]
     x, y, w, h = folk["strips"]["still"]["box"]
     cell = Image.open(os.path.join(ROOT, "art", "folk", "new", "folk.png")).convert("RGBA").crop((x, y, x + w, y + h))

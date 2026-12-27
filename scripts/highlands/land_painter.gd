@@ -107,11 +107,15 @@ const OWN_STUMPS := ["stump_pine", "stump_pine_b", "stump_rowan"]
 const BIG_BONES := ["big_ribs", "big_skull"]
 ## The old signposts where the main ways part (boards to the west, the east or both): the keepers' post to the kit.
 const SIGNPOSTS := ["signpost_w", "signpost_e", "signpost_b"]
+## The Fault's crystals along the way to it (world_gen.gd `_shards`): the small ones, that nobody bumps into, and the tall
+## ones, that stop you as a barrel does.
+const SHARDS := ["shard_0", "shard_1"]
+const TALL_SHARDS := ["shard_2", "shard_3"]
 
 
 ## The things that have a painted picture and none of the kit's: to the kit they are what they are most like.
 static func _painted_only() -> void:
-	for pair in [["bones", BIG_BONES], ["post", SIGNPOSTS], ["pine_stump", OWN_STUMPS]]:
+	for pair in [["bones", BIG_BONES + SHARDS], ["barrel", TALL_SHARDS], ["post", SIGNPOSTS], ["pine_stump", OWN_STUMPS]]:
 		if things.has(pair[0]):
 			for one in pair[1]:
 				things[one] = (things[pair[0]] as Dictionary).duplicate(true)
@@ -331,6 +335,8 @@ static func _piece_for(name: String) -> String:
 		return name + "_a"
 	if name in BIG_BONES:
 		return name if Painted.pieces.has(name) else "bones_a"
+	if name in SHARDS + TALL_SHARDS:
+		return name if Painted.pieces.has(name) else "rubble_a"
 	if name in SIGNPOSTS:
 		return name if Painted.pieces.has(name) else "post"
 	if name in ["barrel", "post"] and Painted.pieces.has(name):
