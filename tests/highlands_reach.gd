@@ -146,17 +146,17 @@ func _chest_covered(g, c: Dictionary, pictures: Array) -> float:
 ## A chest that stepped aside: the same chests with the same things in them, in a new world and in one from before; the
 ## save keeps where they went; and never onto what somebody has built.
 func _aside() -> void:
-	var small := WholeLand.make(424242)
-	_steps_aside(small["map"], {"form": WorldGen.NEWEST, "lay": small["lay"]}, {"seed": 424242, "unsaved": true})
+	var small := WholeLand.make(6)
+	_steps_aside(small["map"], {"seed": 6, "form": WorldGen.NEWEST, "lay": small["lay"]}, {"seed": 6, "unsaved": true})
 	_steps_aside(WorldGen.make(424242, WorldGen.FIRST), {}, {"seed": 424242, "land": WorldGen.GEN})       # (the land as it was made before version 168)
 	_tree_gone()
 
 
-## `kind`: what a save says of the form of its land; `new`: the same world with nothing kept yet.
+## `kind`: what a save says of its land; `new`: the same world with nothing kept yet.
 func _steps_aside(land: LandMap, kind: Dictionary, new: Dictionary) -> void:
 	var before := LootPlan.make(land, FoePlan.make(land))
 	var fresh = _laid(new)
-	var older = _laid({"seed": 424242, "land": WorldGen.GEN, "chests": [67]}.merged(kind))
+	var older = _laid({"seed": 424242, "land": WorldGen.GEN, "chests": [67]}.merged(kind, true))
 	var moved: Dictionary = fresh.chests_moved
 	_check(moved.size() >= 1 and older.chests_moved == moved, "a new world and one from before 165 have the same chests step aside: %s" % moved)
 	var same := true
@@ -172,12 +172,12 @@ func _steps_aside(land: LandMap, kind: Dictionary, new: Dictionary) -> void:
 	var id: int = moved.keys()[0]
 	var to: Vector2i = moved[id]
 	var kept: Array = JSON.parse_string(JSON.stringify(ChestsAside.data({id: to + Vector2i(1, 0)})))
-	var again = _laid({"seed": 424242, "land": WorldGen.GEN, "chests_aside": kept}.merged(kind))
+	var again = _laid({"seed": 424242, "land": WorldGen.GEN, "chests_aside": kept}.merged(kind, true))
 	_check(again.chests_moved == {id: to + Vector2i(1, 0)} and again.chest_plan.any(func(c): return int(c["id"]) == id and c["tile"] == to + Vector2i(1, 0)), "the save keeps where it went")
-	var walled = _laid({"seed": 424242, "land": WorldGen.GEN, "built": {"walls": [[to.x, to.y, "wood"]]}}.merged(kind))
+	var walled = _laid({"seed": 424242, "land": WorldGen.GEN, "built": {"walls": [[to.x, to.y, "wood"]]}}.merged(kind, true))
 	_check(walled.chests_moved.has(id) and walled.chests_moved[id] != to, "never onto what somebody built: %s, not %s" % [walled.chests_moved.get(id), to])
 	var slid: Array = [[to.y * LandMap.SIZE + to.x, LandMap.ROCK]]
-	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "filled": slid}.merged(kind))
+	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "filled": slid}.merged(kind, true))
 	var away: Vector2i = rocks.chests_moved.get(id, to)
 	_check(rocks.map.filled.has(int(slid[0][0])) and maxi(absi(away.x - to.x), absi(away.y - to.y)) > 1, "nor under or right beside rock that slid there: %s" % away)
 	for g in [fresh, older, again, walled, rocks]:

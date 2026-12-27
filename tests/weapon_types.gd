@@ -583,7 +583,7 @@ func _run() -> void:
 	forge = m.build_menu
 	var bow_now: Dictionary = Forge.stat_values(forge.build.compute())
 	var to_tin: Dictionary = Forge.stat_changes(bow_now, Forge.stat_values(forge.stats_with("tin_arrows")))
-	_check(to_tin == {"damage": "-1.0"}, "at the forge, tin arrows on an iron bow show half a step less damage: %s" % [to_tin])
+	_check(to_tin == {"damage": "-0.9"}, "at the forge, tin arrows on an iron bow show half a step less damage: %s" % [to_tin])
 
 	# --- Found parts: what was rolled is the part's id ---------------------------------------------
 	var per := {}

@@ -190,7 +190,9 @@ const DOUBLE_SPREAD := 0.12   # radians between the double shot's two arrows
 ## staff's bolt (STAFF_DAMAGE), which hurts a very small area.
 ## Version 130 (the test bot's boss simulator, Darren: "Go"): 0.95, from 0.7; bows took about twice the hammer's time
 ## on Rattlecrown.
-static var BOW_DAMAGE := 0.95
+## Version 168: 0.9 (Claude's choice, on Darren's question of 26 December about the bows and staffs; an AI player's fights
+## with an epic Longbow and an epic Sledge come out level so).
+static var BOW_DAMAGE := 0.9
 static var BOW_RANGE := 520.0       # how far a shortbow's arrow flies (a sword reaches 91)
 ## (1300 until 21 November: "the arrows fly too fast, its too easy to land shots".)
 static var BOW_FLIGHT := 800.0      # how fast an arrow flies, a second
@@ -450,8 +452,8 @@ static var STAFF_SHAPES := {
 ## less than an arrow (BOW_DAMAGE), because it hurts a very small area where it
 ## lands and an arrow hits one enemy (Darren, 21 November). A wooden bolt is 3,
 ## so a crawler takes five.
-## Version 130 (the boss simulator, as BOW_DAMAGE): 0.8, from 0.6.
-static var STAFF_DAMAGE := 0.8
+## Version 130 (the boss simulator, as BOW_DAMAGE): 0.8, from 0.6. Version 168: 0.75, with the bow's.
+static var STAFF_DAMAGE := 0.75
 static var STAFF_RANGE := 400.0     # how far an apprentice's bolt flies (an arrow: 520)
 ## (760 until 21 November: "the staff progectiles are also too fast".)
 static var STAFF_FLIGHT := 520.0    # how fast, a second (an arrow: 800)
