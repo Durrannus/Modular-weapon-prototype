@@ -1,7 +1,7 @@
 extends RefCounted
 ## Where the keepers' journal pages lie on a land (the Game Bible, Highlands doc, side quests): "Who Put the Forge to
 ## Sleep?: four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to
-## the Greenwood mural." What is done with them is pages.gd's; the Watchpost's journal is watchpost.gd's.
+## the mural in Hollowoak Forest." What is done with them is pages.gd's; the Watchpost's journal is watchpost.gd's.
 ##
 ## Two lie in rooms that are there already: on the empty stone at the back of the gorge's alcove, and beside the chest in
 ## the Fault's cavern. The keeper who carried the last one sits against the rocks out on the moor.

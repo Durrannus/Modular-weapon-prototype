@@ -598,6 +598,10 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The next land is Hollowoak Forest (the places builder, 27 December, for version 169)
+
+Darren settled the second biome's name on 27 December: Hollowoak Forest, no longer the Greenwood. Two of the keepers' pages, the line when all four are read, the quest's line and what the smith says when the forge's light fires all say it now. He says "I haven't set foot in those woods in years" where it was "in that forest", so that "forest" isn't said twice (Claude's change of two words). The land itself is still not built. What a save holds keeps its old name, so nobody hears him say it a second time.
+
 ## A smaller Highlands (the places builder, 26 December, for version 168)
 
 Darren: "Ok so the highlands is too big it has to much boring empty space in the outer ring that does nothing", and "I never even bothered going out there because there was just nothing anyway". Of the size, once he had seen it: "But yes size is better". Of the paths: "The paths look too plain and not part of the world blend them in more".
@@ -1071,7 +1075,7 @@ in the table at the top of `scripts/sounds.gd`: its files, and how much louder o
 | A keg blows | `places/keg_blast_1`, `places/keg_blast_2` | a keg blows |
 | Undoing a bundle | `places/bundle_undo` | a stashed bundle is undone |
 | The Dowsing Rod's hum | `places/dowsing_hum_loop` | a buried cache is near and you wear the Dowsing Rod |
-| Follow the light | `places/light_rise` | the forge's light fires toward the Greenwood |
+| Follow the light | `places/light_rise` | the forge's light fires toward Hollowoak Forest |
 
 **The forge and the cave**
 
@@ -1748,7 +1752,7 @@ The base building thread made these on version 144 and joined them with version 
 - **The smith's prison.** The cave's cage is now a chamber with four pillars and chains that go dark one by one and snap when the guardian falls.
 - **Crafting from the chests nearby.** Stations and the forge use what lies in chests you put down within six tiles.
 - **Recipes that show up as you find things.** One shows once you have held everything it takes. A character from before this version keeps all it could see.
-- **Follow the light.** Hand in Rattlecrown's rings and a light rises toward the Scrapyard's wall. The Greenwood behind it is not built, so it ends there for now.
+- **Follow the light.** Hand in Rattlecrown's rings and a light rises toward the Scrapyard's wall. Hollowoak Forest behind it is not built, so it ends there for now.
 - **Ore Mites.** Small beetles that eat ore veins; kill them, then mine.
 
 **Stand-in pictures:** the crate's screen, the whole prison, both meters and the glint, the mites, the light, its sparks and its map mark. **Claude's numbers:** all of them but the Bible's (Focus's 5 seconds, a quarter of the hammer's rate and double damage on bosses). Both lists are in the sections below and under "Choices made here that nobody has confirmed".
@@ -1828,11 +1832,11 @@ The Bible: *"Recipes show once you have held every ingredient. Exception: the go
 
 ### Follow the light
 
-The Bible: with the Twice thread mended the forge's light fires *"towards the Greenwood"*, seen *"over the Scrapyard walls"*; the goal is *"Follow the light."*
+The Bible: with the Twice thread mended the forge's light fires *"towards Hollowoak Forest"*, seen *"over the Scrapyard walls"*; the goal is *"Follow the light."*
 
 - Hand Rattlecrown's rings in and leave the forge: the smith speaks of the crown, then a soft pillar of light rises at the cave's mouth and he says his line about it (recorded and approved long ago, first heard now). Light lies over the ground toward the Scrapyard, faint all the way and stronger at both ends, on open ground only. Sparks near you drift that way. A second pillar stands by the Scrapyard's front wall. After 22 seconds the one at home sinks to a low glow.
 - Both maps mark where it is, as they do the Roost's smoke. Nothing is drawn at the screen's edge.
-- **The Greenwood is not built**, so it ends there: whoever comes near reads that there is no way through yet, and all of it fades over 14 seconds. The world's save remembers.
+- **Hollowoak Forest is not built**, so it ends there: whoever comes near reads that there is no way through yet, and all of it fades over 14 seconds. The world's save remembers.
 - A world whose rings were handed in before this sees it the next time somebody comes home.
 
 ### Ore Mites
@@ -2390,7 +2394,7 @@ section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 
 ## The keepers' pages: "Who Put the Forge to Sleep?" (the places builder's eighth batch, version 144, 23 December)
 
-The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to the Greenwood mural. A false trail under the smith twist."*
+The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to the mural in Hollowoak Forest. A false trail under the smith twist."*
 
 - **Four writings, in any order.** The journal on the Watchpost's lectern is one. One page lies on the stone at the back of Echo Gorge's sealed alcove, one on a stone by the chest in the Fault's cavern. The last is in the hands of a keeper who sat down against the rocks, out on the moor.
 - **You read them.** Taking one shows its words on a card, for everybody. They can be read again in the inventory, where each page is a green quest thing. With a fight about, nothing covers the screen: the page only goes in the bag.
@@ -2644,7 +2648,7 @@ Darren, 19 December, after hearing every track and line in the music thread: *"h
   - Pip's room line (his room isn't built);
   - Pip's locked bronze line (the goat-hide rug's lock isn't built);
   - Pip's waystone line (it says "out by the quarry", but the game's waystone is at the Watchpost);
-  - the smith's journal and Greenwood lines;
+  - the smith's journal and Hollowoak Forest lines;
   - the Shale Wyrm's music.
 
   The voice files are in the game, ready for those moments. The Wyrm's track is not, to keep the download small. The tutorial cave keeps its own two tracks.
@@ -4226,7 +4230,7 @@ Darren's rulings of 23 November that this version follows: "room needs to be big
 - **Also in this version:** the Wayfinder's Compass's arrow and the camp fire under the Roost's smoke are the Art builder's drawings now (both first drafts).
 - **Online** (which is on hold) has none of this.
 
-**Stand-ins, until the anvil is built (Claude's choices).** (Until version 49 the Throne Room was cut into a top corner of the inner ring, with the Scrapyard gate in its own door; it is now at the top of the Scrapyard, below.) (3) Pip mends the horn himself at his camp for tin and copper bars; there is no anvil yet. (4) The first hoard gives Twice, Memory, coins and bars; the active blank, the trophy seat and the forge's beam to the Greenwood wait for what they belong to, and bars stand in for a repeat kill's bronze and scrap.
+**Stand-ins, until the anvil is built (Claude's choices).** (Until version 49 the Throne Room was cut into a top corner of the inner ring, with the Scrapyard gate in its own door; it is now at the top of the Scrapyard, below.) (3) Pip mends the horn himself at his camp for tin and copper bars; there is no anvil yet. (4) The first hoard gives Twice, Memory, coins and bars; the active blank, the trophy seat and the forge's beam to Hollowoak Forest wait for what they belong to, and bars stand in for a repeat kill's bronze and scrap.
 
 **How it is built.** `scripts/highlands/crown_plan.gd` says where the room, the way in, the gate, the traps and the hoard are on a land and cuts them into it; `scripts/highlands/crown.gd` runs the gate, the horn, the traps, the three phases, the hoard and what is saved; `scripts/foes/rattlecrown.gd` is the king on his feet and `scripts/foes/scrap.gd` the scrap he throws and its ring. His art is `art/foes/rattlecrown.png` and `.json`; the gate, the piles, the hoard, the spikes, the stands and the crowd are `art/scrapyard/`, and the Throne Room's floor is `art/scrapyard/throne_floor.png`. All of it is baked by `tools/rattlecrown_kit/bake.py` (version 50).
 
@@ -4488,7 +4492,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 70% more health for each extra player; its health and what its blows take (version 158's are below); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
 
-**The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
+**The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the mural in Hollowoak Forest, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 
 **Cairn Field (the places builder, 23 December).** Darren's (the Bible): cairn stones scattered round the field, a grid etched into the ground, a carved standing stone showing the pattern, the vault opening when the grid matches, no guardian, none of the stones at the Slinger Roost, the vault as one of the shuffled unique chest spots with loot rolled like other chests. Claude's: nine hollows, two standing stones and three stacks; that carrying one slows you like a keg; the hollow and its mark lighting at once, with no punishment for a wrong one; stones going home when left far away; the vault in the nearest rock wall with a lantern; a place's own chest for its roll; every word on the screen and all the stand-in pictures.
 
@@ -4510,7 +4514,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Weapon meters, the ship's crate, the smith's prison (version 147, 23 December).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
 
-**Crafting from chests, Follow the light, Ore Mites (version 147, 23 December).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
+**Crafting from chests, Follow the light, Ore Mites (version 147, 23 December).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward Hollowoak Forest and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
 
 **The new sword and hammer blows (version 146, 23 December).** Darren asked that every type feels different, and tries these before he says more. Claude's: the shape of every move, how long each of its pictures shows, which blow each weapon uses, and the streaks' looks.
 

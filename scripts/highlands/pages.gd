@@ -1,6 +1,6 @@
 extends "res://scripts/highlands/place.gd"
 ## The side quest "Who Put the Forge to Sleep?" (the Game Bible, Highlands doc): four keepers' writings, "the Watchpost
-## journal, Echo Gorge, the Fault, a keeper's body, all pointing to the Greenwood mural. A false trail under the smith
+## journal, Echo Gorge, the Fault, a keeper's body, all pointing to the mural in Hollowoak Forest. A false trail under the smith
 ## twist." The World doc on them: finds that "seem to back him up", when "the keepers were protecting the forge and the
 ## island all along". Where the pages lie is pages_plan.gd's; the journal is watchpost.gd's, which tells `read`.
 ##
@@ -14,7 +14,7 @@ extends "res://scripts/highlands/place.gd"
 ##   - they can be found in any order, and one that nobody has any more is back where it lay.
 ##   - with all of them read, the smith takes the pages and feeds them to the forge: REWARD Memory for each player. He
 ##     says nothing, because the Bible has no words for him here. (His own journal has its approved line already.)
-##   - the Greenwood is not built, so that is where it ends for now: the quest's line keeps saying where to look.
+##   - Hollowoak Forest is not built, so that is where it ends for now: the quest's line keeps saying where to look.
 ##   - the world's save keeps which were found and handed over ("pages").
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/pages/, tools/new_art/make_pages.py).
@@ -36,7 +36,7 @@ const JOURNAL := "They voted again. Every hand but mine. They will put the forge
 const SAYS := {
 	"count": "%d of the keepers' %d writings read",
 	"later": "You took a keeper's page. Read it in your inventory.",
-	"all": "They all say the same. Look for a painted wall in the Greenwood.",
+	"all": "They all say the same. Look for a painted wall in Hollowoak Forest.",
 	"more": "The smith holds out his hand for the rest of them.",
 	"fire": "The smith reads them twice, then feeds them to the forge. It burns higher.",
 }
@@ -210,7 +210,7 @@ func quest() -> Dictionary:
 		return {}
 	var text := "Keepers' writings read: %d of %d." % [read_so_far(), total()]
 	if done():
-		text = "A wall in the Greenwood shows what the keepers did."
+		text = "A wall in Hollowoak Forest shows what the keepers did."
 	elif all_read():
 		text = "Show the keepers' pages to the smith."
 	return {"id": "pages", "name": NAME, "text": text}
