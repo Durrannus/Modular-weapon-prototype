@@ -230,6 +230,7 @@ class Actor extends Node2D:
 	var feet_tex: Texture2D        # the moor's grass over its foot (painted_land.gd feet_for), drawn over the picture
 	var feet_at := Vector2.ZERO    # where that overlay's foot is in it
 	var _shown := -1
+	var _filled := {}              # a strip -> the part of its cell its frames fill
 
 	func play(name: String, loop_ := true, again := false) -> void:
 		if name == anim and not again:
@@ -279,6 +280,28 @@ class Actor extends Node2D:
 		if feet_tex != null:
 			draw_texture(feet_tex, -feet_at)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	## The part of the land its picture really fills (every frame of its strip).
+	func fills() -> Rect2:
+		if not strips.get(anim, {}).has("box") or sheet == null:
+			return Rect2(global_position, Vector2.ZERO)
+		if not _filled.has(anim):
+			_filled[anim] = _fill_of(strips[anim]["box"])
+		var r: Rect2 = _filled[anim]
+		return Rect2(global_position + Vector2(0, LIFT) + (r.position - origin) * PX * size, r.size * PX * size)
+
+	func _fill_of(box: Array) -> Rect2:
+		var cell := Vector2i(int(box[2]) / frames(), int(box[3]))
+		var pic := sheet.get_image()
+		if pic == null or pic.is_empty():
+			return Rect2(Vector2.ZERO, cell)
+		if pic.is_compressed():
+			pic.decompress()
+		var out := Rect2i()
+		for k in frames():
+			var used := pic.get_region(Rect2i(Vector2i(int(box[0]) + cell.x * k, int(box[1])), cell)).get_used_rect()
+			out = used if k == 0 else out.merge(used)
+		return Rect2(out)
 
 	func _ellipse(r: Vector2, c: Color) -> void:
 		var pts := PackedVector2Array()
@@ -420,6 +443,11 @@ func pip_home() -> Vector2:
 
 func pip_camp() -> Vector2:
 	return (plan["pip"]["foot"] as Vector2) * UNIT
+
+
+## What of the land the smith, Pip, his cage and the waystone fill, for whoever writes words over it (waymarks.gd).
+func standing() -> Array:
+	return [smith, pip_actor, cage, stone].filter(func(a): return is_instance_valid(a) and a.is_visible_in_tree()).map(func(a): return a.fills())
 
 
 func stone_feet() -> Vector2:
