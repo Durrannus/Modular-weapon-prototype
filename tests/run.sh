@@ -8,14 +8,21 @@
 #   highlands  the Highlands: land, map, snow, enemies, the goblins' backs, wildlife, crafting stations, loot, Rattlecrown, Pip, gear, tools, gathering, levels, events, saving, the Old Quarry
 #   weapons    the weapons, how they are held, their runes and threads, the forge's numbers, the lab, combat rules
 #   cave       the tutorial cave played through, the forge guardian, the title, the arena's switches
-#   all        all three (about five minutes)
+#   all        all three
+#   wide       the land helper against the script over hundreds of chunks (about 25 minutes; not in "all"): before a
+#              version is pushed, and whenever the painter's sums or the helper change
 # A suite can be named on its own too: tests/run.sh lab highlands_map
+# and with a word for it after a colon, for what it does only when asked: tests/run.sh highlands_den_small:only=many
 #
 #   --full     print each suite's whole output after its line, not only the failures
 #   --jobs N   how many suites run at once (3 by default)
 #
 # The suites that hold the game to a time (ALONE below: a fight's tick, a chunk painted) run one by one after all the
 # others: with three at once on four cores they measured the machine's load, not the game.
+#
+# A suite that is stopped by its time limit says CUT OFF and counts as failed, whatever it had printed by then: the
+# checks it never came to are not checks that passed. The limit is 15 minutes (an hour for a suite
+# with a word, such as `wide`), or $CHECKS_LIMIT seconds.
 #
 # Godot: $GODOT, else `godot` on the PATH. The logs go to $CHECKS_LOG (default /tmp/checks):
 # one file per suite, named after it. Exits 1 if any suite failed.
@@ -47,8 +54,9 @@ while [ $# -gt 0 ]; do
     highlands) suites+=($HIGHLANDS);;
     weapons) suites+=($WEAPONS);;
     cave) suites+=($CAVE);;
+    wide) suites+=("highlands_helper:wide");;
     all) suites+=($HIGHLANDS $WEAPONS $CAVE);;
-    *) if [ -f "tests/$1.gd" ]; then suites+=("$1"); else echo "No area or suite called $1" >&2; exit 2; fi;;
+    *) if [ -f "tests/${1%%:*}.gd" ]; then suites+=("$1"); else echo "No area or suite called $1" >&2; exit 2; fi;;
   esac
   shift
 done
@@ -62,22 +70,31 @@ failures() {
   grep -E '^(FAIL|SCRIPT ERROR|ERROR: [^C]|Parse Error|   at: .*\.gd)' "$1" | grep -v 'ERROR: Condition "status < 0"' | head -n 25
 }
 
+# $1 is a suite, or suite:word where the word is handed to it (highlands_helper:wide). Its log is <suite>[_<word>].txt.
 one() {
-  local t=$1 start=$(date +%s)
-  timeout 900 "$GODOT" --headless --path . --fixed-fps 60 -s "tests/$t.gd" > "$LOG/$t.txt" 2>&1
+  local t=${1%%:*} name=${1/:/_} start=$(date +%s) limit=900 given=()
+  [[ "$1" == *:* ]] && given=(-- "${1#*:}") && limit=3600
+  limit=${CHECKS_LIMIT:-$limit}
+  # (-k: a Godot that does not listen is stopped too, ten seconds later)
+  timeout -k 10 "$limit" "$GODOT" --headless --path . --fixed-fps 60 -s "tests/$t.gd" "${given[@]}" > "$LOG/$name.txt" 2>&1
   local code=$? secs=$(( $(date +%s) - start ))
-  local fails=$(grep -c '^FAIL' "$LOG/$t.txt")
+  local fails=$(grep -c '^FAIL' "$LOG/$name.txt")
   # A script error stops only the function it is in: the suite goes on, skips that function's remaining checks and
   # can still end "0 failed". So an error is a failure too (version 120).
-  local errs=$(grep -c -E '^(SCRIPT ERROR|Parse Error)' "$LOG/$t.txt")
+  local errs=$(grep -c -E '^(SCRIPT ERROR|Parse Error)' "$LOG/$name.txt")
   if [ $code -eq 0 ] && [ "$fails" -eq 0 ] && [ "$errs" -eq 0 ]; then
-    echo "PASS  $t  (${secs} s)" > "$LOG/$t.line"
-  else
-    {
-      echo "FAIL  $t  (exit $code, $fails failed, $errs script errors, ${secs} s; whole output: $LOG/$t.txt)"
-      failures "$LOG/$t.txt" | sed 's/^/      /'
-    } > "$LOG/$t.line"
+    echo "PASS  $name  (${secs} s)" > "$LOG/$name.line"
+    return
   fi
+  {
+    # 124: the time was up; 137: it was killed (by -k, or by a machine out of memory).
+    if [ $code -eq 124 ] || [ $code -eq 137 ]; then
+      echo "CUT OFF  $name  (stopped after ${secs} s, limit $limit s: it did NOT finish; $fails failed and $errs script errors until then; whole output: $LOG/$name.txt)"
+    else
+      echo "FAIL  $name  (exit $code, $fails failed, $errs script errors, ${secs} s; whole output: $LOG/$name.txt)"
+    fi
+    failures "$LOG/$name.txt" | sed 's/^/      /'
+  } > "$LOG/$name.line"
 }
 
 for t in "${suites[@]}"; do
@@ -91,12 +108,17 @@ for t in "${suites[@]}"; do
 done
 
 bad=0
+cut=()
 for t in "${suites[@]}"; do
-  cat "$LOG/$t.line"
-  grep -q '^FAIL' "$LOG/$t.line" && bad=$((bad + 1))
+  name=${t/:/_}
+  cat "$LOG/$name.line"
+  # Only its own PASS line counts as passed.
+  grep -q '^PASS' "$LOG/$name.line" || bad=$((bad + 1))
+  grep -q '^CUT OFF' "$LOG/$name.line" && cut+=("$name")
   if [ $FULL -eq 1 ]; then
-    sed 's/^/      | /' "$LOG/$t.txt"
+    sed 's/^/      | /' "$LOG/$name.txt"
   fi
 done
 echo "$(( ${#suites[@]} - bad )) of ${#suites[@]} suites passed"
+[ ${#cut[@]} -gt 0 ] && echo "CUT OFF before they were finished: ${cut[*]}"
 [ $bad -eq 0 ]

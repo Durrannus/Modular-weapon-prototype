@@ -1,20 +1,23 @@
-extends "res://tests/highlands_den_maze.gd"
+extends "res://tests/highlands_den_hunt.gd"
 ## The Hound Den's maze and the hunt in it on the smaller land every new world gets (version 168): what
-## highlands_den_maze.gd asks of the first form, asked of this one where the land makes a difference.
+## highlands_den_maze.gd and highlands_den_hunt.gd ask of the first form, asked of this one where the land makes a difference.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_den_small.gd [-- only=small|one|fight|many]
-## "many" is 240 lands, some twelve minutes, and only run when asked for: after a change to the land or the maze.
+## "many" is 240 lands, some twelve minutes, and only run when asked for (tests/run.sh highlands_den_small:only=many): after a change to the land or the maze.
+
+
+func _parts() -> Array:
+	if only == "many":
+		return [["many", _many]]
+	return [["small", _small], ["one", _one], ["fight", _fight]]
+
+
+func _what() -> String:
+	return "the Hound Den's maze on the smaller land"
 
 
 func _run() -> void:
 	form = WorldGen.NEWEST
-	await _frames(2)
-	for part in [["small", _small], ["one", _one], ["fight", _fight]]:
-		if only in ["", part[0]]:
-			await part[1].call()
-	if only == "many":
-		_many()
-	print("%s  the Hound Den's maze on the smaller land: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
-	quit(1 if fails > 0 else 0)
+	await super()
 
 
 ## Its hill is kept for it (WorldGen.DEN_HILL), so the maze is as good as whole everywhere, and she hunts on nearly every land.

@@ -6,7 +6,7 @@ extends SceneTree
 ## Prints PASS / FAIL lines.
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_helper.gd
-##   ... -- wide            every third chunk of two worlds, and every chunk a lamp lights (about ten minutes)
+##   ... -- wide            every third chunk of two worlds, and every chunk a lamp lights (about 25 minutes: tests/run.sh wide)
 ##
 ## If "the helper is built from this land.c" fails, build it again (tools/land_helper/build.sh). If a chunk differs,
 ## somebody changed the painter's sums in one place only: change both.
