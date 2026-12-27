@@ -44,7 +44,7 @@ var marks := {}                  # tile index -> what is there ("lantern", "sign
 var signs := {}                  # tile index -> {place: Vector2 way}: the signposts (read only from beside them)
 var themed := {}                 # tile -> the thing's name, for every thing that is one of some place's trail signs (168)
 const READ := 2                  # tiles from a post at which its words can be read (waymarks.gd NEAR 62 units)
-const POST_FOR := 30             # tiles a post's way is kept to after reading it
+const POST_FOR := 16             # tiles a post's way is kept to after reading it
 const SIGN_FOR := 25             # tiles the way from one trail sign to the next is kept to after it
 var rng := RandomNumberGenerator.new()
 var TRACE := false
@@ -95,7 +95,7 @@ func _world(seed_value: int, trials: int, limit: float, only: String) -> Diction
 	themed.clear()
 	var theme := {}
 	for k in WorldGen.SIGNS:
-		for n in WorldGen.SIGNS[k]:
+		for n in _kinds(k):
 			theme[n] = true
 	for t in map.things:
 		if theme.has(str(t["n"])):
@@ -174,7 +174,7 @@ func _walk(home: Vector2i, place: Vector2i, goal: Vector2i, name: String, dist: 
 	var w := {"seen": PackedByteArray(), "been": PackedByteArray(), "at": home, "time": 0.0, "last_new": 0.0, "quiet_most": 0.0,
 		"off_path": 0.0, "forks": 0, "wrong": 0, "backs": 0, "walked": 0, "untried": [], "heading": Vector2.ZERO, "found": false,
 		"tried": {}, "came": Vector2.ZERO, "wrong_at": [], "read": {}, "passed": {}, "posts": 0, "post_said": 0,
-		"post_until": -1, "post_way": Vector2.ZERO, "trail": 0, "misled": 0, "last_sign": home, "aim_sign": Vector2i(-1, -1)}
+		"post_until": -1, "post_way": Vector2.ZERO, "post_aim": Vector2i(-1, -1), "trail": 0, "misled": 0, "last_sign": home, "aim_sign": Vector2i(-1, -1)}
 	w["seen"].resize(N * N)
 	w["been"].resize(N * N)
 	if how == "compass":
@@ -206,17 +206,27 @@ func _walk(home: Vector2i, place: Vector2i, goal: Vector2i, name: String, dist: 
 			if post >= 0:                     # a signpost on screen not yet read: walk up to it and read it
 				w["read"][post] = true
 				w["posts"] += 1
-				_go(w, _route(w, w["at"], nav.nearest_free(Vector2i(post % N, post / N) + Vector2i(0, 1), READ), true), place, false)
+				var by: Vector2i = nav.nearest_free(Vector2i(post % N, post / N) + Vector2i(0, 1), READ)
+				var to_post := _route(w, w["at"], by, true)
+				if to_post.is_empty() and w["at"] != by:
+					to_post = _route(w, w["at"], by, false)     # (beyond what has been seen yet: still walked up to)
+				_go(w, to_post, place, false)
+				var there: bool = Vector2(w["at"] - by).length() <= READ
 				if TRACE:
-					print("    reads the post at %s (stands at %s): %s" % [str(Vector2i(post % N, post / N)), str(w["at"]), str(signs[post])])
-				if (signs[post] as Dictionary).has(name):
+					print("    reads the post at %s (stands at %s%s): %s" % [str(Vector2i(post % N, post / N)), str(w["at"]), "" if there else ", too far: unread", str(signs[post])])
+				if there and (signs[post] as Dictionary).has(name):
 					w["post_said"] += 1
 					w["post_way"] = (signs[post][name] as Vector2).normalized()
 					w["post_until"] = int(w["walked"]) + POST_FOR
+					# (the arrow points at where its way is POST_LOOKS tiles on: that spot is walked to, then the path kept)
+					var aim: Vector2i = Vector2i(post % N, post / N) + Vector2i((w["post_way"] as Vector2) * WorldGen.POST_LOOKS)
+					w["post_aim"] = _path_near(aim)
 				continue
 			var mark := _trail_sign(w, name)
 			if mark.x >= 0:                   # one of the place's own trail signs on screen, ahead: the path toward it is kept to
 				if mark != w["aim_sign"]:
+					if (w["aim_sign"] as Vector2i).x >= 0:
+						w["passed"][w["aim_sign"]] = true     # (the one headed for before is behind now, reached or not)
 					w["aim_sign"] = mark
 					w["trail"] += 1
 					if map.signs.get(mark, "") != name:
@@ -335,11 +345,11 @@ func _post_seen(w: Dictionary) -> int:
 ## to the Den), not passed, and on the far side from the last one passed: the farthest such. A thing of the same kind that
 ## marks another place's way (rubble for the Quarry and the Fault, barrels for three) is taken all the same: "misled".
 func _trail_sign(w: Dictionary, name: String) -> Vector2i:
-	var kinds: Array = WorldGen.SIGNS.get(name, [])
+	var kinds: Array = _kinds(name)
 	var at: Vector2i = w["at"]
 	var last: Vector2i = w["last_sign"]
 	for t: Vector2i in themed:
-		if absi(t.x - at.x) <= 3 and absi(t.y - at.y) <= 3 and not w["passed"].has(t):
+		if absi(t.x - at.x) <= 5 and absi(t.y - at.y) <= 5 and not w["passed"].has(t):
 			w["passed"][t] = true
 			if kinds.has(themed[t]):
 				w["last_sign"] = t
@@ -351,6 +361,8 @@ func _trail_sign(w: Dictionary, name: String) -> Vector2i:
 			continue
 		if EXACT and map.signs.get(t, "") != name:
 			continue
+		if (w["came"] as Vector2) != Vector2.ZERO and Vector2(t - at).normalized().dot((w["came"] as Vector2).normalized()) < -0.3:
+			continue          # (behind: one passed on the far side of the way, or by a post read from beside it)
 		if int(w["walked"]) < int(w["post_until"]) and Vector2(t - at).normalized().dot(w["post_way"]) < 0.5:
 			continue          # a post's arrow is kept to: a sign well off its way is left
 		var on := Vector2(t - last).length() - Vector2(at - last).length()     # how much further on than here
@@ -358,6 +370,26 @@ func _trail_sign(w: Dictionary, name: String) -> Vector2i:
 			near = Vector2(t - at).length()
 			best = t
 	return best
+
+
+## The nearest path tile to this one (within 4), or (-1, -1).
+func _path_near(t: Vector2i) -> Vector2i:
+	for r in 5:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := t + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == r and c.x > 0 and c.y > 0 and c.x < N and c.y < N and on_path[c.y * N + c.x] == 1:
+					return c
+	return Vector2i(-1, -1)
+
+
+## What a place's trail signs look like: WorldGen.SIGNS, and the Fault's small crystals too (shard_0/1 grow beside its
+## way where there is no room for a tall one, and nowhere else: world_gen.gd _shards).
+func _kinds(name: String) -> Array:
+	var kinds: Array = WorldGen.SIGNS.get(name, []).duplicate()
+	if name == "fault" and kinds.has("shard_2"):
+		kinds.append_array(["shard_0", "shard_1"])
+	return kinds
 
 
 ## A sign on screen that names the place: its way.
