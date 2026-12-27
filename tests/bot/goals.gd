@@ -374,7 +374,30 @@ func _gate() -> bool:
 		return false
 	var gate: Vector2i = g.map.sites["scrapyard"]["gate"]
 	var at := Vector2(gate.x * 32 + 16, (gate.y + 2) * 32 + 16)
-	return await _travel(at, 80.0)
+	var there: bool = await _travel(at, 80.0)
+	_at_gate(g)
+	return there
+
+
+## What the squad would be at his gate: the Memory carried and lying where it fell, poured at the forge (168's check:
+## "about level 5"); and what the bag holds of each metal (this bot makes nothing but the five copper bars).
+func _at_gate(g) -> void:
+	var lv = g.get("levels")
+	if lv == null:
+		return
+	var carried: int = lv.carried(0)
+	var lying := 0
+	for mk in lv.markers:
+		lying += int(mk.get("memory", 0))
+	var was: int = lv.level
+	g.loot.purses[0].memory = carried + lying
+	lv.pour(0)
+	var bag := {}
+	for k in ["tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar"]:
+		bag[k] = g.tools.bag_of(0).count(k)
+	var line := "GATE: level %d before, %d with all its Memory poured (carried %d, lying %d); falls %d; bag %s; the maul's metal %s" % [was, lv.level, carried, lying, b.falls, str(bag), str(g.weapon_stats(0).get("metal", "?")) if g.has_method("weapon_stats") else "?"]
+	print(line)
+	cur["parts"].append(line)
 
 
 func report() -> Dictionary:

@@ -23,6 +23,7 @@ extends SceneTree
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 
 const HALF_W := 16               # the screen round the walker, in tiles (640 x 360 dots x 1.6 / 32)
 const HALF_H := 9
@@ -40,9 +41,14 @@ var N := 0
 var free := PackedByteArray()    # 1 where a body can stand
 var on_path := PackedByteArray() # 1 on a path tile
 var marks := {}                  # tile index -> what is there ("lantern", "sign", ...)
-var signs := {}                  # tile index -> {place: Vector2 way}
+var signs := {}                  # tile index -> {place: Vector2 way}: the signposts (read only from beside them)
+var themed := {}                 # tile -> the thing's name, for every thing that is one of some place's trail signs (168)
+const READ := 2                  # tiles from a post at which its words can be read (waymarks.gd NEAR 62 units)
+const POST_FOR := 30             # tiles a post's way is kept to after reading it
+const SIGN_FOR := 25             # tiles the way from one trail sign to the next is kept to after it
 var rng := RandomNumberGenerator.new()
 var TRACE := false
+var EXACT := false               # exact=1: a trail sign is taken only where it is this place's own (map.signs), not by its kind
 ## How each trial picks: "straight" (least turn), "random" (its dice), "compass" (told only which way the place lies, as
 ## a sign at the cave would: the yardstick for what a good sign does).
 var HOWS: Array = ["straight", "random", "random", "random", "compass"]
@@ -56,6 +62,7 @@ func _init() -> void:
 			args[kv[0]] = kv[1]
 	var report := {"worlds": []}
 	TRACE = args.has("trace")
+	EXACT = str(args.get("exact", "0")) == "1"
 	if args.has("hows"):
 		HOWS = Array(str(args["hows"]).split(","))
 	for s in str(args["seeds"]).split(","):
@@ -82,9 +89,17 @@ func _world(seed_value: int, trials: int, limit: float, only: String) -> Diction
 	for y in N:
 		for x in N:
 			free[y * N + x] = 1 if nav.is_free(Vector2i(x, y)) else 0
-			on_path[y * N + x] = 1 if map.kind(x, y) == LandMap.PATH and free[y * N + x] == 1 else 0
+			on_path[y * N + x] = 1 if map.kind(x, y) in [LandMap.PATH, LandMap.YARD] and free[y * N + x] == 1 else 0
 	marks.clear()
 	signs.clear()
+	themed.clear()
+	var theme := {}
+	for k in WorldGen.SIGNS:
+		for n in WorldGen.SIGNS[k]:
+			theme[n] = true
+	for t in map.things:
+		if theme.has(str(t["n"])):
+			themed[Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)] = str(t["n"])
 	for t in map.things:
 		var n := str(t["n"]).rstrip("0123456789_")
 		if n in COMMON:
@@ -122,6 +137,7 @@ func _world(seed_value: int, trials: int, limit: float, only: String) -> Diction
 		var wrong: Array = row["trials"].map(func(r): return "%d/%d" % [r["wrong"], r["forks"]])
 		var quiet: Array = row["trials"].map(func(r): return "%.0f" % r["quiet_most"])
 		line += " | wrong turns %s | longest with nothing new %s s | off the paths %s s" % [", ".join(wrong), ", ".join(quiet), ", ".join(row["trials"].map(func(r): return "%.0f" % r["off_path"]))]
+		line += " | posts read/naming it %s | trail signs followed (another's) %s" % [", ".join(row["trials"].map(func(r): return "%d/%d" % [r["posts"], r["post_said"]])), ", ".join(row["trials"].map(func(r): return "%d (%d)" % [r["trail"], r["misled"]]))]
 		print(line)
 		out["places"].append(row)
 	g.free()
@@ -157,7 +173,8 @@ func _dist_from(goal: Vector2i) -> PackedInt32Array:
 func _walk(home: Vector2i, place: Vector2i, goal: Vector2i, name: String, dist: PackedInt32Array, how: String, limit: float) -> Dictionary:
 	var w := {"seen": PackedByteArray(), "been": PackedByteArray(), "at": home, "time": 0.0, "last_new": 0.0, "quiet_most": 0.0,
 		"off_path": 0.0, "forks": 0, "wrong": 0, "backs": 0, "walked": 0, "untried": [], "heading": Vector2.ZERO, "found": false,
-		"tried": {}, "came": Vector2.ZERO, "wrong_at": []}
+		"tried": {}, "came": Vector2.ZERO, "wrong_at": [], "read": {}, "passed": {}, "posts": 0, "post_said": 0,
+		"post_until": -1, "post_way": Vector2.ZERO, "trail": 0, "misled": 0, "last_sign": home, "aim_sign": Vector2i(-1, -1)}
 	w["seen"].resize(N * N)
 	w["been"].resize(N * N)
 	if how == "compass":
@@ -184,9 +201,31 @@ func _walk(home: Vector2i, place: Vector2i, goal: Vector2i, name: String, dist: 
 			w["heading"] = Vector2(place - w["at"]).normalized()
 			if absf(angle_difference(w["heading"].angle(), w.get("explore", w["heading"]).angle())) > PI / 4:
 				w["explore"] = Vector2.ZERO
-		var sign_way: Vector2 = _sign_for(w, name)
-		if sign_way != Vector2.ZERO:
-			w["heading"] = sign_way
+		if how != "compass":
+			var post := _post_seen(w)
+			if post >= 0:                     # a signpost on screen not yet read: walk up to it and read it
+				w["read"][post] = true
+				w["posts"] += 1
+				_go(w, _route(w, w["at"], nav.nearest_free(Vector2i(post % N, post / N) + Vector2i(0, 1), READ), true), place, false)
+				if TRACE:
+					print("    reads the post at %s (stands at %s): %s" % [str(Vector2i(post % N, post / N)), str(w["at"]), str(signs[post])])
+				if (signs[post] as Dictionary).has(name):
+					w["post_said"] += 1
+					w["post_way"] = (signs[post][name] as Vector2).normalized()
+					w["post_until"] = int(w["walked"]) + POST_FOR
+				continue
+			var mark := _trail_sign(w, name)
+			if mark.x >= 0:                   # one of the place's own trail signs on screen, ahead: the path toward it is kept to
+				if mark != w["aim_sign"]:
+					w["aim_sign"] = mark
+					w["trail"] += 1
+					if map.signs.get(mark, "") != name:
+						w["misled"] += 1
+					if TRACE:
+						print("    heads for the sign at %s (%s, its own: %s) from %s" % [str(mark), themed[mark], map.signs.get(mark, "") == name, str(w["at"])])
+				w["heading"] = Vector2(mark - w["at"]).normalized()
+			else:
+				w["heading"] = w["post_way"] if int(w["walked"]) < int(w["post_until"]) else Vector2.ZERO
 		var opts := _ahead(w)
 		if w["heading"] != Vector2.ZERO:      # told the way: a path that leads off it is left
 			opts = opts.filter(func(o): return absf(angle_difference(o["angle"], (w["heading"] as Vector2).angle())) < PI * 0.5)
@@ -208,6 +247,11 @@ func _walk(home: Vector2i, place: Vector2i, goal: Vector2i, name: String, dist: 
 			w["explore"] = Vector2.ZERO
 			_go(w, _route(w, w["at"], opts[0]["tile"], true), place, false)
 		else:
+			if w["heading"] != Vector2.ZERO:      # told the way and the path ends: on that way over open ground first
+				var on := _far_along(w, w["heading"])
+				if on.size() >= 4:
+					_go(w, on, place, true)
+					continue
 			var back := _untried(w)
 			if back != Vector2i(-1, -1):
 				w["backs"] += 1
@@ -219,7 +263,8 @@ func _walk(home: Vector2i, place: Vector2i, goal: Vector2i, name: String, dist: 
 			_go(w, way, place, true)
 	return {"found": w["found"], "how": how, "time": snappedf(w["time"], 0.1), "walked": w["walked"], "forks": w["forks"],
 		"wrong": w["wrong"], "wrong_at": w["wrong_at"], "quiet_most": snappedf(maxf(w["quiet_most"], w["time"] - w["last_new"]), 0.1),
-		"off_path": snappedf(w["off_path"], 0.1), "backs": w["backs"]}
+		"off_path": snappedf(w["off_path"], 0.1), "backs": w["backs"], "posts": w["posts"], "post_said": w["post_said"],
+		"trail": w["trail"], "misled": w["misled"]}
 
 
 ## Walk a route tile by tile, looking about at each step; stops early when the place comes into view.
@@ -270,6 +315,49 @@ func _look(w: Dictionary, place: Vector2i) -> void:
 
 func _sees(w: Dictionary, place: Vector2i) -> bool:
 	return absi(place.x - w["at"].x) <= HALF_W and absi(place.y - w["at"].y) <= HALF_H
+
+
+## A signpost on screen, not read yet (the nearest).
+func _post_seen(w: Dictionary) -> int:
+	var best := -1
+	var far := 1e9
+	for i: int in signs:
+		if w["read"].has(i):
+			continue
+		var d := Vector2(i % N - w["at"].x, i / N - w["at"].y)
+		if absf(d.x) <= HALF_W and absf(d.y) <= HALF_H and d.length() < far:
+			far = d.length()
+			best = i
+	return best
+
+
+## A thing on screen of the kind this place's trail is marked with (WorldGen.SIGNS: a player who has learnt that bones lead
+## to the Den), not passed, and on the far side from the last one passed: the farthest such. A thing of the same kind that
+## marks another place's way (rubble for the Quarry and the Fault, barrels for three) is taken all the same: "misled".
+func _trail_sign(w: Dictionary, name: String) -> Vector2i:
+	var kinds: Array = WorldGen.SIGNS.get(name, [])
+	var at: Vector2i = w["at"]
+	var last: Vector2i = w["last_sign"]
+	for t: Vector2i in themed:
+		if absi(t.x - at.x) <= 3 and absi(t.y - at.y) <= 3 and not w["passed"].has(t):
+			w["passed"][t] = true
+			if kinds.has(themed[t]):
+				w["last_sign"] = t
+				last = t
+	var best := Vector2i(-1, -1)
+	var near := 1e9
+	for t: Vector2i in themed:
+		if w["passed"].has(t) or absi(t.x - at.x) > HALF_W or absi(t.y - at.y) > HALF_H or not kinds.has(themed[t]):
+			continue
+		if EXACT and map.signs.get(t, "") != name:
+			continue
+		if int(w["walked"]) < int(w["post_until"]) and Vector2(t - at).normalized().dot(w["post_way"]) < 0.5:
+			continue          # a post's arrow is kept to: a sign well off its way is left
+		var on := Vector2(t - last).length() - Vector2(at - last).length()     # how much further on than here
+		if on > 3.0 and Vector2(t - at).length() < near:      # the next one on
+			near = Vector2(t - at).length()
+			best = t
+	return best
 
 
 ## A sign on screen that names the place: its way.
