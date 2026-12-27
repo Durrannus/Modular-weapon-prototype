@@ -119,6 +119,7 @@ var book := {}
 var body: StaticBody2D               # what stops you: the walls and the lectern
 var origin := Vector2.ZERO           # the ruin's corner, world units
 var lectern: Piece
+var stone := {}                      # tiles the ruin and the lectern shut to the way-finder: nothing of the caravan's opens one again
 var door: Piece
 # The caravan.
 var state := "camp"                  # camp, leaving, gone, coming
@@ -202,10 +203,10 @@ func _make_ruin() -> void:
 	for r in book.get("ruin", {}).get("solid", []):
 		_solid(origin + Vector2(r[0], r[1]) * PX, Vector2(r[2], r[3]) * PX)
 	for t: Vector2i in plan["solid"]:
-		_block(t)
+		_block_for_good(t)
 	# The hole in the right wall is half a tile high: a player can squeeze through, but the camp's war dog stood
 	# against it all night. Whoever finds a way by the tiles goes round by the doorway.
-	_block((plan["ruin"] as Rect2i).position + Vector2i((plan["ruin"] as Rect2i).size.x - 1, 2))
+	_block_for_good((plan["ruin"] as Rect2i).position + Vector2i((plan["ruin"] as Rect2i).size.x - 1, 2))
 	lectern = Piece.new()
 	lectern.position = lectern_foot() - Vector2(0, SORT_BIAS)
 	lectern.draws = func(n: Piece) -> void:
@@ -214,7 +215,7 @@ func _make_ruin() -> void:
 	world.add_child(lectern)
 	_solid(lectern_foot() - Vector2(19, 12), Vector2(38, 12))
 	for t in _tiles_of(Rect2(lectern_foot() - Vector2(19, 12), Vector2(38, 12))):
-		_block(t)
+		_block_for_good(t)
 	if game != null and "interactables" in game:
 		game.interactables.append({"at": lectern_foot() - Vector2(0, 4), "radius": REACH, "lift": 62.0, "text": "Take the journal",
 			"can": func(_i): return journal == "", "use": func(i): take_journal(i)})
@@ -252,8 +253,13 @@ func _block(tile: Vector2i, on := true) -> void:
 		return
 	if on:
 		_foes().nav.block(tile)
-	else:
+	elif not stone.has(tile):
 		_foes().nav.unblock(tile)
+
+
+func _block_for_good(tile: Vector2i) -> void:
+	stone[tile] = true
+	_block(tile)
 
 
 func _put(n: CanvasItem, name: String, at: Vector2, flip := false, tint := Color.WHITE) -> void:

@@ -291,12 +291,22 @@ func _day() -> void:
 	_check(not q.cart["node"].visible, "and the cart with them")
 	await _frames(300)
 	_check(q._pack() == null, "nobody comes there in the dark")
+	_check(_filled(g, q).is_empty(), "with the cart gone its tiles are free again, and none of the ruin's or the lectern's with them %s" % str(_filled(g, q)))
 	# Morning, with nobody about.
 	_stand(p, Vector2(g.map.spawn) * 32.0)
 	await _frames(20)
 	LandLight.fixed = 0.0
 	await _frames(20)
 	_check(q.state == "camp" and q.camp.all(func(c): return c["node"].visible) and not q._foes().quiet.has(q.group), "in the morning, with nobody there, the camp stands again")
+	await _end(g)
+	# In world 23 (and in 1 of 12) the cart stands so near the wall that they share a tile.
+	g = _game(23, 1, false, {"seed": 23, "land": WorldGen.GEN})
+	await _frames(6)
+	q = g.watchpost
+	var shared: Array = q.cart["tiles"].filter(func(t): return q.stone.has(t))
+	q._stand_camp(false)
+	await _frames(3)
+	_check(shared.size() > 0 and _filled(g, q).is_empty(), "and a tile the cart shares with the wall is still the wall's when it goes %s, %s" % [str(shared), str(_filled(g, q))])
 	await _end(g)
 
 
