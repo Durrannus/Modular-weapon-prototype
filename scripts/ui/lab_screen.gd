@@ -584,7 +584,7 @@ func _make_forest_page() -> void:
 	go.pressed.connect(func(): _walk_forest(forest_seed))
 	var say := func(by: int) -> void:
 		forest_seed = clampi(forest_seed + by, 1, 9999)
-		go.text = "Walk forest %d" % forest_seed
+		go.text = "WALK FOREST %d" % forest_seed
 	for by in [-100, -10, -1, 1, 10, 100]:
 		var b := _button("%+d" % by, 38.0, 20.0)
 		b.pressed.connect(say.bind(by))
