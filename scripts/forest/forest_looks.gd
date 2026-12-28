@@ -15,6 +15,7 @@ const UNIT := Art.NEW_PX
 const MOST_DEEP := 4.0                 # tiles into rock or wood past which it is all the same
 const WOOD_DARK := 0.7                 # how much of the deep shade lies on the ground inside close trees
 const SHADE_EDGE := 6.0                # tiles over which a patch of deep shade fades out
+const SHORE := 0.42                    # how far a shore wanders, as a share of a tile
 const WOOD_TINT := Color(0.60, 0.64, 0.67)
 
 ## Which trees grow on each ground, and what grows low under them and along the ways.
@@ -22,17 +23,17 @@ const BIG := {
 	ForestMap.OLD_WOODS: ["oak_a", "oak_b", "oak_a", "oak_c"], ForestMap.EDGE: ["oak_c", "oak_b", "oak_c"], ForestMap.FERNS: ["oak_b", "oak_c"],
 	ForestMap.BOG: ["oak_c", "oak_b"], ForestMap.THORNS: ["oak_a", "oak_b"], ForestMap.HILLS: ["oak_c"], ForestMap.MOOR: ["oak_c"]}
 const LOW := {
-	ForestMap.OLD_WOODS: ["fern_tall", "hazel", "stump_oak", "sap_b", "log_b", "fern_tall", "hazel"],
-	ForestMap.EDGE: ["hazel", "bramble_a", "sap_a", "fern_tall", "hazel", "log_a"],
-	ForestMap.FERNS: ["fern_tall", "fern_tall", "hazel", "fern_a", "fern_tall", "log_a"],
-	ForestMap.BOG: ["fern_tall", "bramble_a", "hazel", "stump_grey", "log_b", "sap_b"],
+	ForestMap.OLD_WOODS: ["fern_tall", "holly", "stump_oak", "sap_b", "log_b", "fern_tall", "hazel", "guelder"],
+	ForestMap.EDGE: ["hazel", "bramble_a", "sap_a", "fern_tall", "guelder", "holly", "log_a"],
+	ForestMap.FERNS: ["fern_tall", "fern_tall", "guelder", "fern_a", "fern_tall", "hazel", "log_a"],
+	ForestMap.BOG: ["fern_tall", "bramble_a", "guelder", "stump_grey", "log_b", "sap_b"],
 	ForestMap.THORNS: ["thorn_c", "bramble_a", "thorn_b", "stump_grey"],
-	ForestMap.HILLS: ["bramble_a", "hazel", "sap_a", "hazel"], ForestMap.MOOR: ["bramble_a", "sap_a"]}
+	ForestMap.HILLS: ["bramble_a", "hazel", "sap_a", "holly"], ForestMap.MOOR: ["bramble_a", "sap_a"]}
 ## The very edge of a wood, where it must be plain that nobody gets through: only what is broad and close.
 const RIM := {
-	ForestMap.OLD_WOODS: ["fern_tall", "bramble_a", "bramble_a", "hazel", "bramble_b"], ForestMap.EDGE: ["hazel", "bramble_a", "bramble_b", "fern_tall", "bramble_a"],
-	ForestMap.FERNS: ["fern_tall", "bramble_a", "hazel", "fern_tall"], ForestMap.BOG: ["bramble_a", "fern_tall", "bramble_a", "hazel"],
-	ForestMap.THORNS: ["thorn_c", "bramble_a", "thorn_c"], ForestMap.HILLS: ["bramble_a", "hazel", "bramble_a"], ForestMap.MOOR: ["bramble_a", "bramble_b"]}
+	ForestMap.OLD_WOODS: ["fern_tall", "bramble_a", "guelder", "hazel", "holly", "bramble_b"], ForestMap.EDGE: ["hazel", "bramble_a", "guelder", "holly", "bramble_b", "fern_tall"],
+	ForestMap.FERNS: ["fern_tall", "bramble_a", "guelder", "hazel", "fern_tall"], ForestMap.BOG: ["bramble_a", "fern_tall", "guelder", "hazel", "guelder"],
+	ForestMap.THORNS: ["thorn_c", "bramble_a", "thorn_c"], ForestMap.HILLS: ["bramble_a", "hazel", "holly"], ForestMap.MOOR: ["bramble_a", "bramble_b"]}
 const SOIL := {ForestMap.OLD_WOODS: "litter", ForestMap.BOG: "bog", ForestMap.THORNS: "thorn", ForestMap.FERNS: "fern"}
 
 var map: ForestMap
@@ -53,6 +54,7 @@ func _init(map_: ForestMap) -> void:
 	_deep = _depths(false)
 	_in_rock = _depths(true)
 	_tall.resize(_deep.size())
+	_keep_seen()
 	_shade = _shades()
 	_make_fields()
 
@@ -85,7 +87,7 @@ func _make_fields() -> void:
 				ForestMap.MOOR: b[i * 4] = 255
 			b[i * 4 + 1] = map.burn[j]
 			c[i * 4] = 255 if k == ForestMap.PATH else 0
-			c[i * 4 + 1] = 255 if k == ForestMap.WATER else 0
+			c[i * 4 + 1] = _water(x, y, k)
 			c[i * 4 + 2] = 255 if k == ForestMap.FLOOR else 0
 			c[i * 4 + 3] = 255 if ForestMap.rocky(k) else 0
 			d[i * 4] = 255 if ForestMap.rocky(k) else 0
@@ -105,6 +107,16 @@ func _make_fields() -> void:
 	fields["soft_b"] = soft
 	fields["sharp"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, c)
 	fields["stone"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
+
+
+## How much of a tile is water, 0 to 255: all or nothing but at an edge, where it wanders, so that no shore runs straight.
+func _water(x: int, y: int, k: int) -> int:
+	var wet := k == ForestMap.WATER
+	for off: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if (map.kind(x + off.x, y + off.y) == ForestMap.WATER) != wet:
+			var by := (chance(x, y, 21) + chance(x >> 1, y >> 1, 22)) * 0.5 * SHORE
+			return int(255.0 * (1.0 - by if wet else by))
+	return 255 if wet else 0
 
 
 ## The picture made soft over about `n` tiles each way.
@@ -216,11 +228,13 @@ func _deep_at(x: int, y: int) -> float:
 	return _deep[_at(x, y)] if map.region.has_point(Vector2i(x, y)) else MOST_DEEP
 
 
-## Is there open ground behind this tile (up the screen), so near that a tall tree here would stand over it?
-func _over_way(x: int, y: int, tall: int) -> bool:
+## Is there a way behind this tile (up the screen), so near that a tall tree here would stand over it? Or other open ground
+## nearer than `near`: the top of a crown may hang over the edge of a clearing.
+func _over_way(x: int, y: int, tall: int, near: int) -> bool:
 	for v in range(1, tall + 1):
 		for u in [-2, 0, 2]:
-			if _thick(x + u, y - v) == ForestMap.CLEAR and not ForestMap.rocky(map.kind(x + u, y - v)):
+			var k := map.kind(x + u, y - v)
+			if _thick(x + u, y - v) == ForestMap.CLEAR and not ForestMap.rocky(k) and (v <= near or k == ForestMap.PATH):
 				return true
 	return false
 
@@ -231,7 +245,17 @@ func _tree(x: int, y: int) -> String:
 		return _one_of(BIG[g], x, y)
 	if _deep_at(x, y) < 1.2:
 		return _one_of(RIM[g], x, y) if chance(x, y, 2) > 0.42 else ""
-	return _one_of(LOW[g], x, y) if _first(x, y, 1, 0, 2) and chance(x, y, 10) < 0.7 else ""
+	var low := _one_of(LOW[g], x, y) if _first(x, y, 1, 0, 2) and chance(x, y, 10) < 0.7 else ""
+	return "burnt_b" if low.begins_with("stump") and _burnt_near(x, y) else low
+
+
+## Has fire been on this ground or beside it? (No pale, fresh-cut stump stands there.)
+func _burnt_near(x: int, y: int) -> bool:
+	for v in [-4, 0, 4]:
+		for u in [-4, 0, 4]:
+			if map.region.has_point(Vector2i(x + u, y + v)) and map.burn[(y + v) * ForestMap.SIZE + x + u] > 40:
+				return true
+	return false
 
 
 ## Would a tall tree here stand into the Hollow Oak's crown?
@@ -244,13 +268,23 @@ func _by_giant(x: int, y: int) -> bool:
 	return false
 
 
+## No tall tree where its crown would hang over a carved stone, a chest, or anything else there is to find.
+func _keep_seen() -> void:
+	for s in map.spots:
+		for v in range(1, 7):
+			for u in range(-3, 4):
+				var t: Vector2i = Vector2i(s["at"]) + Vector2i(u, v)
+				if map.region.has_point(t):
+					_tall[_at(t.x, t.y)] = 1
+
+
 ## Whether a tall tree may stand on a tile: in close wood, not at its rim, and not where its crown would hang over a way.
 func _may_be_tall(x: int, y: int) -> bool:
 	if not map.region.has_point(Vector2i(x, y)):
 		return false
 	var i := _at(x, y)
 	if _tall[i] == 0:
-		_tall[i] = 2 if _thick(x, y) == ForestMap.TREES and _deep[i] >= 1.0 and not _over_way(x, y, 4) and not _by_giant(x, y) else 1
+		_tall[i] = 2 if _thick(x, y) == ForestMap.TREES and _deep[i] >= 1.0 and not _over_way(x, y, 4, 2) and not _by_giant(x, y) else 1
 	return _tall[i] == 2
 
 
@@ -268,8 +302,8 @@ func _tallest(x: int, y: int) -> bool:
 
 func _burnt(x: int, y: int) -> String:
 	if _first(x, y, 2, 1, 1):
-		return "burnt_b" if _over_way(x, y, 5) else _one_of(["burnt_a", "burnt_c", "burnt_b"], x, y)
-	return _one_of(["burnt_b", "burnt_c", "stump_grey", "burnt_b"], x, y) if _first(x, y, 1, 0, 2) and _deep_at(x, y) < 1.5 else ""
+		return "burnt_b" if _over_way(x, y, 5, 5) else _one_of(["burnt_a", "burnt_c", "burnt_b"], x, y)
+	return _one_of(["burnt_b", "burnt_c", "burnt_b"], x, y) if _first(x, y, 1, 0, 2) and _deep_at(x, y) < 1.5 else ""
 
 
 ## The thorn wall: great knots that lie over each other, one to about three tiles of it, and a small one here and there at

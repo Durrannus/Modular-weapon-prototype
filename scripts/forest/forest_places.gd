@@ -181,7 +181,7 @@ static func _lost_hall(gen, back: Vector2) -> void:
 
 
 ## One hall, `back` the middle of its back wall's foot. The pieces join as the art's own hand-off says: the back wall on one
-## line, the sides' feet a wall's length further down, so that their far ends meet it. `last`: no hall stands to its
+## line, the sides' feet a wall's length further down, so that their far ends meet it (where a way took that end of the back wall, no side stands alone). `last`: no hall stands to its
 ## right (one that does lends it its own left side).
 static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 	var pieces: Dictionary = Art.json("forest/trees.json")["pieces"]
@@ -191,16 +191,17 @@ static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 		row.reverse()
 	var long := 0.0
 	for n: String in row:
-		long += wide.call(n) + 0.1
+		long += wide.call(n) - 0.05
 	var x := back.x - long * 0.5
+	var stands: Array = []
 	for n: String in row:
-		_wall(gen, n, Vector2(x + wide.call(n) * 0.5, back.y), n != "ruin_mural" and gen.dice.randf() < 0.5)
-		x += wide.call(n) + 0.1
+		stands.append(_wall(gen, n, Vector2(x + wide.call(n) * 0.5, back.y), n != "ruin_mural" and gen.dice.randf() < 0.5))
+		x += wide.call(n) - 0.05
 	for k: int in [-1, 1]:
 		var side: String = ["ruin_side", "ruin_side", "ruin_side_b"][gen.dice.randi() % 3]
 		var far := (absf(pieces[side]["solid"][0][1]) - 15.0) / PX
-		if k < 0 or last:
-			_wall(gen, side, Vector2(back.x + k * (long * 0.5 + 0.25), back.y + far))
+		if (k < 0 or last) and stands[0 if k < 0 else -1]:
+			_wall(gen, side, Vector2(back.x + k * (long * 0.5 + 0.5), back.y + far))
 		if gen.dice.randf() < 0.7:
 			_wall(gen, "ruin_pillar", back + Vector2(k * 2.6, 3.0))
 		if gen.dice.randf() < 0.85:
@@ -210,13 +211,15 @@ static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 
 
 ## A piece of the ruin's walls, unless a way goes through there or something stands there already.
-static func _wall(gen, piece: String, foot: Vector2, flip := false) -> void:
+## Answers whether it stands.
+static func _wall(gen, piece: String, foot: Vector2, flip := false) -> bool:
 	var through := piece == "ruin_arch"
 	for t: Vector2i in tiles_of(piece, foot, flip, 0.0, through):
 		var i: int = (t.y + O.y) * SIZE + t.x + O.x
 		if gen.open[t.y * Plan.W + t.x] > 0.4 or gen.map.thick[i] == ForestMap.WALL and piece in ["ruin_pillar", "ruin_b", "ruin_stub"]:
-			return
+			return false
 	stand(gen, piece, foot, flip, 0.0, through)
+	return true
 
 
 ## The bear's cave: a room in the rock with a mouth to the south, and room to go round something huge asleep in it.

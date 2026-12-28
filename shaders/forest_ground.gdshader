@@ -33,9 +33,9 @@ vec3 of(int k, vec2 p) {
 }
 
 // Is a pixel rock (r over 0.5), and which kind (g / 4)? The tiles' corners are rounded off, and the edge frayed; the noise is
-// the same down a few rows, so that a face's foot is not a comb.
+// drawn out down the screen, so that neither a face's foot nor its sides are a comb.
 vec2 stone_at(vec2 p) {
-	vec4 n = grain(floor(p / vec2(1.0, 5.0)) * vec2(1.0, 5.0) + 91.0);
+	vec4 n = grain(vec2(p.x, floor(p.y / 6.0)) + 91.0);
 	float r = texture(sharp, (p + 0.5) / (tiles * T)).a + n.r * 0.05 + n.g * 0.045;
 	vec2 at = clamp(floor(p / T), vec2(0.0), tiles - 1.0);
 	float grey = texelFetch(stone, ivec2(at), 0).g;
@@ -49,8 +49,13 @@ vec2 stone_at(vec2 p) {
 	return vec2(r, kind);
 }
 
+// A field from 0 to 1 with `n` noise on it, near its edge only: none where it is all or nothing, so no specks far from it.
+float frayed(float v, float n) {
+	return v + n * min(8.0 * v * (1.0 - v), 1.0);
+}
+
 float water_at(vec2 p) {
-	return texture(sharp, (p + 0.5) / (tiles * T)).g + rough(p + 300.0) * 0.10;
+	return frayed(texture(sharp, (p + 0.5) / (tiles * T)).g, rough(p + 300.0) * 0.24);
 }
 
 void fragment() {
@@ -64,10 +69,10 @@ void fragment() {
 	// The forest floor, one of three mosses by slow noise, and over it each other ground where it is more than half.
 	float q = grain(floor(p * 0.45) + 17.0).r + grain(p + 60.0).b * 0.15;
 	vec3 c = of(q > 0.45 ? MOSS + 1 : (q < -0.55 ? MOSS + 2 : MOSS), p);
-	if (a.r + n * 0.20 > 0.5) { c = of(q > 0.2 ? LITTER + 1 : LITTER, p); }
-	if (a.g + rough(p + 111.0) * 0.20 > 0.5) { c = of(FERN, p); }
-	if (a.a + rough(p + 222.0) * 0.20 > 0.5) { c = of(THORN, p); }
-	if (a.b + rough(p + 333.0) * 0.20 > 0.5) { c = of(BOG, p); }
+	if (frayed(a.r, n * 0.34) > 0.5) { c = of(q > 0.2 ? LITTER + 1 : LITTER, p); }
+	if (frayed(a.g, rough(p + 111.0) * 0.34) > 0.5) { c = of(FERN, p); }
+	if (frayed(a.a, rough(p + 222.0) * 0.34) > 0.5) { c = of(THORN, p); }
+	if (frayed(a.b, rough(p + 333.0) * 0.34) > 0.5) { c = of(BOG, p); }
 	if (b.r + n * 0.13 > 0.5) { c = of(MOOR, p); }
 	if (b.g + n * 0.12 > 0.34) { c = of(SINGED, p); }
 	if (b.g + n * 0.12 > 0.62) { c = of(SCORCHED, p); }
@@ -102,7 +107,17 @@ void fragment() {
 				if (stone_at(p + vec2(0.0, d - 1.0)).r > 0.5) { break; }
 				d -= 1.0;
 			}
+			at_foot = stone_at(p + vec2(0.0, d - 1.0));      // (one ore the whole height of the wall)
 			c = texture(face, vec3((p.x + 0.5) / 512.0, (FACE - d + 0.5) / FACE, floor(at_foot.g * 4.0 + 0.5))).rgb;
+			// Its top eight rows, and as many beside rock that goes on, melt into the top behind (as the Highlands' do).
+			float lip = FACE - d;
+			for (int j = 6; j > 0; j -= 2) {
+				if (float(j) < lip && (stone_at(p + vec2(float(j), FACE)).r > 0.5 || stone_at(p + vec2(-float(j), FACE)).r > 0.5)) { lip = float(j); }
+			}
+			if (lip < 8.0) {
+				float k = 0.55 + floor(clamp(lip / 8.0 + ((grain(p).a * 40.0 + 128.0) / 255.0 - 0.5) * 0.14, 0.0, 1.0) * 4.0) / 4.0 * 0.45;
+				c = mix(of(TOP + int(floor(r.g * 4.0 + 0.5)), p), c, k);
+			}
 		} else {
 			c = of(TOP + int(floor(r.g * 4.0 + 0.5)), p);
 			float deep = b.a * 4.0 * T;

@@ -24,11 +24,11 @@ const ABOUT := {
 	"woodcutter": [["sites/sites", "logs", Vector2(5, 1.4), false], ["sites/sites", "stump_axe", Vector2(-5, 2.6), false], ["#", "stump_oak", Vector2(5.4, 4), false]],
 	"herbalist": [["highlands/painted/painted", "heather_a", Vector2(-4.6, 2), false], ["highlands/painted/painted", "thistle_a", Vector2(-5.4, 3.2), false],
 		["highlands/painted/painted", "flowers_a", Vector2(-3.6, 3.4), false], ["highlands/painted/painted", "flowers_c", Vector2(5.6, 3.6), false], ["folk/new/folk", "cook_pot", Vector2(4, 3.6), false]],
-	"cart": [["sites/sites", "crate", Vector2(-3.4, 1.4), false], ["sites/sites", "crate_open", Vector2(-4.6, 2.7), false], ["sites/sites", "crate", Vector2(4.8, -1.2), true]],
+	"cart": [["#", "crate_a", Vector2(-3.4, 1.4), false], ["#", "crate_b", Vector2(-4.6, 2.7), false], ["#", "crate_a", Vector2(4.8, -1.2), true]],
 	"ruin": [["cairns/cairns", "carved", Places.WELD + Vector2(0.5, 0.8), false], ["watchpost/watchpost", "lectern", Vector2(-13, -8), false]],
 	"camp": [["folk/new/folk", "camp_fire", Vector2(0.5, 1.6), false], ["sites/sites", "rack", Vector2(-4, 5), false], ["sites/sites", "rack_bare", Vector2(4, 6), false],
 		["folk/new/folk", "barrel", Vector2(9.4, 3.2), false]],
-	"bear": [["den/rooms", "heap", Vector2(-7, -3), false], ["den/rooms", "hides", Vector2(6, 0), false]],
+	"bear": [["den/rooms", "heap", Vector2(-7, -3), false]],
 	"hideout": [["folk/new/folk", "camp_fire", Vector2(0.4, 1.4), false]],
 }
 

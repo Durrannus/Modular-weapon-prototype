@@ -1,6 +1,6 @@
 """Hollowoak Forest's stand-in land art into the game (28 December 2026). ALL STAND-INS, drawn by code; none of it approved.
 
-Reads the art thread's hand-off (read only): /mnt/project-files/art/hollowoak-land-v1/ (its HANDOFF.md says what is what).
+Reads the art thread's hand-off (read only): /mnt/project-files/art/hollowoak-land-v2/ (its HANDOFF.md says what is what).
 Writes art/forest/:
   ground/*.png    the grounds and the rock's tops, 512 x 512, and its faces, 512 x 64, wrapping, as they are, and noise.png (R slow, G middle, B fine, A an even grain)
   trees.png/json  every piece on one sheet: its box, its foot, for the big trees the wood and the leaves apart
@@ -10,7 +10,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 
-FROM = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/art/hollowoak-land-v1'
+FROM = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/art/hollowoak-land-v2'
 OUT = 'art/forest'
 hexs = lambda s: [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in s.split()]
 BLADES = {      # the hand-off's own colours (code/scene.py BL), dark to light
