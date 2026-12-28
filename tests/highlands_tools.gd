@@ -366,6 +366,14 @@ func _belt() -> void:
 	var tools = g.tools
 	var h = tools.hands[0]
 	_check(p.input.tools, "the Highlands switch the bar's buttons on")
+	# The card you arrive to is the first thing a new player reads: it named F and the left trigger until version 169,
+	# which have not worked the tools since version 96.
+	var own = p.input
+	p.input = PlayerInput.make("kbm")
+	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) and "mallet. The left mouse button uses the one you have picked" in g.welcome_text(), "the arrival card names the button that works a tool: the left mouse button")
+	p.input = PlayerInput.make("pad", 0)
+	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X) and "mallet. X uses the one you have picked" in g.welcome_text(), "and X on a controller")
+	p.input = own
 	_check(tools.weapon_in_hand(0) and tools.slot_of(0, 0) == "weapon" and tools.tool_of(0) == "" and not p.stowed, "you start with the weapon in your hand, slot 1 of the bar (version 96)")
 	var belt: Dictionary = h.belt
 	_check(str(belt["pickaxe"]) == "basic" and str(belt["axe"]) == "basic" and str(belt["mallet"]) == "basic", "everyone starts with the basic three on the belt")

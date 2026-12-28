@@ -1114,11 +1114,11 @@ func welcome_text() -> String:
 	if Net.online():
 		kept = "A new land, for the two of you. The game saves by itself: the land on the host's computer, each character on its own."
 	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it to your forge at the cave mouth: it raises the squad's level.\n\nWorld number %d" \
-		% [kept, "The left trigger" if pad else "F", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
+		% [kept, "X" if pad else "The left mouse button", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
 
 ## Leaving, whichever way (back to the title, or the game closing): everything is saved. And the players' controls
-## go on to other places (back down to the cave): there, F and the left trigger are not tools.
+## go on to other places (back down to the cave): there, the attack button is not a tool's.
 ## Version 56, after Darren's first long play (24 November): "player is far too big, bigger than the walls atm",
 ## "damage is also too high across the board and character speed seems quite fast so kiting is easy". Claude's
 ## reading and numbers: the player drawn three quarters the size (their swing reaches as much less, their body

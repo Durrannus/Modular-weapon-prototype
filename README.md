@@ -603,9 +603,9 @@ Which keys open it, which numbers are in it, their steps and limits, the spawner
 
 Darren settled the second biome's name on 27 December: Hollowoak Forest, no longer the Greenwood. Two of the keepers' pages, the line when all four are read, the quest's line and what the smith says when the forge's light fires all say it now. He says "I haven't set foot in those woods in years" where it was "in that forest", so that "forest" isn't said twice (Claude's change of two words). The land itself is still not built. What a save holds keeps its old name, so nobody hears him say it a second time.
 
-## Three small hints, and four faults a new player met (for version 169, 28 December)
+## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
-A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled.
+A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
 
 **Three hints. All three are Claude's choice; Darren has not confirmed them.** Each has its own switch in the lab (Pip and waystone, "Hints for a new player", 1 = on, 0 = off), and each can be taken out by itself.
 
@@ -613,12 +613,13 @@ A new player's run through version 167 found that the game seldom says what to d
 - **Bronze first.** Once a world, when Pip is spoken to and somebody has a piece of the horn, he says: "Before you blow that horn: bronze in your hands, bronze on your back. Rattlecrown eats tin for breakfast." The words are a stand-in and have no voice. Never in a fight, never once Rattlecrown has been beaten, and not to a squad in which somebody fights with bronze already. *To take out: `bronze_due`, and `folk.gd` `_bronze_first` with its two uses in `talk()`.*
 - **The pickaxe at the first ore.** The first time a character stands still at tin, and the first time at copper, with something else in hand, the usual prompt over the ore names it and shows the button: "Tin ore: take out your pickaxe", with 2 on the keyboard and the button that steps along the bar on a controller. It goes when the pickaxe is in hand, and does not come back once that has happened or once they have walked off after two seconds of it. Each player has their own; two at one screen see one over the other. *To take out: `ore` and its line in `highlands.gd` `_use_what_is_near`.*
 
-**Four faults.**
+**Five faults.**
 
 - **An empty bag slot** showed the satchel's own words and offered to pick up, turn and wear. It says "An empty slot." and offers only to close. The buttons follow what lies under the cursor: only accessories are picked up and worn, only a worn piece that can turn offers it, and ore can be dropped.
 - **One bag, one name:** it is the satchel everywhere; "pouch" is gone.
 - **The pause menu on a controller** showed the mouse and Esc until something was pressed in it. It and the settings go by what was touched last anywhere (`scripts/ui/last_touch.gd`).
 - **Things on the ground looked like things in the equipment bar's empty slots** (the Watchpost's pot and fire). The slots' look is the approved one, but they are filled nearly solid (`plain.gd` `HUD_SLOT`), here and in the skill's slot. In menus, where the world is dimmed already, slots are as they were.
+- **The arrival card named the wrong button** (the Prototype builder found this while trying the Windows copy). It said F uses a tool, and the left trigger on a controller. Since version 96 the tools work on the attack button, and the left trigger dodges. It says the left mouse button now, or X.
 
 **Saves.** A character keeps which ores it has been told of ("ore_told"). A character from before that has tin or copper, as ore, bars or tools, counts as told. A world keeps that Pip has spoken of bronze ("bronze_told", with what the squad has found). Nothing old is read differently.
 
