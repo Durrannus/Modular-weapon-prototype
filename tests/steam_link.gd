@@ -46,8 +46,21 @@ func _run() -> void:
 	_check(s.steam_way and s.hosting and s.my_index == 0 and s.peer == host, "hosting through it")
 	var said: Array = s.steps().map(func(l): return str(l[1]))
 	_check(said.size() == 2 and said[0].contains("Steam friends") and said[1].contains("Join a Steam friend"), "its steps speak of Steam: %s" % [said])
+	var kept: WeakRef = weakref(host)
+	host = null
 	s.close()
+	var shut_at := Time.get_ticks_msec()
 	_check(s.peer == null and not s.steam_way, "closed, it is the code's way again")
+	await create_timer(0.1).timeout
+	var line = kept.get_ref()
+	_check(line != null and line.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED, "the line is held open a moment, for the goodbye")
+	line = null
+	# (The moment is by the clock, and the checks run at a fixed 60 frames a second, faster than the clock: wait by it.)
+	while Time.get_ticks_msec() < shut_at + Session.LET_GO_MS + 200:
+		await process_frame
+	line = kept.get_ref()
+	_check(line == null or line.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED, "and then closed")
+	line = null
 	var join := WebSocketMultiplayerPeer.new()
 	join.create_client("ws://127.0.0.1:24640")      # (nobody there)
 	s.use_steam(join, false)

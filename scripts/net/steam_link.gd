@@ -78,7 +78,8 @@ func _start() -> void:
 		return
 	steam.connect("lobby_created", _on_lobby_created)
 	steam.connect("lobby_joined", _on_lobby_joined)
-	steam.connect("join_requested", _on_join_requested)
+	# (Not Steam's own "Join game" (join_requested): it would join from any screen, in the middle of a game or before a
+	# character is picked. Friends join from the "Join a Steam friend" page.)
 
 
 func _process(delta: float) -> void:
@@ -111,6 +112,9 @@ func host() -> bool:
 
 func _on_lobby_created(result: int, id: int) -> void:
 	if not hosting or lobby != 0:
+		# (An answer that came after "Stop hosting", or after a newer lobby: nobody may be shown a game that is not there.)
+		if result == 1 and id != 0 and id != lobby:
+			Engine.get_singleton("Steam").call("leaveLobby", id)
 		return
 	if result != 1 or id == 0:          # (1 = k_EResultOK)
 		hosting = false
@@ -176,13 +180,13 @@ func join(friend: Dictionary) -> bool:
 	return true
 
 
-## Picked "Join game" on a friend in Steam itself, while this screen was open.
-func _on_join_requested(id: int, _friend: int) -> void:
-	join({"lobby": id})
-
-
 func _on_lobby_joined(id: int, _permissions: int, _locked: bool, response: int) -> void:
+	if id == lobby or (hosting and lobby == 0):
+		return                          # (the host's own lobby: Steam says it joined the lobby it made)
 	if hosting or id != _waiting_lobby:
+		# (A friend's lobby whose answer came after "Back" or another pick: out of it again at once.)
+		if response == 1:
+			Engine.get_singleton("Steam").call("leaveLobby", id)
 		return
 	_waiting_lobby = 0
 	if response != 1:                   # (1 = k_EChatRoomEnterResponseSuccess)
@@ -221,10 +225,10 @@ func leave() -> void:
 	_waiting_lobby = 0
 
 
-## Every press goes at once, not gathered up for a few milliseconds: the game sends a little every tick.
+## Every press goes at once, not gathered up for a few milliseconds: the game sends a little every tick. (Not "no delay":
+## Steam then drops an unreliable message it cannot send at once, and that flag is not allowed on reliable ones.)
 static func _quick(peer: Object) -> void:
 	peer.call("set_no_nagle", true)
-	peer.call("set_no_delay", true)
 
 
 func _exit_tree() -> void:

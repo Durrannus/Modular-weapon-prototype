@@ -621,16 +621,17 @@ Darren, 28 December, to a scored list of outside tools: *"Yes to both"* (Sentry 
 
 - **Only from a packed copy that was made with it.** Sentry for Godot (2.6.1, MIT) is not in this repository. `tools/addons/fetch.sh` downloads it, checks it against the sum it should have, and lays out only the Windows and Linux files. `tools/make_exe.gd` takes it with `sentry=<that folder>` and `sentry_key=<the project's key>`: the key goes into the pack, Sentry's library and its crash handler beside the game (so a tester copy is then five files in one folder: the game, the land helper, and Sentry's three). Without those two words the copy is made exactly as before and sends nothing.
 - **Never from the folder, the checks, a headless run or the bot.**
-- **A row in Settings, "Send crash reports"**, on unless the player turns it off. Turning it off stops anything not yet sent at once; turning it on again starts at the next start of the game.
+- **A row in Settings, "Send crash reports"**, on unless the player turns it off. Turning it off shuts Sentry within half a second, its crash handler too, and stops anything not yet sent; turning it on again starts at the next start of the game.
 - **No names.** Before a report goes, the computer's account name, any folder named after a person (`C:\Users\...`, `/home/...`) and every character's name are taken out of its words. No IP address is kept, and no screenshot, log, scene tree or list of what happened before ("breadcrumbs", which keep an error's words as they were) is sent. A report has the version number, the computer's kind (system, graphics card, memory), and a random number for the copy.
 - **A crash of the game itself** sends Sentry a snapshot of the game's memory, which Sentry reads to show where it broke. That snapshot can hold the folder the game is in, so in Sentry's settings: "Store Native Crash Reports" OFF (Sentry reads it and throws it away), "Prevent Storing of IP Addresses" ON, and one data scrubbing rule that replaces `(?i)[A-Z]:\\Users\\[^\\]+` everywhere.
-- Script errors carry the script's lines and where they were called from (`debug/settings/gdscript/always_track_call_stacks` on in project.godot, which a packed copy otherwise does not keep).
+- Script errors carry the script and line where they went wrong, but not the calls that led there: keeping those (`debug/settings/gdscript/always_track_call_stacks`) costs every copy about 3 to 10 per cent of its scripts' time (measured 28 December in a packed copy: the land made 3 to 4 per cent slower, the land painted by script 5 to 10), so it stays off, and Sentry's word about it at each start is not sent.
+- An error on another thread (the land's painting threads) is sent too, with the same names taken out: what is taken out is made ready on the main thread every half second.
 
 `scripts/crash_reports.gd` (an autoload), `tools/addons/fetch.sh`, `tools/make_exe.gd`. Checks: `tests/crash_reports.gd` (in the cave's list). Sending was tried by hand: a packed Linux copy sent its starts, a script error with its lines and a real crash (its memory snapshot) to a stand-in server on this computer. The Windows copy has not been run here (Wine cannot run it).
 
 **What Darren does once:** makes a Sentry account (free), a project of the kind "Godot", and gives Claude its key (the "DSN", a web address). That key is in every copy sent out, which is how Sentry is meant to be used: it lets a copy send reports and nothing else.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that it is on unless turned off; the Settings row's words; what is taken out and what is kept; no breadcrumbs; the call stacks on in a packed copy.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that it is on unless turned off; the Settings row's words; what is taken out and what is kept; no breadcrumbs; script call stacks left off.
 
 ## A new world's map starts blank (version 170, 28 December)
 
@@ -4504,7 +4505,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Joining through Steam (28 December).** Darren's: that a friend can join through Steam. Claude's: the "Host through Steam" and "Join a Steam friend" rows and their words; Valve's test app 480 ("Spacewar") until there is a Steam page; friends-only games; Steam started only on the online screen; no invite row; 20 seconds to join and 0.3 to say goodbye through Steam; that every tester copy should be a Steam copy (Godot 4.7.2), since a 4.7 copy cannot play online with one.
 
-**Crash reports (28 December).** Darren's: that the testers' copies send crash reports to Sentry. Claude's: that it is on unless turned off in Settings ("Send crash reports"); that the account name, folders named after a person and characters' names are taken out; that no breadcrumbs, screenshot, log or scene tree go; script call stacks kept in a packed copy; that the key and Sentry's files are given when a copy is made, never kept in the repository.
+**Crash reports (28 December).** Darren's: that the testers' copies send crash reports to Sentry. Claude's: that it is on unless turned off in Settings ("Send crash reports"); that the account name, folders named after a person and characters' names are taken out; that no breadcrumbs, screenshot, log or scene tree go; script call stacks left off (they cost 3 to 10 per cent of the scripts' time); that the key and Sentry's files are given when a copy is made, never kept in the repository.
 
 **Hollowoak Forest, a first walk (version 170).** Darren's: that there is a forest to walk, always something round the corner, no biome in pieces, what its places are, stones with symbols and no arrows. Claude's: how many of each thing and where, which places lie near which and how much ground each has, the ruin's nine halls, the pegs with their colours and words, that nothing hurts you there, what goes thin over somebody's head, how dark the shade is.
 

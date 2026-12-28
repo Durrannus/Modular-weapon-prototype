@@ -138,6 +138,7 @@ var _left := false
 var _resent_at := 0
 var _polling := false               # inside multiplayer.poll(): the connection mustn't be closed under it
 var _closing: Array = []            # connections to close as soon as the poll returns
+var _late: Array = []               # through Steam: [clock milliseconds, what to do then] (`_later`)
 var _overlay: CanvasLayer
 var _note: Label
 var _warn: Label
@@ -163,6 +164,18 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_polling = false
 	_shut()
+	if not _late.is_empty():
+		# (The session is going, the goodbye still on its way: a timer of the tree's own holds the lines a moment,
+		# and lets go of them after it. A line let go of is closed.)
+		var keep := Timer.new()
+		keep.set_meta("lines", _late.map(func(l): return l[1]))
+		keep.process_mode = Node.PROCESS_MODE_ALWAYS
+		keep.wait_time = LET_GO_MS / 1000.0
+		keep.one_shot = true
+		keep.autostart = true
+		keep.timeout.connect(keep.queue_free)
+		get_tree().root.add_child.call_deferred(keep)
+		_late.clear()
 
 
 # --- Hosting and joining --------------------------------------------------------
@@ -349,9 +362,21 @@ func _let_go(id: int, later: bool) -> void:
 			pp.peer_disconnect()
 		return
 	var p := peer
-	get_tree().create_timer(LET_GO_MS / 1000.0, true, false, true).timeout.connect(func():
+	_later(func():
 		if peer == p and p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 			p.disconnect_peer(id))
+
+
+## Does `then` after `LET_GO_MS` by the clock (not by a timer, which one long frame runs out at once): `_run_later`,
+## every tick. (When the session itself goes first: `_exit_tree`.)
+func _later(then: Callable) -> void:
+	_late.append([Time.get_ticks_msec() + LET_GO_MS, then])
+
+
+func _run_later() -> void:
+	var now := Time.get_ticks_msec()
+	while not _late.is_empty() and int(_late[0][0]) <= now:
+		(_late.pop_front()[1] as Callable).call()
 
 
 ## Closes the connection (and the router's port) without ending the session.
@@ -388,8 +413,10 @@ func _close_waiting() -> void:
 		if old is ENetMultiplayerPeer or not is_inside_tree():
 			old.close()
 		else:
-			# (Through Steam a line cut at once loses what was just said on it: the goodbye. It is given a moment.)
-			get_tree().create_timer(LET_GO_MS / 1000.0, true, false, true).timeout.connect(old.close)
+			# (Through Steam a line cut at once loses what was just said on it: the goodbye. It is given a moment, and
+			# is held until then by the lambda: a Callable of its method alone would not keep it.)
+			var line: MultiplayerPeer = old
+			_later(func(): line.close())
 	_closing.clear()
 	if peer == null and is_inside_tree():
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -908,6 +935,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if not _late.is_empty():
+		_run_later()
 	if peer == null:
 		return
 	_polling = true

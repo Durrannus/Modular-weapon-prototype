@@ -101,3 +101,5 @@ func _setting_off() -> void:
 	_check(CR._before_send(e) == null, "nothing goes once the setting is off")
 	Settings.set_value(CR.SETTING, true)
 	_check(CR._before_send(e) == e, "and goes again once it is on")
+	e.message = "Sentry: Please enable `debug/settings/gdscript/always_track_call_stacks` in your Project Settings."
+	_check(CR._before_send(e) == null, "Sentry's own word about call stacks is not sent")

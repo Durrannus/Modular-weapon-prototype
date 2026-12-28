@@ -119,6 +119,8 @@ func _lobby() -> void:
 
 
 func _steam_way() -> void:
+	if role == "join":
+		OS.delay_msec(1500)     # (a WebSocket line gives up at once where nobody listens yet: the host first)
 	var p := WebSocketMultiplayerPeer.new()
 	var ok := p.create_server(port) if role == "host" else p.create_client("ws://127.0.0.1:%d" % port)
 	if ok != OK:

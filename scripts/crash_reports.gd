@@ -26,8 +26,23 @@ static var key_for_checks := ""                   # and give a key of their own 
 static var _names: Array = []                     # what to take out of anything sent (`_scrub`)
 
 
+var _look_t := 0.0
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS     # (Settings opens over a stopped game)
 	start.call_deferred()        # after boot.gd has read the player's settings
+
+
+## Turned off in Settings: Sentry is shut at once, its crash handler too (a crash of the game itself never passes
+## `before_send`). Turned on again, it starts at the next start of the game.
+func _process(delta: float) -> void:
+	_look_t -= delta
+	if on and _look_t <= 0.0:
+		_look_t = 0.5
+		_names = _private_words()
+		if not anywhere and not bool(Settings.get_value(SETTING)):
+			stop()
 
 
 ## Starts Sentry when this copy may send. True when it is running.
@@ -88,15 +103,29 @@ static func _options(o: Object, key: String) -> void:
 
 
 ## Every report passes through here last: nothing goes once the setting is off, and the private words are taken out.
+## It may run on any thread (an error on a painting thread): it reads only what the main thread keeps ready (`_names`,
+## made again every half second), and nothing in it may raise an error, which would be a report of its own.
 static func _before_send(event: Object) -> Variant:
-	if not anywhere and not bool(Settings.get_value(SETTING)):
+	if not anywhere and not bool(Settings.values.get(SETTING, true)):
 		return null
-	_names = _private_words()
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_names = _private_words()
+	if _sentry_own(event):
+		return null
 	event.call("set_message", _scrub(str(event.call("get_message"))))
 	for k in int(event.call("get_exception_count")):
 		event.call("set_exception_value", k, _scrub(str(event.call("get_exception_value", k))))
 	event.call("set_tag", "version", "%d" % Version.NUMBER)
 	return event
+
+
+## Sentry's own word at every start, that script call stacks are not kept: they are left off on purpose (they cost
+## about 3 to 10 per cent of the scripts' time in every copy, measured 28 December), so it is not sent.
+static func _sentry_own(event: Object) -> bool:
+	var said := str(event.call("get_message"))
+	if int(event.call("get_exception_count")) > 0:
+		said = str(event.call("get_exception_value", 0))
+	return said.begins_with("Sentry:")
 
 
 ## A line with the computer's account name, the folders named after it and the characters' names taken out.
