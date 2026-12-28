@@ -18,6 +18,8 @@ const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", 
 	"#painted/grass_a", "#painted/dug_floor", "top_forest", "top_iron", "top_coal", "#painted/top_grey_joined"]
 const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]
 const THIN := 0.24                              # the leaves over somebody behind them ...
+const THIN_WOOD := 0.5                          # ... and a trunk or a wall over them
+const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
 const DARK := 0.16                              # how much darker people are in the deepest shade
@@ -29,7 +31,7 @@ var players: Array = []
 var looks: Looks
 var things: Things
 var ground: Polygon2D
-var chunks := {}                                # chunk -> {node, crowns: [[leaves sprite, its image box, foot y]]}
+var chunks := {}                                # chunk -> {node, tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
 
 
 func _ready() -> void:
@@ -110,19 +112,25 @@ func jumped() -> void:
 func _stand(c: Vector2i) -> Dictionary:
 	var node := Node2D.new()
 	node.y_sort_enabled = true
-	var crowns: Array = []
+	var tall: Array = []
 	for s: Node2D in looks.things_in(c).map(looks.stand) + things.chunks.get(c, []).map(things.stand):
 		node.add_child(s)
 		if s.has_node("Leaves"):
-			crowns.append([s.get_node("Leaves"), s])
+			tall.append([s.get_node("Leaves"), "leaves", s])
+		if s.has_node("Body") and looks.book[s.get_meta("piece")]["rect"][3] > TALL:
+			tall.append([s.get_node("Body"), "rect", s])
 	world.add_child(node)
-	return {"node": node, "crowns": crowns}
+	return {"node": node, "tall": tall}
 
 
+## What stands over somebody behind it goes thin.
 func _thin_crowns(delta: float) -> void:
 	for c in chunks.values():
-		for pair in c["crowns"]:
-			var leaves: Sprite2D = pair[0]
-			var foot: Vector2 = (pair[1] as Node2D).global_position
-			var hides := players.any(func(p): return is_instance_valid(p) and p.global_position.y < foot.y and looks.leaf_over(pair[1], p.global_position + Vector2(0, -22)))
-			leaves.modulate.a = move_toward(leaves.modulate.a, THIN if hides else 1.0, delta * (1.0 - THIN) / (THIN_IN if hides else THIN_OUT))
+		for part in c["tall"]:
+			var over: Sprite2D = part[0]
+			var foot: Vector2 = (part[2] as Node2D).global_position
+			var to := 1.0
+			for p in players:
+				if is_instance_valid(p) and p.global_position.y < foot.y and looks.hides(part[2], part[1], p.global_position + Vector2(0, -22)):
+					to = THIN if part[1] == "leaves" else THIN_WOOD
+			over.modulate.a = move_toward(over.modulate.a, to, delta * (1.0 - THIN) / (THIN_IN if to < 1.0 else THIN_OUT))

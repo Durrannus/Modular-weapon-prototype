@@ -603,6 +603,22 @@ Which keys open it, which numbers are in it, their steps and limits, the spawner
 
 Darren settled the second biome's name on 27 December: Hollowoak Forest, no longer the Greenwood. Two of the keepers' pages, the line when all four are read, the quest's line and what the smith says when the forge's light fires all say it now. He says "I haven't set foot in those woods in years" where it was "in that forest", so that "forest" isn't said twice (Claude's change of two words). The land itself is still not built. What a save holds keeps its old name, so nobody hears him say it a second time.
 
+## Hollowoak Forest, a first walk through it (the places builder, 28 December, for no version yet)
+
+Darren, 28 December: "Can we start building the hollow oak area so we can see where things are placed etc", and "I want the same rules as highlands that we made where there's always something round the corner so it's not boring and just walking". This is its land and its places and nothing more: no enemies, no quests, no loot. It is a test world of its own. The Highlands and every save are untouched.
+
+**How to get in.** Pause > Lab > Hollowoak Forest > "Walk a new forest", or pick one by its number (the same number is always the same forest). It works from the arena, the cave, the Highlands and from inside a forest. The game you are in is saved first, just as "Back to title" saves it. Your character walks in with their looks and the weapons they carry, cannot be hurt, and brings nothing out. The forest is never saved. Two players walk in together. The lab is not there online, so neither is the forest. From a command line: `godot --path . -- forest`.
+
+**What is there.** One piece of land, about 290 by 355 tiles. Along the bottom lies the Highlands' last strip of moor with the Scrapyard's back in it, and three ways in. The farther up, the more dangerous it will be. There are six grounds: the wood's edge, the old woods, the ferns, the bog, the iron hills and the thorns, and on one side everything is scorched and ash drifts down, because the Ashlands lie that way. Eleven places stand on it: the woodcutter's hut (grown shut), the herbalist's hut (its chimney smoking), the broken cart, the keepers' ruin with its mural and the Weld Stone, the sunken shrine, the Hollow Oak (its outside), the wood elves' camp with four lookouts, their small hideout, the bear's cave, and two that are shut: the Stag's grove behind its thorns and the woodcutter's family grove behind an ancient tree. No two forests are laid out alike.
+
+**What waits to be made** is marked by a small peg with a strip of cloth, a colour for each kind: a fight red, a trap orange, a find yellow, a small site pink, something to gather green, a sign of the Stag blue, a Forge Spark purple. Stand by one and it says what it is. Where main ways part, a stone carved with the map's symbols stands at the mouth of each, as in the Highlands.
+
+**The map** (M, or hold the right stick) shows the whole forest at once, with every place's badge and every peg's dot; point at one for its name, press to go there. In the real game it will be blank on the first day, as Darren said.
+
+**Measured on 40 forests.** The nearest something is 9 tiles off on average, counted as the Highlands were for version 168 (12 there), and never more than 24. 94 in 100 open places hold something (59 there). No empty dead end, and never the same kind of thing twice running. On foot from the nearest way in, by the middle forest: the woodcutter 18 seconds, the herbalist 20, the ruin 21, the cart 27, the hideout 37, the family grove 41, the shrine and the Hollow Oak 44, the bear 60, the elves' camp 71.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
+
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
 A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
@@ -4438,6 +4454,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Hollowoak Forest, a first walk (for no version yet).** Darren's: that there is a forest to walk, always something round the corner, no biome in pieces, what its places are, stones with symbols and no arrows. Claude's: how many of each thing and where, which places lie near which and how much ground each has, the ruin's nine halls, the pegs with their colours and words, that nothing hurts you there, what goes thin over somebody's head, how dark the shade is.
 
 **Three hints for a new player (version 169).** All Claude's, each with a switch in the lab (Pip and waystone): the goal counts the horn's pieces; Pip says once a world to have bronze before Rattlecrown (stand-in words, no voice); a prompt with the pickaxe's button at a character's first tin and first copper. Also Claude's: "An empty slot." on an empty bag slot, and how solid the equipment bar's slots are (240 of 255).
 

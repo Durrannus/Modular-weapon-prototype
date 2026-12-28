@@ -168,7 +168,7 @@ static func _ruin(gen, s: Dictionary) -> void:
 		if i in lost:
 			_lost_hall(gen, back)
 			continue
-		_hall(gen, back + Vector2(gen.dice.randi_range(-1, 1), gen.dice.randi_range(-1, 0)), i == 1)
+		_hall(gen, back + Vector2(gen.dice.randi_range(-1, 1), gen.dice.randi_range(-1, 0)), i == 1, i % 3 == 2 or i + 1 in lost)
 	block(gen, s["at"] + WELD, Rect2i(0, 0, 1, 1), ForestMap.WALL)
 
 
@@ -181,8 +181,9 @@ static func _lost_hall(gen, back: Vector2) -> void:
 
 
 ## One hall, `back` the middle of its back wall's foot. The pieces join as the art's own hand-off says: the back wall on one
-## line, the sides' feet a wall's length further down, so that their far ends meet it.
-static func _hall(gen, back: Vector2, great: bool) -> void:
+## line, the sides' feet a wall's length further down, so that their far ends meet it. `last`: no hall stands to its
+## right (one that does lends it its own left side).
+static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 	var pieces: Dictionary = Art.json("forest/trees.json")["pieces"]
 	var wide := func(n: String) -> float: return float(pieces[n]["rect"][2]) / PX
 	var row: Array = [["ruin_mural", "ruin_arch", "ruin_a"], ["ruin_a", "ruin_arch", "ruin_b"], ["ruin_b", "ruin_a"], ["ruin_a", "ruin_stub", "ruin_b"]][0 if great else gen.dice.randi_range(1, 3)]
@@ -198,7 +199,8 @@ static func _hall(gen, back: Vector2, great: bool) -> void:
 	for k: int in [-1, 1]:
 		var side: String = ["ruin_side", "ruin_side", "ruin_side_b"][gen.dice.randi() % 3]
 		var far := (absf(pieces[side]["solid"][0][1]) - 15.0) / PX
-		_wall(gen, side, Vector2(back.x + k * (long * 0.5 + 0.25), back.y + far))
+		if k < 0 or last:
+			_wall(gen, side, Vector2(back.x + k * (long * 0.5 + 0.25), back.y + far))
 		if gen.dice.randf() < 0.7:
 			_wall(gen, "ruin_pillar", back + Vector2(k * 2.6, 3.0))
 		if gen.dice.randf() < 0.85:

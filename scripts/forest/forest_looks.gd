@@ -330,6 +330,7 @@ func stand(t: Dictionary) -> Node2D:
 		under.texture = _shadow(t["name"])
 		under.z_index = -5
 		n.add_child(under)
+	body.name = "Body"
 	n.add_child(body)
 	var feet: Array = (p["feet"] as Dictionary).get(_soil_under(at), [])
 	if not feet.is_empty():
@@ -352,10 +353,10 @@ static func _cut(file: String, rect: Array, off: Vector2, tint: Color) -> Sprite
 	return s
 
 
-## Is this place (world units) under the drawn leaves of a tree made by `stand`?
-func leaf_over(tree: Node2D, where: Vector2) -> bool:
+## Is this place (world units) behind the drawn leaves ("leaves") or the wood or walls ("rect") of a thing made by `stand`?
+func hides(tree: Node2D, part: String, where: Vector2) -> bool:
 	var p: Dictionary = book[tree.get_meta("piece")]
-	var l: Array = p["leaves"]
+	var l: Array = p[part]
 	var q := (where - tree.global_position) / UNIT
 	if tree.get_meta("flip"):
 		q.x = -q.x

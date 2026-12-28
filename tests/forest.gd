@@ -16,7 +16,7 @@ const PlayerScript := preload("res://scripts/player.gd")
 const LabScreen := preload("res://scripts/ui/lab_screen.gd")
 const Save := preload("res://scripts/save.gd")
 const TILE := 32.0
-const TILES_A_SECOND := 220.0 * Highlands.PLAYER_PACE / 32.0          # (player.gd MOVE_SPEED)
+var tiles_a_second: float = 220.0 * Highlands.PLAYER_PACE / 32.0          # (player.gd MOVE_SPEED)
 
 var failed := 0
 var seeds := 12
@@ -102,7 +102,7 @@ func _measure(m: ForestMap) -> Dictionary:
 		if p["id"] != "grove":
 			var w: int = from[(p["door"].y - m.region.position.y) * m.region.size.x + p["door"].x - m.region.position.x]
 			var its: Array = walks.get(p["name"], [])
-			its.append(w / TILES_A_SECOND * 0.92)            # (steps are counted four ways; somebody walks the corners off: `_walking`)
+			its.append(w / tiles_a_second * 0.92)            # (steps are counted four ways; somebody walks the corners off: `_walking`)
 			walks[p["name"]] = its
 	var out := {"to the nearest, counted as in 168": all_168 / tiles, "to the nearest something, tiles": all / tiles, "the farthest from anything, tiles": float(most), "open places that hold something, %": 100.0 * held / glades,
 		"open places": float(glades), "dead ends": float(ends), "empty dead ends": float(empty_ends), "twice running": float(_twins(m)), "open ground, tiles": float(tiles)}
