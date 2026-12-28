@@ -1,0 +1,308 @@
+extends RefCounted
+## Where everything in one Hollowoak Forest lies, before a tile of it is laid: the places, the glades between them and the
+## ways that join them. All of it comes from the seed's own dice. Places are in the forest's own tiles (0, 0 the top left of
+## ForestMap.AREA); forest_gen.gd turns the plan into land, forest_fill.gd puts something in every corner of it.
+##
+## The numbers and the layout are Claude's, from the Bible's forest tab and the sketch map (27 December 2026); that there is
+## always something round the corner is Darren's rule (28 December).
+
+const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const W := 290
+const H := 355
+const STRIP := 26                     # rows of the Highlands' edge along the bottom
+const APART := 40.0                   # tiles: no two places' middles lie nearer
+const GLADE_APART := 23.0             # tiles between two glades, at the least
+const SCRAP := Vector2i(45, 20)       # how much of the Scrapyard's back shows in the strip
+
+## Every place: where it may lie [x, y, how far it may stray each way], half its ground's width and depth, and the door:
+## where the ways come to it, from its middle.
+const PLACES := {
+	"woodcutter": ["Woodcutter's hut", [58, 288, 20, 12], Vector2(9, 7), Vector2(0, 3)],
+	"herbalist": ["Herbalist's hut", [112, 296, 12, 10], Vector2(9, 7), Vector2(0, 3)],
+	"cart": ["Broken Cart", [164, 258, 16, 16], Vector2(14, 11), Vector2(0, 4)],
+	"ruin": ["Keepers' ruin", [238, 262, 16, 16], Vector2(21, 16), Vector2(0, 10)],
+	"shrine": ["Sunken Shrine", [48, 196, 12, 18], Vector2(17, 13), Vector2(0, 2)],
+	"oak": ["Hollow Oak", [160, 196, 16, 12], Vector2(13, 9), Vector2(0, 5)],
+	"camp": ["Wood elf camp", [56, 86, 16, 16], Vector2(17, 13), Vector2(0, 3)],
+	"hideout": ["Elves' hideout", [100, 222, 14, 22], Vector2(7, 5), Vector2(0, 2)],
+	"bear": ["Bear's cave", [246, 104, 14, 18], Vector2(13, 9), Vector2(0, 13)],
+	"grove": ["The Stag's grove", [150, 66, 18, 8], Vector2(18, 18), Vector2(0, 0)],
+	"family": ["Woodcutter's family grove", [208, 206, 12, 18], Vector2(7, 6), Vector2(0, 11)],
+}
+const OAK_KEEP := Vector2i(60, 40)    # tiles of close wood behind the Hollow Oak, kept for its inside
+
+## The main ways, worn by feet: from, to. "in0" to "in2" are the ways in, left to right.
+const MAIN := [["in0", "woodcutter"], ["in1", "cart"], ["in2", "ruin"], ["woodcutter", "herbalist"], ["herbalist", "cart"],
+	["cart", "ruin"], ["woodcutter", "shrine"], ["cart", "oak"], ["ruin", "bear"], ["shrine", "camp"], ["shrine", "oak"],
+	["oak", "bear"], ["camp", "bear"], ["hideout", "shrine"], ["hideout", "cart"], ["family", "oak"], ["family", "ruin"]]
+
+var dice := RandomNumberGenerator.new()
+var spots := {}                       # a place's id -> {id, name, at, door, half}
+var nodes: Array = []                 # [{at, r, place: its id or "", entry: 0 to 2 or -1}]
+var links := {}                       # Vector2i(a, b), a < b -> {line: PackedVector2Array, main}
+var scrap := Rect2i()                 # the Scrapyard's back wall in the strip
+var keep := Rect2i()                  # the ground kept for the Oak's inside
+var scorched := ""
+
+
+func _init(seed_value: int) -> void:
+	dice.seed = seed_value
+	for i in 60:
+		if _deal_places():
+			break
+	scorched = ["left", "right", "top"][dice.randi() % 3]
+	for i in 30:
+		nodes.clear()
+		links.clear()
+		_deal_nodes()
+		_join()
+		_drop_lost()
+		if _whole():
+			break
+	_mark_main()
+
+
+func _deal_places() -> bool:
+	spots.clear()
+	for id: String in PLACES:
+		var p: Array = PLACES[id]
+		var box: Array = p[1]
+		var at := Vector2(box[0] + dice.randf_range(-box[2], box[2]), box[1] + dice.randf_range(-box[3], box[3])).round()
+		if id == "herbalist" and dice.randf() < 0.5:
+			at.x += 96.0                                       # (on the way in by the hills as often as on the one by the bog)
+		if id == "family" and dice.randf() < 0.4:
+			at = Vector2(112, 176) + Vector2(dice.randf_range(-6, 6), dice.randf_range(-12, 12)).round()
+		spots[id] = {"id": id, "name": p[0], "at": at, "half": p[2], "door": at + p[3]}
+	var oak: Vector2 = spots["oak"]["at"]
+	keep = Rect2i(Vector2i(oak) - Vector2i(OAK_KEEP.x / 2, OAK_KEEP.y + 5), OAK_KEEP)
+	for a: String in spots:
+		if a != "oak" and Rect2(keep).grow(3).intersects(ground_of(a)):
+			return false
+		for b: String in spots:
+			if a < b and (spots[a]["at"].distance_to(spots[b]["at"]) < APART or ground_of(a).grow(5).intersects(ground_of(b))):
+				return false
+	return true
+
+
+## The ground a place takes, its door with it.
+func ground_of(id: String) -> Rect2:
+	var s: Dictionary = spots[id]
+	return Rect2(s["at"] - s["half"], s["half"] * 2.0).expand(s["door"] + Vector2(3, 3)).expand(s["door"] - Vector2(3, 3))
+
+
+func _deal_nodes() -> void:
+	for id: String in spots:
+		if id != "grove":
+			nodes.append({"at": spots[id]["door"], "r": 4.0, "place": id, "entry": -1})
+	var side := -1.0 if dice.randf() < 0.5 else 1.0
+	var mid := roundi(W * 0.5 + dice.randf_range(-14, 14))
+	scrap = Rect2i(mid - SCRAP.x / 2, H - SCRAP.y, SCRAP.x, SCRAP.y)
+	var ins := [dice.randf_range(28, 52), mid + side * (SCRAP.x * 0.5 + 7), dice.randf_range(236, 262)]
+	for i in 3:
+		nodes.append({"at": Vector2(ins[i], H - 7).round(), "r": 3.5, "place": "", "entry": i})
+	for i in 9000:
+		var at := Vector2(dice.randf_range(12, W - 12), dice.randf_range(12, H - 9)).round()
+		if _room_for(at):
+			nodes.append({"at": at, "r": dice.randf_range(4.0, 7.2), "place": "", "entry": -1})
+
+
+func _room_for(at: Vector2) -> bool:
+	if Rect2(keep).grow(6).has_point(at) or Rect2(scrap).grow(6).has_point(at):
+		return false
+	if at.distance_to(spots["grove"]["at"]) < 33.0:
+		return false
+	for id: String in spots:
+		if id != "grove" and ground_of(id).grow(9).has_point(at):
+			return false
+	for n in nodes:
+		if n["at"].distance_to(at) < GLADE_APART:
+			return false
+	return true
+
+
+## Which glades are joined: neighbours with nothing between them, then fewer of those, so that the ways fork, come round
+## again and now and then end. Every place but the shut ones keeps two ways out at least.
+func _join() -> void:
+	var near: Array = []
+	for a in nodes.size():
+		for b in range(a + 1, nodes.size()):
+			if nodes[a]["at"].distance_to(nodes[b]["at"]) < 60.0 and _neighbours(a, b):
+				near.append(Vector2i(a, b))
+	_shuffle(near)
+	var group := range(nodes.size())
+	var spare: Array = []
+	for e: Vector2i in near:                                  # everything joined, once ...
+		var ga: int = group[e.x]
+		var gb: int = group[e.y]
+		if ga == gb:
+			spare.append(e)
+			continue
+		for i in group.size():
+			if group[i] == gb:
+				group[i] = ga
+		_link(e)
+	for e: Vector2i in spare:                                 # ... then the loops
+		var few := mini(degree(e.x), degree(e.y))
+		var wants := 0.5
+		if (nodes[e.x]["place"] != "" and degree(e.x) < 3) or (nodes[e.y]["place"] != "" and degree(e.y) < 3):
+			wants = 1.0
+		elif few <= 1:
+			wants = 0.45
+		elif maxi(degree(e.x), degree(e.y)) >= 4:
+			wants = 0.12
+		if dice.randf() < wants:
+			_link(e)
+
+
+## Has every place its glade, and every way in?
+func _whole() -> bool:
+	for id: String in spots:
+		if id != "grove" and node_of(id) < 0:
+			return false
+	return range(3).all(func(i): return node_of("in%d" % i) >= 0 and degree(node_of("in%d" % i)) > 0)
+
+
+## A glade that no way could reach is no glade: the trees keep it.
+func _drop_lost() -> void:
+	var seen := {node_of("in1"): true}
+	var line := seen.keys()
+	while not line.is_empty():
+		for n: int in nodes[line.pop_back()].get("links", []):
+			if not seen.has(n):
+				seen[n] = true
+				line.append(n)
+	var now := {}
+	var kept: Array = []
+	for i in nodes.size():
+		if seen.has(i):
+			now[i] = kept.size()
+			kept.append(nodes[i])
+	if kept.size() == nodes.size():
+		return
+	for n in kept:
+		n["links"] = n.get("links", []).map(func(o): return now[o])
+	var joined := {}
+	for e: Vector2i in links:
+		if seen.has(e.x) and seen.has(e.y):
+			joined[Vector2i(now[e.x], now[e.y])] = links[e]
+	nodes = kept
+	links = joined
+
+
+## No other glade in the circle between the two, and the straight way between them keeps off what is shut.
+func _neighbours(a: int, b: int) -> bool:
+	var pa: Vector2 = nodes[a]["at"]
+	var pb: Vector2 = nodes[b]["at"]
+	if nodes[a]["entry"] >= 0 and nodes[b]["entry"] >= 0:
+		return false
+	var mid := (pa + pb) * 0.5
+	var r := pa.distance_to(pb) * 0.5
+	for i in nodes.size():
+		if i != a and i != b and nodes[i]["at"].distance_to(mid) < r * 0.96:
+			return false
+	for k in 13:
+		if not _free(pa.lerp(pb, k / 12.0), nodes[a]["place"], nodes[b]["place"]):
+			return false
+	return true
+
+
+func _free(at: Vector2, a: String, b: String) -> bool:
+	if Rect2(keep).grow(3).has_point(at) or Rect2(scrap).grow(3).has_point(at):
+		return false
+	if at.distance_to(spots["grove"]["at"]) < 29.0:
+		return false
+	for id: String in spots:
+		var shut: bool = id in ["bear", "family", "oak"]      # (these have a front: nothing comes through their backs)
+		var s: Dictionary = spots[id]
+		if shut and Rect2(s["at"] - s["half"], s["half"] * 2.0).grow(6 if id == "bear" else 2).has_point(at) and at.y < s["door"].y - 2.0:
+			return false
+		if not shut and id != a and id != b and ground_of(id).grow(2).has_point(at):
+			return false
+	return true
+
+
+func degree(n: int) -> int:
+	return (nodes[n].get("links", []) as Array).size()
+
+
+func _link(e: Vector2i) -> void:
+	for pair in [[e.x, e.y], [e.y, e.x]]:
+		var its: Array = nodes[pair[0]].get("links", [])
+		its.append(pair[1])
+		nodes[pair[0]]["links"] = its
+	links[e] = {"line": _bend(e.x, e.y), "main": false}
+
+
+## A way between two glades. It bends, so that what lies at its end comes into view on the way: never a straight.
+func _bend(a: int, b: int) -> PackedVector2Array:
+	var pa: Vector2 = nodes[a]["at"]
+	var pb: Vector2 = nodes[b]["at"]
+	var along := pb - pa
+	var side := along.orthogonal().normalized() * (1.0 if dice.randf() < 0.5 else -1.0)
+	var out := PackedVector2Array()
+	for shrink in [1.0, 0.5, 0.2, 0.0]:
+		out.clear()
+		var far: float = along.length() * dice.randf_range(0.17, 0.27) * shrink
+		var twist: float = dice.randf_range(-0.35, 0.35) * far
+		var clear := true
+		var n := ceili(along.length() * 1.6)
+		for i in n + 1:
+			var u := float(i) / n
+			var at := pa + along * u + side * (sin(u * PI) * far + sin(u * TAU) * twist * 1.6)
+			clear = clear and (_free(at, nodes[a]["place"], nodes[b]["place"]) and at.x > 6 and at.x < W - 6 and at.y > 6 and at.y < H - 5)
+			out.append(at)
+		if clear:
+			break
+	return out
+
+
+func line_of(a: int, b: int) -> Dictionary:
+	return links[Vector2i(mini(a, b), maxi(a, b))]
+
+
+func node_of(id: String) -> int:
+	for i in nodes.size():
+		if nodes[i]["place"] == id or (nodes[i]["entry"] >= 0 and id == "in%d" % nodes[i]["entry"]):
+			return i
+	return -1
+
+
+func _mark_main() -> void:
+	for m in MAIN:
+		var way := route(node_of(m[0]), node_of(m[1]))
+		for i in range(1, way.size()):
+			line_of(way[i - 1], way[i])["main"] = true
+
+
+## The shortest way from one glade to another, a worn one liked better: the glades it goes through.
+func route(from: int, to: int) -> Array:
+	var cost := {from: 0.0}
+	var back := {}
+	var open := [from]
+	while not open.is_empty():
+		var at: int = open[0]
+		for n: int in open:
+			if cost[n] < cost[at]:
+				at = n
+		if at == to:
+			break
+		open.erase(at)
+		for n: int in nodes[at].get("links", []):
+			var l := line_of(at, n)
+			var c: float = cost[at] + (l["line"] as PackedVector2Array).size() * (0.55 if l["main"] else 1.0)
+			if c < cost.get(n, INF):
+				cost[n] = c
+				back[n] = at
+				open.append(n)
+	var out := [to]
+	while back.has(out[0]):
+		out.push_front(back[out[0]])
+	return out
+
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := dice.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
