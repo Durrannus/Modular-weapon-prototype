@@ -23,6 +23,7 @@ const WHERE := "tester"                           # Sentry's "environment": whic
 static var on := false                            # Sentry is running in this copy
 static var anywhere := false                      # the checks may start it outside a packed copy (tests/crash_reports.gd)
 static var key_for_checks := ""                   # and give a key of their own (a fake place on this computer)
+static var in_copy_for_checks := false            # (a check looks at the Settings row, which only such a copy shows)
 static var _names: Array = []                     # what to take out of anything sent (`_scrub`)
 
 
@@ -65,6 +66,12 @@ static func start() -> bool:
 	sdk.call("init", func(o): _options(o, key))
 	on = bool(sdk.call("is_enabled"))
 	return on
+
+
+## Was this copy made with crash reports in it? Settings shows its row only then: in a copy that can send nothing, a
+## row that says "Send crash reports: On" would not be true.
+static func in_copy() -> bool:
+	return in_copy_for_checks or (FileAccess.file_exists(KEY_FILE) and FileAccess.file_exists(EXTENSION))
 
 
 ## A packed copy, with a window, with the setting on (or a check that asked for it).

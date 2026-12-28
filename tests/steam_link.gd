@@ -18,6 +18,34 @@ func _init() -> void:
 	_run.call_deferred()
 
 
+## A Steam link's stand-in: what the "Join a Steam friend" page reads of it, and whether it was let go of.
+class FakeLink:
+	extends Node
+	var why := ""
+	var friends: Array = []
+	var left := 0
+	func leave() -> void:
+		left += 1
+
+
+## Esc or B on "Join a Steam friend" gives up a join Steam has not answered yet, as "Back" does. (Until version 171 it
+## only turned the page, and the answer then pulled the player into the friend's game from the first page.)
+func _back_lets_go(m: Node) -> void:
+	var fake := FakeLink.new()
+	root.add_child(fake)
+	m.steam = fake
+	for press in [[InputEventKey.new(), KEY_ESCAPE], [InputEventJoypadButton.new(), JOY_BUTTON_B]]:
+		m._show("steam_join")
+		var e: InputEvent = press[0]
+		e.set("keycode" if e is InputEventKey else "button_index", press[1])
+		e.set("pressed", true)
+		fake.left = 0
+		m._unhandled_input(e)
+		_check(fake.left == 1, "%s on the friends' page lets go of a join on its way" % ("Esc" if e is InputEventKey else "B"))
+	m.steam = null
+	fake.queue_free()
+
+
 func _check(ok: bool, what: String) -> void:
 	checks += 1
 	if not ok:
@@ -67,6 +95,7 @@ func _run() -> void:
 	_check(not s.hosting and s.my_index == 1 and s.tries.size() == 1, "joining through it")
 	s._on_failed()
 	_check(s.error == Session.STEAM_FAILED and s.peer == null, "no answer says so in its own words")
+	_back_lets_go(m)
 	m.queue_free()
 	s.queue_free()
 	await process_frame

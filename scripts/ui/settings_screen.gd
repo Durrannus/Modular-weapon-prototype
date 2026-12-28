@@ -8,6 +8,7 @@ extends Control
 const Plain := preload("res://scripts/ui/plain.gd")
 const Settings := preload("res://scripts/settings.gd")
 const LastTouch := preload("res://scripts/ui/last_touch.gd")
+const CrashReports := preload("res://scripts/crash_reports.gd")
 
 signal closed
 
@@ -71,8 +72,10 @@ func close() -> void:
 	closed.emit()
 
 
+## The page's rows. ("Send crash reports" only in a copy that can send them: version 171.)
 func rows() -> Array:
-	return ROWS.get(PAGES[page], [])
+	var all: Array = ROWS.get(PAGES[page], [])
+	return all if CrashReports.in_copy() else all.filter(func(r): return r[1] != CrashReports.SETTING)
 
 
 func row_y(k: int) -> float:

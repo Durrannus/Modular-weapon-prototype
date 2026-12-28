@@ -74,8 +74,12 @@ func _never_here() -> void:
 	_check(not FileAccess.file_exists(CR.KEY_FILE), "no key in the repository")
 	_check(not DirAccess.dir_exists_absolute("res://addons/sentry"), "nor Sentry's files")
 	_check(Settings.DEFAULTS.get(CR.SETTING) == true, "on unless the player turns it off")
-	var rows: Array = preload("res://scripts/ui/settings_screen.gd").ROWS["GAME"]
-	_check(rows.any(func(r): return r[1] == CR.SETTING), "Settings has a row for it")
+	var screen: Control = preload("res://scripts/ui/settings_screen.gd").new()
+	_check(not screen.rows().any(func(r): return r[1] == CR.SETTING), "no Settings row in a copy that can send nothing")
+	CR.in_copy_for_checks = true
+	_check(screen.rows().any(func(r): return r[1] == CR.SETTING), "Settings has a row for it in a copy made with it")
+	CR.in_copy_for_checks = false
+	screen.free()
 
 
 func _scrubbed() -> void:

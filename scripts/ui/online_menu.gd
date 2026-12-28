@@ -629,8 +629,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if view == "let_in":
 			_show("host")
-		elif view == "steam_join" and session.peer == null:
-			_show("choose")
 		elif view == "choose":
 			back.emit()
 		else:
