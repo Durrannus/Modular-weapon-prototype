@@ -561,7 +561,7 @@ func _my_info() -> Dictionary:
 func _mismatch(theirs: Dictionary) -> String:
 	var mine := _my_info()
 	if str(theirs.get("engine", "")) != str(mine["engine"]):
-		return "You two are running different versions of Godot (%s and %s). You both need the same one." % [str(theirs.get("engine", "?")), mine["engine"]]
+		return "You two have different kinds of copy, such as the Steam trial and the normal one (Godot %s and %s). You both need the same kind." % [str(theirs.get("engine", "?")), mine["engine"]]
 	if int(theirs.get("protocol", -1)) != PROTOCOL or str(theirs.get("build", "")) != str(mine["build"]):
 		return "Your two copies of the game are different. Look at the version number in the bottom-left corner: you both need the same one."
 	return ""

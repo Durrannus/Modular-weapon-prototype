@@ -216,11 +216,12 @@ func _who_line() -> String:
 	if me == "":
 		return ""
 	var who := "You are %s." % me
-	if view == "host" and not (session.world as Dictionary).is_empty():
+	var hosts := view in ["host", "steam_host"]
+	if hosts and not (session.world as Dictionary).is_empty():
 		who = "You are %s, in %s." % [me, str(session.world.get("name", "a new world"))]
 	if session.notice != "":
 		# (The last game stopped by itself: why, and that nothing is lost.)
-		return "%s\n%s" % [session.notice + ("" if session.notice.contains("save") else (" Your character and your world are saved." if view == "host" else " Your character is saved.")), who]
+		return "%s\n%s" % [session.notice + ("" if session.notice.contains("save") else (" Your character and your world are saved." if hosts else " Your character is saved.")), who]
 	return who + "\n" + KEPT
 
 

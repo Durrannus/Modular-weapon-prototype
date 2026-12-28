@@ -68,6 +68,16 @@ func _run() -> void:
 	_check(rows == ["Host a game", "Join a game", "Back"], "the first page is as it was: %s" % [rows])
 	_check(not "Steam" in m.info.text, "and says nothing of Steam")
 	# A line that is not ENet, as Steam's is not.
+	# (Two copies of one version, the Steam trial and the normal one, run on two versions of Godot.)
+	_check(s._mismatch({"engine": "4.7.9 stable"}).contains("the Steam trial and the normal one"), "a trial copy and a normal one: both are told which is which")
+	s.character = {"name": "Ann"}
+	s.world = {"name": "World 5"}
+	m.view = "steam_host"
+	_check(m._who_line().contains("You are Ann, in World 5."), "the host through Steam reads which world it is")
+	s.notice = "Your friend left the game."
+	_check(m._who_line().contains("Your character and your world are saved."), "and after a friend has left, that the world is saved too")
+	s.notice = ""
+	m.view = "choose"
 	var host := WebSocketMultiplayerPeer.new()
 	_check(host.create_server(24639) == OK, "a stand-in line listens")
 	s.use_steam(host, true)
