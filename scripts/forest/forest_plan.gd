@@ -10,31 +10,30 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const W := 290
 const H := 355
 const STRIP := 26                     # rows of the Highlands' edge along the bottom
-const APART := 40.0                   # tiles: no two places' middles lie nearer
+const APART := 46.0                   # tiles: no two places' middles lie nearer (the Highlands' rule is 40)
 const GLADE_APART := 23.0             # tiles between two glades, at the least
 const SCRAP := Vector2i(45, 20)       # how much of the Scrapyard's back shows in the strip
 
-## Every place: where it may lie [x, y, how far it may stray each way], half its ground's width and depth, and the door:
-## where the ways come to it, from its middle.
+## Every place: its name, half its ground's width and depth, and the door: where the ways come to it, from its middle.
+## Where it lies is `_layout`'s: no two worlds are laid out alike.
 const PLACES := {
-	"woodcutter": ["Woodcutter's hut", [58, 288, 20, 12], Vector2(9, 7), Vector2(0, 3)],
-	"herbalist": ["Herbalist's hut", [112, 296, 12, 10], Vector2(9, 7), Vector2(0, 3)],
-	"cart": ["Broken Cart", [164, 258, 16, 16], Vector2(14, 11), Vector2(0, 4)],
-	"ruin": ["Keepers' ruin", [238, 262, 16, 16], Vector2(21, 16), Vector2(0, 10)],
-	"shrine": ["Sunken Shrine", [48, 196, 12, 18], Vector2(17, 13), Vector2(0, 2)],
-	"oak": ["Hollow Oak", [160, 196, 16, 12], Vector2(13, 9), Vector2(0, 5)],
-	"camp": ["Wood elf camp", [56, 86, 16, 16], Vector2(17, 13), Vector2(0, 3)],
-	"hideout": ["Elves' hideout", [100, 222, 14, 22], Vector2(7, 5), Vector2(0, 2)],
-	"bear": ["Bear's cave", [246, 104, 14, 18], Vector2(13, 9), Vector2(0, 13)],
-	"grove": ["The Stag's grove", [150, 66, 18, 8], Vector2(18, 18), Vector2(0, 0)],
-	"family": ["Woodcutter's family grove", [208, 206, 12, 18], Vector2(7, 6), Vector2(0, 11)],
+	"woodcutter": ["Woodcutter's hut", Vector2(9, 7), Vector2(0, 3)],
+	"herbalist": ["Herbalist's hut", Vector2(9, 7), Vector2(0, 3)],
+	"cart": ["Broken Cart", Vector2(14, 11), Vector2(0, 4)],
+	"ruin": ["Keepers' ruin", Vector2(21, 16), Vector2(0, 10)],
+	"shrine": ["Sunken Shrine", Vector2(17, 13), Vector2(0, 2)],
+	"oak": ["Hollow Oak", Vector2(13, 9), Vector2(0, 5)],
+	"camp": ["Wood elf camp", Vector2(17, 13), Vector2(0, 3)],
+	"hideout": ["Elves' hideout", Vector2(7, 5), Vector2(0, 2)],
+	"bear": ["Bear's cave", Vector2(13, 9), Vector2(0, 13)],
+	"grove": ["The Stag's grove", Vector2(18, 18), Vector2(0, 0)],
+	"family": ["Woodcutter's family grove", Vector2(7, 6), Vector2(0, 11)],
 }
 const OAK_KEEP := Vector2i(60, 40)    # tiles of close wood behind the Hollow Oak, kept for its inside
 
-## The main ways, worn by feet: from, to. "in0" to "in2" are the ways in, left to right.
-const MAIN := [["in0", "woodcutter"], ["in1", "cart"], ["in2", "ruin"], ["woodcutter", "herbalist"], ["herbalist", "cart"],
-	["cart", "ruin"], ["woodcutter", "shrine"], ["cart", "oak"], ["ruin", "bear"], ["shrine", "camp"], ["shrine", "oak"],
-	["oak", "bear"], ["camp", "bear"], ["hideout", "shrine"], ["hideout", "cart"], ["family", "oak"], ["family", "ruin"]]
+## The main ways, worn by feet: from, to. (And each way in to the place nearest it.)
+const MAIN := [["woodcutter", "herbalist"], ["herbalist", "cart"], ["cart", "ruin"], ["woodcutter", "shrine"], ["cart", "oak"], ["ruin", "bear"], ["shrine", "camp"], ["shrine", "oak"],
+	["oak", "bear"], ["camp", "bear"], ["ruin", "oak"], ["hideout", "shrine"], ["hideout", "cart"], ["family", "oak"], ["family", "ruin"]]
 
 var dice := RandomNumberGenerator.new()
 var spots := {}                       # a place's id -> {id, name, at, door, half}
@@ -43,11 +42,14 @@ var links := {}                       # Vector2i(a, b), a < b -> {line: PackedVe
 var scrap := Rect2i()                 # the Scrapyard's back wall in the strip
 var keep := Rect2i()                  # the ground kept for the Oak's inside
 var scorched := ""
+var mirrored := false                 # the hills on the left instead of the right
+var hills_down := 0.0                 # how far down the map the hills run: 0 short and wide, 1 long and thin
+var grown := {}                       # a ground -> how much bigger (or smaller, below 0) it is than its fair share, tiles
 
 
 func _init(seed_value: int) -> void:
 	dice.seed = seed_value
-	for i in 60:
+	for i in 4000:
 		if _deal_places():
 			break
 	scorched = ["left", "right", "top"][dice.randi() % 3]
@@ -62,17 +64,47 @@ func _init(seed_value: int) -> void:
 	_mark_main()
 
 
+## WHERE THE GROUNDS AND PLACES LIE differs from world to world (the Overseer: a second world must hold a surprise): the
+## hills on either side, short and wide or long and thin; the grove in the top middle or in the corner across from them,
+## with the ferns in the other; the bog low or high, at the edge or in the middle, the old woods where it is not. What
+## holds in all of them: the huts, the cart and the ruin near the Highlands, the grove, the camp and the bear far in.
+## A place -> [x, y, how far it may stray each way].
+func _layout() -> Dictionary:
+	var out := {}
+	var corner := dice.randf() < 0.45                          # (the grove's)
+	out["grove"] = [58, 62, 14, 8] if corner else [146, 66, 24, 10]
+	out["camp"] = [146, 78, 20, 22] if corner else [52, 88, 16, 26]
+	out["bear"] = [244, 104, 14, 26]
+	hills_down = dice.randf()
+	var bog_in := dice.randf() < 0.4                           # (the bog in the middle, the old woods at the edge)
+	out["shrine"] = [150, 196, 24, 34] if bog_in else [48, 196, 14, 40]
+	out["oak"] = [78, 196, 14, 18] if bog_in else [160, 196, 22, 20]
+	var hut_far := dice.randf() < 0.4                          # (the hut on the hills' side, the ruin across from it)
+	out["woodcutter"] = [232 if hut_far else 56, 284, 24, 16]
+	out["ruin"] = [56 if hut_far else 234, 262, 18, 20]
+	out["cart"] = [146, 262, 26, 22]
+	out["herbalist"] = [104 if dice.randf() < 0.5 else 192, 292, 20, 14]
+	out["hideout"] = [145, 216, 95, 26]
+	out["family"] = [145, 196, 115, 44]
+	for g in ForestMap.MOOR:
+		grown[g] = dice.randf_range(-9.0, 9.0)
+	mirrored = dice.randf() < 0.5
+	return out
+
+
 func _deal_places() -> bool:
 	spots.clear()
+	var boxes := _layout()
 	for id: String in PLACES:
 		var p: Array = PLACES[id]
-		var box: Array = p[1]
+		var box: Array = boxes[id]
 		var at := Vector2(box[0] + dice.randf_range(-box[2], box[2]), box[1] + dice.randf_range(-box[3], box[3])).round()
-		if id == "herbalist" and dice.randf() < 0.5:
-			at.x += 96.0                                       # (on the way in by the hills as often as on the one by the bog)
-		if id == "family" and dice.randf() < 0.4:
-			at = Vector2(112, 176) + Vector2(dice.randf_range(-6, 6), dice.randf_range(-12, 12)).round()
-		spots[id] = {"id": id, "name": p[0], "at": at, "half": p[2], "door": at + p[3]}
+		if mirrored:
+			at.x = W - 1 - at.x
+		spots[id] = {"id": id, "name": p[0], "at": at, "half": p[1], "door": at + p[2]}
+		var inside := Rect2(9, 9, W - 18, H - STRIP - 14)
+		if not inside.encloses(ground_of(id)):
+			return false
 	var oak: Vector2 = spots["oak"]["at"]
 	keep = Rect2i(Vector2i(oak) - Vector2i(OAK_KEEP.x / 2, OAK_KEEP.y + 5), OAK_KEEP)
 	for a: String in spots:
@@ -268,10 +300,19 @@ func node_of(id: String) -> int:
 
 
 func _mark_main() -> void:
+	for i in 3:
+		var its := node_of("in%d" % i)
+		var first := ["woodcutter", "herbalist", "cart", "ruin"]
+		first.sort_custom(func(a, b): return spots[a]["door"].distance_to(nodes[its]["at"]) < spots[b]["door"].distance_to(nodes[its]["at"]))
+		_wear(its, node_of(first[0]))
 	for m in MAIN:
-		var way := route(node_of(m[0]), node_of(m[1]))
-		for i in range(1, way.size()):
-			line_of(way[i - 1], way[i])["main"] = true
+		_wear(node_of(m[0]), node_of(m[1]))
+
+
+func _wear(from: int, to: int) -> void:
+	var way := route(from, to)
+	for i in range(1, way.size()):
+		line_of(way[i - 1], way[i])["main"] = true
 
 
 ## The shortest way from one glade to another, a worn one liked better: the glades it goes through.

@@ -72,18 +72,30 @@ func noise(x: float, y: float, size: float, salt: int) -> float:
 
 # ---------------------------------------------------------------------------------------------- the six grounds
 
+## The middles each ground grows from: [ground, where, how much farther than it is a tile counts from it].
 func _middles() -> Array:
 	var at := {}
 	for id: String in plan.spots:
 		at[id] = plan.spots[id]["at"]
-	return [[ForestMap.OLD_WOODS, at["oak"], -10.0], [ForestMap.OLD_WOODS, at["oak"] + Vector2(-36, 12), 2.0],
-		[ForestMap.OLD_WOODS, at["oak"] + Vector2(38, 6), 2.0], [ForestMap.OLD_WOODS, at["oak"] + Vector2(0, -40), 0.0],
-		[ForestMap.BOG, at["shrine"], -12.0], [ForestMap.BOG, at["shrine"] + Vector2(-10, 34), 2.0], [ForestMap.BOG, at["shrine"] + Vector2(18, -16), 2.0],
-		[ForestMap.THORNS, at["grove"], -22.0], [ForestMap.THORNS, at["grove"] + Vector2(42, -28), 6.0], [ForestMap.THORNS, at["grove"] + Vector2(-42, -28), 6.0],
-		[ForestMap.HILLS, at["bear"], -12.0], [ForestMap.HILLS, at["bear"] + Vector2(8, 46), 0.0], [ForestMap.HILLS, Vector2(264, 200), 0.0],
-		[ForestMap.HILLS, at["bear"] + Vector2(2, -52), 6.0], [ForestMap.FERNS, at["camp"], -12.0], [ForestMap.FERNS, at["camp"] + Vector2(-8, -46), 0.0],
-		[ForestMap.FERNS, at["camp"] + Vector2(36, 34), 4.0], [ForestMap.EDGE, at["woodcutter"], -6.0], [ForestMap.EDGE, at["cart"] + Vector2(4, 16), 0.0],
-		[ForestMap.EDGE, at["ruin"] + Vector2(-4, 10), -8.0], [ForestMap.EDGE, Vector2(14, 276), 4.0], [ForestMap.EDGE, at["cart"] + Vector2(-44, 22), 2.0]]
+	var side := -1.0 if plan.mirrored else 1.0                       # (toward the hills)
+	var rim := 24.0 if plan.mirrored else W - 25.0                   # (the hills' edge of the map)
+	var out: Array = [[ForestMap.OLD_WOODS, at["oak"], -10.0], [ForestMap.OLD_WOODS, at["oak"] + Vector2(-34, 12), 2.0],
+		[ForestMap.OLD_WOODS, at["oak"] + Vector2(36, 6), 2.0], [ForestMap.OLD_WOODS, at["oak"] + Vector2(0, -40), 0.0],
+		[ForestMap.BOG, at["shrine"], -14.0], [ForestMap.BOG, at["shrine"] + Vector2(-8, 26), 2.0], [ForestMap.BOG, at["shrine"] + Vector2(18, -16), 2.0],
+		[ForestMap.THORNS, at["grove"], -22.0], [ForestMap.THORNS, at["grove"] + Vector2(38, -28), 6.0], [ForestMap.THORNS, at["grove"] + Vector2(-38, -28), 6.0],
+		[ForestMap.FERNS, at["camp"], -14.0], [ForestMap.FERNS, at["camp"] + Vector2(-8, -40), 2.0], [ForestMap.FERNS, at["camp"] + Vector2(24, 32), 4.0],
+		[ForestMap.HILLS, at["bear"], -14.0], [ForestMap.HILLS, at["bear"] + Vector2(2, -52), 6.0],
+		[ForestMap.EDGE, Vector2(14, 296), 0.0], [ForestMap.EDGE, Vector2(W - 15, 296), 0.0]]
+	# Short hills spread toward the middle; long ones run down along the edge.
+	out.append([ForestMap.HILLS, at["bear"] + Vector2(-34 * side * (1.0 - plan.hills_down), 22), 0.0])
+	out.append([ForestMap.HILLS, Vector2(rim, at["bear"].y + 46), 0.0])
+	if plan.hills_down > 0.35:
+		out.append([ForestMap.HILLS, Vector2(rim, lerpf(at["bear"].y + 50, 262.0, plan.hills_down)), 2.0])
+	for id in ["woodcutter", "herbalist", "cart", "ruin"]:
+		out.append([ForestMap.EDGE, at[id] + Vector2(0, 8), -8.0 if id == "ruin" else 0.0])
+	for m in out:
+		m[2] -= plan.grown.get(m[0], 0.0)
+	return out
 
 
 func _lay_grounds() -> void:
@@ -337,7 +349,7 @@ func _tell() -> void:
 		var n: Dictionary = plan.nodes[i]
 		map.glades.append({"at": Vector2i(n["at"]) + O, "r": n["r"], "place": n["place"], "entry": n["entry"], "holds": fill.holds[i], "ways": n.get("links", [])})
 		if n["entry"] >= 0:
-			map.entries.append({"at": Vector2i(n["at"]) + O, "name": ["The bog's edge", "Past the Scrapyard", "Up into the hills"][n["entry"]]})
+			map.entries.append({"at": Vector2i(n["at"]) + O, "name": "A way in"})
 		elif n["place"] == "" and fill.holds[i] != "stone":
 			var inside: String = hollow.pop_back() if fill.holds[i] == "ancient" and not hollow.is_empty() else ""
 			_spot(fill.holds[i], n["at"], "glade", inside)
@@ -346,9 +358,9 @@ func _tell() -> void:
 	for e: Vector2i in plan.links:
 		var l: Dictionary = plan.links[e]
 		var line := Array(l["line"]).map(func(p): return Vector2i(p.round()) + O)
-		map.ways.append({"a": e.x, "b": e.y, "line": line, "main": l["main"], "holds": "trap" if fill.traps.has(e) else ""})
-		if fill.traps.has(e):
-			_spot("trap", l["line"][l["line"].size() / 2], "way")
+		map.ways.append({"a": e.x, "b": e.y, "line": line, "main": l["main"], "holds": fill.on_way.get(e, "")})
+		if fill.on_way.has(e):
+			_spot(fill.on_way[e], l["line"][l["line"].size() / 2], "way")
 	Places.spots(self)
 	_shade()
 
@@ -374,7 +386,7 @@ func _no_long_walks() -> void:
 					near = Vector2(p - O).distance_to(at) + mid.distance_to(at) * 0.2
 					best = w
 		var ends := [Fill.CLASS.get(map.glades[best["a"]]["holds"], ""), Fill.CLASS.get(map.glades[best["b"]]["holds"], "")] if not best.is_empty() else []
-		var kinds := ["gather", "find", "fight"].filter(func(k): return not k in ends)
+		var kinds := ["gather", "find", "fight", "site"].filter(func(k): return not k in ends)
 		if best.is_empty() or near > 9.0:
 			_spot(kinds[dice.randi() % kinds.size()], at, "nook")
 			continue

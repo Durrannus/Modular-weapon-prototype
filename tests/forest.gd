@@ -53,12 +53,21 @@ func _lands() -> void:
 func _measure(m: ForestMap) -> Dictionary:
 	var from := m.steps(m.entries.map(func(e): return e["at"]))
 	var far := m.steps(Places.something(m))
+	# The same as the Highlands were measured in version 168: a thing to do itself, not a carved stone or a place's whole ground.
+	var plain: Array = m.places.filter(func(p): return not p["shut"]).map(func(p): return p["door"])
+	for s in m.spots:
+		if s["where"] != "pocket" and s["kind"] != "stone":
+			for t in [Vector2i.ZERO, Vector2i(0, 2), Vector2i(0, 3), Vector2i(3, 0), Vector2i(-3, 0)]:
+				plain.append(s["at"] + t)
+	var far_168 := m.steps(plain)
+	var all_168 := 0.0
 	var all := 0.0
 	var tiles := 0
 	var most := 0
 	for i in from.size():
 		if from[i] >= 0:
 			all += far[i]
+			all_168 += far_168[i]
 			tiles += 1
 			most = maxi(most, far[i])
 	var held := 0
@@ -81,9 +90,9 @@ func _measure(m: ForestMap) -> Dictionary:
 			var its: Array = walks.get(p["name"], [])
 			its.append(w / TILES_A_SECOND * 0.85)            # (steps are counted four ways; somebody walks the corners off)
 			walks[p["name"]] = its
-	var out := {"to the nearest something, tiles": all / tiles, "the farthest from anything, tiles": float(most), "open places that hold something, %": 100.0 * held / glades,
+	var out := {"to the nearest, counted as in 168": all_168 / tiles, "to the nearest something, tiles": all / tiles, "the farthest from anything, tiles": float(most), "open places that hold something, %": 100.0 * held / glades,
 		"open places": float(glades), "dead ends": float(ends), "empty dead ends": float(empty_ends), "twice running": float(_twins(m)), "open ground, tiles": float(tiles)}
-	for k in ["fight", "trap", "find", "chest", "gather", "ancient", "stone", "stag", "spark"]:
+	for k in ["fight", "trap", "site", "find", "chest", "gather", "ancient", "stone", "stag", "spark"]:
 		out["spots: " + k] = float(m.spots.filter(func(s): return s["kind"] == k or (k == "spark" and s["what"] == "spark") or (k == "chest" and s["what"] == "chest")).size())
 	return out
 
