@@ -600,6 +600,21 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Joining a friend through Steam (28 December, not yet in a version)
+
+Darren, 28 December: *"Yes to both"* (to Steam for joining a friend, and to crash reports). A friend who could not get in with the code (a router or Windows turning them away) can now come in through **Steam**, whose own relay finds the way: no code, no router, no firewall.
+
+- **A copy with Steam built in.** GodotSteam (4.24, MIT, Steamworks 1.65) is Godot 4.7.2 with Steam in its runner. `tools/addons/fetch.sh` downloads it (checked against its sum); `tools/make_exe.gd` makes the copy on it with `template=<GodotSteam's runner>` and `steam=<that folder>`, which puts Valve's `steam_api64.dll` beside the game (it does not start without it). Nothing of it is kept in this repository. Packed with crash reports, the Windows zip is 86.8 MB, under GitHub's 100 MB.
+- **On the "Play online" screen**, when Steam is running and signed in: two more rows, **"Host through Steam"** and **"Join a Steam friend"**. The host picks who they are and the world, as before, and their Steam friends see the game. Joining lists every friend who is hosting, each as a row ("Join Ann"); a friend with another version is listed, greyed, with the version. It works with a controller and the mouse, like every row there.
+- **Without Steam** (not running, not signed in, or a copy without it) the first page says so in one line, "Through Steam: ...", and the code works exactly as before. The code works in a Steam copy too.
+- **The same game either way.** Steam only carries the line: the handshake, the version check, the checksums and the game are the session's own (`session.gd` `use_steam`). Each way a line is cut has its Steam form: what was said last (goodbye, "the game is full") is given 0.3 seconds to arrive before the line is cut; joining waits 20 seconds, not 6, because Steam's relay takes longer to set up; a game that is full, or a friend who cannot be reached, says so on the screen.
+- **Steam's test app, 480 ("Spacewar").** Until Aldervast has its own page on Steam (Steam asks $100 for one), the game borrows Valve's shared test app, so Steam shows friends you are playing "Spacewar". Only games of ours with the same version are listed (the lobby says "aldervast" and the version). Steam is started only when the "Play online" screen is opened, so nobody shows as playing it otherwise. Steam's own "Join game" and invite box do not work for a game Steam did not start itself: friends join from the game's screen.
+- **Godot 4.7.2 and 4.7.** A Steam copy runs on Godot 4.7.2; a copy made on Godot's own 4.7 runner cannot play online with it (the check says "different versions of Godot"). So once a Steam copy is sent out, every tester copy should be one (Claude's suggestion: they cost nothing extra to make).
+
+`scripts/net/steam_link.gd` (no Steam class is named in the code, so the same scripts run without it), `scripts/net/session.gd` (`use_steam`, `steam_way`, `_flush`, `_let_go`), `scripts/ui/online_menu.gd` (views "steam_host", "steam_join"). Checks: `tests/steam_link.gd` (in the cave's list); the whole tutorial cave played online over a line that is not ENet, as Steam's is not: `tests/online.sh <godot> fast steam_way` (all checksums the same). Tried in GodotSteam's Linux runner without Steam: the screen says Steam is not running, the land helper loads. **Not tried: Steam itself.** That needs two computers with Steam signed in, each with the Steam copy: one picks "Host through Steam", the other "Join a Steam friend" and the host's name.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the rows' and views' words; borrowing app 480 until there is a Steam page; friends-only games of up to four (the session still turns a third away with words); that Steam starts only on the online screen; no invite row; the waits (20 seconds to join, 0.3 to say goodbye); that every tester copy should be a Steam copy.
+
 ## Crash reports from the testers' copies (28 December, not yet in a version)
 
 Darren, 28 December, to a scored list of outside tools: *"Yes to both"* (Sentry for crash reports, and Steam for joining a friend). When a tester's game crashes, or a script goes wrong while they play, **Sentry** (sentry.io, its free plan) is told what broke and where, so it can be fixed without anybody having to describe it.
@@ -4486,6 +4501,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Joining through Steam (28 December).** Darren's: that a friend can join through Steam. Claude's: the "Host through Steam" and "Join a Steam friend" rows and their words; Valve's test app 480 ("Spacewar") until there is a Steam page; friends-only games; Steam started only on the online screen; no invite row; 20 seconds to join and 0.3 to say goodbye through Steam; that every tester copy should be a Steam copy (Godot 4.7.2), since a 4.7 copy cannot play online with one.
 
 **Crash reports (28 December).** Darren's: that the testers' copies send crash reports to Sentry. Claude's: that it is on unless turned off in Settings ("Send crash reports"); that the account name, folders named after a person and characters' names are taken out; that no breadcrumbs, screenshot, log or scene tree go; script call stacks kept in a packed copy; that the key and Sentry's files are given when a copy is made, never kept in the repository.
 

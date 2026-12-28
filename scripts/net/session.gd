@@ -60,10 +60,17 @@ const APART_MS := 3000             # how long two games that are no longer the s
 const APART_LEAVE := "Out of sync: your two games no longer match. Leave and start again."
 const APART_WORDS := "Your two games were no longer the same, so the game stopped. It goes on from the last save, a minute ago at most."
 const APART_NOW := "Your two games no longer match. Going back to the last save..."
+## Through Steam (steam_link.gd, 28 December 2026): Steam's relay takes longer to set up than a straight line.
+const STEAM_GIVE_UP := 20.0
+const STEAM_FAILED := "Steam could not reach your friend's game. They may have stopped hosting: try again, or use the code."
+const STEAM_FULL := "Your friend's game still has two players in it. Try again in a moment."
+const LET_GO_MS := 300             # through Steam: how long a last word (goodbye, "the game is full") is given before the line is cut
 
 var port := PORT
 var use_router := true             # ask the router to open the port when hosting
-var peer: ENetMultiplayerPeer = null
+var peer: MultiplayerPeer = null   # an ENetMultiplayerPeer, or through Steam a SteamMultiplayerPeer (steam_way)
+var steam_way := false             # the connection goes through Steam (use_steam)
+var by_steam := false              # the "Play online" screen: the player picked Steam over the code
 var hosting := false
 var my_index := 0                  # which player this computer is: the host is 0
 var other_id := 0                  # the other computer's id on the connection (0 = nobody)
@@ -287,14 +294,14 @@ func let_in(text: String) -> bool:
 
 func _knock() -> void:
 	var now := Time.get_ticks_msec()
-	if letting_in.is_empty() or linked or peer == null or now < _knock_at:
+	if letting_in.is_empty() or linked or not peer is ENetMultiplayerPeer or now < _knock_at:
 		return
 	_knock_at = now + KNOCK_MS
 	for k in ["internet", "six", "vpn", "home", "plain"]:
 		var at := str(letting_in[k])
 		if at != "" and (k != "six" or str(JoinCode.mine(IP.get_local_addresses(), "")["six"]) != ""):
 			# (One byte: the friend's copy throws it away unread. It is the sending that opens the door.)
-			peer.host.socket_send(at, int(letting_in["port"]), PackedByteArray([0]))
+			(peer as ENetMultiplayerPeer).host.socket_send(at, int(letting_in["port"]), PackedByteArray([0]))
 
 
 func _use_peer() -> void:
@@ -304,12 +311,56 @@ func _use_peer() -> void:
 	multiplayer.multiplayer_peer = peer
 
 
+## Plays through Steam (steam_link.gd): `p` is a SteamMultiplayerPeer that already listens (`as_host`) or is on its way
+## to a friend. From here on everything is as over the join code: the same handshake, the same version check, the same
+## game. (No router, no code: Steam's relay finds the way.)
+func use_steam(p: MultiplayerPeer, as_host: bool) -> void:
+	_shut()
+	error = ""
+	peer = p
+	steam_way = true
+	hosting = as_host
+	my_index = 0 if as_host else 1
+	reached = ""
+	other_id = 0
+	if not as_host:
+		tries = [{"what": "Through Steam", "at": "", "port": 0, "said": "trying"}]
+		_try = 0
+		rounds = 0
+		_join_from = Time.get_ticks_msec()
+	_use_peer()
+	status = "Waiting for your friend to join." if as_host else "Reaching your friend through Steam..."
+	lobby_changed.emit()
+
+
+## What was sent goes now. (Steam sends at once by itself: steam_link.gd sets its peer so.)
+func _flush() -> void:
+	if peer is ENetMultiplayerPeer:
+		(peer as ENetMultiplayerPeer).host.flush()
+
+
+## Cuts the line to `id` once what was just said to it has gone (`later`: a refusal, which is said first).
+func _let_go(id: int, later: bool) -> void:
+	if peer is ENetMultiplayerPeer:
+		var pp := (peer as ENetMultiplayerPeer).get_peer(id)
+		if pp != null and later:
+			pp.peer_disconnect_later()
+		elif pp != null:
+			pp.peer_disconnect()
+		return
+	var p := peer
+	get_tree().create_timer(LET_GO_MS / 1000.0, true, false, true).timeout.connect(func():
+		if peer == p and p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+			p.disconnect_peer(id))
+
+
 ## Closes the connection (and the router's port) without ending the session.
 func _shut() -> void:
 	if opener != null:
 		opener.close()
 		opener = null
 	_drop_peer()
+	steam_way = false
 	tries = []
 	_try = -1
 	_again_at = 0
@@ -334,7 +385,11 @@ func _drop_peer() -> void:
 
 func _close_waiting() -> void:
 	for old in _closing:
-		(old as ENetMultiplayerPeer).close()
+		if old is ENetMultiplayerPeer or not is_inside_tree():
+			old.close()
+		else:
+			# (Through Steam a line cut at once loses what was just said on it: the goodbye. It is given a moment.)
+			get_tree().create_timer(LET_GO_MS / 1000.0, true, false, true).timeout.connect(old.close)
 	_closing.clear()
 	if peer == null and is_inside_tree():
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -345,7 +400,7 @@ func _close_waiting() -> void:
 func close() -> void:
 	if peer != null and other_id != 0:
 		_bye.rpc_id(other_id)
-		peer.host.flush()
+		_flush()
 	_shut()
 	status = ""
 	error = ""
@@ -378,6 +433,15 @@ func code() -> String:
 func steps() -> Array:
 	var out: Array = []
 	if peer == null and _closing.is_empty():
+		return out
+	if hosting and steam_way:
+		out.append(["ok", "Your Steam friends can see your game."])
+		if linked:
+			out.append(["ok", "Your friend is in, with the same version of the game."])
+		elif reached == "in":
+			out.append(["bad", "Somebody got through, but you are not playing together yet. See below."])
+		else:
+			out.append(["todo", "Nobody has joined yet. Your friend picks \"Join a Steam friend\" and then your name."])
 		return out
 	var a := addresses()
 	var router := str(a["router"])
@@ -501,9 +565,7 @@ func _hello(info: Dictionary) -> void:
 	var why := FULL if linked else _mismatch(info)
 	if why != "":
 		_refuse.rpc_id(id, why)
-		var pp := peer.get_peer(id)
-		if pp != null:
-			pp.peer_disconnect_later()
+		_let_go(id, true)
 		if not linked:
 			error = "Your friend tried to join, but: " + why
 			status = "Waiting for your friend to join."
@@ -536,6 +598,9 @@ func _welcome() -> void:
 func _refuse(why: String) -> void:
 	if hosting or multiplayer.get_remote_sender_id() != 1:
 		return
+	if why == FULL and steam_way:
+		_fail(STEAM_FULL)
+		return
 	if why == FULL and _try >= 0 and _try < tries.size():
 		# (Nearly always it is this very friend who is "still in it": their line broke or their game crashed, and the
 		# host's computer has not given the old connection up yet. That takes twenty seconds at most. So: ask again.)
@@ -560,6 +625,9 @@ func _on_failed() -> void:
 	other_id = 0
 	if _try >= 0 and _try < tries.size():
 		tries[_try]["said"] = "no answer"
+	if steam_way:
+		_fail(STEAM_FAILED)
+		return
 	if not _try_next():
 		_fail("None of the addresses in that code can be used from this computer.")
 
@@ -598,7 +666,7 @@ func _bye() -> void:
 func _post(send: Callable) -> void:
 	if test_lag <= 0:
 		send.call()
-		peer.host.flush()
+		_flush()
 	else:
 		_held.append([Time.get_ticks_msec() + test_lag, send])
 
@@ -610,7 +678,7 @@ func _post_held() -> void:
 		(_held.pop_front()[1] as Callable).call()
 		sent = true
 	if sent:
-		peer.host.flush()
+		_flush()
 
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -786,7 +854,7 @@ func _lose_friend(reason: String) -> void:
 		return
 	if hosting:
 		if peer != null and other_id != 0 and other_id in multiplayer.get_peers():
-			peer.get_peer(other_id).peer_disconnect()
+			_let_go(other_id, false)
 		linked = false
 		other_id = 0
 		ping_ms = -1.0
@@ -818,7 +886,7 @@ func leave(reason := "", tell_friend := true) -> void:
 	_left = true
 	if tell_friend and peer != null and other_id != 0:
 		_bye.rpc_id(other_id)
-		peer.host.flush()
+		_flush()
 	_held.clear()
 	_shut()
 	playing = false
@@ -867,13 +935,13 @@ func _lobby_tick() -> void:
 		if not _try_next():
 			_fail(FULL)
 		return
-	if not hosting and not linked and _again_at == 0 and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP * (1.0 if other_id == 0 else 2.0):
+	if not hosting and not linked and _again_at == 0 and float(now - _join_from) / 1000.0 > (STEAM_GIVE_UP if steam_way else JOIN_GIVE_UP) * (1.0 if other_id == 0 else 2.0):
 		_on_failed()
 		return
 	if hosting and not linked:
 		_knock()
 		# (Somebody's first message is here but the two have not shaken hands yet: they can reach this computer.)
-		if reached == "" and peer.host != null and peer.host.get_peers().any(func(q): return q.get_state() != ENetPacketPeer.STATE_DISCONNECTED):
+		if reached == "" and peer is ENetMultiplayerPeer and (peer as ENetMultiplayerPeer).host != null and (peer as ENetMultiplayerPeer).host.get_peers().any(func(q): return q.get_state() != ENetPacketPeer.STATE_DISCONNECTED):
 			reached = "knock"
 			lobby_changed.emit()
 	if linked and now >= _ping_at:

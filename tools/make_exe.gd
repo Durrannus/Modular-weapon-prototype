@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tools/make_exe.gd -- \
 ##       template=/path/to/windows_release_x86_64.exe  out="/path/to/test Version138.exe" [small=/a/folder/to/keep]
-##       [sentry=/tmp/aldervast-addons/sentry sentry_key=<the project's key>]
+##       [sentry=/tmp/aldervast-addons/sentry sentry_key=<the project's key>] [steam=/tmp/aldervast-addons/steam]
 ##
 ## `template` is Godot's own empty game runner for the same Godot version as the
 ## editor you run this with. It comes in "Export templates" on the Godot download
@@ -37,6 +37,12 @@ extends SceneTree
 ##     pack (res://addons/sentry/sentry.gdextension, res://crash_key.txt), and its library and crash handler beside
 ##     the file, as the land helper is. Without them the copy is made exactly as before and sends nothing.
 ##
+##  5. With `steam` (28 December 2026, scripts/net/steam_link.gd): a copy with Steam built in. `template` is then
+##     GodotSteam's runner (godotsteam.472.template.win64.exe, Godot 4.7.2 with Steam in it), which does not start
+##     without Valve's steam_api64.dll (libsteam_api.so) beside it: that is copied there from `steam`. Such a copy plays
+##     over the join code as before, and through Steam where Steam is running. (Godot 4.7.2: a copy made on Godot's own
+##     4.7 runner cannot play with it. The online check says so.)
+##
 ## Not in the pack: the helper's built files, tests/, tools/, the README, and the notes and generator
 ## scripts inside art/ (.md, .py).
 
@@ -55,6 +61,8 @@ const LEFT_OUT: Array[String] = [
 ]
 const PACK_MAGIC := 0x43504447     # "GDPC", the mark Godot looks for
 const CLASS_LIST := ".godot/global_script_class_cache.cfg"
+## Valve's library beside a GodotSteam runner, by the runner's kind (the paths are inside `steam=`).
+const STEAM_BESIDE := {"windows": "steam_api64.dll", "linux": "libsteam_api.so"}
 ## Sentry's files beside the game, by the runner's kind (crash_reports.gd; the paths are inside `sentry=`).
 const SENTRY_BESIDE := {
 	"windows": ["bin/windows/x86_64/crashpad/libsentry.windows.release.x86_64.dll", "bin/windows/x86_64/crashpad/crashpad_handler.exe", "bin/windows/x86_64/crashpad/crashpad_wer.dll"],
@@ -68,6 +76,7 @@ func _initialize() -> void:
 	var small := ""
 	var sentry := ""
 	var sentry_key := ""
+	var steam := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("template="):
 			template = a.substr(9)
@@ -79,6 +88,8 @@ func _initialize() -> void:
 			sentry = a.substr(7)
 		elif a.begins_with("sentry_key="):
 			sentry_key = a.substr(11)
+		elif a.begins_with("steam="):
+			steam = a.substr(6)
 	if template == "" or out == "":
 		print("Use: -- template=<windows_release_x86_64.exe> out=<the file to make> [small=<a folder to keep small pictures in>] [sentry=<folder> sentry_key=<key>]")
 		quit(2)
@@ -87,15 +98,23 @@ func _initialize() -> void:
 		print("Crash reports need both sentry=<the folder tools/addons/fetch.sh laid out> and sentry_key=<the project's key>.")
 		quit(2)
 		return
-	quit(_make(template, out, small, sentry, sentry_key))
+	if template.get_file().to_lower().contains("godotsteam") != (steam != ""):
+		print("A GodotSteam runner goes with steam=<the folder tools/addons/fetch.sh laid out>, and only it.")
+		quit(2)
+		return
+	quit(_make(template, out, small, sentry, sentry_key, steam))
 
 
-func _make(template: String, out: String, small := "", sentry := "", sentry_key := "") -> int:
+func _make(template: String, out: String, small := "", sentry := "", sentry_key := "", steam := "") -> int:
 	if not FileAccess.file_exists(template):
 		push_error("No runner at %s" % template)
 		return 1
 	var windows := FileAccess.get_file_as_bytes(template).slice(0, 2) == "MZ".to_ascii_buffer()
 	if sentry != "" and not _sentry_ready(sentry, windows):
+		return 1
+	var steam_lib := "" if steam == "" else steam.path_join(STEAM_BESIDE["windows" if windows else "linux"])
+	if steam != "" and not FileAccess.file_exists(steam_lib):
+		push_error("No %s in %s: run tools/addons/fetch.sh" % [steam_lib.get_file(), steam])
 		return 1
 	var root_dir := ProjectSettings.globalize_path("res://")
 
@@ -174,8 +193,13 @@ func _make(template: String, out: String, small := "", sentry := "", sentry_key 
 				return 1
 			if not windows:
 				FileAccess.set_unix_permissions(to, 493)
+	if steam != "" and DirAccess.copy_absolute(steam_lib, out.get_base_dir().path_join(steam_lib.get_file())) != OK:
+		push_error("Could not put %s beside it" % steam_lib.get_file())
+		return 1
 	print("Made %s" % out)
 	print("  and beside it %s" % beside)
+	if steam != "":
+		print("  with Steam built in: %s beside it" % steam_lib.get_file())
 	if sentry != "":
 		print("  with crash reports: Sentry's %d files beside it, its key in the pack" % SENTRY_BESIDE["windows" if windows else "linux"].size())
 	if small != "":

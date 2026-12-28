@@ -25,6 +25,11 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const Pad := preload("res://scripts/input_setup.gd")
+const SteamLink := preload("res://scripts/net/steam_link.gd")
+const Version := preload("res://scripts/version.gd")
+## Through Steam (28 December 2026, steam_link.gd): two views of their own, "steam_host" and "steam_join", shown only in a
+## copy with Steam built in while Steam runs. The code's views are as they were.
+const STEAM_NAMES := {"steam_host": "HOSTING ON STEAM", "steam_join": "JOIN A STEAM FRIEND"}
 
 const SCREEN := Vector2(640, 360)
 const BACK := "title/highlands.png"     # the title's picture
@@ -63,6 +68,8 @@ var letter_at := Vector2i.ZERO
 var stick_free := true
 var clock := 0.0
 var art: Control        # the background, drawn under everything
+var steam: Node         # the Steam link (steam_link.gd), or null in a copy without Steam
+var friend_box: VBoxContainer   # "steam_join": a row for each friend who is hosting
 
 
 func _ready() -> void:
@@ -80,9 +87,14 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 2)
 	root.add_child(box)
 	session.lobby_changed.connect(_refresh)
+	_link_steam()
 	# Coming back from a game that just ended, the two computers are still connected.
-	if session.peer != null:
+	if session.peer != null and session.steam_way:
+		_show("steam_host" if session.hosting else "steam_join")
+	elif session.peer != null:
 		_show("host" if session.hosting else "join")
+	elif start_view == "join" and session.by_steam and steam != null:
+		_show("steam_join")
 	elif start_view == "host":
 		_host()
 	else:
@@ -146,7 +158,10 @@ func _show(v: String) -> void:
 	way = null
 	way_lines = []
 	code_box = null
-	_heading({"choose": "PLAY ONLINE", "host": "HOSTING A GAME", "let_in": "LET YOUR FRIEND IN", "join": "JOINING A GAME"}[v])
+	friend_box = null
+	if v == "choose":
+		session.by_steam = false
+	_heading(STEAM_NAMES[v] if STEAM_NAMES.has(v) else {"choose": "PLAY ONLINE", "host": "HOSTING A GAME", "let_in": "LET YOUR FRIEND IN", "join": "JOINING A GAME"}[v])
 	info = _text("", Plain.DIM)
 	_gap(GAP)
 	status = null
@@ -156,6 +171,7 @@ func _show(v: String) -> void:
 			info.text = "Two players, one on each computer, each with their own character. One of you hosts, in one of their worlds, and sends the other the code the game shows. The other joins with that code. You both need the same version of the game: the number in the bottom-left corner.\n\n" + KEPT + " A copy of your saves is kept from before each game."
 			first = _button("Host a game", func(): pick.emit("host"))
 			_button("Join a game", func(): pick.emit("join"))
+			_steam_rows()
 			_button("Back", func(): back.emit())
 		"host":
 			info.text = _who_line()
@@ -186,6 +202,8 @@ func _show(v: String) -> void:
 			copy_button = _button("Copy my own code", _copy)
 			_button("Back", _stop)
 			first = address_box
+		"steam_host", "steam_join":
+			first = _steam_view(v)
 	problem = _text("", BAD)
 	_refresh()
 	if first != null:
@@ -303,7 +321,7 @@ func _font(l: Control, kind: String, col: Color) -> void:
 
 ## A button as one of the title's rows: a Button with nothing of its own drawn, its words written over it
 ## (`_draw_row`). The mouse over it gives it the focus, so the mouse and the keys pick the same row.
-func _button(text: String, pressed: Callable) -> Button:
+func _button(text: String, pressed: Callable, into: Control = null) -> Button:
 	var b := Button.new()
 	b.set_meta("words", text)
 	b.focus_mode = Control.FOCUS_ALL
@@ -319,7 +337,7 @@ func _button(text: String, pressed: Callable) -> Button:
 	b.pressed.connect(func():
 		Sfx.play(self, "click", -10.0)
 		pressed.call())
-	box.add_child(b)
+	(box if into == null else into).add_child(b)
 	return b
 
 
@@ -356,6 +374,11 @@ func _style_field(field: LineEdit) -> void:
 # --- What the buttons do ----------------------------------------------------------------
 
 func _host() -> void:
+	if session.by_steam and steam != null and SteamLink.usable():
+		_show("steam_host")
+		if not steam.host():
+			_refresh()
+		return
 	session.host()
 	_show("host" if session.error == "" else "choose")
 
@@ -389,6 +412,8 @@ func _paste() -> void:
 ## Stop hosting or joining and go back to the first view.
 func _stop() -> void:
 	session.close()
+	if steam != null:
+		steam.leave()
 	_show("choose")
 
 
@@ -413,10 +438,16 @@ func _refresh() -> void:
 	if not is_instance_valid(session) or info == null:
 		return
 	problem.text = session.error
-	problem.visible = session.error != ""
+	if problem.text == "" and steam != null and view in STEAM_NAMES:
+		problem.text = steam.why
+	problem.visible = problem.text != ""
 	var lines: Array = session.steps()
 	match view:
-		"host":
+		"steam_join":
+			_list_friends()
+			if session.linked:
+				lines.append(["wait", "Waiting for your friend to start the game.%s" % _ping_text()])
+		"host", "steam_host":
 			if session.linked:
 				var them := str((session.their_character as Dictionary).get("name", ""))
 				if them != "":
@@ -434,7 +465,8 @@ func _refresh() -> void:
 			# Once a friend is in, the start button is what you want next.
 			if not (start_buttons[0] as Button).disabled and copy_button != null and copy_button.has_focus():
 				(start_buttons[0] as Button).grab_focus.call_deferred()
-			code_box.queue_redraw()
+			if code_box != null:
+				code_box.queue_redraw()
 		"join":
 			var busy: bool = session.peer != null
 			if session.linked:
@@ -597,7 +629,88 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if view == "let_in":
 			_show("host")
+		elif view == "steam_join" and session.peer == null:
+			_show("choose")
 		elif view == "choose":
 			back.emit()
 		else:
 			_stop()
+
+
+# --- Through Steam (28 December 2026) ------------------------------------------------------------
+
+## The Steam link, when this copy has Steam built in. Steam is started only here, the first time this screen is shown.
+func _link_steam() -> void:
+	steam = SteamLink.get_link(get_tree(), "%d, Godot %s" % [Version.NUMBER, Engine.get_version_info()["string"]])
+	if steam == null:
+		return
+	if not steam.changed.is_connected(_refresh):
+		steam.changed.connect(_refresh)
+		steam.hosted.connect(func(p): session.use_steam(p, true))
+		steam.joining.connect(func(p): session.use_steam(p, false))
+
+
+## The first view's two rows for Steam, or why there are none (a copy with Steam built in whose Steam is not running).
+func _steam_rows() -> void:
+	if steam == null:
+		return
+	if not SteamLink.usable():
+		info.text += "\n\nThrough Steam: " + str(steam.why)
+		return
+	_button("Host through Steam", func():
+		session.by_steam = true
+		pick.emit("host"))
+	_button("Join a Steam friend", func():
+		session.by_steam = true
+		pick.emit("join"))
+
+
+## The two Steam views' rows. Returns the one to pick first.
+func _steam_view(v: String) -> Control:
+	info.text = _who_line()
+	_steps_box()
+	if v == "steam_host":
+		start_buttons = [_button("Play the Highlands together", func(): session.start("highlands", session.world))]
+		# (No "invite" row: Steam's own invite box only opens in a game Steam itself started, and this one is not yet.)
+		if session.played:
+			alone_button = _button("Play on alone", func(): alone.emit())
+		start_buttons.append(_button("Play the tutorial cave", func(): session.start("cave")))
+		start_buttons.append(_button("Play in the test arena", func(): session.start("arena")))
+		return _button("Stop hosting", _stop)
+	friend_box = VBoxContainer.new()
+	friend_box.add_theme_constant_override("separation", 2)
+	box.add_child(friend_box)
+	return _button("Back", _stop)
+
+
+## "steam_join": a row for each friend who hosts a game of ours, made again only when the list has changed.
+func _list_friends() -> void:
+	if friend_box == null:
+		return
+	var busy: bool = session.peer != null
+	var want: Array = [] if busy else steam.friends.map(func(f): return [str(f["name"]), int(f["lobby"]), bool(f["same"]), str(f["version"])])
+	if friend_box.get_meta("shown", []) == want:
+		return
+	friend_box.set_meta("shown", want)
+	var had_focus := friend_box.is_ancestor_of(box.get_viewport().gui_get_focus_owner()) if box.get_viewport().gui_get_focus_owner() != null else false
+	for c in friend_box.get_children():
+		friend_box.remove_child(c)
+		c.queue_free()
+	if busy:
+		return
+	if want.is_empty():
+		var none := Label.new()
+		none.text = "None of your Steam friends is hosting yet. They pick \"Host through Steam\"."
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		none.custom_minimum_size = Vector2(_wide(), 0)
+		_font(none, "text", Plain.DIM)
+		friend_box.add_child(none)
+		return
+	for f in steam.friends:
+		var friend: Dictionary = f
+		var b := _button("Join %s" % str(friend["name"]) if friend["same"] else "%s (another version: %s)" % [str(friend["name"]), str(friend["version"])], func(): steam.join(friend), friend_box)
+		b.disabled = not friend["same"]
+		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
+	if had_focus:
+		_keep_picked()

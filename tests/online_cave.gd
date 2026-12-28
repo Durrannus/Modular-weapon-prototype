@@ -43,6 +43,8 @@ var forged := {}               # the weapons this player changed at the forge th
 var second_held := 0           # ticks the second ability button stays down
 var hard := false
 var started := 0
+var steam_way := false         # "steam_way": the session as it plays through Steam (session.gd `use_steam`), with a WebSocket
+                               # line in Steam's place: a line that is not ENet, the way Steam's is not (28 December 2026)
 
 
 func _begin() -> void:
@@ -66,6 +68,8 @@ func _begin() -> void:
 			arena = true
 		elif a == "hard":
 			hard = true
+		elif a == "steam_way":
+			steam_way = true
 		elif a.begins_with("lag="):
 			lag = int(a.split("=")[1])
 	session = Session.new()
@@ -97,7 +101,9 @@ func _lobby() -> void:
 		return
 	if session.peer == null and session.error == "":
 		# The first frame: the session is in the tree now, so it can connect.
-		if role == "host":
+		if steam_way:
+			_steam_way()
+		elif role == "host":
 			session.host()
 		else:
 			session.join("127.0.0.1")
@@ -110,6 +116,16 @@ func _lobby() -> void:
 		if wait_frames == 60:
 			print("[%s] ping %.1f ms, delay %d ticks" % [role, session.ping_ms, session.pick_delay()])
 			session.start("arena" if arena else "cave")
+
+
+func _steam_way() -> void:
+	var p := WebSocketMultiplayerPeer.new()
+	var ok := p.create_server(port) if role == "host" else p.create_client("ws://127.0.0.1:%d" % port)
+	if ok != OK:
+		print("FAIL: no WebSocket line (%d)" % ok)
+		quit(1)
+		return
+	session.use_steam(p, role == "host")
 
 
 func _make_game(mode: String) -> void:
