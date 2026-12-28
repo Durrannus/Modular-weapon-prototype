@@ -97,7 +97,7 @@ func _words() -> void:
 	root.add_child(ui)
 	var face := Art.texture(Folk.SMITH_FACE)
 	var room := 500.0 - 14.0 - float(face.get_width() if face != null else 64) - 10.0 - 16.0
-	for id in ["smith_memory", "smith_watchpost", "smith_crown_thread"]:
+	for id in ["smith_memory", "smith_watchpost", "smith_crown_thread", "smith_smoke"]:
 		var parts := Folk.box_lines(Voice.text(id))
 		_check(" ".join(parts) == Voice.text(id), "%s: cut for the box without losing a word" % id)
 		for line in parts:

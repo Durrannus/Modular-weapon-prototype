@@ -604,7 +604,7 @@ Which keys open it, which numbers are in it, their steps and limits, the spawner
 
 Darren, 28 December: *"Day one map is blank and it marks locations as you find them or if a npc marks it, and pips smoke is there at beginning so that's marked after being told about it"*. Places already waited to be found; the Roost's smoke was on both maps from the first moment, and nobody spoke of it.
 
-- **The smith tells you.** In a new world, a moment after the arrival card has been put away, he speaks by himself, once a world: "See that smoke? Somebody's camped out there, and it isn't anyone friendly. Give me your map, I'll mark it." The words are a stand-in and have no voice.
+- **The smith tells you.** In a new world, a moment after the arrival card has been put away, he speaks by himself, once a world: "See that smoke? Somebody's camped out there, and it isn't anyone friendly. Give me your map, I'll mark it." The words are Claude's, approved by Darren (28 December: *"Yeh that's good voice it"*), and spoken in the smith's voice (`art/voices/smith_smoke.ogg`).
 - **Only then** is the smoke on the small map and the whole map, and the goal is "Follow the smoke on the horizon." Before that the map has your cave on it and nothing else, and there is no goal. The smoke that stands over the Roost itself is there all along.
 - **Found first.** Whoever comes to the Roost before he has spoken has found it: it is marked, and he does not say it.
 - **Two players.** He waits until nobody has a screen open, is down or is in a fight, and speaks to both, at one screen and online. Either of them can put the line away.
@@ -612,7 +612,7 @@ Darren, 28 December: *"Day one map is blank and it marks locations as you find t
 
 `scripts/highlands/smoke_word.gd`, owned by `folk.gd`. Checks: `tests/highlands_smoke.gd` (`only=new`, `found`, `old` or `two`); online, `tests/online_highlands.sh <godot> minutes=4 seed=77 smoke`. A game begun without its arrival (`welcome` off, as nearly every check does) counts as told.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the smith's words; that he speaks by himself and is not waited on; that there is no goal until then; the line "The smoke is marked on your map".
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that he speaks by himself and is not waited on; that there is no goal until then; the line "The smoke is marked on your map".
 
 ## The next land is Hollowoak Forest (the places builder, 27 December, for version 169)
 
@@ -4454,7 +4454,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**A blank map on day one (after version 169).** Darren's: that the map starts blank, that places are marked once found or once somebody marks them, and Pip's smoke once you have been told of it. Claude's: that it is the smith who tells, by himself as you first come out, and his words (a stand-in, no voice); no goal until then; the line that says it is marked.
+**A blank map on day one (after version 169).** Darren's: that the map starts blank, that places are marked once found or once somebody marks them, and Pip's smoke once you have been told of it; the smith's words are approved. Claude's: that it is the smith who tells, by himself as you first come out; no goal until then; the line that says it is marked.
 
 **Three hints for a new player (version 169).** All Claude's, each with a switch in the lab (Pip and waystone): the goal counts the horn's pieces; Pip says once a world to have bronze before Rattlecrown (stand-in words, no voice); a prompt with the pickaxe's button at a character's first tin and first copper. Also Claude's: "An empty slot." on an empty bag slot, and how solid the equipment bar's slots are (240 of 255).
 

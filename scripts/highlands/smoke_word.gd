@@ -11,12 +11,14 @@ extends RefCounted
 ## mark; so does a land with no Roost or no smith, and a game begun without its arrival (`welcome` off: the checks, the bot).
 ## The rules here are worked out from the game alone, the same on two computers, and he speaks to both.
 ##
-## Claude's: his words (a stand-in, not voiced), that he speaks by himself rather than waits to be asked, the pause before,
-## that there is no goal until then, and the line that says the map has it.
+## His words are Claude's, approved by Darren (28 December: "Yeh that's good voice it"): scripts/voice.gd "smith_smoke".
+## Claude's: that he speaks by himself rather than waits to be asked, the pause before, that there is no goal until then,
+## and the line that says the map has it.
 
 const Net := preload("res://scripts/net/net.gd")
+const Voice := preload("res://scripts/voice.gd")
 
-const LINES := ["See that smoke? Somebody's camped out there, and it isn't anyone friendly. Give me your map, I'll mark it."]
+const LINE := "smith_smoke"          # what he says (voice.gd)
 const MARKED := "The smoke is marked on your map"
 const PAUSE := 0.8                   # seconds with nothing in the way before he speaks
 
@@ -50,11 +52,11 @@ func tick(delta: float) -> void:
 		return
 	quiet = 0.0
 	var game = folk.game
-	game.ui.say(folk.SMITH_NAME, folk.SMITH_FACE, LINES, func():
+	game.ui.say(folk.SMITH_NAME, folk.SMITH_FACE, [Voice.text(LINE)], func():
 		told = true                  # (at the end of it: whoever leaves in the middle hears him again)
 		game._swallow_presses()
 		folk.loot.say(MARKED)
-		game.save_now())
+		game.save_now(), [LINE])
 
 
 ## Can everybody hear him now: nothing else being said, no screen open, nobody down, held or in a fight?
