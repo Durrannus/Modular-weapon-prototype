@@ -32,6 +32,12 @@ class FakeEvent:
 		values[k] = v
 	func set_tag(k: String, v: String) -> void:
 		tags[k] = v
+	var crash := false
+	var fingerprint := PackedStringArray()
+	func is_crash() -> bool:
+		return crash
+	func set_fingerprint(f: PackedStringArray) -> void:
+		fingerprint = f
 
 
 class Called:
@@ -90,6 +96,21 @@ func _scrubbed() -> void:
 	_check(not "someone" in all and not "/home/ann/" in all and not "Pat" in all, "no name in any folder")
 	_check("AppData\\Roaming" in e.message and "aldervast/game.x86_64" in e.values[1], "the rest of the folder is kept")
 	_check(e.tags.get("version") == str(Version.NUMBER), "the version goes with it")
+	var a := FakeEvent.new()
+	a.values = ["Painter 3 failed at 120, 44"]
+	var b := FakeEvent.new()
+	b.values = ["Painter 7 failed at 9, 1"]
+	var c := FakeEvent.new()
+	c.values = ["No such tile"]
+	CR._before_send(a)
+	CR._before_send(b)
+	CR._before_send(c)
+	_check(a.fingerprint == b.fingerprint and a.fingerprint != c.fingerprint, "script errors are piled by their words, numbers aside: %s %s" % [a.fingerprint, c.fingerprint])
+	var crash := FakeEvent.new()
+	crash.crash = true
+	crash.values = ["SIGSEGV"]
+	CR._before_send(crash)
+	_check(crash.fingerprint.is_empty(), "a crash is left to Sentry's own piling, by its call stack")
 	p.queue_free()
 	CR.anywhere = false
 

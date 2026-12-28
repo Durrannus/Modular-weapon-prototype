@@ -116,7 +116,15 @@ static func _before_send(event: Object) -> Variant:
 	for k in int(event.call("get_exception_count")):
 		event.call("set_exception_value", k, _scrub(str(event.call("get_exception_value", k))))
 	event.call("set_tag", "version", "%d" % Version.NUMBER)
+	if not bool(event.call("is_crash")) and int(event.call("get_exception_count")) > 0:
+		event.call("set_fingerprint", _group(str(event.call("get_exception_value", 0))))
 	return event
+
+
+## Which pile a script error goes in on Sentry's page: by its words, numbers left out. (Without call stacks every
+## script error looks the same to Sentry, so it put them all in one pile: tried on the real project 28 December.)
+static func _group(said: String) -> PackedStringArray:
+	return PackedStringArray(["script-error", RegEx.create_from_string("[0-9]+").sub(said, "#", true)])
 
 
 ## Sentry's own word at every start, that script call stacks are not kept: they are left off on purpose (they cost
