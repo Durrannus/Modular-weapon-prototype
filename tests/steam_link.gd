@@ -1,0 +1,74 @@
+extends SceneTree
+## Steam (scripts/net/steam_link.gd, 28 December 2026), as far as it can be tried without Steam: a copy without it built
+## in shows nothing of it and works as before, and the session's own way for a line that is not ENet (Steam's) says the
+## right things. The whole game played over such a line: `tests/online.sh <godot> fast steam_way`. Prints PASS / FAIL.
+##
+##   godot --headless --path . -s tests/steam_link.gd
+
+const SteamLink := preload("res://scripts/net/steam_link.gd")
+const Session := preload("res://scripts/net/session.gd")
+const OnlineMenu := preload("res://scripts/ui/online_menu.gd")
+const Net := preload("res://scripts/net/net.gd")
+
+var fails := 0
+var checks := 0
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+	print("%s  %s" % ["PASS" if ok else "FAIL", what])
+
+
+func _run() -> void:
+	_check(not SteamLink.built_in(), "Godot's own editor has no Steam in it")
+	_check(SteamLink.get_link(self, "x") == null and not SteamLink.usable(), "so there is no link, and nothing is started")
+	var s := Session.new()
+	s.use_router = false
+	root.add_child(s)
+	Net.session = s
+	var m := OnlineMenu.new()
+	m.session = s
+	root.add_child(m)
+	await process_frame
+	var rows: Array = m.box.get_children().filter(func(c): return c is Button).map(func(b): return str(b.get_meta("words", "")))
+	_check(rows == ["Host a game", "Join a game", "Back"], "the first page is as it was: %s" % [rows])
+	_check(not "Steam" in m.info.text, "and says nothing of Steam")
+	# A line that is not ENet, as Steam's is not.
+	var host := WebSocketMultiplayerPeer.new()
+	_check(host.create_server(24639) == OK, "a stand-in line listens")
+	s.use_steam(host, true)
+	_check(s.steam_way and s.hosting and s.my_index == 0 and s.peer == host, "hosting through it")
+	var said: Array = s.steps().map(func(l): return str(l[1]))
+	_check(said.size() == 2 and said[0].contains("Steam friends") and said[1].contains("Join a Steam friend"), "its steps speak of Steam: %s" % [said])
+	var kept: WeakRef = weakref(host)
+	host = null
+	s.close()
+	var shut_at := Time.get_ticks_msec()
+	_check(s.peer == null and not s.steam_way, "closed, it is the code's way again")
+	await create_timer(0.1).timeout
+	var line = kept.get_ref()
+	_check(line != null and line.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED, "the line is held open a moment, for the goodbye")
+	line = null
+	# (The moment is by the clock, and the checks run at a fixed 60 frames a second, faster than the clock: wait by it.)
+	while Time.get_ticks_msec() < shut_at + Session.LET_GO_MS + 200:
+		await process_frame
+	line = kept.get_ref()
+	_check(line == null or line.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED, "and then closed")
+	line = null
+	var join := WebSocketMultiplayerPeer.new()
+	join.create_client("ws://127.0.0.1:24640")      # (nobody there)
+	s.use_steam(join, false)
+	_check(not s.hosting and s.my_index == 1 and s.tries.size() == 1, "joining through it")
+	s._on_failed()
+	_check(s.error == Session.STEAM_FAILED and s.peer == null, "no answer says so in its own words")
+	m.queue_free()
+	s.queue_free()
+	await process_frame
+	print("steam_link: %d checks, %d failed" % [checks, fails])
+	quit(1 if fails > 0 else 0)
