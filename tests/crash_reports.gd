@@ -1,0 +1,103 @@
+extends SceneTree
+## Crash reports (scripts/crash_reports.gd, 28 December 2026): nothing is sent from the folder, the checks or a headless
+## run, nothing once the setting is off, and what is sent carries no account name, no folder named after it and no
+## character's name. Sentry itself is not in the repository, so a stand-in event is used. Prints PASS / FAIL lines.
+## (Sending for real was tried by hand with a packed Linux copy against a stand-in server on this computer.)
+##
+##   godot --headless --path . -s tests/crash_reports.gd
+
+const CR := preload("res://scripts/crash_reports.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Version := preload("res://scripts/version.gd")
+
+var fails := 0
+var checks := 0
+
+
+## What `before_send` is given: the same calls as Sentry's own SentryEvent.
+class FakeEvent:
+	extends RefCounted
+	var message := ""
+	var values: Array = []
+	var tags := {}
+	func get_message() -> String:
+		return message
+	func set_message(m: String) -> void:
+		message = m
+	func get_exception_count() -> int:
+		return values.size()
+	func get_exception_value(k: int) -> String:
+		return values[k]
+	func set_exception_value(k: int, v: String) -> void:
+		values[k] = v
+	func set_tag(k: String, v: String) -> void:
+		tags[k] = v
+
+
+class Called:
+	extends Node
+	var called := ""
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+	print("%s  %s" % ["PASS" if ok else "FAIL", what])
+
+
+func _run() -> void:
+	var file := Settings.file
+	Settings.file = "user://crash_reports_check.cfg"
+	_never_here()
+	_scrubbed()
+	_setting_off()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
+	Settings.file = file
+	print("crash_reports: %d checks, %d failed" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _never_here() -> void:
+	_check(not CR.may_start(), "not from the folder or a headless run")
+	_check(not CR.start() and not CR.on, "and so it does not start")
+	_check(not FileAccess.file_exists(CR.KEY_FILE), "no key in the repository")
+	_check(not DirAccess.dir_exists_absolute("res://addons/sentry"), "nor Sentry's files")
+	_check(Settings.DEFAULTS.get(CR.SETTING) == true, "on unless the player turns it off")
+	var rows: Array = preload("res://scripts/ui/settings_screen.gd").ROWS["GAME"]
+	_check(rows.any(func(r): return r[1] == CR.SETTING), "Settings has a row for it")
+
+
+func _scrubbed() -> void:
+	CR.anywhere = true
+	OS.set_environment("USERNAME", "Brindlecombe")
+	var p := Called.new()
+	p.called = "Ysolde"
+	p.add_to_group("player")
+	root.add_child(p)
+	var e := FakeEvent.new()
+	e.message = "Could not save C:\\Users\\Brindlecombe\\AppData\\Roaming\\Godot\\app_userdata\\x.cfg for Ysolde"
+	e.values = ["Ysolde fell at D:/Users/someone else/game", "/home/ann/aldervast/game.x86_64 by Brindlecombe", "c:/users/Pat/Downloads/test.exe"]
+	var back = CR._before_send(e)
+	_check(back == e, "a report goes when the setting is on")
+	var all := e.message + " " + " ".join(e.values)
+	_check(not "Brindlecombe" in all, "no account name: " + all)
+	_check(not "Ysolde" in all, "no character's name")
+	_check(not "someone" in all and not "/home/ann/" in all and not "Pat" in all, "no name in any folder")
+	_check("AppData\\Roaming" in e.message and "aldervast/game.x86_64" in e.values[1], "the rest of the folder is kept")
+	_check(e.tags.get("version") == str(Version.NUMBER), "the version goes with it")
+	p.queue_free()
+	CR.anywhere = false
+
+
+func _setting_off() -> void:
+	Settings.set_value(CR.SETTING, false)
+	var e := FakeEvent.new()
+	e.message = "anything"
+	_check(CR._before_send(e) == null, "nothing goes once the setting is off")
+	Settings.set_value(CR.SETTING, true)
+	_check(CR._before_send(e) == e, "and goes again once it is on")

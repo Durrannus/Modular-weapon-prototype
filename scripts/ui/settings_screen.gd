@@ -14,7 +14,7 @@ signal closed
 const PAGES := ["GAME", "SOUND", "CONTROLS"]
 ## [label, setting, "toggle" or "slider"]
 const ROWS := {
-	"GAME": [["Damage numbers", "damage_numbers", "toggle"], ["Words over heads", "words", "toggle"], ["Screen shake", "shake", "slider"], ["Fullscreen", "fullscreen", "toggle"]],
+	"GAME": [["Damage numbers", "damage_numbers", "toggle"], ["Words over heads", "words", "toggle"], ["Screen shake", "shake", "slider"], ["Fullscreen", "fullscreen", "toggle"], ["Send crash reports", "crash_reports", "toggle"]],
 	"SOUND": [["Music", "music", "slider"], ["Sounds", "sounds", "slider"], ["Voices", "voices", "slider"]],
 }
 ## The Controls page: [what it does, the action whose buttons it shows]; an action that starts with "=" is not an

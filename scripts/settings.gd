@@ -8,7 +8,7 @@ const Words := preload("res://scripts/fx/words.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 
 const PATH := "user://settings.cfg"
-const DEFAULTS := {"damage_numbers": true, "words": false, "shake": 1.0, "fullscreen": true, "music": 1.0, "sounds": 1.0, "voices": 1.0}
+const DEFAULTS := {"damage_numbers": true, "words": false, "shake": 1.0, "fullscreen": true, "music": 1.0, "sounds": 1.0, "voices": 1.0, "crash_reports": true}
 
 static var values := DEFAULTS.duplicate()
 static var file := PATH     # (the checks keep theirs elsewhere)

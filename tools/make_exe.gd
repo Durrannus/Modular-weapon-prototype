@@ -4,6 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tools/make_exe.gd -- \
 ##       template=/path/to/windows_release_x86_64.exe  out="/path/to/test Version138.exe" [small=/a/folder/to/keep]
+##       [sentry=/tmp/aldervast-addons/sentry sentry_key=<the project's key>]
 ##
 ## `template` is Godot's own empty game runner for the same Godot version as the
 ## editor you run this with. It comes in "Export templates" on the Godot download
@@ -31,6 +32,11 @@ extends SceneTree
 ##     runs, but paints the land slowly, and says so in the corner. So what is sent
 ##     to a friend is TWO files in one folder.
 ##
+##  4. With `sentry` and `sentry_key` (28 December 2026, scripts/crash_reports.gd): crash reports. Sentry for Godot,
+##     laid out by tools/addons/fetch.sh, is never in this repository: its extension's list and the key go into the
+##     pack (res://addons/sentry/sentry.gdextension, res://crash_key.txt), and its library and crash handler beside
+##     the file, as the land helper is. Without them the copy is made exactly as before and sends nothing.
+##
 ## Not in the pack: the helper's built files, tests/, tools/, the README, and the notes and generator
 ## scripts inside art/ (.md, .py).
 
@@ -49,12 +55,19 @@ const LEFT_OUT: Array[String] = [
 ]
 const PACK_MAGIC := 0x43504447     # "GDPC", the mark Godot looks for
 const CLASS_LIST := ".godot/global_script_class_cache.cfg"
+## Sentry's files beside the game, by the runner's kind (crash_reports.gd; the paths are inside `sentry=`).
+const SENTRY_BESIDE := {
+	"windows": ["bin/windows/x86_64/crashpad/libsentry.windows.release.x86_64.dll", "bin/windows/x86_64/crashpad/crashpad_handler.exe", "bin/windows/x86_64/crashpad/crashpad_wer.dll"],
+	"linux": ["bin/linux/x86_64/crashpad/libsentry.linux.release.x86_64.so", "bin/linux/x86_64/crashpad/crashpad_handler"],
+}
 
 
 func _initialize() -> void:
 	var template := ""
 	var out := ""
 	var small := ""
+	var sentry := ""
+	var sentry_key := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("template="):
 			template = a.substr(9)
@@ -62,16 +75,27 @@ func _initialize() -> void:
 			out = a.substr(4)
 		elif a.begins_with("small="):
 			small = a.substr(6)
+		elif a.begins_with("sentry="):
+			sentry = a.substr(7)
+		elif a.begins_with("sentry_key="):
+			sentry_key = a.substr(11)
 	if template == "" or out == "":
-		print("Use: -- template=<windows_release_x86_64.exe> out=<the file to make> [small=<a folder to keep small pictures in>]")
+		print("Use: -- template=<windows_release_x86_64.exe> out=<the file to make> [small=<a folder to keep small pictures in>] [sentry=<folder> sentry_key=<key>]")
 		quit(2)
 		return
-	quit(_make(template, out, small))
+	if (sentry == "") != (sentry_key == ""):
+		print("Crash reports need both sentry=<the folder tools/addons/fetch.sh laid out> and sentry_key=<the project's key>.")
+		quit(2)
+		return
+	quit(_make(template, out, small, sentry, sentry_key))
 
 
-func _make(template: String, out: String, small := "") -> int:
+func _make(template: String, out: String, small := "", sentry := "", sentry_key := "") -> int:
 	if not FileAccess.file_exists(template):
 		push_error("No runner at %s" % template)
+		return 1
+	var windows := FileAccess.get_file_as_bytes(template).slice(0, 2) == "MZ".to_ascii_buffer()
+	if sentry != "" and not _sentry_ready(sentry, windows):
 		return 1
 	var root_dir := ProjectSettings.globalize_path("res://")
 
@@ -99,6 +123,8 @@ func _make(template: String, out: String, small := "") -> int:
 	var classes := FileAccess.get_file_as_bytes("res://" + CLASS_LIST)
 	if classes.is_empty():
 		classes = "list=[]\n".to_utf8_buffer()
+	if sentry != "" and not _sentry_in(packer, sentry, sentry_key):
+		return 1
 	if packer.add_file_from_buffer("res://" + CLASS_LIST, classes) != OK or packer.flush() != OK:
 		push_error("Could not finish the pack")
 		return 1
@@ -140,13 +166,43 @@ func _make(template: String, out: String, small := "") -> int:
 	if DirAccess.copy_absolute(root_dir.path_join(helper), beside) != OK:
 		push_error("Could not put %s beside it" % helper.get_file())
 		return 1
+	if sentry != "":
+		for rel in SENTRY_BESIDE["windows" if windows else "linux"]:
+			var to := out.get_base_dir().path_join(rel.get_file())
+			if DirAccess.copy_absolute(sentry.path_join(rel), to) != OK:
+				push_error("Could not put %s beside it" % rel.get_file())
+				return 1
+			if not windows:
+				FileAccess.set_unix_permissions(to, 493)
 	print("Made %s" % out)
 	print("  and beside it %s" % beside)
+	if sentry != "":
+		print("  with crash reports: Sentry's %d files beside it, its key in the pack" % SENTRY_BESIDE["windows" if windows else "linux"].size())
 	if small != "":
 		print("  %d pictures in their smaller kind" % smaller.size())
 	print("  %d files, pack %.1f MB at byte %d%s" % [files.size() + 2, pack.size() / 1048576.0, pack_pos, note])
 	print("  whole file %.1f MB" % ((embed_pos + embed_size) / 1048576.0))
 	return 0
+
+
+## Sentry's folder holds what this runner needs.
+func _sentry_ready(sentry: String, windows: bool) -> bool:
+	for rel in SENTRY_BESIDE["windows" if windows else "linux"] + ["sentry.gdextension"]:
+		if not FileAccess.file_exists(sentry.path_join(rel)):
+			push_error("No %s in %s: run tools/addons/fetch.sh" % [rel, sentry])
+			return false
+	return true
+
+
+## The extension's list and the key, into the pack (crash_reports.gd reads both from there).
+func _sentry_in(packer: PCKPacker, sentry: String, key: String) -> bool:
+	if packer.add_file("res://addons/sentry/sentry.gdextension", sentry.path_join("sentry.gdextension")) != OK:
+		push_error("Could not add Sentry's extension")
+		return false
+	if packer.add_file_from_buffer("res://crash_key.txt", key.strip_edges().to_utf8_buffer()) != OK:
+		push_error("Could not add the crash reports' key")
+		return false
+	return true
 
 
 func _list(rel_dir: String, into: Array) -> void:

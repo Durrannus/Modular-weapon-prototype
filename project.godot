@@ -15,6 +15,11 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 InputSetup="*res://scripts/input_setup.gd"
 VersionLabel="*res://scripts/ui/version_label.gd"
+CrashReports="*res://scripts/crash_reports.gd"
+
+[debug]
+
+settings/gdscript/always_track_call_stacks=true
 
 [display]
 
