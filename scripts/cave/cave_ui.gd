@@ -8,6 +8,8 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Voice := preload("res://scripts/voice.gd")
 const Net := preload("res://scripts/net/net.gd")
 
+const Plain := preload("res://scripts/ui/plain.gd")
+
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const AMBER := Color("#ffc850")
@@ -473,6 +475,23 @@ func _to_screen(world: Vector2) -> Vector2:
 	return ((world - cam.get_screen_center_position()) * cam.zoom.x + Vector2(320, 180)).round()
 
 
+## The button of a prompt, from `top`. It may name its controller button ("button": "y" while A is only the dodge, version
+## 138) and its key ("key": "2", drawn as a stone; version 169); without them it is A and E.
+func _prompt_button(pr: Dictionary, top: Vector2) -> void:
+	if not pr["pad"] and pr.has("key"):
+		Plain.key_cap(root, top, str(pr["key"]))
+		return
+	var down := fmod(t, 0.8) > 0.6
+	var piece := "prompt_pad_%s" % str(pr.get("button", "a")) if pr["pad"] else "prompt_e"
+	var icon := Art.texture("cave/ui/%s%s.png" % [piece, "_down" if down else ""])
+	if icon == null and down:
+		icon = Art.texture("cave/ui/%s.png" % piece)       # (only A and E are drawn pressed)
+	if icon != null:
+		root.draw_texture(icon, top)
+	else:
+		_head(str(pr.get("button", "a")).to_upper() if pr["pad"] else "E", top + Vector2(4, 12), AMBER)
+
+
 func _draw_ui() -> void:
 	if cutting():
 		_draw_cut()
@@ -491,16 +510,7 @@ func _draw_ui() -> void:
 		var bob := 1.0 if fmod(t, 0.8) < 0.4 else 0.0
 		if not Art.draw_nine(root, "cave/ui/prompt_plate.png", Rect2(x - 3, at.y - 10 - bob, w + 28, 18), 4):
 			root.draw_rect(Rect2(x - 3, at.y - 10 - bob, w + 28, 18), PLATE)
-		var down := fmod(t, 0.8) > 0.6
-		# (A prompt may name its controller button: "y" while A is only the dodge, the Highlands, version 138.)
-		var piece := "prompt_pad_%s" % str(pr.get("button", "a")) if pr["pad"] else "prompt_e"
-		var icon := Art.texture("cave/ui/%s%s.png" % [piece, "_down" if down else ""])
-		if icon == null and down:
-			icon = Art.texture("cave/ui/%s.png" % piece)       # (only A and E are drawn pressed)
-		if icon != null:
-			root.draw_texture(icon, Vector2(x, at.y - 9 - bob))
-		else:
-			_head(str(pr.get("button", "a")).to_upper() if pr["pad"] else "E", Vector2(x + 4, at.y + 3 - bob), AMBER)
+		_prompt_button(pr, Vector2(x, at.y - 9 - bob))
 		_head(text, Vector2(x + 20, at.y + 2 - bob), pr.get("ink", INK))
 
 	# Objective and hint, top centre.

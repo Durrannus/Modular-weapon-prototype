@@ -7,6 +7,7 @@ extends Control
 
 const Plain := preload("res://scripts/ui/plain.gd")
 const Settings := preload("res://scripts/settings.gd")
+const LastTouch := preload("res://scripts/ui/last_touch.gd")
 
 signal closed
 
@@ -225,7 +226,7 @@ func _slide(k: int, x: float) -> void:
 
 func _draw() -> void:
 	Plain.dim(self, Plain.WORLD_DIM.a)
-	var pad := not Input.get_connected_joypads().is_empty()
+	var pad := LastTouch.on_pad()
 	Plain.text(self, TOP, "SETTINGS", "bold", Plain.HEAD)
 	_tab_rects = Plain.tabs(self, TABS, PAGES, page, pad)
 	if PAGES[page] == "CONTROLS":

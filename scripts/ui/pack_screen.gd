@@ -1893,7 +1893,7 @@ func _draw_sat(i: int) -> void:
 	Plain.text(root, Vector2(float(title[0]) - 70.0, float(title[1])), "SATCHEL" if sat == 0 else str(Gear.SATCHELS[sat]["name"]), "caps", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	var under := float(pouch.get("under_text_top", 217))
 	for n in 2:
-		Plain.text(root, Vector2(float(title[0]) - 70.0, under + 9.0 * float(n)), ["worn while", "in the pouch"][n], "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+		Plain.text(root, Vector2(float(title[0]) - 70.0, under + 9.0 * float(n)), ["worn while", "in the satchel"][n], "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# The belt: what is in each loop (the equipment bar's own slots), the one in hand in a fainter frame; with the
 	# keyboard, each slot's number key small in its corner.
 	for k in tools.HOTBAR:
@@ -2028,8 +2028,8 @@ func sat_prompts(i: int) -> Array:
 	var u := under_cursor(i)
 	var hints := hints_of(i)
 	var first := str(hints[0])
-	if drop_hint(i) != "" and first != "":
-		first += "     " + drop_hint(i)
+	if drop_hint(i) != "":
+		first += ("     " if first != "" else "") + drop_hint(i)
 	var rows: Array = []
 	for line in [first, str(hints[1])]:
 		for part in str(line).split("     ", false):
@@ -2658,7 +2658,7 @@ func foot_of(i: int) -> Dictionary:
 			return {"name": "", "state": "", "text": "Your base's chest, the squad's: put things in from your inventory, and take them out again."}
 		if v.chest >= 0:
 			return {"name": "", "state": "", "text": "Take what you want. What you leave stays in the chest." if loot.has_left(v.chest, i) else "The chest is empty."}
-		return {"name": "", "state": "", "text": "An accessory works only while it is in the satchel."}
+		return {"name": "", "state": "", "text": "An empty slot." if v.side == 0 else "An accessory works only while it is in the satchel."}
 	var id := str(u["id"])
 	var name := name_of(id)
 	if int(u["n"]) > 1:
@@ -2689,9 +2689,7 @@ func hints_of(i: int) -> Array:
 	var pad: bool = players[i].input.on_pad()
 	var shut := "B: close" if pad else "Tab: close"
 	if v.chest >= 0:
-		if in_store(i) and v.side == 0:
-			return ["A: put it in the chest     Y: take everything" if pad else "E: put it in the chest     Q: take everything", shut]
-		return ["A: take     Y: take everything" if pad else "E: take     Q: take everything", shut]
+		return [_chest_hints(i, pad), shut]
 	if v.page == 1:
 		var back_to := "LB, RB: inventory" if pad else "C: inventory"
 		var does := ""
@@ -2718,8 +2716,24 @@ func hints_of(i: int) -> Array:
 				return ["A: pick up     Y: on or off the bar", "%s     %s" % [other, shut]]
 			return ["E: pick up     Q: on or off the bar", "1 to 8: into that slot     %s     %s" % [other, shut]]
 		return ["A: on or off the bar" if pad else "E: on or off the bar     1 to 8: into that slot", "%s     %s" % [other, shut]]
-	return ["A: pick up     X: turn" if pad else "E: pick up     R: turn",
-		("Y: wear or take off     %s     %s" if pad else "Q: wear or take off     %s     %s") % [other, shut]]
+	if u.is_empty() or not Accessories.has(str(u["id"])):
+		return ["", "%s     %s" % [other, shut]]        # (version 169: an empty slot, ore and the like: nothing to press here)
+	var lift := "A: pick up" if pad else "E: pick up"
+	if bool(u["worn"]) and Accessories.turns(str(u["id"])):
+		lift += "     X: turn" if pad else "     R: turn"      # (one in the bag turns once it is in hand)
+	return [lift, ("Y: wear or take off     %s     %s" if pad else "Q: wear or take off     %s     %s") % [other, shut]]
+
+
+## The same with a chest open: what the thing the cursor is on would do, and taking everything while there is something.
+func _chest_hints(i: int, pad: bool) -> String:
+	var v: View = views[i]
+	var out: Array = []
+	if not under_cursor(i).is_empty() and (v.side == 1 or in_store(i)):
+		var does := "take" if v.side == 1 else "put it in the chest"
+		out.append(("A: %s" if pad else "E: %s") % does)
+	if loot.has_left(v.chest, i):
+		out.append("Y: take everything" if pad else "Q: take everything")
+	return "     ".join(out)
 
 
 ## The Character page's foot: the weapon or the worn piece the cursor is on, what it is, and the buttons on one line.

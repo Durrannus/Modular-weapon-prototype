@@ -787,7 +787,7 @@ func _draw_ability_bar(p) -> void:
 		var since_no: float = p.game_time - float(p.ability_denied[b])
 		var at := slot.position + Vector2(roundf(sin(since_no * 70.0) * 1.5) if since_no < 0.2 else 0.0, 0.0)
 		# (Version 135: a soft slot, no plate; a rune that can be used has a brighter edge.)
-		Plain.box(panel, Rect2(at, slot.size), 8, _fa(Color(0, 0, 0, 70.0 / 255.0)), _fa(Color(1, 1, 1, (90.0 if ready else 30.0) / 255.0)))
+		Plain.hud_slot(panel, Rect2(at, slot.size), _fa(Color.WHITE).a, (90.0 if ready else 30.0) / 255.0)
 		var ghost_out: bool = a["id"] == "ghostwield" and p.ghost_button == b and p.ghost_left > 0.0
 		var shield_out: bool = a["id"] == "bulwark" and p.bulwark_left > 0.0
 		var out_col: Color = SwingBuild.FITTINGS["bulwark"]["color"] if shield_out else GHOST

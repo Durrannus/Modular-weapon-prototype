@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "perklights": "res://scripts/ui/perk_lights.gd", "trees_wait": "res://scripts/highlands/trees_wait.gd", "downed": "res://scripts/highlands/downed.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "perklights": "res://scripts/ui/perk_lights.gd", "trees_wait": "res://scripts/highlands/trees_wait.gd", "hints": "res://scripts/highlands/hints.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -976,6 +976,10 @@ static func _build_rows() -> void:
 	_add(p, g, "Ore Knowledge, copper: crit chance", "delver:COPPER_CRIT", "%", 0.01, 0.0, 1.0)
 
 	p = "Pip and waystone"
+	g = "Hints for a new player (1 = on)"
+	_add(p, g, "The goal counts the horn's pieces", "hints:HORN", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Pip says once: bronze before Rattlecrown", "hints:BRONZE", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "The pickaxe's button at the first ore", "hints:PICKAXE", "n", 1.0, 0.0, 1.0)
 	g = "Pip"
 	_add(p, g, "Blows to break his cage", "folk:CAGE_BLOWS", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A tin bar costs, in coins", "folk:TIN_PRICE", "", 1.0, 0.0, 1000.0)

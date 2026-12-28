@@ -937,7 +937,7 @@ func talk(i: int) -> void:
 			found["shaft_warned"] = true
 			_say(SHAFT_LINES, [], func(): game.save_now(), i)
 		elif not shop_open():
-			_say(room_words(), [], Callable(), i)
+			_say(room_words() + _bronze_first(i), [], Callable(), i)
 		elif room_bed >= 0 and not found.has("room_thanks"):
 			found["room_thanks"] = true
 			_say([ROOM_THANKS], [], func(): shop.open(i), i)
@@ -945,7 +945,19 @@ func talk(i: int) -> void:
 			found["room_asked"] = true
 			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i), i)
 		else:
-			shop.open(i)
+			var first := _bronze_first(i)
+			if first.is_empty():
+				shop.open(i)
+			else:
+				_say(first, [], func(): shop.open(i), i)
+
+
+## Once a world, with a piece of the horn in somebody's bag: have bronze before you face Rattlecrown (hints.gd; Claude's).
+func _bronze_first(i: int) -> Array:
+	if not ("levels" in game) or game.levels == null or not game.levels.hints.bronze_due(i):
+		return []
+	found["bronze_told"] = true
+	return [game.levels.hints.BRONZE_LINE]
 
 
 ## The Old Quarry's boarded shaft (deep_quarry.gd). The Bible: "Pip warns about it": once, the first time he is spoken to
@@ -2055,7 +2067,10 @@ func aim() -> String:
 		return "Defeat Rattlecrown."
 	# (Somebody has a point, and the trees are shut until the smith has his journal: trees_wait.gd.)
 	var journal: String = game.levels.trees_wait.aim() if game != null and "levels" in game and game.levels != null else ""
-	return journal if journal != "" else "Find a way into the Scrapyard."
+	if journal != "":
+		return journal
+	var hint: String = game.levels.hints.aim(q, pieces()) if game != null and "levels" in game and game.levels != null else ""
+	return hint if hint != "" else "Find a way into the Scrapyard."
 
 
 const AIM_ROOM := 118.0            # how wide the aim's words may run before they go onto a second line

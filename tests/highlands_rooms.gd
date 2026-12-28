@@ -229,7 +229,7 @@ func _moving_in() -> void:
 	await _frames(20)
 	_check(folk.room_bed == Build.key(s + Vector2i(6, 1)) and folk.room_ok and folk.shop_open(), "the last chair in, the room is his and his shop is open")
 	_check(str(g.loot.said).begins_with("Pip's room is done") and folk._moving > 0.0 and folk.pip_actor.modulate.a < 1.0, "the screen says so, and he fades from the cave mouth (\"%s\")" % str(g.loot.said))
-	_check(folk.aim() == "Find a way into the Scrapyard." and folk.room_lacks.is_empty(), "the goal goes on to the Scrapyard, and the list is put away")
+	_check(folk.aim() == "Find the horn's pieces (0 of 3)." and folk.room_lacks.is_empty(), "the goal goes on to the horn's pieces, and the list is put away")
 	await _frames(MOVED)
 	var stood: Vector2i = folk.room_tile
 	_check(stood.x > s.x and stood.x < s.x + 7 and stood.y > s.y and stood.y < s.y + 7 and not b.stands(stood) and folk.pip_actor.modulate.a == 1.0, "then he stands in it, on a free tile (%s)" % str(stood - s))
@@ -378,7 +378,7 @@ func _saved() -> void:
 	g = _game([me], old)
 	await _frames(4)
 	var folk = g.folk
-	_check(folk.shop_open() and folk.kept_open and folk.aim() == "Find a way into the Scrapyard." and folk.pip_home() == folk.pip_camp(), "in a world from before, his shop at the cave mouth stays open, and the goal is as it was")
+	_check(folk.shop_open() and folk.kept_open and folk.aim() == "Find the horn's pieces (0 of 3)." and folk.pip_home() == folk.pip_camp(), "in a world from before, his shop at the cave mouth stays open, and the goal is the horn's pieces")
 	_put(g, folk.pip_home() + Vector2(0, 28))
 	await _press(g.player)
 	_check(g.ui.lines == [Folk.ROOM_LINE, Folk.ROOM_PARTS], "he asks for a room all the same, once")

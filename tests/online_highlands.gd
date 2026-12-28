@@ -13,6 +13,7 @@ extends SceneTree
 ##          delver             two Delvers: ore cracked and mined, Memory sent home, a Field Anvil each, Ore Knowledge picked
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          roles              every perk of the role trees, two trees each at a time: fights, a friend got back up, a Hearth
+##          hints              the hints for a new player: both at their first tin and copper, and Pip's word on bronze
 ##          places             plants picked, both in and out of the Hound Den by its mouth, the blood altar's three waves
 ##          den                the Hound Den's maze: the leader's two strikes and its lair, the ice, the packed snow, his things
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
@@ -62,6 +63,7 @@ var screens := false            # the player who lives on the screens (`_screens
 var delver = false              # two Delvers, with every perk of the tree (`_delve`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_roles := false         # the role trees (`_roles`)
+var with_hints := false         # the three hints for a new player (`_hints`)
 var with_den := false           # everything there is to do in the Hound Den (`_maze`)
 var with_places := false        # the plants, the Den and the blood altar (`_places`)
 var with_events := false        # the land's events, one after the other (`_events`)
@@ -92,6 +94,7 @@ func _initialize() -> void:
 			"places": with_places = true
 			"den": with_den = true
 			"roles": with_roles = true
+			"hints": with_hints = true
 			"room": ForgeRoom.ON = 1.0            # (the forge room, off since version 163: both copies switch it on)
 			"drop": drop = float(v)
 			"lag": lag = int(v)
@@ -154,7 +157,7 @@ func _lobby() -> void:
 		if wait_frames == 60:
 			print("[%s] ping %.1f ms, delay %d ticks" % [role, session.ping_ms, session.pick_delay()])
 			var w := _read(world_file) if world_file != "" else {"id": "world_1", "name": "Trial", "seed": seed_, "unsaved": true}
-			if screens and world_file == "":
+			if (screens or with_hints) and world_file == "":
 				# (Everybody who has a screen is at home: Pip and his shop, the smith's reforging, three lit waystones.)
 				w = {"id": "world_1", "name": "Screens", "seed": seed_, "land": WorldGen.GEN, "stations": 2,
 					"folk": {"pip": 3, "room": -1, "kept_open": true, "stones": ["quarry", "watchpost", "scrapyard"], "found": ["watch"]},
@@ -186,6 +189,8 @@ func _make_game(_mode: String) -> void:
 		_places()
 	elif with_roles:
 		_roles()
+	elif with_hints:
+		_hints()
 	elif not bosses.is_empty():
 		_bosses()
 	elif delver:
@@ -1081,6 +1086,46 @@ func _journal() -> void:
 	_count("open: learnt" if id in g.levels.perks[me] else "NOT LEARNT")
 
 
+# --- The hints for a new player (version 169) -------------------------------------------------
+
+## Both go to tin and to copper with their weapon in hand, each with a prompt of their own; then player one brings Pip a piece of the horn.
+func _hints() -> void:
+	await _rest(60 + me * 20)
+	for kind in [[LandMap.TIN, "tin_ore"], [LandMap.COPPER, "copper_ore"]] if me == 0 else [[LandMap.COPPER, "copper_ore"], [LandMap.TIN, "tin_ore"]]:
+		await _weapon()
+		var f := _face(kind[0], 90)
+		if f.is_empty():
+			break
+		await _go(Nav.middle_of(f[1]))
+		await _walk_to(Vector2(f[0]) * TILE + Vector2(16, 16), 20.0, 60)
+		await _rest(50)
+		var mine: Array = g.ui.prompts.filter(func(p): return str(p["text"]).ends_with("take out your pickaxe"))
+		_count("asked at " + kind[1] if mine.size() == 1 and mine[0]["pad"] == (me == 1) and not g.levels.hints.told[me].has(kind[1]) else "NOT ASKED")
+		await _tool("pickaxe")
+		await _rest(20)
+		if await _work(Nav.middle_of(f[0]), func(): return g.map.kind(f[0].x, f[0].y) != kind[0]):
+			_count("mined " + kind[1])
+		_count("told of " + kind[1] if g.levels.hints.told[me].has(kind[1]) else "NOT TOLD")
+	if me == 0:
+		Net.command(["test_give", "horn_body", 1])
+		await _rest(20)
+		await _go(g.folk.pip_at() + Vector2(20, 24))
+		for k in 600:
+			await _step()
+			if over or g.folk.found.has("bronze_told"):
+				break
+			session.local.interact_pressed = k % 60 == 30
+	for k in 3600:
+		if g.folk.found.has("bronze_told") and g.levels.hints.told[1 - me].size() == 2:
+			break
+		await _step()
+	_count("bronze told" if g.folk.found.has("bronze_told") else "NO WORD OF BRONZE")
+	_count("goal: " + g.folk.aim())
+	await _rest(240)
+	over = true
+	_report(not done.has("NOT ASKED") and not done.has("NOT TOLD") and done.has("bronze told") and g.folk.aim() == "Find the horn's pieces (1 of 3).")
+
+
 # --- The land's events, together (version 155) ----------------------------------------------
 
 ## A rockslide comes down in front of one of the two and both dig at it; an ember falls beside the other and is fetched.
@@ -1671,7 +1716,7 @@ func _report(ok: bool) -> void:
 	if session.desynced:
 		print("FAIL: the two games went out of sync")
 		ok = false
-	if _off_most > 5 or heard.is_empty():
+	if _off_most > 5 or heard.is_empty() and not with_hints:        # (a short walk to two ores and home: nothing there has a recorded sound)
 		print("FAIL: %s, %d ticks on end away from its own player's ears, %d kinds of sound heard" % [role, _off_most, heard.size()])
 		ok = false
 	print("[%s] heard with its own ears: %s" % [role, ", ".join(heard.keys().map(func(k): return "%s %d" % [k, heard[k]]))])

@@ -428,6 +428,7 @@ The Highlands and the lobby (version 153):
 ```
 tests/online_highlands.sh /path/to/godot minutes=10                    # a new world: walking, digging, felling, gathering, chests, fights
 tests/online_highlands.sh /path/to/godot minutes=12 places             # version 166: both pick a plant, walk in and out of the Hound Den, and feed the blood altar
+tests/online_highlands.sh /path/to/godot minutes=4 seed=77 hints       # version 169: a first tin and a first copper, and Pip's word about bronze
 tests/online_highlands.sh /path/to/godot minutes=1 drop=0.1 lag=40     # with a tenth of the messages lost and a slow line
                                                                        # (host:world=<file> host:char=<file> join:char=<file>: a saved world, saved characters)
 STATE=1 tests/online_highlands.sh ...; python3 tests/online_diff.py /tmp/online_highlands/host.state /tmp/online_highlands/join.state   # every variable that ever differed
@@ -597,6 +598,29 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Three small hints, and four faults a new player met (for version 169, 28 December)
+
+A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled.
+
+**Three hints. All three are Claude's choice; Darren has not confirmed them.** Each has its own switch in the lab (Pip and waystone, "Hints for a new player", 1 = on, 0 = off), and each can be taken out by itself.
+
+- **The horn's pieces.** Once Pip has told of the horn, the goal in the corner reads "Find the horn's pieces (1 of 3)." where it read "Find a way into the Scrapyard." (the Bible's line for this step), and "Take the horn's pieces to the forge." once the squad has all three. It follows what the squad carries. Pip's room, the smith's journal, Pip's hoard and the rings come before it as they did, and once the horn is whole the goal is as it was. *To take out: `Hints.aim` and the two lines at the end of `folk.gd` `aim()`.*
+- **Bronze first.** Once a world, when Pip is spoken to and somebody has a piece of the horn, he says: "Before you blow that horn: bronze in your hands, bronze on your back. Rattlecrown eats tin for breakfast." The words are a stand-in and have no voice. Never in a fight, never once Rattlecrown has been beaten, and not to a squad in which somebody fights with bronze already. *To take out: `bronze_due`, and `folk.gd` `_bronze_first` with its two uses in `talk()`.*
+- **The pickaxe at the first ore.** The first time a character stands still at tin, and the first time at copper, with something else in hand, the usual prompt over the ore names it and shows the button: "Tin ore: take out your pickaxe", with 2 on the keyboard and the button that steps along the bar on a controller. It goes when the pickaxe is in hand, and does not come back once that has happened or once they have walked off after two seconds of it. Each player has their own; two at one screen see one over the other. *To take out: `ore` and its line in `highlands.gd` `_use_what_is_near`.*
+
+**Four faults.**
+
+- **An empty bag slot** showed the satchel's own words and offered to pick up, turn and wear. It says "An empty slot." and offers only to close. The buttons follow what lies under the cursor: only accessories are picked up and worn, only a worn piece that can turn offers it, and ore can be dropped.
+- **One bag, one name:** it is the satchel everywhere; "pouch" is gone.
+- **The pause menu on a controller** showed the mouse and Esc until something was pressed in it. It and the settings go by what was touched last anywhere (`scripts/ui/last_touch.gd`).
+- **Things on the ground looked like things in the equipment bar's empty slots** (the Watchpost's pot and fire). The slots' look is the approved one, but they are filled nearly solid (`plain.gd` `HUD_SLOT`), here and in the skill's slot. In menus, where the world is dimmed already, slots are as they were.
+
+**Saves.** A character keeps which ores it has been told of ("ore_told"). A character from before that has tin or copper, as ore, bars or tools, counts as told. A world keeps that Pip has spoken of bronze ("bronze_told", with what the squad has found). Nothing old is read differently.
+
+**Checks.** `tests/highlands_hints.gd` (`only=aim`, `bronze`, `ore`, `two`, `bags`, `pause` or `bar`). Online, `tests/online_highlands.sh <godot> minutes=4 seed=77 hints`: both walk to tin and to copper, are each told on their own screen, mine it, and hear Pip.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the three hints whole, their words and their times; "An empty slot."; how solid the bar's slots are.
 
 ## A smaller Highlands (the places builder, 26 December, for version 168)
 
@@ -4409,6 +4433,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Three hints for a new player (version 169).** All Claude's, each with a switch in the lab (Pip and waystone): the goal counts the horn's pieces; Pip says once a world to have bronze before Rattlecrown (stand-in words, no voice); a prompt with the pickaxe's button at a character's first tin and first copper. Also Claude's: "An empty slot." on an empty bag slot, and how solid the equipment bar's slots are (240 of 255).
 
 **A cave wall's sides (version 167).** The Overseer's: that they end as uneven rock. Claude's: how far the edge moves (5 pixels in as a rule, up to 12, and crumbs of up to 3), and that a face narrower than 28 pixels tapers away.
 

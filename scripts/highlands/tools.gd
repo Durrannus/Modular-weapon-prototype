@@ -2410,7 +2410,7 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 	for k in HOTBAR:
 		var r: Rect2 = Hud.equip_slot(n, k)
 		var on: bool = k == h.slot
-		Plain.slot(ci, r, fade)
+		Plain.hud_slot(ci, r, fade)
 		if on:
 			Plain.cursor(ci, r, Color(Plain.SEL, fade))
 			if lit > 0.0:

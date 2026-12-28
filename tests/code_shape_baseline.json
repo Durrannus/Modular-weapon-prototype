@@ -12,7 +12,7 @@
 		6
 	],
 	"scripts/cave/cave_ui.gd::_draw_ui": [
-		118,
+		110,
 		4
 	],
 	"scripts/cave/cave_ui.gd::advance": [
@@ -152,7 +152,7 @@
 		6
 	],
 	"scripts/highlands/granite.gd::lay": [
-		67,
+		72,
 		7
 	],
 	"scripts/highlands/granite_paint.gd::_stone": [
@@ -176,7 +176,7 @@
 		3
 	],
 	"scripts/highlands/highlands.gd::lay_land": [
-		99,
+		91,
 		3
 	],
 	"scripts/highlands/land_grow.gd::_ctx": [
@@ -252,11 +252,11 @@
 		7
 	],
 	"scripts/highlands/painted_land.gd::_land": [
-		587,
-		9
+		560,
+		8
 	],
 	"scripts/highlands/painted_land.gd::paint": [
-		165,
+		163,
 		6
 	],
 	"scripts/highlands/quarry.gd::tick": [
@@ -304,11 +304,11 @@
 		10
 	],
 	"scripts/highlands/world_gen.gd::_dress": [
-		120,
+		113,
 		6
 	],
 	"scripts/highlands/world_gen.gd::_far_links": [
-		167,
+		164,
 		7
 	],
 	"scripts/highlands/world_gen.gd::_far_relax": [
@@ -356,7 +356,7 @@
 		6
 	],
 	"scripts/lab.gd::_build_rows": [
-		1075,
+		1080,
 		4
 	],
 	"scripts/player.gd::_do_move": [

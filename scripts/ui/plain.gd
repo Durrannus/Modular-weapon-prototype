@@ -115,6 +115,15 @@ static func slot(ci: CanvasItem, r: Rect2, alpha := 1.0) -> void:
 	box(ci, r, 8, Color(0, 0, 0, 70.0 / 255.0 * alpha), Color(1, 1, 1, 30.0 / 255.0 * alpha))
 
 
+## A slot of the two bars at the bottom of the HUD, which stands on the world with nothing dimmed behind it: the same soft
+## rounded square, filled so far that nothing on the ground reads as a thing lying in it (version 169: a new player took the
+## Watchpost's pot and fire for things in his empty slots). In a menu the world is dimmed already: `slot`.
+static var HUD_SLOT := Color8(28, 26, 23, 240)
+
+static func hud_slot(ci: CanvasItem, r: Rect2, alpha := 1.0, edge := 30.0 / 255.0) -> void:
+	box(ci, r, 8, Color(HUD_SLOT, HUD_SLOT.a * alpha), Color(1, 1, 1, edge * alpha))
+
+
 ## The cursor: a pale gold frame of two window pixels round a slot, grown by one dot, with a faint gold fill.
 static func cursor(ci: CanvasItem, r: Rect2, col := SEL) -> void:
 	box(ci, r.grow(1.0), 10, Color(col, 26.0 / 255.0), Color(col, 220.0 / 255.0), 2)

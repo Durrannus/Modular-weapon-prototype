@@ -492,7 +492,7 @@ func _pip_and_shop() -> void:
 	_check(folk.quests().size() == 2 and str(folk.quests()[0]["id"]) == "room" and folk.aim() == Folk.ROOM_AIM and not folk.shop_open(), "first he wants a room, and his shop is shut (all of that: tests/highlands_rooms.gd)")
 	folk.kept_open = true
 	_check(folk.quests().size() == 1 and str(q.get("name", "")) == "The Scrap Crown" and str(q.get("text", "")).contains("0 of 3"), "and the next quest is his: \"%s\"" % str(q.get("text", "")))
-	_check(folk.aim() == "Find a way into the Scrapyard." and folk.aim_lines().size() <= 2, "(the goal on the screen is the Bible's next line: \"%s\")" % folk.aim())
+	_check(folk.aim() == "Find the horn's pieces (0 of 3)." and folk.aim_lines().size() <= 2, "(the goal on the screen is the next step (version 169, hints.gd): \"%s\")" % folk.aim())
 	await _frames(6)
 	# The shop.
 	var start: int = Folk.TIN_PRICE + Folk.COPPER_PRICE + 4       # enough for one of each bar, and not for another

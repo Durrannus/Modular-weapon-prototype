@@ -7,6 +7,7 @@ const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const SettingsScreen := preload("res://scripts/ui/settings_screen.gd")
+const LastTouch := preload("res://scripts/ui/last_touch.gd")
 
 signal to_title
 signal resumed
@@ -19,6 +20,15 @@ var first_button: Button
 var build_menu  # Esc closes the forge first if it's open
 var locked := false  # a cutscene or the ending is showing: no pausing
 var pauses := true   # false online (set before adding it to the scene)
+
+
+## The buttons along its foot are those of what was touched last (last_touch.gd; until version 169 they were a controller's
+## only while the computer counted one as plugged in, whatever was in somebody's hands).
+func _input(event: InputEvent) -> void:
+	if LastTouch.feed(event) and is_open():
+		art.queue_redraw()
+		if settings != null:
+			settings.queue_redraw()
 
 
 ## Esc: close the forge if it's open, otherwise open or close this menu.
@@ -111,8 +121,11 @@ func _draw_menu() -> void:
 		if on:
 			Plain.box(art, Rect2(at.x - 9.0, at.y - 4.0, FRAME_W, 19.0), 8, Color(Plain.SEL, 24.0 / 255.0), Color(Plain.SEL, 200.0 / 255.0), 2)
 		Plain.text(art, at + Vector2(0, -1.0 if on else 0.0), str(b.get_meta("words")), "bold" if on else "text", Plain.CREAM if on else Plain.DIM)
-	var pad := not Input.get_connected_joypads().is_empty()
-	Plain.prompts(art, Vector2(LIST.x, LIST.y + buttons.size() * STEP + 16.0), [["pad_a" if pad else "mouse_left", "choose"], ["pad_b" if pad else "esc", "back"]])
+	Plain.prompts(art, Vector2(LIST.x, LIST.y + buttons.size() * STEP + 16.0), foot_items())
+
+
+func foot_items() -> Array:
+	return [["pad_a", "choose"], ["pad_b", "back"]] if LastTouch.on_pad() else [["mouse_left", "choose"], ["esc", "back"]]
 
 
 func is_open() -> bool:

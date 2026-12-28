@@ -1317,6 +1317,7 @@ func _load_hands() -> void:
 			tools.set_hand_data(i, characters[i])
 			loot.set_purse_data(i, characters[i])
 			levels.set_perks_data(i, characters[i])
+			levels.hints.set_data(i, characters[i])
 			if gear != null:
 				gear.set_kit_data(i, characters[i])
 			if brews != null:
@@ -1343,6 +1344,7 @@ func _character_now(i: int) -> Dictionary:
 		c["memory"] = int(c["memory"]) - levels.fall_costs(i).x
 		c["coins"] = int(c["coins"]) - levels.fall_costs(i).y
 	c.merge(levels.perks_data(i), true)
+	c.merge(levels.hints.data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
 	if brews != null:
@@ -1950,7 +1952,7 @@ func _physics_process(delta: float) -> void:
 		open_lab()
 	if room != null and room.interact(ui.prompts, card_up) and not Net.online():
 		return
-	_update_interactions(card_up)
+	_use_what_is_near(card_up)
 
 
 ## Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap: charts.gd tells them
@@ -1992,6 +1994,12 @@ func fight_near(i: int) -> bool:
 		if his.any(near):
 			return true
 	return deep != null and deep.near(at)
+
+
+## What everybody can use, and after it the pickaxe's hint at a character's first ore, which gives way to any other prompt.
+func _use_what_is_near(card_up: Array) -> void:
+	_update_interactions(card_up)
+	levels.hints.ore(ui.prompts)
 
 
 ## `card_up`: who had a card or a line of speech up as this tick began. Their prompts are worked out but they use nothing
@@ -2092,7 +2100,7 @@ func net_state() -> Array:
 	for c in loot.chests:
 		out.append(int(c["state"]))
 	out.append(loot.drops.data())
-	out.append(levels.world_data())
+	out.append_array([levels.world_data(), levels.hints.told])
 	for child in get_children():
 		if child.has_method("net_state"):
 			out.append(child.net_state())
