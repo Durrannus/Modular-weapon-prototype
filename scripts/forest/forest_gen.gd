@@ -130,22 +130,12 @@ func _lay_grounds() -> void:
 ## Every ground in one piece (Darren: "they can stretch but they are one piece"): a scrap of one cut off from the rest of
 ## it goes to whatever lies beside it.
 func _one_piece(own: PackedByteArray) -> void:
-	var seen := PackedInt32Array()
+	var seen := PackedByteArray()
 	seen.resize(W * H)
-	var parts: Array = [[-1, []]]
+	var parts: Array = []
 	for i in W * H:
 		if seen[i] == 0:
-			seen[i] = parts.size()
-			var line := [i]
-			var n := 0
-			while n < line.size():
-				var at: int = line[n]
-				n += 1
-				for j in _round(at):
-					if seen[j] == 0 and own[j] == own[at]:
-						seen[j] = parts.size()
-						line.append(j)
-			parts.append([own[i], line])
+			parts.append([own[i], _part(own, seen, i)])
 	var most := {}
 	for p in parts:
 		if p[0] >= 0 and (not most.has(p[0]) or p[1].size() > most[p[0]][1].size()):
@@ -160,6 +150,21 @@ func _one_piece(own: PackedByteArray) -> void:
 					to = own[j]
 		for i in p[1]:
 			own[i] = to
+
+
+## Every tile of the same ground that hangs together with this one.
+func _part(own: PackedByteArray, seen: PackedByteArray, i: int) -> Array:
+	var line := [i]
+	seen[i] = 1
+	var n := 0
+	while n < line.size():
+		var at: int = line[n]
+		n += 1
+		for j in _round(at):
+			if seen[j] == 0 and own[j] == own[at]:
+				seen[j] = 1
+				line.append(j)
+	return line
 
 
 func _round(i: int) -> Array:
