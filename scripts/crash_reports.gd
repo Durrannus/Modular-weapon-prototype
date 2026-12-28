@@ -35,15 +35,22 @@ func _ready() -> void:
 	start.call_deferred()        # after boot.gd has read the player's settings
 
 
-## Turned off in Settings: Sentry is shut at once, its crash handler too (a crash of the game itself never passes
-## `before_send`). Turned on again, it starts at the next start of the game.
+## Turned off in Settings: Sentry is shut at once, its crash handler too; turned on again, it starts at the next start of
+## the game. On Windows it is NOT shut (`handler_stays`): there its crash handler can't be taken out of a running game,
+## and once Sentry is shut nobody asks `_before_send` any more, so a crash went out although reports were off (found
+## with a crash made on purpose in the packed Windows copy, 28 December). Left running, every report and every crash
+## asks `_before_send` first, and that lets nothing through while the setting is off.
 func _process(delta: float) -> void:
 	_look_t -= delta
 	if on and _look_t <= 0.0:
 		_look_t = 0.5
 		_names = _private_words()
-		if not anywhere and not bool(Settings.get_value(SETTING)):
+		if not anywhere and not bool(Settings.get_value(SETTING)) and not handler_stays():
 			stop()
+
+
+static func handler_stays() -> bool:
+	return OS.has_feature("windows")
 
 
 ## Starts Sentry when this copy may send. True when it is running.
@@ -109,7 +116,7 @@ static func _options(o: Object, key: String) -> void:
 	o.set("before_send", _before_send)
 
 
-## Every report passes through here last: nothing goes once the setting is off, and the private words are taken out.
+## Every report passes through here last, a crash of the game too: nothing goes once the setting is off, and the private words are taken out.
 ## It may run on any thread (an error on a painting thread): it reads only what the main thread keeps ready (`_names`,
 ## made again every half second), and nothing in it may raise an error, which would be a report of its own.
 static func _before_send(event: Object) -> Variant:

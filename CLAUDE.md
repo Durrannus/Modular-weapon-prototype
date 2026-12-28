@@ -52,6 +52,7 @@ The README is the long, plain-words story for Darren; this file is only for find
 - How land is made: since version 168 a change goes in as a new form in `WorldGen.FORMS`, so every world saved before stays tile for tile with its digging. `WorldGen.GEN` stays as it is unless the Overseer agrees. A check that gives a `world_save` without "form" gets the OLD land.
 - A new named place joins `WholeLand`'s `missing()`, or a new world may be made without it.
 - Before running anything in `tools/new_art/`, read its row in the notes: several overwrite each other's output and have a set order (`cut_hand.py`, then hammer lift, sword edge, bow roll, `cut_stride.py`, new blows, `shrink_png.py`).
+- The repo is public: the Sentry key, and Sentry's and Steam's own files, never go in it. They are given to `tools/make_exe.gd` when a copy is made.
 - Art Darren has approved is never changed, and new art is shown to him before it goes in.
 - In a NEW world the smith speaks first and holds the player: any check or script that starts a new world must hear him out (version 170).
 
@@ -142,13 +143,14 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/save.gd` | Saved characters and worlds. Version 155: `own_number(character)` ("uid", sixteen letters and digits, made once), `clean_number` (one from another computer), `write_text`, `only` (while an online game runs the only [kind; more in the notes. |
 | `scripts/lab.gd`, `scripts/ui/lab_screen.gd` | The lab's list of numbers (the file says which version wrote it since version 163; `TURNED`: a switch whose default Darren has turned round counts only from a file of that version or later); its screen; more in the notes. |
 | `scripts/ui/` | Screens: forge (`swing_forge.gd`; one page since version 167, the `NL_*` one described further down: the old plates, their ring and `NEW_LOOK` are gone; `links` are the threads' arrows, `seat_button` an active rune's button; the ruby seat; more in the notes. |
-| `scripts/net/` | ONLINE PLAY FOR TWO (README "Playing online": the rules every new piece of game code must follow). |
+| `scripts/net/` | ONLINE PLAY FOR TWO (README "Playing online": the rules every new piece of game code must follow). `steam_link.gd`: joining through Steam, only in a copy made with it. |
 | `scripts/voice.gd` | Spoken lines: `LINES` (each id's speaker, the Bible's words, loudness, and where the game says it or why not yet), `text`, `length`, `say(node, id)` (on the "Voices" bus, one at a time, the music ducked under it), `stop`, `speaking`, `ON`; more in the notes. |
 | `scripts/highlands/tunes.gd` | Which music the Highlands play, asked each tick by `highlands.gd` (`tunes`): `place` ("moor", "home", "underground", "scrapyard", "boss", "red", "hush"), `place_at(at, was_home)`, `_where` (Rattlecrown's fight first: `crown.called_out`; more in the notes. |
 | `scripts/settings.gd` | The player's settings: `DEFAULTS`, `values`, kept in `user://settings.cfg` (`file`), read by `boot.gd` before the lab (`start`), `get_value`, `set_value`, `apply` (`DamageNumber.SHOWN`, `Words.SHOWN`, `CameraRig.SHAKE`, the window); more in the notes. |
+| `scripts/crash_reports.gd` | Crash reports to Sentry, only from a packed copy made with them (`tools/make_exe.gd` `sentry=`). |
 | `scripts/art.gd`, `sfx.gd`, `music.gd`, `sim.gd`, `version.gd` | Loading art by name; sounds made in code; music; the game's dice; the version stamp. |
 | `art/`, `parts/`, `scenes/`, `shaders/` | Pictures and their json; weapon parts as `.tres`; scenes; shaders. |
-| `tools/` | Bakers and picture makers (map overviews, perk icons, the Windows exe; the old Rattlecrown kit left with version 122). |
+| `tools/` | Bakers and picture makers (map overviews, perk icons, the Windows exe; the old Rattlecrown kit left with version 122). `addons/fetch.sh` fetches Sentry and GodotSteam. |
 | `tests/` | One suite per area (named after it), `run.sh`, `online.sh`, `version_check.gd`. |
 | `scripts/highlands/helpers.gd` | THE HELPERS' ROOMS. Static, builds nothing: `HELPERS` (one row a helper: bed, needs, special), `parts`, `look(homes, who, tile)` ({ok, done, bed, own, tiles, special}), `rooms`, `home(among, had)`, `started`, `missing_words`, `stand`. |
 | `scripts/highlands/landing.gd` | WHERE A JOURNEY ENDS: `places(game, to, n)` (asked by `folk.gd` `_arrive`): each player's place, the nearest to in front of the stone where they can stand and nothing hides them (`stands`, `hidden`; the land's things by their pictures; more in the notes. |

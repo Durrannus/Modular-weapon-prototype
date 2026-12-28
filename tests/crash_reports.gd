@@ -73,6 +73,8 @@ func _never_here() -> void:
 	_check(not CR.start() and not CR.on, "and so it does not start")
 	_check(not FileAccess.file_exists(CR.KEY_FILE), "no key in the repository")
 	_check(not DirAccess.dir_exists_absolute("res://addons/sentry"), "nor Sentry's files")
+	var beside: Array = preload("res://tools/make_exe.gd").SENTRY_BESIDE["windows"]
+	_check(not beside.any(func(f): return "crashpad_wer" in f), "nor, in a Windows copy, the one that sends without asking")
 	_check(Settings.DEFAULTS.get(CR.SETTING) == true, "on unless the player turns it off")
 	var screen: Control = preload("res://scripts/ui/settings_screen.gd").new()
 	_check(not screen.rows().any(func(r): return r[1] == CR.SETTING), "no Settings row in a copy that can send nothing")
@@ -124,6 +126,9 @@ func _setting_off() -> void:
 	var e := FakeEvent.new()
 	e.message = "anything"
 	_check(CR._before_send(e) == null, "nothing goes once the setting is off")
+	e.crash = true
+	_check(CR._before_send(e) == null, "nor a crash of the game (on Windows this is all that stops one: `handler_stays`)")
+	e.crash = false
 	Settings.set_value(CR.SETTING, true)
 	_check(CR._before_send(e) == e, "and goes again once it is on")
 	e.message = "Sentry: Please enable `debug/settings/gdscript/always_track_call_stacks` in your Project Settings."

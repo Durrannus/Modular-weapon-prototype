@@ -63,9 +63,11 @@ const PACK_MAGIC := 0x43504447     # "GDPC", the mark Godot looks for
 const CLASS_LIST := ".godot/global_script_class_cache.cfg"
 ## Valve's library beside a GodotSteam runner, by the runner's kind (the paths are inside `steam=`).
 const STEAM_BESIDE := {"windows": "steam_api64.dll", "linux": "libsteam_api.so"}
-## Sentry's files beside the game, by the runner's kind (crash_reports.gd; the paths are inside `sentry=`).
+## Sentry's files beside the game, by the runner's kind (crash_reports.gd; the paths are inside `sentry=`). Not its
+## crashpad_wer.dll: that sends a few rare crashes (Windows' own "fast fail") without asking crash_reports.gd first, so
+## they would go although the player turned reports off, and it writes in the player's Windows registry.
 const SENTRY_BESIDE := {
-	"windows": ["bin/windows/x86_64/crashpad/libsentry.windows.release.x86_64.dll", "bin/windows/x86_64/crashpad/crashpad_handler.exe", "bin/windows/x86_64/crashpad/crashpad_wer.dll"],
+	"windows": ["bin/windows/x86_64/crashpad/libsentry.windows.release.x86_64.dll", "bin/windows/x86_64/crashpad/crashpad_handler.exe"],
 	"linux": ["bin/linux/x86_64/crashpad/libsentry.linux.release.x86_64.so", "bin/linux/x86_64/crashpad/crashpad_handler"],
 }
 
