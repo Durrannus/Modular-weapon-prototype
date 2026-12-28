@@ -23,6 +23,7 @@ var glades: Array = []                # the open spots the ways join: [{at, r, p
 var ways: Array = []                  # [{a, b, line: tiles down its middle, main: worn by many feet, holds}]
 var spots: Array = []                 # what is on the land: [{kind, at, where: "glade", "way" or "place", what}]
 var entries: Array = []               # the three ways in: [{at, name}]
+var stood: Array = []                 # the places' pieces and the ancient trees: [{piece (art/forest/trees.json), at: its foot in tiles, flip}]
 var shades: Array = []                # deep shade: [{at, r}]
 var scorched := ""                    # the side that looks to the Ashlands: "left", "right" or "top"
 var scrap := Rect2i()                 # the Scrapyard's back, in the strip of the moor

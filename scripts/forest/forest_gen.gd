@@ -10,6 +10,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Plan := preload("res://scripts/forest/forest_plan.gd")
 const Fill := preload("res://scripts/forest/forest_fill.gd")
 const Places := preload("res://scripts/forest/forest_places.gd")
+const Signs := preload("res://scripts/forest/forest_signs.gd")
 const W := Plan.W
 const H := Plan.H
 const O := ForestMap.AREA.position
@@ -353,8 +354,8 @@ func _tell() -> void:
 		elif n["place"] == "" and fill.holds[i] != "stone":
 			var inside: String = hollow.pop_back() if fill.holds[i] == "ancient" and not hollow.is_empty() else ""
 			_spot(fill.holds[i], n["at"], "glade", inside)
-		if n["entry"] < 0 and (n.get("links", []) as Array).size() >= 3 and (fill.holds[i] == "stone" or fill._on_main(i)):
-			_spot("stone", n["at"] + Vector2(n["r"] - 1.0, -n["r"] + 1.5), "glade")
+			if fill.holds[i] == "ancient":
+				Places.old_tree(self, n["at"])
 	for e: Vector2i in plan.links:
 		var l: Dictionary = plan.links[e]
 		var line := Array(l["line"]).map(func(p): return Vector2i(p.round()) + O)
@@ -362,6 +363,7 @@ func _tell() -> void:
 		if fill.on_way.has(e):
 			_spot(fill.on_way[e], l["line"][l["line"].size() / 2], "way")
 	Places.spots(self)
+	Signs.set_up(self)
 	_shade()
 
 

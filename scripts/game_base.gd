@@ -7,6 +7,7 @@ extends Node2D
 
 signal exit_to_title     # the game is over (the end of the cave)
 signal quit_to_title     # this player chose "Back to title" in the pause menu
+signal walk_forest(seed: int)   # the lab's "Walk Hollowoak Forest": boot.gd opens that test world instead (scripts/forest/forest.gd)
 
 const PlayerScript := preload("res://scripts/player.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")

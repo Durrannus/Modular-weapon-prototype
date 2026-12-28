@@ -1,0 +1,491 @@
+{
+ "note": "tools/new_art/cut_forest.py: stand-ins",
+ "order": [
+  "hut_wood",
+  "hut_herb",
+  "cart",
+  "ruin",
+  "shrine",
+  "oak",
+  "elf_camp",
+  "hideout",
+  "bear",
+  "grove",
+  "family_grove",
+  "scrapyard"
+ ],
+ "foot": [
+  27,
+  79
+ ],
+ "stones": {
+  "signstone_hut_wood": [
+   0,
+   0,
+   55,
+   80
+  ],
+  "signstone_hut_herb": [
+   56,
+   0,
+   55,
+   80
+  ],
+  "signstone_cart": [
+   112,
+   0,
+   55,
+   80
+  ],
+  "signstone_ruin": [
+   168,
+   0,
+   55,
+   80
+  ],
+  "signstone_shrine": [
+   224,
+   0,
+   55,
+   80
+  ],
+  "signstone_oak": [
+   280,
+   0,
+   55,
+   80
+  ],
+  "signstone_elf_camp": [
+   336,
+   0,
+   55,
+   80
+  ],
+  "signstone_hideout": [
+   392,
+   0,
+   55,
+   80
+  ],
+  "signstone_bear": [
+   448,
+   0,
+   55,
+   80
+  ],
+  "signstone_grove": [
+   504,
+   0,
+   55,
+   80
+  ],
+  "signstone_family_grove": [
+   560,
+   0,
+   55,
+   80
+  ],
+  "signstone_scrapyard": [
+   616,
+   0,
+   55,
+   80
+  ],
+  "signstone_hut_wood_hut_herb": [
+   0,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_cart": [
+   56,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_ruin": [
+   112,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_shrine": [
+   168,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_oak": [
+   224,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_elf_camp": [
+   280,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_hideout": [
+   336,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_bear": [
+   392,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_grove": [
+   448,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_family_grove": [
+   504,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_wood_scrapyard": [
+   560,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_herb_cart": [
+   616,
+   81,
+   55,
+   80
+  ],
+  "signstone_hut_herb_ruin": [
+   0,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_shrine": [
+   56,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_oak": [
+   112,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_elf_camp": [
+   168,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_hideout": [
+   224,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_bear": [
+   280,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_grove": [
+   336,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_family_grove": [
+   392,
+   162,
+   55,
+   80
+  ],
+  "signstone_hut_herb_scrapyard": [
+   448,
+   162,
+   55,
+   80
+  ],
+  "signstone_cart_ruin": [
+   504,
+   162,
+   55,
+   80
+  ],
+  "signstone_cart_shrine": [
+   560,
+   162,
+   55,
+   80
+  ],
+  "signstone_cart_oak": [
+   616,
+   162,
+   55,
+   80
+  ],
+  "signstone_cart_elf_camp": [
+   0,
+   243,
+   55,
+   80
+  ],
+  "signstone_cart_hideout": [
+   56,
+   243,
+   55,
+   80
+  ],
+  "signstone_cart_bear": [
+   112,
+   243,
+   55,
+   80
+  ],
+  "signstone_cart_grove": [
+   168,
+   243,
+   55,
+   80
+  ],
+  "signstone_cart_family_grove": [
+   224,
+   243,
+   55,
+   80
+  ],
+  "signstone_cart_scrapyard": [
+   280,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_shrine": [
+   336,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_oak": [
+   392,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_elf_camp": [
+   448,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_hideout": [
+   504,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_bear": [
+   560,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_grove": [
+   616,
+   243,
+   55,
+   80
+  ],
+  "signstone_ruin_family_grove": [
+   0,
+   324,
+   55,
+   80
+  ],
+  "signstone_ruin_scrapyard": [
+   56,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_oak": [
+   112,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_elf_camp": [
+   168,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_hideout": [
+   224,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_bear": [
+   280,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_grove": [
+   336,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_family_grove": [
+   392,
+   324,
+   55,
+   80
+  ],
+  "signstone_shrine_scrapyard": [
+   448,
+   324,
+   55,
+   80
+  ],
+  "signstone_oak_elf_camp": [
+   504,
+   324,
+   55,
+   80
+  ],
+  "signstone_oak_hideout": [
+   560,
+   324,
+   55,
+   80
+  ],
+  "signstone_oak_bear": [
+   616,
+   324,
+   55,
+   80
+  ],
+  "signstone_oak_grove": [
+   0,
+   405,
+   55,
+   80
+  ],
+  "signstone_oak_family_grove": [
+   56,
+   405,
+   55,
+   80
+  ],
+  "signstone_oak_scrapyard": [
+   112,
+   405,
+   55,
+   80
+  ],
+  "signstone_elf_camp_hideout": [
+   168,
+   405,
+   55,
+   80
+  ],
+  "signstone_elf_camp_bear": [
+   224,
+   405,
+   55,
+   80
+  ],
+  "signstone_elf_camp_grove": [
+   280,
+   405,
+   55,
+   80
+  ],
+  "signstone_elf_camp_family_grove": [
+   336,
+   405,
+   55,
+   80
+  ],
+  "signstone_elf_camp_scrapyard": [
+   392,
+   405,
+   55,
+   80
+  ],
+  "signstone_hideout_bear": [
+   448,
+   405,
+   55,
+   80
+  ],
+  "signstone_hideout_grove": [
+   504,
+   405,
+   55,
+   80
+  ],
+  "signstone_hideout_family_grove": [
+   560,
+   405,
+   55,
+   80
+  ],
+  "signstone_hideout_scrapyard": [
+   616,
+   405,
+   55,
+   80
+  ],
+  "signstone_bear_grove": [
+   0,
+   486,
+   55,
+   80
+  ],
+  "signstone_bear_family_grove": [
+   56,
+   486,
+   55,
+   80
+  ],
+  "signstone_bear_scrapyard": [
+   112,
+   486,
+   55,
+   80
+  ],
+  "signstone_grove_family_grove": [
+   168,
+   486,
+   55,
+   80
+  ],
+  "signstone_grove_scrapyard": [
+   224,
+   486,
+   55,
+   80
+  ],
+  "signstone_family_grove_scrapyard": [
+   280,
+   486,
+   55,
+   80
+  ]
+ }
+}

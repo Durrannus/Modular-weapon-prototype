@@ -30,6 +30,7 @@ const MakeCharacter := preload("res://scripts/ui/make_character.gd")
 const Forging := preload("res://scripts/ui/forging.gd")
 const Opening := preload("res://scripts/highlands/opening.gd")
 const GameBase := preload("res://scripts/game_base.gd")
+const Forest := preload("res://scripts/forest/forest.gd")
 const OnlineSave := preload("res://scripts/net/online_save.gd")
 
 var title
@@ -60,6 +61,8 @@ func _ready() -> void:
 		_start("arena", [])
 	elif "highlands" in args:
 		_start("highlands", [])
+	elif "forest" in args:
+		_walk_forest(1)
 	else:
 		_show_title()
 
@@ -185,7 +188,43 @@ func _start(mode: String, inputs: Array, carry := {}, saves := {}) -> void:
 		game.go_outside.connect(_out_of_cave, CONNECT_DEFERRED)
 	game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
 	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
+	game.walk_forest.connect(_walk_forest, CONNECT_DEFERRED)
 	add_child(game)
+
+
+## Hollowoak Forest as a test world (the lab's button; `-- forest` on the command line): whoever is playing walks into it
+## as they look, with the weapons they carry. The game they leave is saved as "Back to title" saves it; the forest never is,
+## and nothing comes back out of it.
+func _walk_forest(number: int) -> void:
+	var from = game
+	var g := Forest.new()
+	g.number = number
+	g.inputs = last_inputs
+	if is_instance_valid(from):
+		g.bring(from)
+	get_tree().paused = false
+	_clear()
+	forging = Forging.new()
+	forging.world_name = "Hollowoak Forest"
+	forging.look = Look.clean(g.look_of(0), GameBase.CHARACTERS[0])
+	forging.who = str(forging.look["body"])
+	add_child(forging)
+	var ticket := opening
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var task := WorkerThreadPool.add_task(g.lay_land)
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	if ticket != opening:
+		g.free()
+		return
+	game = g
+	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
+	game.walk_forest.connect(_walk_forest, CONNECT_DEFERRED)
+	add_child(game)
+	forging.queue_free()
+	forging = null
 
 
 ## Opens a Highlands world behind the loading screen (version 141: the walker keeps walking, because the land is made
@@ -246,6 +285,7 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 	else:
 		game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
 		game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
+		game.walk_forest.connect(_walk_forest, CONNECT_DEFERRED)
 	add_child(game)
 	if Net.online():
 		Net.session.attach(game)

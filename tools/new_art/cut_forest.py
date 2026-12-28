@@ -2,7 +2,7 @@
 
 Reads the art thread's hand-off (read only): /mnt/project-files/art/hollowoak-land-v1/ (its HANDOFF.md says what is what).
 Writes art/forest/:
-  ground/*.png    the grounds, 512 x 512, wrapping, as they are, and noise.png (R slow, G middle, B fine, A an even grain)
+  ground/*.png    the grounds and the rock's tops, 512 x 512, and its faces, 512 x 64, wrapping, as they are, and noise.png (R slow, G middle, B fine, A an even grain)
   trees.png/json  every piece on one sheet: its box, its foot, for the big trees the wood and the leaves apart
   feet.png        what grows over each piece's foot, for each ground (its boxes in trees.json)
 Then: tools/shrink_png.py art/forest, and Godot's --import.    python tools/new_art/cut_forest.py [hand-off folder]"""
@@ -20,6 +20,24 @@ BLADES = {      # the hand-off's own colours (code/scene.py BL), dark to light
 }
 HEAPS = ('litter', 'scorched')
 BIG = ('oak_a', 'oak_b', 'oak_c', 'ancient')
+
+
+def layered(n, info):
+    return n in BIG or 'layers' in info
+
+
+def symbols():
+    """The places' badges for the map, the Scrapyard's last, and the carved stones."""
+    book = json.load(open(f'{FROM}/5-symbols/icons_forest.json'))
+    ours = Image.open(f'{FROM}/5-symbols/icons_forest.png').convert('RGBA')
+    k = json.load(open('art/ui/map/icons.json'))['order'].index('scrapyard') * 16
+    sheet = Image.new('RGBA', (ours.width + 16, 16))
+    sheet.paste(ours, (0, 0))
+    sheet.paste(Image.open('art/ui/map/icons.png').convert('RGBA').crop((k, 0, k + 16, 16)), (ours.width, 0))
+    sheet.save(f'{OUT}/icons.png')
+    Image.open(f'{FROM}/5-symbols/signstones_forest.png').convert('RGBA').save(f'{OUT}/stones.png')
+    json.dump({'note': 'tools/new_art/cut_forest.py: stand-ins', 'order': book['order'] + ['scrapyard'], 'foot': json.load(open('art/highlands/painted/painted.json'))['objects']['stone_a']['foot'],
+               'stones': json.load(open(f'{FROM}/5-symbols/signstones_forest.json'))}, open(f'{OUT}/signs.json', 'w'), indent=1)
 
 
 def noise():
@@ -103,34 +121,48 @@ def main():
     os.makedirs(f'{OUT}/ground', exist_ok=True)
     for f in sorted(os.listdir(f'{FROM}/1-ground')):
         Image.open(f'{FROM}/1-ground/{f}').convert('RGB').save(f'{OUT}/ground/{f}')
+    for f in sorted(os.listdir(f'{FROM}/3-rock-thorns')):
+        if f.startswith(('top_', 'face_')):
+            Image.open(f'{FROM}/3-rock-thorns/{f}').convert('RGB').save(f'{OUT}/ground/{f}')
     noise()
+    symbols()
     book = json.load(open(f'{FROM}/2-trees/pieces.json'))
+    where = {n: '2-trees' for n in book}
+    for n in ('thorn_a', 'thorn_b', 'thorn_c'):
+        w, h = Image.open(f'{FROM}/3-rock-thorns/{n}.png').size
+        book[n], where[n] = {'foot': [w // 2, h - 8]}, '3-rock-thorns'
+    for n, info in json.load(open(f'{FROM}/4-places/places.json')).items():
+        book[n], where[n] = info, '4-places'
     pics, feet, told = [], [], {}
     for k, (n, info) in enumerate(sorted(book.items())):
-        parts = [f'{n}_wood', f'{n}_leaves'] if n in BIG else [n]
-        layers = [np.array(Image.open(f'{FROM}/2-trees/{p}.png').convert('RGBA')) for p in parts]
+        parts = [f'{n}_wood', f'{n}_leaves'] if layered(n, info) else [n]
+        layers = [np.array(Image.open(f'{FROM}/{where[n]}/{p}.png').convert('RGBA')) for p in parts]
         whole = np.maximum(*[l[..., 3] for l in layers]) if len(layers) > 1 else layers[0][..., 3]
         bot, cols = lowest(np.dstack([layers[0][..., :3], whole]), info['foot'])
         h, w = whole.shape
-        for g in BLADES:
+        if 'door' in info:                                 # (nothing grows across a doorway)
+            cols = [c for c in cols if not info['door'][0] - 6 <= c - info['foot'][0] <= info['door'][1] + 6]
+        for g in BLADES if not info.get('flat') else ():
             strip = grown(w, h, bot, cols, g, k * 31 + 7)
             rows = np.nonzero(strip[..., 3].any(1))[0]
             if len(rows):
                 feet.append((f'{n}:{g}', strip[rows[0]:rows[-1] + 1]))
                 told.setdefault(n, {})[g] = int(rows[0])
-        fray(layers, bot, cols, k * 17 + 3)
+        if not info.get('flat'):
+            fray(layers, bot, cols, k * 17 + 3)
         pics += list(zip(parts, layers))
-    sheet, at = shelf(pics, 1536)
+    sheet, at = shelf(pics, 2048)
     low, feet_at = shelf(feet, 1024)
     Image.fromarray(sheet).save(f'{OUT}/trees.png')
     Image.fromarray(low).save(f'{OUT}/feet.png')
     out = {}
     for n, info in sorted(book.items()):
         its = {'foot': info['foot'], 'feet': {g: [*feet_at[f'{n}:{g}'], top] for g, top in told.get(n, {}).items()}}
-        if n in BIG:
+        if layered(n, info):
             its.update(rect=at[f'{n}_wood'], leaves=at[f'{n}_leaves'])
         else:
             its['rect'] = at[n]
+        its.update({k: info[k] for k in ('solid', 'door', 'flat') if k in info})
         out[n] = its
     json.dump({'note': 'tools/new_art/cut_forest.py: stand-ins', 'pieces': out}, open(f'{OUT}/trees.json', 'w'), indent=1)
     print(len(out), 'pieces', sheet.shape, low.shape)

@@ -317,6 +317,15 @@ func _wear(from: int, to: int) -> void:
 
 ## The shortest way from one glade to another, a worn one liked better: the glades it goes through.
 func route(from: int, to: int) -> Array:
+	var back: Dictionary = costs(from, to)[1]
+	var out := [to]
+	while back.has(out[0]):
+		out.push_front(back[out[0]])
+	return out
+
+
+## [how far each node is from this one by the ways, the node before it on the way there]; worn ways count for less.
+func costs(from: int, to := -1) -> Array:
 	var cost := {from: 0.0}
 	var back := {}
 	var open := [from]
@@ -335,10 +344,7 @@ func route(from: int, to: int) -> Array:
 				cost[n] = c
 				back[n] = at
 				open.append(n)
-	var out := [to]
-	while back.has(out[0]):
-		out.push_front(back[out[0]])
-	return out
+	return [cost, back]
 
 
 func _shuffle(a: Array) -> void:
