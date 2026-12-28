@@ -161,6 +161,14 @@ func _round() -> void:
 	_ok(_due(g).max() == 0.0, "round %d: no hound waits for its turn yet (%s)" % [round_, _due(g)])
 	_ok(_counts(g).is_empty(), "round %d: no enemy holds anything against anybody yet (%s)" % [round_, _counts(g)])
 	await _ticks(120)
+	if round_ == 1:
+		# (A new world: the smith tells of the smoke, and the game saves when he has said it (version 170). Let that be over,
+		# or his save already holds what is given here, and the save asked for below has nothing new to write.)
+		var by: int = s.tick + 900
+		while (g.folk.smoke_word.waits() or g.ui.busy()) and s.playing and s.tick < by:
+			await _ticks(10)             # (which presses his words on)
+		_ok(g.folk.smoke_word.told and not g.ui.busy(), "round 1: the smith has told of the smoke")
+		await _ticks(60)
 	Net.command(["test_coins", NOTES[role]])
 	Net.command(["test_give", "tin_ore", 1])
 	if me == 1:
