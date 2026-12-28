@@ -24,8 +24,9 @@ extends Node
 ##     stone takes the whole squad to the forge, and the forge's screen takes them back. Nobody travels while an
 ##     enemy is after them. (Until the Watchpost had its caravan, nothing came back to live there once its stone was lit;
 ##     now who is there, and when, is watchpost.gd's.)
-##   - The quests are the world's: they are saved with it. "Smoke over the Canyon" is there from the first moment
-##     (the two quests before it, the smith's, need building). "Light the Watch" shows once the stone has been seen.
+##   - The quests are the world's: they are saved with it. "Smoke over the Canyon" is there once the smith has
+##     told of the smoke, as you first come out (smoke_word.gd; the two quests before it, the smith's, need building).
+##     "Light the Watch" shows once the stone has been seen.
 ##   - Pip's words are stand-ins. The story is Darren's to write.
 ##   - Since version 48 the horn's quests ("The Scrap Crown", "Make the Horn", "Blow the Horn") are crown.gd's, and
 ##     what he says of it follows how things stand with Rattlecrown. Pip mended the horn in his shop until version 97;
@@ -82,6 +83,7 @@ const Helpers := preload("res://scripts/highlands/helpers.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 const Landing := preload("res://scripts/highlands/landing.gd")
+const SmokeWord := preload("res://scripts/highlands/smoke_word.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -485,6 +487,7 @@ func pip_at() -> Vector2:
 ## Stands the plan's things on the land. (The plan is made by the game, from the land as it was first made.)
 func setup(plan_: Dictionary) -> void:
 	plan = plan_
+	smoke_word.begin()
 	if not has_roost():
 		pip = 2                    # a land with nowhere to hang the cage (none is known): Pip is at the base from the start
 	var its: Array = game.interactables if game != null and "interactables" in game else []
@@ -832,6 +835,7 @@ const SMITH_BY := 400.0              # online: he waits with the rest until some
 const SMITH_HEARS := 110.0          # world units: somebody this near him in the dark hears his Watchpost hint
 const BOX_CHARS := 130              # a spoken line longer than this is shown over more of the speech box's lines
 
+var smoke_word := SmokeWord.new(self)   # he tells of the smoke, and only then it is on the maps (smoke_word.gd)
 var smith_queue: Array = []         # the smith's lines still to say, as soon as the forge's screen is shut
 
 
@@ -1532,6 +1536,7 @@ func _arrive() -> void:
 func tick(delta: float) -> void:
 	clock += delta
 	_tick_quests(delta)
+	smoke_word.tick(delta)
 	_tick_smith()
 	_tick_room(delta)
 	for a in [cage, pip_actor, stone, fire, smith] + camp:
@@ -1946,7 +1951,9 @@ func hud_corners() -> Array:
 ## What the squad has to do, for the corner of the screen: [{id, name, text}].
 func quests() -> Array:
 	var out: Array = []
-	if pip < 3:
+	if smoke_word.waits():
+		pass                         # (nobody has spoken of the smoke yet)
+	elif pip < 3:
 		var text := "Follow the smoke to the stone-throwers' roost and free Pip." if has_roost() else "Find the stone-throwers' roost and free Pip."
 		if pip == 0 and found.has("roost") or pip == 1 and not freed_said:
 			text = "Clear the roost and break Pip's cage."
@@ -1987,11 +1994,17 @@ func world_data() -> Dictionary:
 		if bool(stones[id]):
 			mended.append(str(id))
 	mended.sort()
-	return {"folk": {"pip": pip, "stones": mended, "found": seen, "room": room_bed, "kept_open": kept_open}}
+	return {"folk": {"pip": pip, "stones": mended, "found": seen, "room": room_bed, "kept_open": kept_open, "smoke_told": smoke_word.data()}}
+
+
+## Compared between the two computers of an online game.
+func net_state() -> Array:
+	return [pip, found.keys(), smoke_word.told]
 
 
 func set_world_data(d) -> void:
 	var f = (d as Dictionary).get("folk") if d is Dictionary else null
+	smoke_word.set_data(f)
 	pip = 0
 	stones = {}
 	found = {}
@@ -2049,6 +2062,8 @@ func aim() -> String:
 			return "Clear the roost and break Pip's cage."
 		if pip >= 1:
 			return "Meet Pip at the cave mouth."
+		if smoke_word.waits():
+			return ""
 		return "Follow the smoke on the horizon." if has_roost() else "Find the stone-throwers' roost."
 	var c = crown()
 	var q: Dictionary = c.quest(pieces()) if c != null else {}

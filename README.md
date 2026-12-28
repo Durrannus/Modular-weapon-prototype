@@ -429,6 +429,7 @@ The Highlands and the lobby (version 153):
 tests/online_highlands.sh /path/to/godot minutes=10                    # a new world: walking, digging, felling, gathering, chests, fights
 tests/online_highlands.sh /path/to/godot minutes=12 places             # version 166: both pick a plant, walk in and out of the Hound Den, and feed the blood altar
 tests/online_highlands.sh /path/to/godot minutes=4 seed=77 hints       # version 169: a first tin and a first copper, and Pip's word about bronze
+tests/online_highlands.sh /path/to/godot minutes=4 seed=77 smoke       # a new world: a blank map, then the smith on the smoke
 tests/online_highlands.sh /path/to/godot minutes=1 drop=0.1 lag=40     # with a tenth of the messages lost and a slow line
                                                                        # (host:world=<file> host:char=<file> join:char=<file>: a saved world, saved characters)
 STATE=1 tests/online_highlands.sh ...; python3 tests/online_diff.py /tmp/online_highlands/host.state /tmp/online_highlands/join.state   # every variable that ever differed
@@ -598,6 +599,20 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## A new world's map starts blank (for the version after 169, 28 December)
+
+Darren, 28 December: *"Day one map is blank and it marks locations as you find them or if a npc marks it, and pips smoke is there at beginning so that's marked after being told about it"*. Places already waited to be found; the Roost's smoke was on both maps from the first moment, and nobody spoke of it.
+
+- **The smith tells you.** In a new world, a moment after the arrival card has been put away, he speaks by himself, once a world: "See that smoke? Somebody's camped out there, and it isn't anyone friendly. Give me your map, I'll mark it." The words are a stand-in and have no voice.
+- **Only then** is the smoke on the small map and the whole map, and the goal is "Follow the smoke on the horizon." Before that the map has your cave on it and nothing else, and there is no goal. The smoke that stands over the Roost itself is there all along.
+- **Found first.** Whoever comes to the Roost before he has spoken has found it: it is marked, and he does not say it.
+- **Two players.** He waits until nobody has a screen open, is down or is in a fight, and speaks to both, at one screen and online. Either of them can put the line away.
+- **Saves.** A world keeps whether he has said it ("smoke_told", with folk.gd's own). Leave in the middle and he says it again next time. A world played before this counts as told, so nobody loses the mark.
+
+`scripts/highlands/smoke_word.gd`, owned by `folk.gd`. Checks: `tests/highlands_smoke.gd` (`only=new`, `found`, `old` or `two`); online, `tests/online_highlands.sh <godot> minutes=4 seed=77 smoke`. A game begun without its arrival (`welcome` off, as nearly every check does) counts as told.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the smith's words; that he speaks by himself and is not waited on; that there is no goal until then; the line "The smoke is marked on your map".
 
 ## The next land is Hollowoak Forest (the places builder, 27 December, for version 169)
 
@@ -4438,6 +4453,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**A blank map on day one (after version 169).** Darren's: that the map starts blank, that places are marked once found or once somebody marks them, and Pip's smoke once you have been told of it. Claude's: that it is the smith who tells, by himself as you first come out, and his words (a stand-in, no voice); no goal until then; the line that says it is marked.
 
 **Three hints for a new player (version 169).** All Claude's, each with a switch in the lab (Pip and waystone): the goal counts the horn's pieces; Pip says once a world to have bronze before Rattlecrown (stand-in words, no voice); a prompt with the pickaxe's button at a character's first tin and first copper. Also Claude's: "An empty slot." on an empty bag slot, and how solid the equipment bar's slots are (240 of 255).
 

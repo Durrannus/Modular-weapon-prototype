@@ -63,6 +63,7 @@ var screens := false            # the player who lives on the screens (`_screens
 var delver = false              # two Delvers, with every perk of the tree (`_delve`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_roles := false         # the role trees (`_roles`)
+var with_smoke := false         # a new world's blank map, and the smith on the smoke (`_smoke`)
 var with_hints := false         # the three hints for a new player (`_hints`)
 var with_den := false           # everything there is to do in the Hound Den (`_maze`)
 var with_places := false        # the plants, the Den and the blood altar (`_places`)
@@ -95,6 +96,7 @@ func _initialize() -> void:
 			"den": with_den = true
 			"roles": with_roles = true
 			"hints": with_hints = true
+			"smoke": with_smoke = true
 			"room": ForgeRoom.ON = 1.0            # (the forge room, off since version 163: both copies switch it on)
 			"drop": drop = float(v)
 			"lag": lag = int(v)
@@ -191,6 +193,8 @@ func _make_game(_mode: String) -> void:
 		_roles()
 	elif with_hints:
 		_hints()
+	elif with_smoke:
+		_smoke()
 	elif not bosses.is_empty():
 		_bosses()
 	elif delver:
@@ -1086,6 +1090,28 @@ func _journal() -> void:
 	_count("open: learnt" if id in g.levels.perks[me] else "NOT LEARNT")
 
 
+# --- A new world's blank map (28 December) ----------------------------------------------------
+
+## A new world: nothing on the map, the arrival card, then the smith on the smoke, said to both; then it is on both maps.
+func _smoke() -> void:
+	_count("a blank map" if g.folk.smoke_word.waits() and g.charts.smoke_tile() == Vector2.INF and g.folk.aim() == "" else "NOT BLANK")
+	var heard_him := false
+	for k in 1800:
+		await _step()
+		heard_him = heard_him or g.ui.talking() and g.ui.whose < 0 and g.ui.speaker == g.folk.SMITH_NAME
+		if heard_him and g.charts.smoke_tile() == Vector2.INF and not g.ui.talking():
+			_count("NOT MARKED")
+		if not _busy() and not g.folk.smoke_word.waits():
+			break
+	_count("told of the smoke" if heard_him and g.charts.smoke_tile() != Vector2.INF else "NOT TOLD")
+	_count("goal: " + g.folk.aim())
+	await _walk_to(Nav.middle_of(g.foes.nav.nearest_free(g.map.mouth + Vector2i(-4 + 8 * me, 7))), 10.0, 400)
+	await _rest(200)
+	_count("said again" if g.ui.busy() else "said once")
+	over = true
+	_report(["a blank map", "told of the smoke", "said once", "goal: Follow the smoke on the horizon."].all(func(k): return done.has(k)) and not done.has("NOT MARKED"))
+
+
 # --- The hints for a new player (version 169) -------------------------------------------------
 
 ## Both go to tin and to copper with their weapon in hand, each with a prompt of their own; then player one brings Pip a piece of the horn.
@@ -1716,7 +1742,7 @@ func _report(ok: bool) -> void:
 	if session.desynced:
 		print("FAIL: the two games went out of sync")
 		ok = false
-	if _off_most > 5 or heard.is_empty() and not with_hints:        # (a short walk to two ores and home: nothing there has a recorded sound)
+	if _off_most > 5 or heard.is_empty() and not with_hints and not with_smoke:        # (a short walk to two ores and home: nothing there has a recorded sound)
 		print("FAIL: %s, %d ticks on end away from its own player's ears, %d kinds of sound heard" % [role, _off_most, heard.size()])
 		ok = false
 	print("[%s] heard with its own ears: %s" % [role, ", ".join(heard.keys().map(func(k): return "%s %d" % [k, heard[k]]))])
