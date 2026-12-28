@@ -8,7 +8,8 @@
 #   highlands  the Highlands: land, map, snow, enemies, the goblins' backs, wildlife, crafting stations, loot, Rattlecrown, Pip, gear, tools, gathering, levels, events, saving, the Old Quarry
 #   weapons    the weapons, how they are held, their runes and threads, the forge's numbers, the lab, combat rules
 #   cave       the tutorial cave played through, the forge guardian, the title, the arena's switches
-#   all        all three
+#   forest     Hollowoak Forest: twelve lands laid and looked through, and a walk in one (seeds=40 by hand for more)
+#   all        all of these
 #   wide       the land helper against the script over hundreds of chunks (about 25 minutes; not in "all"): before a
 #              version is pushed, and whenever the painter's sums or the helper change
 # A suite can be named on its own too: tests/run.sh lab highlands_map
@@ -40,9 +41,10 @@ LOG="${CHECKS_LOG:-/tmp/checks}"
 FULL=0
 JOBS=3
 
-HIGHLANDS="highlands highlands_opening highlands_helper highlands_sides highlands_audio highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving looks highlands_quarry highlands_watchpost highlands_den highlands_den_maze highlands_den_hunt highlands_den_small highlands_smaller highlands_finds highlands_bronze highlands_gorge highlands_build highlands_rooms highlands_cairns highlands_fault highlands_uniques highlands_pages highlands_getabout highlands_potions highlands_sparks highlands_wyrm highlands_deep highlands_sites highlands_errands highlands_home highlands_crafting highlands_forge_room highlands_same highlands_ways highlands_reach threat role_trees highlands_delver highlands_trees_wait highlands_hints highlands_chest"
+HIGHLANDS="highlands highlands_opening highlands_helper highlands_sides highlands_audio highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving looks highlands_quarry highlands_watchpost highlands_den highlands_den_maze highlands_den_hunt highlands_den_small highlands_smaller highlands_finds highlands_bronze highlands_gorge highlands_build highlands_rooms highlands_cairns highlands_fault highlands_uniques highlands_pages highlands_getabout highlands_potions highlands_sparks highlands_wyrm highlands_deep highlands_sites highlands_errands highlands_home highlands_crafting highlands_forge_room highlands_same highlands_ways highlands_reach threat role_trees highlands_delver highlands_trees_wait highlands_hints highlands_smoke highlands_chest"
 WEAPONS="test_swing_build blade_shapes holds hand_parts bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab weapon_types split_thread weapon_feel uniques weapon_meters turning forge_words"
 CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches cave_opening pad_buttons cave_prison join_code sounds packed code_shape menu_clicks"
+FOREST="forest"
 # Run on their own, never by an area: they need a window, or two copies of the game, or are the version's.
 BY_HAND="light_cuts online_cave online_highlands online_lobby online_saves version_check"
 # Timed, so run with nothing beside them.
@@ -57,19 +59,19 @@ while [ $# -gt 0 ]; do
     weapons) suites+=($WEAPONS);;
     cave) suites+=($CAVE);;
     wide) suites+=("highlands_helper:wide");;
-    all) suites+=($HIGHLANDS $WEAPONS $CAVE);;
+    all) suites+=($HIGHLANDS $FOREST $WEAPONS $CAVE);;
     *) if [ -f "tests/${1%%:*}.gd" ]; then suites+=("$1"); else echo "No area or suite called $1" >&2; exit 2; fi;;
   esac
   shift
 done
-[ ${#suites[@]} -eq 0 ] && suites=($HIGHLANDS $WEAPONS $CAVE)
+[ ${#suites[@]} -eq 0 ] && suites=($HIGHLANDS $FOREST $WEAPONS $CAVE)
 
 # Every suite in tests/ must be in a list above or in BY_HAND: one that was forgotten is never run, and nothing else says
 # so (version 168: the Den's hunt was, for an hour). What is no suite is no SceneTree (cut_finder.gd, presses.gd).
 unlisted=()
 for f in tests/*.gd; do
   n=$(basename "$f" .gd)
-  [[ " $HIGHLANDS $WEAPONS $CAVE $BY_HAND " == *" $n "* ]] && continue
+  [[ " $HIGHLANDS $FOREST $WEAPONS $CAVE $BY_HAND " == *" $n "* ]] && continue
   grep -q '^extends RefCounted' "$f" || unlisted+=("$n")
 done
 

@@ -1,0 +1,185 @@
+extends "res://scripts/game_base.gd"
+## HOLLOWOAK FOREST, A FIRST LOOK (Darren, 28 December 2026: "Can we start building the hollow oak area so we can see where
+## things are placed"): the second biome's land and places, to walk round in. Opened from the lab as a test world by its
+## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No enemies, quests or loot yet: pegs
+## with a strip of cloth stand where they will be (forest_things.gd).
+##
+## The land is forest_gen.gd's, laid by `lay_land` on a thread while the loading screen shows; forest_view.gd draws it and
+## the Highlands' land_solid.gd stops you. Always day. The players are as in the Highlands: their size, pace and bars.
+
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const ForestGen := preload("res://scripts/forest/forest_gen.gd")
+const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const ForestView := preload("res://scripts/forest/forest_view.gd")
+const ForestCharts := preload("res://scripts/forest/forest_charts.gd")
+const LandSolid := preload("res://scripts/highlands/land_solid.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
+
+const TELL_NEAR := 70.0              # world units: this near a peg, a chest or a place's door its name shows
+const FALLING := 26                  # flakes of ash on the screen over scorched ground
+
+var number := 1                      # which forest
+var map: ForestMap
+var land: ForestView
+var solid
+var charts
+var ui = null                        # (the Highlands' speech box: charts.gd asks)
+var brought: Array = []              # what each player came with: {look, name, weapon, stowed}, or {}
+var ash: CPUParticles2D
+var words: Label
+
+
+## Who is playing in `from`, the game the lab was open in: how they look, and the weapons they carry.
+func bring(from) -> void:
+	for i in from.players.size():
+		var who: Dictionary = from.looks_of(i)
+		given_looks.append(who)
+		brought.append({"weapon": from.builds[i].get_data(), "stowed": (from.builds[i].stowed as Dictionary).duplicate(true)})
+
+
+func look_of(i: int) -> Dictionary:
+	return given_looks[i].get("look", {}) if i < given_looks.size() else {}
+
+
+func lay_land() -> void:
+	map = ForestGen.make(number)
+
+
+func _ready() -> void:
+	randomize()
+	Sim.shuffle()
+	HudScript.new_look = true
+	Art.solid_backings = true
+	PlayerScript.SIZE = Highlands.PLAYER_SIZE
+	PlayerScript.PACE = Highlands.PLAYER_PACE
+	if map == null:
+		lay_land()
+	_make_world()
+	_add_players(map.spawn * TILE)
+	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
+	rig.snap()
+	land = ForestView.new()
+	land.map = map
+	land.world = world
+	land.rig = rig
+	land.players = players
+	add_child(land)
+	solid = LandSolid.new()
+	add_child(solid)
+	solid.setup(map, players, world.get_world_2d().space)
+	solid.settle()
+	for i in players.size():
+		players[i].face_dir = Vector2.UP
+		players[i].light.enabled = false      # (it is daylight here)
+		players[i].unhurt = true
+		_arm(i)
+	can_swap = true
+	_make_ui()
+	hud.mode = "highlands"                    # (its look; there is nothing of the Highlands' here to show)
+	build_menu.hotkey = false
+	_make_map()
+	_make_ash()
+	_make_words()
+
+
+func _arm(i: int) -> void:
+	var its: Dictionary = brought[i] if i < brought.size() else {}
+	if its.is_empty():
+		builds[i].load_test("D")
+		builds[i].stowed["bow"] = SwingBuild.TEST_BOW.duplicate(true)
+	else:
+		builds[i].stowed = its["stowed"]
+		builds[i].set_data(its["weapon"])
+		builds[i].changed.emit()
+	ahead_all.call_deferred(i)
+
+
+func _make_map() -> void:
+	charts = ForestCharts.new()
+	charts.game = self
+	charts.map = map
+	charts.players = players
+	charts.rig = rig
+	charts.can_swap = true
+	charts.swap_tapped.connect(_stick_tapped)
+	add_child(charts)
+
+
+## Ash drifts down where the forest is scorched, thicker the nearer the Ashen Fields.
+func _make_ash() -> void:
+	ash = CPUParticles2D.new()
+	ash.amount = FALLING
+	ash.lifetime = 9.0
+	ash.preprocess = 9.0
+	ash.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	ash.emission_rect_extents = Vector2(620, 40)
+	ash.direction = Vector2(0.35, 1.0)
+	ash.spread = 14.0
+	ash.gravity = Vector2.ZERO
+	ash.initial_velocity_min = 44.0
+	ash.initial_velocity_max = 78.0
+	ash.scale_amount_min = 1.6
+	ash.scale_amount_max = 3.2
+	ash.color = Color(0.62, 0.59, 0.56, 0.8)
+	ash.z_index = 40
+	add_child(ash)
+
+
+func _make_words() -> void:
+	words = Label.new()
+	words.add_theme_font_override("font", Plain.font_of("text"))
+	words.add_theme_font_size_override("font_size", 16)
+	words.add_theme_color_override("font_color", Plain.CREAM)
+	words.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	words.add_theme_constant_override("outline_size", 6)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.size = Vector2(300, 24)
+	fx_layer.add_child(words)
+
+
+func _exit_tree() -> void:
+	HudScript.new_look = false
+	HudScript.covered = false
+	Art.solid_backings = false
+	PlayerScript.SIZE = 1.0
+	PlayerScript.PACE = 1.0
+
+
+func _physics_process(_delta: float) -> void:
+	solid.tick()
+	_tick_players()
+	charts.allowed = not build_menu.is_open
+	if charts.is_open or build_menu.is_open:
+		return
+	if Input.is_physical_key_pressed(KEY_B) and Input.is_action_just_pressed("swap_weapon"):
+		swap_weapon(0)
+
+
+func _process(_delta: float) -> void:
+	var see: Rect2 = rig.view_rect()
+	ash.global_position = see.position + Vector2(see.size.x * 0.4, -60)
+	var t := Vector2i((see.get_center() / TILE).floor())
+	ash.emitting = map.region.has_point(t) and map.burn[t.y * ForestMap.SIZE + t.x] > 40
+	_say_what_is_near()
+
+
+## The name of what the first player stands by.
+func _say_what_is_near() -> void:
+	var best := TELL_NEAR
+	words.text = ""
+	for c in land.chunks.values():
+		for n: Node2D in c["node"].get_children():
+			var far: float = n.global_position.distance_to(player.global_position) if n.has_meta("says") else INF
+			if far < best:
+				best = far
+				words.text = n.get_meta("says")
+				words.position = n.global_position + Vector2(-150, -64)
+
+
+## A tap of a controller's right stick: that player's other weapon.
+func _stick_tapped(device: int) -> void:
+	for i in players.size():
+		var inp = players[i].input
+		if (inp.kind == "pad" and inp.device == device) or inp.kind == "any":
+			swap_weapon(i)
+			return

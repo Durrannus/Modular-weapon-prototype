@@ -25,9 +25,10 @@ extends Node
 ## nearest such ground within GO_NEAR tiles, or else the map says "Can't go there" and stays open. (Claude's choices.)
 ##
 ## Version 59, Darren, 25 November: "the smoke signal should show on the map not just floating there". While Pip is
-## caged, the Roost's smoke is on both maps, seen or not: a small grey plume rising over a spark of its fire. On the
-## small map it stays just inside the edge while the Roost is farther off, so it shows the way; the whole map always
-## takes the Roost in, with the word "Smoke" by it until the Roost itself has been seen. (Claude's choices: the look,
+## caged, the Roost's smoke is on both maps, seen or not, once the smith has told of it (28 December: smoke_word.gd): a
+## small grey plume rising over a spark of its fire. On the small map it stays just inside the edge while the Roost is
+## farther off, so it shows the way; the whole map always takes the Roost in, with the word "Smoke" by it until the Roost
+## itself has been seen. (Claude's choices: the look,
 ## the word, and that the map widens to take it in.)
 ##
 ## Darren, 26 December: "map names too big cant see under them, and mark locations on map like the keepers watchpost with
@@ -159,7 +160,8 @@ void fragment() {
 }
 """
 
-var game                           # the Highlands (highlands.gd)
+var title := "Map of the Highlands"
+var game                           # the Highlands (highlands.gd), or whichever land this is the map of
 var map: LandMap
 var players: Array = []
 var rig                            # the camera (camera_rig.gd)
@@ -964,10 +966,10 @@ func _draw_light(ci: CanvasItem, c: Vector2) -> void:
 
 
 ## Where the Roost's smoke rises from (tiles), while Pip is caged; INF when there is none (he is out, or this land has
-## no Roost).
+## no Roost) or while the smith has not told of it yet (smoke_word.gd: a new world's map starts blank).
 func smoke_tile() -> Vector2:
 	var folk = game.folk if game != null and "folk" in game else null
-	if folk == null or not is_instance_valid(folk) or int(folk.pip) != 0 or not folk.has_roost():
+	if folk == null or not is_instance_valid(folk) or int(folk.pip) != 0 or not folk.has_roost() or folk.smoke_word.waits():
 		return Vector2.INF
 	return folk.smoke_feet() / TILE
 
@@ -1134,7 +1136,7 @@ func _draw_over() -> void:
 		Plain.box(over, Rect2(on["at"], Vector2.ZERO).grow(around), 4, Color(0, 0, 0, 0), Plain.SEL, 2)
 		Crafted.piece(over, "slip", r)
 		Crafted.ink(over, r.position + Vector2(0.0, 1.0), str(on["text"]), "small", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	Crafted.plate(over, Rect2(22, 2, 170, 22), "Map of the Highlands")
+	Crafted.plate(over, Rect2(22, 2, 170, 22), title)
 	var shut := close_rect()
 	Crafted.piece(over, "price_tag", shut)
 	Crafted.prompts(over, shut.get_center() + Vector2(2.0, 0.0), close_items(), Crafted.INK)

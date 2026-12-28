@@ -318,7 +318,7 @@ func _arena() -> void:
 	# Open: the game stops. Change iron and health; close: both are in force.
 	m.open_lab()
 	_check(s.is_open and paused, "L opens it and the game stops")
-	_check(s._page_buttons.has("Spawn") and s._page_buttons.has("Bosses") and s._page_buttons.size() == Lab.PAGES.size() + 2, "its pages are the lab's, Spawn and Bosses")
+	_check(["Spawn", "Bosses", "Hollowoak Forest"].all(func(n): return s._page_buttons.has(n)) and s._page_buttons.size() == Lab.PAGES.size() + 3, "its pages are the lab's, Spawn, Bosses and Hollowoak Forest")
 	for page in Lab.PAGES:
 		s._show_page(page)
 		var want := 0

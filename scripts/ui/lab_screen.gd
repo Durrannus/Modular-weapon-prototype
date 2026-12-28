@@ -26,6 +26,7 @@ const SPAWN := "Spawn"
 const BOSSES := "Bosses"
 const BOSSES_NOTE := "Start or end any boss fight. Start closes the lab, so the fight begins."
 const PARTS := "Drop parts"
+const FOREST := "Hollowoak Forest"
 const PARTS_NOTE := "Drops a weapon part at your feet, as loot. Close the lab to pick them up."
 ## The Drop parts page's colours for a rarity's buttons (the loot's own: Rarity.INK).
 const RARITY_INK := {"common": Color("#e9e5d2"), "rare": Color("#5fa0e8"), "epic": Color("#a874de"), "legendary": Color("#f0912e")}
@@ -269,12 +270,16 @@ func _make_pages() -> void:
 		names.append(BOSSES)
 	if _can_parts():
 		names.append(PARTS)
+	names.append(FOREST)
 	for n in names:
 		var b := _button(str(n), 104.0, 17.0)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(_pick_page.bind(str(n)))
 		_pages.add_child(b)
 		_page_buttons[n] = b
+
+
+static var forest_seed := 1        # the forest last walked
 
 
 func _can_spawn() -> bool:
@@ -318,6 +323,9 @@ func _show_page(which: String) -> void:
 	elif which == BOSSES:
 		_note.text = BOSSES_NOTE
 		_make_boss_page()
+	elif which == FOREST:
+		_note.text = "Hollowoak Forest, a first look: the land and its places, to walk round in."
+		_make_forest_page()
 	elif which == PARTS:
 		_note.text = PARTS_NOTE
 		_make_parts_page()
@@ -557,6 +565,40 @@ func _refresh_spawn() -> void:
 # future too." Any game with a boss answers boss_fights() with its fights ({id, name, about, state, can_start,
 # can_end, can_back}), and start_boss(id), end_boss(id) and back_boss(id) do the rest: a new boss needs only an entry
 # in its game's list, and this page shows it.
+
+## Hollowoak Forest as a test world (scripts/forest/): a new one, or one by its number. Nothing of it is ever saved.
+func _make_forest_page() -> void:
+	_list.add_child(_heading("Walk Hollowoak Forest", false))
+	var about := _words("Opens a test world with your character in it. No enemies, quests or loot yet: coloured pegs show where they will be. "
+		+ "It is never saved. The game you are in is saved first, as with Back to title.", DIM)
+	about.custom_minimum_size = Vector2(LIST_W, 0)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(about)
+	var fresh := _button("Walk a new forest", 160.0, 20.0)
+	fresh.pressed.connect(func(): _walk_forest(randi_range(1, 9999)))
+	_list.add_child(fresh)
+	_list.add_child(_heading("The same forest again", true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var go := _button("", 160.0, 20.0)
+	go.pressed.connect(func(): _walk_forest(forest_seed))
+	var say := func(by: int) -> void:
+		forest_seed = clampi(forest_seed + by, 1, 9999)
+		go.text = "WALK FOREST %d" % forest_seed
+	for by in [-100, -10, -1, 1, 10, 100]:
+		var b := _button("%+d" % by, 38.0, 20.0)
+		b.pressed.connect(say.bind(by))
+		row.add_child(b)
+	_list.add_child(go)
+	_list.add_child(row)
+	say.call(0)
+
+
+func _walk_forest(number: int) -> void:
+	forest_seed = number
+	close()
+	game.walk_forest.emit(number)
+
 
 func _make_boss_page() -> void:
 	var fights: Array = game.boss_fights()

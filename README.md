@@ -429,6 +429,7 @@ The Highlands and the lobby (version 153):
 tests/online_highlands.sh /path/to/godot minutes=10                    # a new world: walking, digging, felling, gathering, chests, fights
 tests/online_highlands.sh /path/to/godot minutes=12 places             # version 166: both pick a plant, walk in and out of the Hound Den, and feed the blood altar
 tests/online_highlands.sh /path/to/godot minutes=4 seed=77 hints       # version 169: a first tin and a first copper, and Pip's word about bronze
+tests/online_highlands.sh /path/to/godot minutes=4 seed=77 smoke       # a new world: a blank map, then the smith on the smoke
 tests/online_highlands.sh /path/to/godot minutes=1 drop=0.1 lag=40     # with a tenth of the messages lost and a slow line
                                                                        # (host:world=<file> host:char=<file> join:char=<file>: a saved world, saved characters)
 STATE=1 tests/online_highlands.sh ...; python3 tests/online_diff.py /tmp/online_highlands/host.state /tmp/online_highlands/join.state   # every variable that ever differed
@@ -599,9 +600,39 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## A new world's map starts blank (version 170, 28 December)
+
+Darren, 28 December: *"Day one map is blank and it marks locations as you find them or if a npc marks it, and pips smoke is there at beginning so that's marked after being told about it"*. Places already waited to be found; the Roost's smoke was on both maps from the first moment, and nobody spoke of it.
+
+- **The smith tells you.** In a new world, a moment after the arrival card has been put away, he speaks by himself, once a world: "See that smoke? Somebody's camped out there, and it isn't anyone friendly. Give me your map, I'll mark it." The words are Claude's, approved by Darren (28 December: *"Yeh that's good voice it"*), and spoken in the smith's voice (`art/voices/smith_smoke.ogg`).
+- **Only then** is the smoke on the small map and the whole map, and the goal is "Follow the smoke on the horizon." Before that the map has your cave on it and nothing else, and there is no goal. The smoke that stands over the Roost itself is there all along.
+- **Found first.** Whoever comes to the Roost before he has spoken has found it: it is marked, and he does not say it.
+- **Two players.** He waits until nobody has a screen open, is down or is in a fight, and speaks to both, at one screen and online. Either of them can put the line away.
+- **Saves.** A world keeps whether he has said it ("smoke_told", with folk.gd's own). Leave in the middle and he says it again next time. A world played before this counts as told, so nobody loses the mark.
+
+`scripts/highlands/smoke_word.gd`, owned by `folk.gd`. Checks: `tests/highlands_smoke.gd` (`only=new`, `found`, `old` or `two`); online, `tests/online_highlands.sh <godot> minutes=4 seed=77 smoke`. A game begun without its arrival (`welcome` off, as nearly every check does) counts as told.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that he speaks by himself and is not waited on; that there is no goal until then; the line "The smoke is marked on your map".
+
 ## The next land is Hollowoak Forest (the places builder, 27 December, for version 169)
 
 Darren settled the second biome's name on 27 December: Hollowoak Forest, no longer the Greenwood. Two of the keepers' pages, the line when all four are read, the quest's line and what the smith says when the forge's light fires all say it now. He says "I haven't set foot in those woods in years" where it was "in that forest", so that "forest" isn't said twice (Claude's change of two words). The land itself is still not built. What a save holds keeps its old name, so nobody hears him say it a second time.
+
+## Hollowoak Forest, a first walk through it (the places builder, 28 December, version 170)
+
+Darren, 28 December: "Can we start building the hollow oak area so we can see where things are placed etc", and "I want the same rules as highlands that we made where there's always something round the corner so it's not boring and just walking". This is its land and its places and nothing more: no enemies, no quests, no loot. It is a test world of its own. The Highlands and every save are untouched.
+
+**How to get in.** Pause > Lab > Hollowoak Forest > "Walk a new forest", or pick one by its number (the same number is always the same forest). It works from the arena, the cave, the Highlands and from inside a forest. The game you are in is saved first, just as "Back to title" saves it. Your character walks in with their looks and the weapons they carry, cannot be hurt, and brings nothing out. The forest is never saved. Two players walk in together. The lab is not there online, so neither is the forest. From a command line: `godot --path . -- forest`.
+
+**What is there.** One piece of land, about 290 by 355 tiles. Along the bottom lies the Highlands' last strip of moor with the Scrapyard's back in it, and three ways in. The farther up, the more dangerous it will be. There are six grounds: the wood's edge, the old woods, the ferns, the bog, the iron hills and the thorns, and on one side everything is scorched and ash drifts down, because the Ashen Fields lie that way. Eleven places stand on it: the woodcutter's hut (grown shut), the herbalist's hut (its chimney smoking), the broken cart, the keepers' ruin with its mural and the Weld Stone, the sunken shrine, the Hollow Oak (its outside), the wood elves' camp with four lookouts, their small hideout, the bear's cave, and two that are shut: the Stag's grove behind its thorns and the woodcutter's family grove behind an ancient tree. No two forests are laid out alike.
+
+**What waits to be made** is marked by a small peg with a strip of cloth, a colour for each kind: a fight red, a trap orange, a find yellow, a small site pink, something to gather green, a sign of the Stag blue, a Forge Spark purple. Stand by one and it says what it is. Where main ways part, a stone carved with the map's symbols stands at the mouth of each, as in the Highlands.
+
+**The map** (M, or hold the right stick) shows the whole forest at once, with every place's badge and every peg's dot; point at one for its name, press to go there. In the real game it will be blank on the first day, as Darren said.
+
+**Measured on 40 forests.** The nearest something is 9 tiles off on average, counted as the Highlands were for version 168 (12 there), and never more than 24. 94 in 100 open places hold something (59 there). No empty dead end, and never the same kind of thing twice running. On foot from the nearest way in, by the middle forest: the woodcutter 18 seconds, the herbalist 20, the ruin 21, the cart 27, the hideout 37, the family grove 41, the shrine and the Hollow Oak 44, the bear 60, the elves' camp 71.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
@@ -4438,6 +4469,10 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Hollowoak Forest, a first walk (version 170).** Darren's: that there is a forest to walk, always something round the corner, no biome in pieces, what its places are, stones with symbols and no arrows. Claude's: how many of each thing and where, which places lie near which and how much ground each has, the ruin's nine halls, the pegs with their colours and words, that nothing hurts you there, what goes thin over somebody's head, how dark the shade is.
+
+**A blank map on day one (version 170).** Darren's: that the map starts blank, that places are marked once found or once somebody marks them, and Pip's smoke once you have been told of it; the smith's words are approved. Claude's: that it is the smith who tells, by himself as you first come out; no goal until then; the line that says it is marked.
 
 **Three hints for a new player (version 169).** All Claude's, each with a switch in the lab (Pip and waystone): the goal counts the horn's pieces; Pip says once a world to have bronze before Rattlecrown (stand-in words, no voice); a prompt with the pickaxe's button at a character's first tin and first copper. Also Claude's: "An empty slot." on an empty bag slot, and how solid the equipment bar's slots are (240 of 255).
 

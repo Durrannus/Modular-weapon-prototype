@@ -453,7 +453,7 @@ func _cage() -> void:
 	await _frames(4)
 	_check(folk.pip == 2 and folk.pip_actor.position.distance_to(folk.pip_home() - Vector2(0, Folk.SORT_BIAS)) < 0.5 and folk.pip_shape != null, "once nobody is near he is at the cave mouth")
 	_check(folk.pip_actor.anim in ["idle", "work"], "(with his pack on)")
-	_check(folk.world_data() == {"folk": {"pip": 2, "stones": [], "found": ["roost"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
+	_check(folk.world_data() == {"folk": {"pip": 2, "stones": [], "found": ["roost"], "room": -1, "kept_open": false, "smoke_told": true}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# A cage that needs fewer blows (the lab's page).
 	await _leave(g)
 	g = _game(424242)
@@ -669,7 +669,7 @@ func _waystone() -> void:
 	_check(p.global_position.distance_to(folk.stone_spot()) < 4.0, "which ends in front of the waystone")
 	await _frames(3)
 	_check(not g.room.anybody() and p.visible and p.is_in_group("player") and g.world.visible and g.land.visible, "and you are on the land")
-	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
+	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"], "room": -1, "kept_open": false, "smoke_told": true}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# The price is the lab's.
 	folk.stones = {}
 	var price: Dictionary = StonePlan.MID_COST

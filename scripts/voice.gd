@@ -37,6 +37,8 @@ const LINES := {
 		"text": "No... not my crown... Pip, you little rat..."},
 	"smith_freed": {"who": "The smith", "db": 4.5, "when": "Freed in the tutorial cave", "in": "cave.gd, the first thing he says",
 		"text": "...You came from the sea. Then it's started again."},
+	"smith_smoke": {"who": "The smith", "db": 1.1, "when": "First out of the cave into a new world", "in": "smoke_word.gd, once the arrival card is put away",
+		"text": "See that smoke? Somebody's camped out there, and it isn't anyone friendly. Give me your map, I'll mark it."},
 	"smith_tin_parts": {"who": "The smith", "db": 3.3, "when": "Handing over the tin parts", "in": "cave.gd, as he hands them over",
 		"text": "The forge woke when you washed ashore. Take these. Make something of them... it'll want to see what you can do."},
 	"smith_memory": {"who": "The smith", "db": 7.4, "when": "First time you bank Memory", "in": "folk.gd, as you leave the forge",
