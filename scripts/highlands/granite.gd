@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## The Game Bible: "Granite sits in pockets and shells all over and only a bronze pick mines it (a hard gate)."
 ## "Granite hides sealed pockets with better chests and found parts, and hidden rooms players spotted but couldn't
-## reach. The way to the Greenwood is not behind granite." "No tool tier is ever a key except the bronze pick."
+## reach. The way to Hollowoak Forest is not behind granite." "No tool tier is ever a key except the bronze pick."
 ##
 ## Where it is: `LandMap.granite`, tile number -> true, over tiles that stay plain ROCK in the land's kinds, so what
 ## you walk into, the light, the enemies' way-finding and the maps have nothing new to know. `lay` works it out every

@@ -222,7 +222,7 @@ func _quest() -> void:
 	it["use"].call(0)
 	_check(q.done() and g.loot.purses[0].memory == had + Pages.REWARD and Pages.KINDS.all(func(k): return g.tools.bag_of(0).count(Pages.item(k)) == 0), "he takes all three, and the fire gives %d Memory for them" % Pages.REWARD)
 	_check(g.loot.said == Pages.SAYS["fire"] and _entry(g, 0, "Show the smith the keepers' pages").is_empty() and not q.give(0), "once")
-	_check(str(q.quest()["text"]).contains("Greenwood"), "the quest points on to the Greenwood")
+	_check(str(q.quest()["text"]).contains("Hollowoak Forest"), "the quest points on to Hollowoak Forest")
 	await _frames(70)
 	_check(q.done() and not q.spots["gorge"].has_meta("x") and q.state["gorge"] == "given", "what was given does not come back")
 	await _end(g)

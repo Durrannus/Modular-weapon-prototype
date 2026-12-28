@@ -2,8 +2,8 @@ extends Node2D
 ## FOLLOW THE LIGHT (23 December 2026; README "Follow the light").
 ##
 ## The Bible (Progression doc, "Core loop"; Highlands doc): with Rattlecrown's Twice thread mended at the forge, the
-## forge's light fires and shows the way to the next land, the Greenwood, whose edge is seen "over the Scrapyard walls".
-## The smith's approved line for it (voice.gd "smith_greenwood") says it shines toward the Greenwood, and the goal
+## forge's light fires and shows the way to the next land, Hollowoak Forest (the Greenwood until version 169), whose edge is seen "over the Scrapyard walls".
+## The smith's approved line for it (voice.gd "smith_greenwood") says it shines toward Hollowoak Forest, and the goal
 ## tracker's sixth line is "Follow the light.".
 ##
 ## What happens: the thread is handed in (loot.gd `forge_twice`), everybody leaves the forge's screen, the smith says
@@ -16,7 +16,7 @@ extends Node2D
 ## to see the land through: nothing has an edge. ALL STAND-IN ART.
 ##
 ## Claude's (the Bible does not say): everything about how it looks and how long it lasts; the far light standing at
-## the Scrapyard's outer side; the sparks; that it ends there until the Greenwood is built; that an older world whose
+## the Scrapyard's outer side; the sparks; that it ends there until Hollowoak Forest is built; that an older world whose
 ## thread was handed in long ago sees it the next time somebody comes home. The world's save keeps it as "light".
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")

@@ -176,7 +176,7 @@ var deep                        # the Deep Quarry: the sealed shaft and the Shal
 var deep_plan := {}             # where they are on this land (DeepPlan.make)
 var mites                       # the Ore Mites' nests and what they eat (mites.gd)
 var mite_plan: Array = []       # where they are, from the land as it was made
-var light_on                    # "Follow the light": the forge's light toward the Greenwood (greenwood_light.gd)
+var light_on                    # "Follow the light": the forge's light toward Hollowoak Forest (greenwood_light.gd)
 var pages                       # the keepers' journal pages, a side quest (pages.gd)
 var home_trees: Array = []      # the trees a new world was given near the cave (near_home.gd)
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
