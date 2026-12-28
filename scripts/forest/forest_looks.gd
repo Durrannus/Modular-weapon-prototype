@@ -70,9 +70,8 @@ func _make_fields() -> void:
 	var b := PackedByteArray()
 	var c := PackedByteArray()
 	var d := PackedByteArray()
-	for bytes in [a, b, c]:
+	for bytes in [a, b, c, d]:
 		bytes.resize(w * h * 4)
-	d.resize(w * h * 3)
 	var i := 0
 	for y in range(map.region.position.y, map.region.end.y):
 		for x in range(map.region.position.x, map.region.end.x):
@@ -89,8 +88,10 @@ func _make_fields() -> void:
 			c[i * 4 + 1] = 255 if k == ForestMap.WATER else 0
 			c[i * 4 + 2] = 255 if k == ForestMap.FLOOR else 0
 			c[i * 4 + 3] = 255 if ForestMap.rocky(k) else 0
-			d[i * 3] = 255 if ForestMap.rocky(k) else 0
-			d[i * 3 + 1] = 191 if map.grounds[j] == ForestMap.MOOR else map.ores[j] * 64
+			d[i * 4] = 255 if ForestMap.rocky(k) else 0
+			d[i * 4 + 1] = 255 if map.grounds[j] == ForestMap.MOOR else 0
+			d[i * 4 + 2] = 255 if map.ores[j] == 1 else 0
+			d[i * 4 + 3] = 255 if map.ores[j] == 2 else 0
 			i += 1
 	fields["soft_a"] = _soft(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, a), 3)
 	var soft := _soft(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, b), 2)
@@ -103,7 +104,7 @@ func _make_fields() -> void:
 			soft.set_pixel(x, y, p)
 	fields["soft_b"] = soft
 	fields["sharp"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, c)
-	fields["stone"] = Image.create_from_data(w, h, false, Image.FORMAT_RGB8, d)
+	fields["stone"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
 
 
 ## The picture made soft over about `n` tiles each way.
@@ -268,11 +269,18 @@ func _tallest(x: int, y: int) -> bool:
 func _burnt(x: int, y: int) -> String:
 	if _first(x, y, 2, 1, 1):
 		return "burnt_b" if _over_way(x, y, 5) else _one_of(["burnt_a", "burnt_c", "burnt_b"], x, y)
-	return _one_of(["stump_grey", "burnt_b", "log_b"], x, y) if _first(x, y, 1, 0, 2) and _deep_at(x, y) < 1.5 else ""
+	return _one_of(["burnt_b", "burnt_c", "stump_grey", "burnt_b"], x, y) if _first(x, y, 1, 0, 2) and _deep_at(x, y) < 1.5 else ""
 
 
+## The thorn wall: great knots that lie over each other, one to about three tiles of it, and a small one here and there at
+## its rim, so that no part of it looks open.
 func _thorn(x: int, y: int) -> String:
-	return _one_of(["thorn_a", "thorn_b", "thorn_c"], x, y) if _first(x, y, 1, 0 if _deep_at(x, y) < 1.5 else 1, 1) else ""
+	var mine := chance(x, y, 1)
+	for v in range(-1, 2):
+		for u in range(-1, 2):
+			if (u != 0 or v != 0) and chance(x + u, y + v, 1) >= mine and _thick(x + u, y + v) == ForestMap.BRAMBLES:
+				return "thorn_c" if _deep_at(x, y) < 1.2 and _first(x, y, 1, 1, 2) else ""
+	return _one_of(["thorn_a", "thorn_b"], x, y)
 
 
 ## Small growth on open ground, which stops nobody.
@@ -317,7 +325,7 @@ func stand(t: Dictionary) -> Node2D:
 	var body := _cut("forest/trees.png", p["rect"], -foot, tint)
 	if p.get("flat", false):
 		body.z_index = -6
-	else:
+	elif not p.get("wet", false):
 		var under := Sprite2D.new()
 		under.texture = _shadow(t["name"])
 		under.z_index = -5

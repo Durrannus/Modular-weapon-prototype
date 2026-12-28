@@ -71,6 +71,20 @@ def fray(layers, bot, cols, seed):
             a[max(bot[c] - dep + 1, 0):bot[c] + 1, c] = 0
 
 
+def sink(a, bot, cols, seed):
+    """A piece that stands in open water (the hand-off's rule): the water comes over its lowest rows, a dark wet band
+    above that, a broken pale line where they meet, and darker water before it."""
+    rs = np.random.RandomState(seed)
+    for c in cols:
+        y = bot[c] - 5 + (rs.randint(2) if c % 3 == 0 else 0)
+        a[y:, c] = 0
+        a[y - 3:y, c, :3] = a[y - 3:y, c, :3] * .62
+        dark = a[y:y + 9, c]
+        dark[(np.arange(len(dark)) * 3 + c) % 4 > np.arange(len(dark)) // 3] = (14, 24, 26, 90)
+        if (c // 5) % 4 and y < len(a):
+            a[y, c] = (92, 122, 116, 255)
+
+
 def grown(w, h, bot, cols, ground, seed):
     """Blades, or a low heap of leaves or ash, along a piece's foot: a picture as wide as the piece and 14 rows taller."""
     out = np.zeros((h + 6, w, 4), np.uint8)
@@ -128,9 +142,8 @@ def main():
     symbols()
     book = json.load(open(f'{FROM}/2-trees/pieces.json'))
     where = {n: '2-trees' for n in book}
-    for n in ('thorn_a', 'thorn_b', 'thorn_c'):
-        w, h = Image.open(f'{FROM}/3-rock-thorns/{n}.png').size
-        book[n], where[n] = {'foot': [w // 2, h - 8]}, '3-rock-thorns'
+    for n, info in json.load(open(f'{FROM}/3-rock-thorns/thorns.json')).items():
+        book[n], where[n] = {'foot': info['foot']}, '3-rock-thorns'
     for n, info in json.load(open(f'{FROM}/4-places/places.json')).items():
         book[n], where[n] = info, '4-places'
     pics, feet, told = [], [], {}
@@ -142,13 +155,16 @@ def main():
         h, w = whole.shape
         if 'door' in info:                                 # (nothing grows across a doorway)
             cols = [c for c in cols if not info['door'][0] - 6 <= c - info['foot'][0] <= info['door'][1] + 6]
-        for g in BLADES if not info.get('flat') else ():
+        wet = n == 'shrine'
+        if wet:
+            sink(layers[0], bot, cols, k)
+        for g in BLADES if not info.get('flat') and not wet else ():
             strip = grown(w, h, bot, cols, g, k * 31 + 7)
             rows = np.nonzero(strip[..., 3].any(1))[0]
             if len(rows):
                 feet.append((f'{n}:{g}', strip[rows[0]:rows[-1] + 1]))
                 told.setdefault(n, {})[g] = int(rows[0])
-        if not info.get('flat'):
+        if not info.get('flat') and not wet:
             fray(layers, bot, cols, k * 17 + 3)
         pics += list(zip(parts, layers))
     sheet, at = shelf(pics, 2048)
@@ -163,6 +179,11 @@ def main():
         else:
             its['rect'] = at[n]
         its.update({k: info[k] for k in ('solid', 'door', 'flat') if k in info})
+        if n == 'shrine':
+            its['wet'] = True
+        if n == 'hut_herb':                                # (its chimney is what stands highest)
+            tall = np.nonzero(dict(pics)[n][..., 3])
+            its['smoke'] = [int(np.median(tall[1][tall[0] <= tall[0].min() + 1])) - info['foot'][0], int(tall[0].min()) - info['foot'][1]]
         out[n] = its
     json.dump({'note': 'tools/new_art/cut_forest.py: stand-ins', 'pieces': out}, open(f'{OUT}/trees.json', 'w'), indent=1)
     print(len(out), 'pieces', sheet.shape, low.shape)

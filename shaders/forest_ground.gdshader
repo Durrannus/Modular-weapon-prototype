@@ -9,7 +9,8 @@ uniform vec2 tiles = vec2(290.0, 355.0);
 uniform sampler2D soft_a : filter_linear;        // litter, fern, bog, thorn: 0 to 1, soft over some tiles
 uniform sampler2D soft_b : filter_linear;        // moor, scorched, deep shade, how deep in rock (tiles / 4)
 uniform sampler2D sharp : filter_linear;         // way, water, dug floor, rock
-uniform sampler2D stone : filter_nearest;        // g: which kind of rock (0 forest, 1 iron, 2 coal, 3 grey) / 4
+uniform sampler2D stone : filter_nearest;        // r: rock; g: the moor's grey rock
+uniform sampler2D ores : filter_linear;          // (the same picture) b: iron, a: coal
 uniform sampler2DArray ground : filter_nearest, repeat_enable;
 uniform sampler2DArray face : filter_nearest, repeat_enable;
 uniform sampler2D noise : filter_nearest, repeat_enable;
@@ -37,12 +38,14 @@ vec2 stone_at(vec2 p) {
 	vec4 n = grain(floor(p / vec2(1.0, 5.0)) * vec2(1.0, 5.0) + 91.0);
 	float r = texture(sharp, (p + 0.5) / (tiles * T)).a + n.r * 0.05 + n.g * 0.045;
 	vec2 at = clamp(floor(p / T), vec2(0.0), tiles - 1.0);
-	float kind = texelFetch(stone, ivec2(at), 0).g;
+	float grey = texelFetch(stone, ivec2(at), 0).g;
 	if (texelFetch(stone, ivec2(at), 0).r < 0.5) {       // (the edge lies on the open tile beside it: that one's rock)
 		vec2 to = fract(p / T) - 0.5;
 		vec2 by = abs(to.x) > abs(to.y) ? vec2(sign(to.x), 0.0) : vec2(0.0, sign(to.y));
-		kind = texelFetch(stone, ivec2(clamp(at + by, vec2(0.0), tiles - 1.0)), 0).g;
+		grey = texelFetch(stone, ivec2(clamp(at + by, vec2(0.0), tiles - 1.0)), 0).g;
 	}
+	vec2 ore = texture(ores, (p + 0.5) / (tiles * T)).ba + n.g * 0.09 + n.b * 0.03;
+	float kind = grey > 0.5 ? 0.75 : (ore.y > 0.36 ? 0.5 : (ore.x > 0.36 ? 0.25 : 0.0));
 	return vec2(r, kind);
 }
 

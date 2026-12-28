@@ -9,6 +9,7 @@ const Art := preload("res://scripts/art.gd")
 const PX := 40.0                       # picture pixels to a tile
 const OLD_TRUNK := Rect2i(-2, -1, 5, 2)   # what an ancient tree's trunk and roots stand on
 const TRODDEN := {"woodcutter": Vector2(2, 1.5), "herbalist": Vector2(4, 2.5), "cart": Vector2(4, 2.5), "oak": Vector2(3, 2), "camp": Vector2(7, 4.5), "hideout": Vector2(3.5, 2.5)}
+const WELD := Vector2(0, -5)           # where the Weld Stone stands in the ruin, from its middle: before the mural
 const RING := 7                       # how thick the thorns stand round the Stag's grove
 const O := ForestMap.AREA.position
 const SIZE := ForestMap.SIZE
@@ -63,6 +64,7 @@ static func _clear(gen, s: Dictionary) -> void:
 			stand(gen, "hut_herb", mid, false, 0.5)
 		"cart":
 			stand(gen, "cart", mid)
+			stand(gen, "oak_scraped", sign_of("cart", s) + Vector2(0.5, -0.6))
 		"oak":
 			stand(gen, "hollow_oak", mid)
 		"camp":
@@ -70,9 +72,15 @@ static func _clear(gen, s: Dictionary) -> void:
 				stand(gen, "elf_post", corner, corner.x > mid.x)
 			for off in [Vector2(-5, -6), Vector2(0.5, -7), Vector2(6, -6), Vector2(-11, 1), Vector2(11, 1)]:
 				stand(gen, "elf_tent", mid + off, off.x > 0)
+			stand(gen, "oak_scraped", sign_of("camp", s) + Vector2(0.5, -0.6), true)
 		"hideout":
 			stand(gen, "elf_tent", mid + Vector2(-2.5, -1.5))
 			stand(gen, "elf_post", mid + Vector2(2.5, -1.5), true)
+
+
+## Where the Stag has left its sign at a place: hoofprints, or an oak it has rubbed its antlers on.
+static func sign_of(id: String, s: Dictionary) -> Vector2:
+	return s["at"] + (Vector2(-3, 4) if id == "shrine" else Vector2(s["half"].x - 4, 1 if id == "oak" else -2))
 
 
 ## Ground worn bare by whoever lives there, ragged at its edge.
@@ -140,58 +148,73 @@ static func _shrine(gen, s: Dictionary) -> void:
 		var off := Vector2(t.x - s["at"].x, t.y - s["at"].y)
 		var round_it := Vector2(off.x, off.y * 1.25).length()
 		var isle := round_it < 6.6 and round_it > 4.8 or absf(off.x) <= 1.0 and off.y > 0.0 and round_it < 6.0     # (round it, and the way to its door)
+		isle = isle or absf(off.x) < 6.5 and off.y > 2.5 and off.y < 6.5                                        # (and before it)
 		_lay_tile(gen, t.x, t.y, ForestMap.CLEAR, ForestMap.SCRUB if isle or (on_way or ring) and round_it > 4.8 else ForestMap.WATER)
 	stand(gen, "shrine", s["at"] + Vector2(0.5, 1.0))
+	for t: Vector2i in tiles_of("shrine", s["at"] + Vector2(0.5, 1.0)):
+		if absf(t.x - s["at"].x) > 1.0:
+			gen.map.kinds[(t.y + O.y) * SIZE + t.x + O.x] = ForestMap.WATER
 
 
-## The keepers' ruin: an outer wall broken in many places, and rooms inside it to walk through. The mural stands in the
-## back wall, an arch is left of the wall across the middle, and pillars of what the roof stood on.
+## The keepers' ruin: what is left of nine halls, three by three, each a back wall, two sides coming toward you, and low
+## stubs of its front; two of the nine are lost to the trees. The mural stands in the middle one of the back row, and an
+## arch is a way through each back wall that still has one.
 static func _ruin(gen, s: Dictionary) -> void:
-	var half: Vector2 = s["half"] - Vector2(2, 2)
-	var at: Vector2 = s["at"]
-	for t: Vector2i in _each(at, s["half"], 0):
+	for t: Vector2i in _each(s["at"], s["half"], 0):
 		_lay_tile(gen, t.x, t.y, ForestMap.CLEAR)
-	var across := [-half.y + 2.0, roundf(gen.dice.randf_range(-3, 1)), half.y]
-	var down := [-half.x, roundf(gen.dice.randf_range(-9, -6)), roundf(gen.dice.randf_range(6, 9)), half.x]
-	stand(gen, "ruin_mural", at + Vector2(0.5, across[0]))
-	stand(gen, "ruin_arch", at + Vector2(0.5, across[1]), false, 0.0, true)
-	# Doorways from room to room, kept free whatever else stands.
-	var free: Array = [at + Vector2(0.5, across[1])]
-	for i in 3:
-		free.append(at + Vector2((down[i] + down[i + 1]) * 0.5, across[1]))
-	for i in [1, 2]:
-		free.append(at + Vector2(down[i], (across[0] + across[1]) * 0.5))
-		free.append(at + Vector2(down[i], (across[1] + across[2]) * 0.5))
-	for y: float in across:
-		var x := -half.x
-		while x < half.x - 2.0:
-			var piece: String = "ruin_a" if gen.dice.randf() < 0.75 else "ruin_b"
-			x += _wall(gen, piece, at + Vector2(x, y), Vector2(1, 0), free)
-	for x: float in down:
-		var y := -half.y + 7.0
-		while y < half.y:
-			y += _wall(gen, "ruin_side", at + Vector2(x, y), Vector2(0, 1), free)
-	for off in [Vector2(-4, -5), Vector2(5, -5), Vector2(-4, 6), Vector2(5, 6), Vector2(-13, 3), Vector2(14, -4)]:
+	var lost: Array = [[0, 2, 6, 8][gen.dice.randi() % 4], [3, 5][gen.dice.randi() % 2]]
+	for i in 9:
+		var back: Vector2 = s["at"] + Vector2((i % 3 - 1) * 13.5, [-9.0, 1.0, 10.0][i / 3])
+		if i in lost:
+			_lost_hall(gen, back)
+			continue
+		_hall(gen, back + Vector2(gen.dice.randi_range(-1, 1), gen.dice.randi_range(-1, 0)), i == 1)
+	block(gen, s["at"] + WELD, Rect2i(0, 0, 1, 1), ForestMap.WALL)
+
+
+static func _lost_hall(gen, back: Vector2) -> void:
+	for t: Vector2i in _each(back + Vector2(0, 2), Vector2(4, 3), 0):
+		if _within(gen, back + Vector2(0, 2), Vector2(4, 3), t.x, t.y, 0.3) > 0.0 and gen.open[t.y * Plan.W + t.x] <= 0.0:
+			_lay_tile(gen, t.x, t.y, ForestMap.TREES)
+	_wall(gen, "ruin_b", back + Vector2(-5, 0))
+	_wall(gen, "ruin_stub", back + Vector2(5.4, 4))
+
+
+## One hall, `back` the middle of its back wall's foot. The pieces join as the art's own hand-off says: the back wall on one
+## line, the sides' feet a wall's length further down, so that their far ends meet it.
+static func _hall(gen, back: Vector2, great: bool) -> void:
+	var pieces: Dictionary = Art.json("forest/trees.json")["pieces"]
+	var wide := func(n: String) -> float: return float(pieces[n]["rect"][2]) / PX
+	var row: Array = [["ruin_mural", "ruin_arch", "ruin_a"], ["ruin_a", "ruin_arch", "ruin_b"], ["ruin_b", "ruin_a"], ["ruin_a", "ruin_stub", "ruin_b"]][0 if great else gen.dice.randi_range(1, 3)]
+	if not great and gen.dice.randf() < 0.5:
+		row.reverse()
+	var long := 0.0
+	for n: String in row:
+		long += wide.call(n) + 0.1
+	var x := back.x - long * 0.5
+	for n: String in row:
+		_wall(gen, n, Vector2(x + wide.call(n) * 0.5, back.y), n != "ruin_mural" and gen.dice.randf() < 0.5)
+		x += wide.call(n) + 0.1
+	for k: int in [-1, 1]:
+		var side: String = ["ruin_side", "ruin_side", "ruin_side_b"][gen.dice.randi() % 3]
+		var far := (absf(pieces[side]["solid"][0][1]) - 15.0) / PX
+		_wall(gen, side, Vector2(back.x + k * (long * 0.5 + 0.25), back.y + far))
+		if gen.dice.randf() < 0.7:
+			_wall(gen, "ruin_pillar", back + Vector2(k * 2.6, 3.0))
+		if gen.dice.randf() < 0.85:
+			_wall(gen, ["ruin_b", "ruin_stub"][gen.dice.randi() % 2], back + Vector2(k * long * 0.34, 6.0), gen.dice.randf() < 0.5)
 		if gen.dice.randf() < 0.8:
-			_wall(gen, "ruin_pillar", at + off, Vector2.ZERO, free)
+			gen.map.stood.append({"piece": ["ruin_flags", "ruin_flags_b"][gen.dice.randi() % 2], "at": back + Vector2(k * gen.dice.randf_range(1.5, 4.0), gen.dice.randf_range(1.2, 4.6)) + Vector2(O), "flip": gen.dice.randf() < 0.5})
 
 
-## One length of the ruin's wall from here on, unless a way or a doorway goes through, something stands there, or the years
-## have taken it. Returns how many tiles on the next may begin.
-static func _wall(gen, piece: String, from: Vector2, along: Vector2, free: Array) -> float:
-	var info: Dictionary = Art.json("forest/trees.json")["pieces"][piece]
-	var long := Vector2(info["rect"][2], info["rect"][3]).dot(along) / PX
-	var foot := from + along * long * 0.5 if along.x > 0.0 else from
-	var flip: bool = gen.dice.randf() < 0.5
-	var gone: bool = along != Vector2.ZERO and gen.dice.randf() < 0.12
-	if gone:
-		return 2.5
-	for t: Vector2i in tiles_of(piece, foot, flip):
+## A piece of the ruin's walls, unless a way goes through there or something stands there already.
+static func _wall(gen, piece: String, foot: Vector2, flip := false) -> void:
+	var through := piece == "ruin_arch"
+	for t: Vector2i in tiles_of(piece, foot, flip, 0.0, through):
 		var i: int = (t.y + O.y) * SIZE + t.x + O.x
-		if gen.map.thick[i] != ForestMap.CLEAR or gen.open[t.y * Plan.W + t.x] > 0.4 or free.any(func(f): return f.distance_to(Vector2(t) + Vector2(0.5, 0.5)) < 1.8):
-			return 1.0
-	stand(gen, piece, foot, flip)
-	return ceilf(long + 0.3)
+		if gen.open[t.y * Plan.W + t.x] > 0.4 or gen.map.thick[i] == ForestMap.WALL and piece in ["ruin_pillar", "ruin_b", "ruin_stub"]:
+			return
+	stand(gen, piece, foot, flip, 0.0, through)
 
 
 ## The bear's cave: a room in the rock with a mouth to the south, and room to go round something huge asleep in it.
@@ -208,7 +231,13 @@ static func _bear(gen, s: Dictionary) -> void:
 		var mouth: bool = y < int(s["door"].y) - 1
 		for x in range(-1, 2):
 			_lay_tile(gen, int(at.x) + x, y, ForestMap.CLEAR, ForestMap.FLOOR if mouth else ForestMap.GRASS)
-	stand(gen, "bear_cave", at + Vector2(0.5, s["door"].y - at.y - 0.4), false, 0.0, true)
+	# The cave's mouth is set in a level stretch of the wall, its foot on the wall's own.
+	var foot := int(s["door"].y) - 1
+	for y in range(foot - 4, foot + 3):
+		for x in range(-8, 9):
+			if absi(x) > 1 or y >= foot:
+				_lay_tile(gen, int(at.x) + x, y, ForestMap.CLEAR, ForestMap.GRASS if y >= foot else ForestMap.ROCK)
+	stand(gen, "bear_cave", Vector2(int(at.x) + 0.5, foot), false, 0.0, true)
 
 
 ## The Stag's grove: open grass, and thorns all the way round it. There is no way in.
@@ -265,9 +294,10 @@ static func meant_shut(gen, at: Vector2) -> bool:
 static func spots(gen) -> void:
 	var p: Dictionary = gen.plan.spots
 	for id: String in ["shrine", "oak", "cart", "camp"]:
-		var side := Vector2(p[id]["half"].x - 3, -2) if id != "shrine" else Vector2(4, 1)
-		gen._spot("stag", p[id]["at"] + side, "place", id)
-		gen.map.stood.append({"piece": "hoofprints", "at": p[id]["at"] + side + Vector2(O) + Vector2(0.5, 0.9), "flip": side.x < 0})
+		var at := sign_of(id, p[id])
+		gen._spot("stag", at + (Vector2(1, 1) if id in ["cart", "camp"] else Vector2.ZERO), "place", id)
+		if id in ["shrine", "oak"]:
+			gen.map.stood.append({"piece": "hoofprints", "at": at + Vector2(O) + Vector2(0.5, 1.3), "flip": id == "shrine"})
 	gen._spot("chest", p["bear"]["at"] + Vector2(-8, -3), "place", "bear")
 	gen._spot("chest", p["shrine"]["at"] + Vector2(-9, -8), "place", "shrine")
 	gen._spot("ancient", family_tree(p["family"]), "place", "family")

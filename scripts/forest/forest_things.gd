@@ -7,6 +7,7 @@ extends RefCounted
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Looks := preload("res://scripts/forest/forest_looks.gd")
+const Places := preload("res://scripts/forest/forest_places.gd")
 const Art := preload("res://scripts/art.gd")
 
 const UNIT := Art.NEW_PX
@@ -24,7 +25,7 @@ const ABOUT := {
 	"herbalist": [["highlands/painted/painted", "heather_a", Vector2(-4.6, 2), false], ["highlands/painted/painted", "thistle_a", Vector2(-5.4, 3.2), false],
 		["highlands/painted/painted", "flowers_a", Vector2(-3.6, 3.4), false], ["highlands/painted/painted", "flowers_c", Vector2(5.6, 3.6), false], ["folk/new/folk", "cook_pot", Vector2(4, 3.6), false]],
 	"cart": [["sites/sites", "crate", Vector2(-3.4, 1.4), false], ["sites/sites", "crate_open", Vector2(-4.6, 2.7), false], ["sites/sites", "crate", Vector2(4.8, -1.2), true]],
-	"ruin": [["cairns/cairns", "carved", Vector2(3.5, -9), false], ["watchpost/watchpost", "lectern", Vector2(-13, -8), false]],
+	"ruin": [["cairns/cairns", "carved", Places.WELD + Vector2(0.5, 0.8), false], ["watchpost/watchpost", "lectern", Vector2(-13, -8), false]],
 	"camp": [["folk/new/folk", "camp_fire", Vector2(0.5, 1.6), false], ["sites/sites", "rack", Vector2(-4, 5), false], ["sites/sites", "rack_bare", Vector2(4, 6), false],
 		["folk/new/folk", "barrel", Vector2(9.4, 3.2), false]],
 	"bear": [["den/rooms", "heap", Vector2(-7, -3), false], ["den/rooms", "hides", Vector2(6, 0), false]],
@@ -83,6 +84,11 @@ func stand(t: Dictionary) -> Node2D:
 		n = _node([Looks._cut("forest/pegs.png", [18 * int(t["peg"]), 0, 18, 30], Vector2(-5, -28), Color.WHITE)], 16.0)
 	elif t["book"] == "#":
 		n = looks.stand({"name": t["piece"], "at": at, "flip": t["flip"]})
+		if looks.book[t["piece"]].has("smoke"):
+			var from: Array = looks.book[t["piece"]]["smoke"]
+			var smoke := Smoke.new()
+			smoke.position = Vector2(from[0], from[1])
+			n.add_child(smoke)
 	else:
 		n = _piece(t["book"], t["piece"], t["flip"])
 	n.position = at.round()
@@ -129,3 +135,33 @@ func _stone(what: String) -> Node2D:
 	if box.is_empty():
 		return Node2D.new()
 	return _node([Looks._cut("forest/stones.png", box, Vector2(-book["foot"][0], -book["foot"][1]), Color.WHITE)], float(box[2]))
+
+
+## The thin smoke of one chimney: the Roost's approved puffs, one behind the other, up and off to the side.
+class Smoke extends Node2D:
+	const BOOK := "smoke/new/smoke.json"
+	const EVERY := 0.55              # a puff this often (seconds),
+	const LIFE := 13.0               # which is gone after this long
+	const RISE := 17.0               # picture pixels a second
+	const DRIFT := 5.0
+	const SIZE := Vector2(0.55, 1.1)         # its size at the chimney and at its end
+
+	var clock := LIFE
+
+	func _ready() -> void:
+		z_index = 5
+
+	func _process(delta: float) -> void:
+		clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var book := Art.json(BOOK)
+		var cell := Vector2(book["cell"][0], book["cell"][1])
+		var mid := Vector2(book["origin"][0], book["origin"][1])
+		for k in range(int(clock / EVERY), int((clock - LIFE) / EVERY), -1):
+			var age := clock - float(k) * EVERY
+			var share := age / LIFE
+			var at := Vector2(-DRIFT * age * share + 2.0 * sin(age * 0.6 + float(k) * 2.4), -RISE * age).round()
+			draw_set_transform(at, 0.0, Vector2.ONE * lerpf(SIZE.x, SIZE.y, share) * Vector2(-1.0 if k % 2 else 1.0, 1.0))
+			draw_texture_rect_region(Art.texture("smoke/new/smoke.png"), Rect2(-mid, cell), Rect2(cell * Vector2(1 + int(share * 5.0), k % 3), cell), Color(1, 1, 1, minf(1.0, 2.0 * (1.0 - share))))

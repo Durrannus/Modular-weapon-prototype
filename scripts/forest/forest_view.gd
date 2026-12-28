@@ -53,6 +53,7 @@ func _material() -> ShaderMaterial:
 	m.set_shader_parameter("tiles", Vector2(map.region.size))
 	for name: String in looks.fields:
 		m.set_shader_parameter(name, ImageTexture.create_from_image(looks.fields[name]))
+	m.set_shader_parameter("ores", ImageTexture.create_from_image(looks.fields["stone"]))       # (read softly, for the veins)
 	m.set_shader_parameter("ground", _array(GROUNDS))
 	m.set_shader_parameter("face", _array(FACES))
 	m.set_shader_parameter("noise", Art.texture("forest/ground/noise.png"))

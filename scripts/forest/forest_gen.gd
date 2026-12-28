@@ -246,16 +246,17 @@ func _shut(i: int, g: int, x: int, y: int, v: float) -> void:
 		map.thick[i] = ForestMap.TREES
 
 
-## The main ways are trodden bare down the middle.
+## The main ways are trodden bare down the middle, a mere track here and there.
 func _wear_ways() -> void:
 	for e: Vector2i in plan.links:
 		var l: Dictionary = plan.links[e]
 		if not l["main"]:
 			continue
 		for at: Vector2 in l["line"]:
-			for off in [Vector2(0, 0), Vector2(0.7, 0), Vector2(-0.7, 0), Vector2(0, 0.7), Vector2(0, -0.7)]:
+			var thin := noise(at.x, at.y, 9.0, 10) < -0.55
+			for off in [Vector2(0, 0)] if thin else [Vector2(0, 0), Vector2(0.7, 0), Vector2(-0.7, 0), Vector2(0, 0.7), Vector2(0, -0.7)]:
 				var t := Vector2i((at + off).round()) + O
-				if map.walkable(t.x, t.y) and noise(at.x, at.y, 9.0, 10) > -0.55:
+				if map.walkable(t.x, t.y):
 					map.set_kind(t.x, t.y, ForestMap.PATH)
 
 
