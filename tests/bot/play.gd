@@ -605,6 +605,18 @@ func _arrive() -> void:
 		_fail("GAME BUG: putting the arrival card away with A also opened %s (A is the controller's dodge and use button, and the player arrives standing by it)" % ", ".join(opened))
 		await _close_screens()
 	await pad.frames(20)
+	# (Version 170: in a new world the smith tells of the smoke a moment after the card. Older versions have no `smoke_word`.)
+	var word = g.folk.get("smoke_word")
+	var waited := 0
+	while word != null and word.waits() and waited < 60:
+		waited += 1
+		if g.ui.busy():
+			if not await _clear_cards():
+				break
+		else:
+			await pad.frames(6)
+	if word != null and word.waits():
+		_fail("the smith never told of the smoke in a new world")
 	if _player().frozen:
 		_fail("the player still cannot move after the card was put away")
 
