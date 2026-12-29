@@ -13,8 +13,8 @@ extends RefCounted
 ##
 ## THE SHRINE (Claude's layout): a way two tiles wide and three long leaves the Quarry's old cut (first choice: its far
 ## end, away from the cave; else one of its sides) into a room of five tiles by four. The rockfall fills the way's
-## first two tiles (two by two: bigger than a rock tile). The Split thread lies on its slab in the room (finds.gd, as
-## before: only its place is new) in front of one of the kit's standing stones, with a lantern. The rock round the
+## first two tiles (two by two: bigger than a rock tile). A chest stands in the room in front of one of the kit's
+## standing stones, with a lantern. The rock round the
 ## way and the room, a tile thick, is locked (`LandMap.keeps`) so nobody digs round the rockfall: the Bible says only that no pickaxe
 ## breaks the rockfall, and a tunnel past it would be the same thing.
 ## A land whose cut has no rock for it on any side (never met in the checks' lands) has `ok` false: no rockfall, no
@@ -22,8 +22,14 @@ extends RefCounted
 ##
 ## THE FOREMAN'S HUT (Claude's layout): a room of three tiles by two inside the rock of the Quarry's north side, behind
 ## one tile of rock that faces you (so its broken timbers show). The room and that tile are VEILED like the land's
-## hidden rooms (LandMap.veils): they are rock until the first of them is dug, and then the room is there at once.
+## hidden rooms (LandMap.veils): they are rock until a blasting keg set at the doorway opens it (Darren, 29 December:
+## "i think that needs top be a keg job"; a pickaxe did until then, and still does on a land with no kegs).
 ## Its veil is added after the land's own, so the numbers a save keeps for those stay right.
+##
+## THE ROOM BEHIND THE ROCKFALL (Darren, 29 December: "room behind rocks has to be hidden", "just a decenmt chest in the
+## other keg room"): under a veil of its own until the rockfall breaks (`shut`, called when everything else has been put
+## on the land, so its number comes last and no older world's place moves). A chest stands where the Split thread lay;
+## Split is the Shale Wyrm's reward now (deep_quarry_plan.gd `split_spot`).
 ##
 ## THE KEGS: five (three break the rockfall; Claude's number). Two in the goblins' camp in the middle of the Quarry,
 ## one at the Quarry's near edge, and two "in awkward spots": in the nearest other open places, 10 to 34 tiles off.
@@ -38,6 +44,7 @@ const ROOM_DEEP := 5
 const ROOM_WIDE := 4
 const WALL := 1                # tiles of plain rock round the way and the room: there when the land is made, never dug
 const KEGS := 5
+const CHEST_ID := 9205               # the room's chest's own number in the world's save (the Deep Quarry's is 9204)
 const KEG_NEAR := 10.0         # an "awkward spot" is another open place at least this far from the Quarry's middle (tiles)
 const KEG_FAR := 34.0          # and at most this far
 const HUT_FAR := 8             # the hut is looked for this many tiles past the Quarry's edge, at most
@@ -245,7 +252,7 @@ static func _hut(map: LandMap, plan: Dictionary, own: Dictionary, avoid: Array) 
 	var wall: Vector2i = pick[0]
 	var room: Rect2i = pick[1]
 	return {"ok": true, "wall": wall, "room": room, "hook": Vector2i(wall.x, room.position.y),
-		"mark": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 2)}
+		"mark": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 2), "set": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 11)}
 
 
 ## The open ground that can be walked to from tile c without going more than `far` tiles from it: {tile: true}.
@@ -332,11 +339,6 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		for y in range(room.position.y, room.end.y):
 			for x in range(room.position.x, room.end.x):
 				map.set_kind(x, y, LandMap.FLOOR)
-		var stone: Vector2i = plan["stone"]
-		map.stamp_thing({"n": "stone_1", "x": stone.x * 16 + 8, "y": stone.y * 16 + 14, "f": false})
-		var lamp: Vector2i = plan["lamp"]
-		map.stamp_thing({"n": "lantern", "x": lamp.x * 16 + 8, "y": lamp.y * 16 + 12, "f": false})
-		map.stamp_lamp({"x": lamp.x * 16 + 8, "y": lamp.y * 16 + 6, "r": 46})
 		_clear_cut(map, plan["cut"])
 		var by: Vector2i = plan.get("by", Vector2i(-1, -1))
 		for t in map.things:
@@ -374,6 +376,57 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		hut["veil"] = v
 
 
+## Hides the room behind the rockfall, and the way behind the boulders, until they break: rock to the eye and to the
+## light, under a veil that takes the number after every other place's. And the hut's doorway is no pickaxe's any more
+## where there are kegs to open it. Call it when everything else is on the land, before a save's changes are done to it.
+static func shut(map: LandMap, plan: Dictionary) -> void:
+	plan["veil"] = -1
+	if not bool(plan.get("ok", false)):
+		return
+	var tiles := PackedInt32Array()
+	for t: Vector2i in plan["way"]:
+		if not (t in plan["fall"]):
+			tiles.append(t.y * LandMap.SIZE + t.x)
+	var room: Rect2i = plan["room"]
+	for y in range(room.position.y, room.end.y):
+		for x in range(room.position.x, room.end.x):
+			tiles.append(y * LandMap.SIZE + x)
+	tiles.sort()
+	var was := PackedByteArray()
+	var v := map.veils.size()
+	for i in tiles:
+		was.append(LandMap.FLOOR)
+		map.kinds[i] = LandMap.ROCK
+		map.veil_of[i] = v
+	var stone: Vector2i = plan["stone"]
+	var lamp: Vector2i = plan["lamp"]
+	map.veils.append({"pocket": -1, "pockets": [], "tiles": tiles, "kinds": was, "plants": [], "decals": [], "animals": [],
+		"things": [{"n": "stone_1", "x": stone.x * 16 + 8, "y": stone.y * 16 + 14, "f": false}, {"n": "lantern", "x": lamp.x * 16 + 8, "y": lamp.y * 16 + 12, "f": false}],
+		"lamps": [{"x": lamp.x * 16 + 8, "y": lamp.y * 16 + 6, "r": 46}], "hidden": true, "wall": (plan["fall"] as Array).back(), "cellar": true})
+	plan["veil"] = v
+	var hut: Dictionary = plan["hut"]
+	if bool(hut.get("ok", false)):
+		map.keeps.append(hut["room"])
+		map.keeps.append(Rect2i(hut["wall"], Vector2i.ONE))
+
+
+## An older world whose rockfall was broken before the room had a veil: it is open. After the save's changes.
+static func reopen(map: LandMap, plan: Dictionary, save: Dictionary, blasts: int) -> void:
+	var q = save.get("quarry")
+	if q is Dictionary and int(plan.get("veil", -1)) >= 0 and (q.get("stage") is float or q.get("stage") is int) and int(q["stage"]) >= blasts:
+		map.unveil(int(plan["veil"]))
+
+
+## The chest in the room: what a hidden room's holds.
+static func chests(map: LandMap, plan: Dictionary) -> Array:
+	if not bool(plan.get("ok", false)):
+		return []
+	var tile: Vector2i = plan["slab"]
+	var c := {"id": CHEST_ID, "pocket": -1, "kind": "hidden", "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12), "plain": true}
+	c.merge(LootPlan._holds(map.seed_value, CHEST_ID, "hidden", true, 3, true))
+	return [c]
+
+
 ## The land's own barrel and rubble in the cut come off it: the barrel would be taken for a blasting keg, and the
 ## rubble lies where the kegs are set and carried through. Nothing random is drawn and no save knows of it (they were
 ## scenery nobody could take), so the land is otherwise the same.
@@ -385,6 +438,10 @@ static func _clear_cut(map: LandMap, cut: Rect2i) -> void:
 			LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)
 
 
-## Where the Split thread lies on this land, for finds.gd: {"split": its tile}, or {} (it lies in the cut).
+## Where the Split thread lies on this land, for finds.gd, before it is known whether the land has a Deep Quarry to hold
+## it (`finds.gd` `move`): {"split": its tile} beside the room's chest, or {} (it lies in the cut).
 static func find_spots(plan: Dictionary) -> Dictionary:
-	return {"split": plan["slab"]} if bool(plan.get("ok", false)) else {}
+	if not bool(plan.get("ok", false)):
+		return {}
+	var dir: Vector2i = plan["dir"]
+	return {"split": (plan["slab"] as Vector2i) + Vector2i(absi(dir.y), absi(dir.x))}

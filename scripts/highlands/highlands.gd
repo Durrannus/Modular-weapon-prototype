@@ -401,6 +401,21 @@ func lay_land() -> void:
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
 	_clear_sight(fits)
+	_do_again()
+	SitesPlan.trample(map, sites_plan)
+	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
+	var kept := not world_save.is_empty() and not new_world and not relaid
+	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
+	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had, Uniques.far_out(map))
+	Uniques.place(chest_plan, uniques)
+	chest_plan.append_array(QuarryPlan.chests(map, quarry_plan))     # (no unique lies in it: it is dealt nothing)
+	_laid = map.mark()
+
+
+## The last of the land as it is opened: what is hidden until somebody opens it, and then a save's own changes.
+func _do_again() -> void:
+	QuarryPlan.shut(map, quarry_plan)        # (the room behind the rockfall, hidden till it breaks: the last veil of all, so no other's number moves)
+	Finds.move(find_plan, "split", DeepPlan.split_spot(deep_plan))     # (the Wyrm's to give, where there is a Wyrm)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -410,6 +425,7 @@ func lay_land() -> void:
 			map.apply_changes(world_save)
 		else:
 			relaid = true
+		QuarryPlan.reopen(map, quarry_plan, world_save, Quarry.BLASTS)
 		# The world's own clock, that gathered plants grow back by (version 84).
 		var age = world_save.get("age", 0.0)
 		if age is float or age is int:
@@ -418,13 +434,6 @@ func lay_land() -> void:
 		# as well as in `_ready`, so that the first view painted beforehand already has them (version 141).
 		Tools.date_felled_on(map)
 		Tools.own_stumps_on(map)
-	SitesPlan.trample(map, sites_plan)
-	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
-	var kept := not world_save.is_empty() and not new_world and not relaid
-	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
-	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had, Uniques.far_out(map))
-	Uniques.place(chest_plan, uniques)
-	_laid = map.mark()
 
 
 ## Everybody has their inventory: what some places are waiting to know.

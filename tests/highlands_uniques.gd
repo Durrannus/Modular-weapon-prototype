@@ -219,6 +219,6 @@ func _saved() -> void:
 
 ## How far out the last of the hidden rooms is that a land needs for its ten spots.
 func _tenth(g) -> float:
-	var far: Array = g.chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not c.has("unique")).map(func(c): return Vector2(c["tile"]).distance_to(g.map.spawn))
+	var far: Array = g.chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not c.has("unique") and not c.has("plain")).map(func(c): return Vector2(c["tile"]).distance_to(g.map.spawn))
 	far.sort()
 	return float(far[far.size() - (Uniques.SPOTS - g.chest_plan.filter(func(c): return c.has("unique")).size())])

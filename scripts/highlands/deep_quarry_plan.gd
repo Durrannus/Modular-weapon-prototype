@@ -390,6 +390,14 @@ static func chests(map: LandMap, plan: Dictionary) -> Array:
 	return [c]
 
 
+## Where the Split thread lies: on a slab in the hoard, beside the chest (Darren, 29 December: "split at the wyrm boss
+## reward"). (-1, -1) where there is no Deep Quarry.
+static func split_spot(plan: Dictionary) -> Vector2i:
+	if not bool(plan.get("ok", false)):
+		return Vector2i(-1, -1)
+	return (plan["hoard"]["chest"] as Vector2i) + Vector2i(1, 1)
+
+
 ## Puts it on the land, after the Fault's (its two veils take the next numbers) and before a save's changes.
 static func stamp(map: LandMap, plan: Dictionary) -> void:
 	if not bool(plan.get("ok", false)):

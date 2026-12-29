@@ -1011,8 +1011,10 @@ static func _build_rows() -> void:
 	_add(p, g, "How far a blast reaches", "quarry:BLAST", "d", 4.0, 20.0, 400.0)
 	_add(p, g, "A blast's damage to a player", "quarry:BLAST_HURT", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A blast's damage to an enemy", "quarry:BLAST_FOE", "", 1.0, 0.0, 10000.0)
-	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 0.5, 0.5, 120.0)
-	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 0.5, 0.5, 120.0)
+	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 5.0, 0.5, 3600.0)
+	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 10.0, 0.5, 7200.0)
+	_add(p, g, "Put down this near the boulders, it is set", "quarry:SET_REACH", "d", 8.0, 20.0, 600.0)
+	_add(p, g, "Put down this near the hut's doorway, it is set", "quarry:DOOR_REACH", "d", 8.0, 20.0, 600.0)
 	g = "The Keeper's Watchpost"
 	_add(p, g, "The ghost's walking pace", "watchpost:GHOST_PACE", "", 2.0, 10.0, 300.0)
 	_add(p, g, "He waits when you are this far behind", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)

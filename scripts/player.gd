@@ -6238,6 +6238,9 @@ func _tool_frame() -> Dictionary:
 	var out := {"tex": tool_look["tex"], "glow": null, "anim": "tool", "frame": col,
 		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
 		"scale": Vector2(px * squash.x * (-1.0 if body_left else 1.0), px * squash.y)}
+	if tool_look.has("layers"):
+		out["layers"] = tool_look["layers"]      # (a keg in the arms, between the body and the hands: carry_look.gd)
+		return out
 	var step := _tool_step()
 	if step >= 0:
 		# Really walking: the frame without its legs, set on the hips of this step's walking legs (tools.gd, MOVE_STRIDE).

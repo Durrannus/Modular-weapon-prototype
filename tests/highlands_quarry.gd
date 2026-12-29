@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks for the Old Quarry's jobs (quarry_plan.gd, quarry.gd): where the shrine, its rockfall, the blasting kegs and
 ## the foreman's hut are put on a land, the kegs (picked up, carried, put down, set, lit, the blast), the rockfall
-## breaking open on the third blast, the goblins fetching a keg left behind, the hut dug into and the cellar key,
+## breaking open on the third blast, the goblins fetching a keg left behind, the hut blown open and the cellar key,
 ## two players, and what the world's save keeps.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_quarry.gd [-- only=plans|job|left|hut|two|saved|light]
 
@@ -22,6 +22,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Cuts := preload("res://tests/cut_finder.gd")
 const Save := preload("res://scripts/save.gd")
+const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 
 const SEEDS := [13, 25, 52, 72, 4242, 424242]
 const WORLD := 424242
@@ -138,6 +139,7 @@ func _plans() -> void:
 	var clean := 0
 	var no_change := 0
 	var words := ""
+	var dark := 0
 	for seed_value in SEEDS:
 		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
@@ -203,10 +205,24 @@ func _plans() -> void:
 			if m.veil_at(wall.x, wall.y) == int(hut["veil"]) and m.kind(wall.x, wall.y) == LandMap.ROCK and m.kind(hook.x, hook.y) == LandMap.ROCK \
 					and m.walkable(wall.x, wall.y + 1) and bool((m.veils[int(hut["veil"])] as Dictionary).get("hidden", false)):
 				veiled += 1
+		# (Split's place in the room, for a land with no Deep Quarry to hold it.)
 		var finds := Finds.plan(m, chests, folk, QuarryPlan.find_spots(plan))
 		for f in finds:
-			if str(f["id"]) == "split" and f["tile"] == slab:
+			if str(f["id"]) == "split" and room.has_point(f["tile"]) and f["tile"] != slab and m.walkable(f["tile"].x, f["tile"].y):
 				slabs += 1
+		# Shut: everything behind the boulders is rock to the eye, and lifting its veil gives it back.
+		QuarryPlan.shut(m, plan)
+		var hidden := 0
+		for y in range(room.position.y, room.end.y):
+			for x in range(room.position.x, room.end.x):
+				hidden += 1 if m.kind(x, y) == LandMap.ROCK and m.veil_at(x, y) == int(plan["veil"]) else 0
+		for t: Vector2i in plan["way"]:
+			var behind: bool = not (t in plan["fall"])
+			hidden += 1 if behind == (m.veil_at(t.x, t.y) >= 0) else -99
+		var lamps_shut := m.lamps.size()
+		if hidden == room.size.x * room.size.y + (plan["way"] as Array).size() and int(plan["veil"]) == m.veils.size() - 1 and m.unveil(int(plan["veil"])) \
+				and m.lamps.size() == lamps_shut + 1 and m.kind(slab.x, slab.y) == LandMap.FLOOR and m.fixed(hut["wall"].x, hut["wall"].y):
+			dark += 1
 		var cut: Rect2i = plan["cut"]
 		var box := Rect2i(cut.position * 16, cut.size * 16)
 		var junk := 0
@@ -224,7 +240,8 @@ func _plans() -> void:
 	_check(locked == n, "the rock round the way and the room can never be dug (%d)" % locked)
 	_check(sealed == n, "the shrine is reached only through the rockfall's tiles (%d)" % sealed)
 	_check(huts == n and veiled == n, "the foreman's hut is a hidden room behind one rock tile with open ground before it (%d fit, %d veiled)" % [huts, veiled])
-	_check(slabs == n, "the Split thread lies on the shrine's slab (%d)" % slabs)
+	_check(slabs == n, "a land with no Deep Quarry has the Split thread in the room, beside its chest (%d)" % slabs)
+	_check(dark == n, "until the boulders break, the room and the way behind them are rock to the eye, lantern and all, and no pickaxe opens the hut (%d)" % dark)
 	_check(clean == n, "the land's own barrel and rubble are off the cut, so nothing there is taken for a keg (%d)" % clean)
 
 
@@ -266,6 +283,18 @@ func _job() -> void:
 	for t: Vector2i in q.plan["fall"]:
 		digs += 1 if LandMap.rocky(m.kind(t.x, t.y)) else 0
 	_check(digs == 0 and not q.is_open(), "it is not rock tiles: a pickaxe has nothing to break there")
+	var chest := -1
+	for c in g.loot.chests.size():
+		if int(g.loot.chests[c]["plan"]["id"]) == QuarryPlan.CHEST_ID:
+			chest = c
+	_check(chest >= 0 and g.loot.chests[chest]["plan"]["tile"] == slab and g.loot.veiled(chest) and not g.loot.chests[chest]["sprite"].visible and m.veil_at(slab.x, slab.y) >= 0,
+		"nothing behind it can be seen: the room is dark rock and its chest is not there yet")
+	_stand(p, front - dir * 26.0)
+	await _frames(3)
+	var looks := false
+	for it in g.interactables:
+		looks = looks or str(it.get("text", "")) == "Look at the boulders" and bool(it["can"].call(0)) and p.global_position.distance_to(it["at"]) < float(it["radius"])
+	_check(looks, "looking at the boulders tells you what they want")
 	# Picking one up with the use button.
 	var keg = q.kegs[0]
 	_stand(p, keg.at * 2.0 + Vector2(-26, 0))
@@ -274,6 +303,9 @@ func _job() -> void:
 	await _press(p, "interact_pressed")
 	await _frames(2)
 	_check(said == "Pick up the blasting keg" and q.carried_by(0) == keg and keg.state == "carried", "by a keg the use button says \"%s\" and picks it up" % said)
+	await _frames(4)
+	var arms: Dictionary = p.tool_look
+	_check(arms.has("layers") and (arms["layers"] as Array).size() == 3 and arms["layers"].all(func(l): return l[0] != null) and int(arms["col"]) < 5, "you bend and lift it: body, keg and hands are one picture (column %d)" % int(arms.get("col", -1)))
 	_check(bool(p.hands_full) and bool(p.stowed) and is_equal_approx(float(p.burden), float(Quarry.KEG_PACE)), "carrying it your hands are full: no weapon in hand, and you walk at %.2f of your pace" % Quarry.KEG_PACE)
 	p.input.move = Vector2.LEFT
 	await _frames(20)
@@ -292,6 +324,8 @@ func _job() -> void:
 	await _press(p, "interact_pressed")
 	await _frames(2)
 	_check(keg.state == "ground" and q.carried_by(0) == null and not bool(p.hands_full) and float(p.burden) == 1.0, "it puts the keg down beside you, and your hands are free")
+	await _frames(40)
+	_check((p.tool_look as Dictionary).is_empty() and p.tool_dir == Vector2.ZERO and p.tool_move == 1.0, "and you straighten up again")
 	p.input.move = Vector2.LEFT
 	await _frames(20)
 	var fast: float = p.velocity.length()
@@ -312,14 +346,29 @@ func _job() -> void:
 	# Hitting it does nothing.
 	var before: int = q.stage
 	_check(keg.state == "ground" and before == 0, "a keg is not set off by anything but its fuse")
-	# Set against the rocks, lit, the blast.
+	# Set against the rocks, lit, the blast. Anywhere in sight of them will do.
 	q._use_keg(keg, 0)
-	_stand(p, front - dir * 20.0)
+	var good := 0
+	var asked := 0
+	for x in range(-9, 10):
+		for y in range(-9, 10):
+			var spot := front + Vector2(x, y) * 24.0
+			var t := Vector2i(floori(spot.x / 32.0), floori(spot.y / 32.0))
+			if m.walkable(t.x, t.y) and spot.distance_to(front) < 150.0 and (front - spot).normalized().dot(dir) > 0.5 and q._in_sight(spot, q.spots[0] * 2.0) and q._in_sight(spot, q.spots[1] * 2.0):
+				_stand(p, spot)
+				asked += 1
+				good += 1 if q._set_spot_for(0) in [0, 1] else 0
+	_check(asked >= 12 and good == asked, "a keg can be set from anywhere before the boulders within four or five tiles (%d of %d places tried)" % [good, asked])
+	await _frames(2)
+	_check(q.ghosts.size() == 3 and q.ghosts[0].visible and q.ghosts[1].visible, "and while you carry one a faint keg shows where it goes")
+	_stand(p, front - dir * 110.0)
 	await _frames(3)
 	var set_words := str(drop["words"].call(0))
 	await _press(p, "interact_pressed")
 	await _frames(2)
 	_check(set_words == "Set the keg against the rocks" and keg.state == "set" and keg.spot >= 0, "at the rockfall the use button says \"%s\" and sets it there" % set_words)
+	await _frames(30)
+	_check(not q.ghosts[0].visible and q.kegs[0].roll == 0.0 and q.kegs[0].node.position.distance_to(q.spots[keg.spot] * 2.0 - Vector2(0, 14)) < 1.0, "it rolls up to them by itself")
 	_stand(p, keg.at * 2.0 - dir * 24.0)
 	await _frames(3)
 	var light_words := str(keg.it["words"].call(0))
@@ -349,11 +398,15 @@ func _job() -> void:
 	p.input.move = Vector2.ZERO
 	var through: float = (p.global_position + Vector2(0, 14) - front).dot(dir)
 	_check(through > 70.0, "and you walk through into the shrine (%.0f past where it stood)" % through)
-	var takes := 0
+	_check(not g.loot.veiled(chest) and g.loot.chests[chest]["sprite"].visible and m.veil_at(slab.x, slab.y) < 0, "the room is seen now, and its chest")
+	var hold: Dictionary = g.loot.chests[chest]["plan"]
+	_check(str(hold.get("part", "")) != "" and str(hold.get("gift", "")) != "" and int(hold.get("coins", 0)) >= 20, "a decent one: %d coins, a weapon part (%s), an accessory (%s)" % [int(hold.get("coins", 0)), str(hold.get("part", "")), str(hold.get("gift", ""))])
+	var split_at := Vector2i(-1, -1)
 	for f in g.finds.spots:
-		if str(f["id"]) == "split" and f["tile"] == slab:
-			takes += 1
-	_check(takes == 1, "where the Split thread waits on its slab")
+		if str(f["id"]) == "split":
+			split_at = f["tile"]
+	_check(bool(g.deep_plan["ok"]) and split_at == DeepPlan.split_spot(g.deep_plan) and (g.deep_plan["hoard"]["room"] as Rect2i).has_point(split_at) and m.veil_at(split_at.x, split_at.y) == int(g.deep_plan["hoard"]["veil"]),
+		"the Split thread is not here any more: it lies in the Shale Wyrm's hoard, shut until the Wyrm falls")
 	_check(q._set_spot_for(0) == -1, "nothing more can be set against a rockfall that is open")
 	var left := 0
 	for k in q.kegs:
@@ -381,6 +434,9 @@ func _left_behind() -> void:
 	q.put_down(0)
 	await _frames(2)
 	var moved: float = keg.at.distance_to(home)
+	_check(Quarry.HOME_AFTER >= 720.0 and Quarry.GRAB_AFTER >= 60.0, "a keg is left alone for a whole day and night (%.0f s) before it goes back, and for a minute before a goblin wants it" % Quarry.HOME_AFTER)
+	Quarry.HOME_AFTER = 14.0              # (the rest of these checks in shorter times)
+	Quarry.GRAB_AFTER = 6.0
 	await _frames(int(Quarry.HOME_AFTER * 60.0) + 30)
 	_check(moved > 8.0 and keg.at.distance_to(home) == moved, "a keg left where you can see it stays where it was put")
 	_stand(p, keg.at * 2.0 + Vector2(0, (Quarry.OFF_SCREEN + 6.0) * 32.0))
@@ -388,6 +444,23 @@ func _left_behind() -> void:
 	_check(keg.at.distance_to(home) == moved, "left off screen it is still there for a while")
 	await _frames(120)
 	_check(keg.at == home and keg.state == "ground", "and after %.0f seconds with nobody near it is back where it started" % Quarry.HOME_AFTER)
+	# Set against the boulders it stays, however long nobody is there. And there are always enough of them.
+	keg.state = "set"
+	keg.spot = 0
+	keg.at = q.spots[0]
+	q._place(keg)
+	_stand(p, keg.at * 2.0 + Vector2(0, (Quarry.OFF_SCREEN + 40.0) * 32.0))
+	await _frames(int(Quarry.HOME_AFTER * 60.0) + 60)
+	_check(keg.state == "set" and keg.at == q.spots[0], "a keg set against the boulders stays there")
+	for k in 3:
+		q.kegs[k].state = "spent"
+		q._place(q.kegs[k])
+	_check(q.needed() == 4, "three blasts for the boulders and one for the hut: four whole kegs are needed")
+	await _frames(3)
+	var whole := 0
+	for k in q.kegs:
+		whole += 1 if k.state != "spent" else 0
+	_check(whole == 4, "with three of the five gone for nothing, as many lie where they started again as are still needed (%d)" % whole)
 	await _end(g)
 	# With goblins: one of them fetches it and drags it to the camp.
 	g = _game(WORLD, 1, true)
@@ -457,6 +530,8 @@ func _left_behind() -> void:
 	var on_way: bool = not q.errand.is_empty()
 	pack.wake()
 	await _frames(4)
+	Quarry.HOME_AFTER = 720.0
+	Quarry.GRAB_AFTER = 60.0
 	_check(on_way and q.errand.is_empty() and keg.state == "ground", "a fight stops the errand: the keg lies where it was")
 	await _end(g)
 
@@ -479,10 +554,25 @@ func _hut() -> void:
 		if str(it.get("text", "")).begins_with("Take the key"):
 			can_before = can_before or bool(it["can"].call(0))
 	_check(not can_before and not Bag.is_boss("x") and g.tools.bag_of(0).count(Quarry.KEY) == 0, "shut, there is no key to take")
-	g.map.dig(wall.x, wall.y)
-	g.dug_at(wall)
-	await _frames(6)
-	_check(q.hut_open and q.hook.visible and g.map.kind(hook.x, hook.y) == LandMap.FLOOR and g.map.veil_at(hook.x, hook.y) < 0, "digging the rock under the timbers opens a hidden room, the key on its hook")
+	_check(g.map.fixed(wall.x, wall.y) and q.door_job(), "no pickaxe opens its doorway")
+	var door: Vector2 = q.spots[2] * 2.0
+	_stand(p, door + Vector2(0, 20))
+	await _frames(3)
+	_check(g._nearest_use(0) == "Look at the doorway" if g.has_method("_nearest_use") else true, "looking at it says a keg would")
+	q._use_keg(q.kegs[4], 0)
+	await _frames(2)
+	_stand(p, door + Vector2(0, 60))
+	await _frames(2)
+	var words := str(q.drops[0]["words"].call(0))
+	await _press(p, "interact_pressed")
+	await _frames(30)
+	_check(words == "Set the keg at the doorway" and q.kegs[4].state == "set" and q.kegs[4].spot == 2 and q.kegs[4].at.distance_to(q.spots[2]) < 1.0, "a keg put down near it is set at the doorway, in plain sight")
+	var saved: Dictionary = g._world_now().duplicate(true)
+	q._use_keg(q.kegs[4], 0)
+	_stand(p, door + Vector2(0, float(Quarry.BLAST) + 60.0))
+	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	_check(q.stage == 0, "that blast is the hut's, not the boulders'")
+	_check(q.hut_open and q.hook.visible and g.map.kind(hook.x, hook.y) == LandMap.FLOOR and g.map.veil_at(hook.x, hook.y) < 0, "one blast opens a hidden room, the key on its hook")
 	_stand(p, Vector2(hook.x * 32 + 16, hook.y * 32 + 24))
 	await _frames(3)
 	var saved_before: bool = q.key_taken
@@ -493,6 +583,20 @@ func _hut() -> void:
 	_check(not q.take_key(0) and g.tools.bag_of(0).count(Quarry.KEY) == 1, "there is only the one")
 	var data: Dictionary = g._world_now()
 	_check(bool((data.get("quarry", {}) as Dictionary).get("key", false)), "the world's save knows it was taken")
+	_stand(p, Vector2(hook.x * 32 + 16, hook.y * 32 + 24))
+	q._use_keg(q.kegs[3], 0)
+	q.put_down(0)
+	var inside: Vector2i = Vector2i((q.kegs[3].at / 16.0).floor())
+	_check(not q._open_at(Vector2(wall) * 16.0 + Vector2(8, 8)) and q._set_spot_for(0) != 2, "with the doorway clear no keg is set there, or put down in it (%s)" % str(inside))
+	await _end(g)
+	# Saved with a keg set there, and saved with it open.
+	g = _game(WORLD, 1, false, saved)
+	await _frames(8)
+	_check(g.quarry.kegs[4].state == "set" and g.quarry.kegs[4].spot == 2 and not g.quarry.hut_open, "saved with a keg set at the doorway, it is there still")
+	await _end(g)
+	g = _game(WORLD, 1, false, data)
+	await _frames(8)
+	_check(g.quarry.hut_open and g.quarry.needed() == 3, "saved with the hut open, it is open (one dug open before this version too)")
 	await _end(g)
 
 
@@ -572,7 +676,7 @@ func _saved() -> void:
 	_check(q.kegs[3].at == q.kegs[3].home and not q.key_taken and not q.hut_open, "the rest is as it was")
 	await _end(g)
 	# Open and the key taken.
-	var done := {"quarry": {"stage": 3, "spent": [0, 1, 3], "kegs": [], "key": true}}
+	var done := {"seed": WORLD, "land": WorldGen.GEN, "quarry": {"stage": 3, "spent": [0, 1, 3], "kegs": [], "key": true}}
 	g = _game(WORLD, 1, false, done)
 	g.tools.bag_of(0).put_back(Quarry.KEY)      # (in their inventory: with nobody carrying it, it is back on its hook, watchpost.gd)
 	await _frames(8)
@@ -584,6 +688,7 @@ func _saved() -> void:
 	p.input.move = dir
 	await _frames(150)
 	p.input.move = Vector2.ZERO
+	_check(g.map.veil_at(q.plan["slab"].x, q.plan["slab"].y) < 0 and g.map.opened.has(int(q.plan["veil"])), "and what lies behind it seen, though the save is from before the room was hidden")
 	_check(q.is_open() and (p.global_position + Vector2(0, 14) - front).dot(dir) > 70.0 and q.key_taken, "a world saved with the rockfall open opens with the way clear and the key gone from its hook")
 	await _end(g)
 	# An older world's save has no Quarry part at all.
@@ -614,6 +719,8 @@ func _light() -> void:
 		var plan := QuarryPlan.make(m, chests, folk)
 		QuarryPlan.stamp(m, plan)
 		m.index()
+		QuarryPlan.shut(m, plan)
+		m.unveil(int(plan["veil"]))
 		var lamp: Vector2i = plan["lamp"]
 		var cx := floori(float(lamp.x) / LandMap.CHUNK)
 		var cy := floori(float(lamp.y) / LandMap.CHUNK)

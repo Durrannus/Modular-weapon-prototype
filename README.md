@@ -2569,6 +2569,21 @@ It is the Game Bible's Keeper's Watchpost (Highlands doc, "Places and quests").
 
 **How it is built.** `scripts/highlands/watchpost_plan.gd` (where everything goes; only the map and plain values, so it runs on the land's thread) and `scripts/highlands/watchpost.gd` (what happens). The shared files got hooks only: `highlands.gd`, `foe_plan.gd` (the group and who carries which piece), `folk_plan.gd` (the caravan's camp is never taken for Pip's Roost), `finds.gd` (`shut_in`: a find in a shut room is neither shown nor taken), `folk.gd`, `loot.gd`, `bag.gd`, `voice.gd`, `tests/run.sh`.
 
+## Darren's test of 29 December: the places (for version 172)
+
+What Darren found in the places on 29 December, in Darren's words, and what was done.
+
+### The Old Quarry
+
+- *"ok it worked but was fiddly, kegs needed to be really specificall placed to be able to light"*. With a keg in your arms the free places show as faint kegs against the rocks, and anywhere within six tiles that can see one the button reads "Set the keg against the rocks": the keg rolls into place by itself. (It was two tiles, with nothing shown.) By the boulders with nothing in your arms, "Look at the boulders" says what they need.
+- *"no pick up animation for keg"*. You bend, lift it and walk with it held in both hands, and set it down again: the art thread's stand-ins (`scripts/highlands/carry_look.gd`).
+- *"can also see through the rock ruble and the thread behind it"*, *"room behind rocks has to be hidden"*. The room behind the boulders is now a hidden room as every other: solid dark rock until the third blast opens it.
+- *"we have split at the wyrm boss reward and just a decenmt chest in the other keg room"*. The Split thread lies beside the chest in the Shale Wyrm's hoard. The keg room has a chest of its own, as rich as a hidden room's, and never one of the four uniques. Whoever has the thread keeps it; a world whose boulders are open already has its room open and the chest in it.
+- *"kegs moved back and enemies spawned back within one night which seemed fast"*. A keg nobody sees goes home after a whole day and night (12 minutes; it was 14 seconds), the goblins fetch one after a minute (it was 6 seconds), and never one that is set against the rocks. Enemies everywhere in the Highlands come back after a day and a night as well (it was 200 seconds).
+- *"can placve keg inside door here behind it"*, *"i think that needs top be a keg job"*. The foreman's hut can no longer be dug into: a keg set in its doorway opens it in one blast, and no keg can be put inside it. Spent kegs come back out of sight when fewer are left than the boulders and the hut still need, so there is always one. A hut that was dug open in an older world stays open.
+
+**What is Claude's here:** every number above, the faint kegs, the words, the chest being a hidden room's, kegs coming back.
+
 ## The Old Quarry's blasting job, the shrine and the cellar key (version 142, the places builder's first batch, 22 December)
 
 Built on its own branch from version 140 by the third builder ("Build the Old Quarry and Highlands puzzles"); the Prototype builder joins it to the game and numbers it. It is the Game Bible's Old Quarry (Highlands doc, "Places and quests"), in Darren's words of 2 December: the Split thread's shrine *"is sealed behind a big natural rockfall of a few huge rounded boulders, clearly bigger than rock tiles. No pickaxe breaks it. Old goblin blasting kegs lie around the Quarry, some in camps, some in awkward spots. Carrying a keg you move slowly and can't attack; one button drops or picks it up at any time ... Kegs don't explode when hit. A goblin may grab a keg left behind and drag it back to camp; with no goblins left, a keg left off screen goes back where it started. Place a keg against the rockfall and light it: each blast cracks the boulders further, the third breaks them open."* And the cellar key, which *"hangs on an old foreman's hook inside a collapsed hut you dig into, with no hint given."*
