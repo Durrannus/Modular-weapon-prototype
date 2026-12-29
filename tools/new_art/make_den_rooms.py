@@ -177,6 +177,14 @@ def pool():
     return f.image()
 
 
+def pool_shore():
+    """Round the lake: the same frost, the snow lying all about it."""
+    f = Floor()
+    f.lay(turned("dug_floor", [(56, 74, 88), (74, 96, 110), (100, 124, 136), (138, 160, 168), (184, 202, 206)]), np.full((H, W), 1.0), 22)
+    f.lay(plain("snow", (200, 60)), lumps(W, H, 90, 27) * 1.15, 24, 0.6)
+    return f.image()
+
+
 def nest():
     """Dead bracken and stalks, dragged in and lain on, the earth showing where it is worn through."""
     f = Floor()
@@ -267,7 +275,7 @@ def ice():
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
     d = ImageDraw.Draw(im)
     rnd = random.Random(103)
-    for _ in range(15):                                  # (healed cracks: pale, thin, here and there forking)
+    for _ in range(15 * W * H // 332800):                                  # (healed cracks: pale, thin, here and there forking)
         px, py, a = rnd.uniform(0, W), rnd.uniform(0, H), rnd.uniform(0, math.tau)
         for k in range(rnd.randint(5, 12)):
             nx, ny = px + math.cos(a) * rnd.uniform(9, 20), py + math.sin(a) * rnd.uniform(6, 13)
@@ -276,12 +284,24 @@ def ice():
                 b = a + rnd.choice((-1, 1)) * rnd.uniform(0.6, 1.1)
                 d.line((nx, ny, nx + math.cos(b) * 14, ny + math.sin(b) * 9), fill=(168, 208, 216, 255))
             px, py, a = nx, ny, a + rnd.uniform(-0.6, 0.6)
-    for _ in range(60):                                  # (air caught under it)
+    for _ in range(60 * W * H // 332800):                                  # (air caught under it)
         bx, by = rnd.randint(4, W - 8), rnd.randint(4, H - 8)
         d.ellipse((bx, by, bx + rnd.randint(1, 3), by + rnd.randint(1, 2)), outline=(150, 196, 208, 255))
-    for _ in range(26):                                  # (light lying on it)
+    for _ in range(26 * W * H // 332800):                                  # (light lying on it)
         bx, by, n = rnd.randint(4, W - 40), rnd.randint(4, H - 8), rnd.randint(8, 26)
         d.line((bx, by, bx + n, by - n // 4), fill=(176, 214, 220, 255))
+    return im
+
+
+def great(what):
+    """The same floor for the lake (29 December): wider than the others."""
+    global W, H, CX, CY
+    was = W, H
+    W, H = 1120, 880
+    CX, CY = W // 2, H // 2
+    im = what()
+    W, H = was
+    CX, CY = W // 2, H // 2
     return im
 
 
@@ -346,6 +366,56 @@ def hides():
     for x, y, n in ((9, 17, 7), (28, 14, 8), (38, 9, 8), (22, 18, 6)):
         d.line((x, y, x + n, y - 1), fill=(222, 232, 243, 255)); d.line((x + 1, y + 1, x + n - 2, y), fill=(190, 206, 226, 255))
     return settle(outlined(im, SOFT), 85, 4)
+
+
+def larder_heap(whole):
+    """The pack's larder: a ribcage of meat, a haunch, hides and horns in one lump of ice; or what is left when it is broken."""
+    im = Image.new("RGBA", (76, 50))
+    d = ImageDraw.Draw(im)
+    if whole:
+        d.polygon([(5, 46), (8, 24), (20, 9), (40, 4), (58, 11), (69, 27), (72, 46)], fill=ICE[1])
+        d.polygon([(8, 45), (12, 27), (23, 13), (40, 8), (55, 14), (65, 29), (68, 45)], fill=ICE[2])
+        # (what is in it, dimmed by the ice over it)
+        inside = Image.new("RGBA", im.size)
+        e = ImageDraw.Draw(inside)
+        e.polygon([(16, 43), (18, 30), (29, 24), (42, 26), (46, 43)], fill=(120, 88, 70, 255)); e.line([(18, 30), (29, 24), (42, 26)], fill=(168, 132, 104, 255))
+        e.ellipse((36, 14, 57, 31), fill=(150, 62, 56, 255)); e.ellipse((39, 15, 54, 25), fill=(190, 92, 78, 255)); e.line((54, 28, 64, 38), fill=BONE[3], width=3); e.ellipse((61, 36, 66, 41), fill=BONE[3])
+        for k in range(4):
+            e.arc((20 + k * 5, 14, 32 + k * 5, 34), 200, 330, fill=BONE[2 + k % 2], width=2)
+        e.line([(48, 42), (53, 35), (60, 33)], fill=(206, 190, 156, 255), width=2)
+        a = np.asarray(inside).astype(float)
+        base = np.asarray(im).astype(float)
+        m = (a[..., 3:] > 0) * 0.74
+        out = base.copy(); out[..., :3] = base[..., :3] * (1 - m) + a[..., :3] * m
+        im = Image.fromarray(out.astype(np.uint8), "RGBA")
+        d = ImageDraw.Draw(im)
+        d.line([(12, 27), (23, 13), (40, 8), (55, 14)], fill=ICE[4]); d.line([(13, 29), (24, 15), (38, 10)], fill=ICE[4])
+        for x, y, n in ((28, 16, 9), (50, 20, 6), (17, 34, 8), (58, 34, 7), (38, 34, 10)):
+            d.line((x, y, x + n // 2, y - n), fill=ICE[4])
+        for x in range(8, 70, 5):
+            d.line((x, 45, x + 2, 42 - x % 3), fill=(232, 242, 246, 255))
+    else:
+        for x, y, r, c in ((14, 40, 9, 1), (34, 43, 6, 2), (57, 39, 10, 1), (25, 45, 5, 3), (46, 46, 5, 3), (67, 45, 5, 2)):
+            d.polygon([(x - r, y + r // 2), (x - r // 2, y - r), (x + r // 3, y - r // 2 - 2), (x + r, y + r // 2)], fill=ICE[c])
+            d.line([(x - r // 2, y - r), (x + r // 3, y - r // 2 - 2)], fill=ICE[4]); d.line([(x - r // 2, y - r), (x - 1, y + r // 2)], fill=ICE[3])
+        long_bone_like = [(40, 40), (50, 35)]
+        d.line(long_bone_like, fill=BONE[3], width=2)
+    return settle(outlined(im, SOFT), 88, 4)
+
+
+def ripple(k):
+    """The water closing round somebody in it to the waist: rings by code, two steps of light, the nearest broken."""
+    im = Image.new("RGBA", (64, 34))
+    y, x = np.mgrid[0:34, 0:64]
+    r = np.sqrt(((x - 31.5) / 30.0) ** 2 + ((y - 16.5) / 15.0) ** 2)
+    a = np.arctan2(y - 16.5, x - 31.5)
+    out = np.zeros((34, 64, 4), np.uint8)
+    out[r < 0.62 + 0.03 * np.sin(a * 5 + k)] = (24, 58, 78, 255)
+    for ring, c, w in ((0.62 + k * 0.09, (150, 206, 216, 255), 0.045), (0.5 + (k * 0.09) % 0.27, (92, 152, 170, 255), 0.04)):
+        on = np.abs(r - ring - 0.02 * np.sin(a * 4 + k * 2)) < w
+        on &= np.sin(a * 3 + k * 1.7 + ring * 9) > -0.55
+        out[on] = c
+    return Image.fromarray(out, "RGBA")
 
 
 def icicles(which):
@@ -650,14 +720,17 @@ def beam():
 def main():
     preview = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else ""
     floors = {n: globals()[n]() for n in ("hall", "larder", "pool", "nest", "lair", "grotto", "store", "wall", "camp", "hole", "ice")}
+    floors["pool_great"], floors["ice_great"] = great(pool_shore), great(ice)
     for name, im in floors.items():
         im.save(f"{ROOT}/art/den/floor_{name}.png")
-    flat = ("loose", "broken", "crack", "hole", "rim", "paw", "drops", "embers", "tuft", "glow", "spill", "claw")
-    pieces = {"heap": heap(), "hides": hides(), "embers": embers(), "scratches": scratches(True), "scratches_few": scratches(False), "beam": beam(), "glow": glow(), "spill": spill(), "crack_1": crack(1), "crack_2": crack(2),
+    flat = ("loose", "broken", "crack", "hole", "rim", "paw", "drops", "embers", "tuft", "glow", "spill", "claw", "ripple")
+    pieces = {"heap": heap(), "larder": larder_heap(True), "larder_open": larder_heap(False), "hides": hides(), "embers": embers(), "scratches": scratches(True), "scratches_few": scratches(False), "beam": beam(), "glow": glow(), "spill": spill(), "crack_1": crack(1), "crack_2": crack(2),
               "collar": icon(collar), "knife": icon(knife), "page": icon(page), "meat": icon(wrapped), "purse": icon(purse)}
     for k in range(3):
         pieces.update({f"caps_{k}": caps(k), f"icicles_{k}": icicles(k), f"loose_{k}": loose(k), f"broken_{k}": broken(k), f"hole_{k}": gave_way(k, False), f"rim_{k}": gave_way(k, True), f"pack_{k}": pack(k), f"drops_{k}": drops(k)})
         pieces.update({f"loose_{k + 3}": loose(k + 3), f"claw_{k}": claw(k), f"tuft_{k}": tuft(k)})
+    for k in range(4):
+        pieces[f"ripple_{k}"] = ripple(k)
     for k in range(8):
         pieces[f"paw_{k}"] = paw(k)
     sheet_w, x, y, tall, spots = 640, 0, 0, 0, {}
@@ -676,6 +749,7 @@ def main():
     sheet.save(f"{ROOT}/art/den/rooms.png")
     json.dump(book, open(f"{ROOT}/art/den/rooms.json", "w"), indent=1)
     if preview:
+        floors = {n: im for n, im in floors.items() if im.width == W}
         out = Image.new("RGBA", (W * 4, H * 3 + sheet.height * 2), (62, 60, 68, 255))
         for k, im in enumerate(floors.values()):
             out.alpha_composite(im, (k % 4 * W, k // 4 * H))

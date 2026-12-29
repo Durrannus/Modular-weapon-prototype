@@ -101,7 +101,7 @@ func _lands() -> void:
 	for seed_value in [424242, 1, 2, 3, 7, 10, 20, 46, 52, 31337]:
 		var g = _laid(seed_value)
 		var m: LandMap = g.map
-		if m.form != WorldGen.SMALL or not is_equal_approx(m.rings[3], EDGE) or not PLACES.all(func(n): return m.sites.has(n) and m.main_ways.has(n)):
+		if m.form != WorldGen.NEWEST or not is_equal_approx(m.rings[3], EDGE) or not PLACES.all(func(n): return m.sites.has(n) and m.main_ways.has(n)):
 			bad += " %d" % seed_value
 		broken.append_array(_broken(seed_value, m))
 		stray.append_array(_strays(seed_value, g))
@@ -379,13 +379,13 @@ func _edge() -> void:
 	var end := Vector2i(((p.global_position + Vector2(0, 14)) / TILE).floor())
 	_check(maxi(absi(end.x - t.x), absi(end.y - t.y)) <= 1, "whoever walks out in it comes to its end and no farther (%s, its end %s)" % [end, t])
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(g._world_now())) if g.has_method("_world_now") else {}
-	_check(not kept.is_empty() and int(kept["form"]) == WorldGen.SMALL and kept.has("lay"), "the save says which land it was")
+	_check(not kept.is_empty() and int(kept["form"]) == WorldGen.NEWEST and kept.has("lay"), "the save says which land it was")
 	await _end(g)
 	if kept.is_empty():
 		return
 	kept["seed"] = 424242
 	g = _laid(424242, kept)
-	_check(g.map.form == WorldGen.SMALL and g.map.kind(t.x, t.y) == LandMap.FLOOR and g.map.kind(from.x, from.y) == m.kind(from.x, from.y), "and the way out is there again when it is opened")
+	_check(g.map.form == WorldGen.NEWEST and g.map.kind(t.x, t.y) == LandMap.FLOOR and g.map.kind(from.x, from.y) == m.kind(from.x, from.y), "and the way out is there again when it is opened")
 	g.free()
 
 

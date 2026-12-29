@@ -75,7 +75,9 @@ static func draw(ci: CanvasItem, name: String, at: Vector2, px := 1.0, tint := C
 ## The 24 by 24 icon of something you carry that has its own icon (version 70: the Art builder's equipment icons,
 ## art/items/<name>_icon.png, the healing potion first), or null.
 static func icon(name: String) -> Texture2D:
-	return Art.texture("items/%s_icon.png" % name)
+	var tex := Art.texture("items/%s_icon.png" % name)
+	# (The newer ones are 40 by 40 and drawn half size, as the weapon parts' are.)
+	return Art.half("items/%s_icon.png" % name) if tex != null and tex.get_width() >= 40 else tex
 
 
 static var _used := {}

@@ -19,6 +19,7 @@ extends RefCounted
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 
 const CHEST_ID := 9204               # its chest's own number in the world's save (the Fault's is 9203)
@@ -30,6 +31,7 @@ const PLUG := 2                      # tiles of the way that are solid granite a
 const ALONE := 13.2                  # rock this far from the round's middle belongs to nothing else (tiles)
 const FAR := 58                      # it is looked for at most this far from the cut
 const MOUTH_FAR := 20                # and its mouth this far (twice as far where that finds nothing)
+const APART := 17.0                  # since the land's form LATER: and its mouth at least this far from the keg room's boulders (tiles)
 const LAMPS := 9                     # lanterns round the wall
 const LAMP_R := 92                   # how far each lights (the land's pixels, 16 to a tile)
 const MIDDLE_R := 170                # and what reaches the middle
@@ -88,8 +90,13 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], taken
 	# (A way that would wind on and on is passed over for the next of these, unless they are all longer.)
 	var least := {}
 	var least_mid := Vector2i.ZERO
-	for turn in [[MOUTH_FAR, true], [MOUTH_FAR * 3 / 2, true], [MOUTH_FAR, false], [MOUTH_FAR * 2, false]]:
-		var mouths := _mouths(map, off, from, W, c, turn[0], chest_plan)
+	var turns := [[MOUTH_FAR, true, 0], [MOUTH_FAR * 3 / 2, true, 0], [MOUTH_FAR, false, 0], [MOUTH_FAR * 2, false, 0]]
+	if map.form >= WorldGen.LATER:
+		turns = turns.map(func(t): return [t[0], t[1], APART]) + turns
+	for turn in turns:
+		if int(turn[2]) == 0 and map.form >= WorldGen.LATER and not least.is_empty():
+			break
+		var mouths := _mouths(map, off, from, W, c, turn[0], chest_plan).filter(func(m): return _from_kegs(quarry, m[2]) >= float(turn[2]))
 		if not taken.is_empty():
 			mouths = mouths.filter(func(m): return not taken.has(m[2]))
 		if turn[1]:
@@ -116,6 +123,11 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], taken
 	elif look < FAR * 2:
 		return make(map, quarry, chest_plan, taken, FAR * 2)       # (one land in a hundred has no room so near)
 	return plan
+
+
+## How far a tile is from the Old Quarry's rockfall (tiles).
+static func _from_kegs(quarry: Dictionary, t: Vector2i) -> float:
+	return Vector2(t).distance_to(Vector2(quarry["fall"][0])) if quarry.get("ok", false) == true else INF
 
 
 ## Where it lies in a world that is opened. `save`: the world's (null: a new one). A world that was played before there was

@@ -15,11 +15,20 @@ extends RefCounted
 ## same maze, and the world's save keeps what was cut (`data`), so it is worked out once for each world.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LATER := 3                              # (WorldGen.LATER, which reads this script's neighbours)
 const Snow := preload("res://scripts/highlands/snow.gd")
 
 const REACH := Rect2i(-40, -56, 81, 72)      # the ground it may use, from the opening's tile
 const BIG := Vector2(4.8, 3.6)               # about half as wide and high: a place with room for a fight ...
 const SMALL := Vector2(2.7, 2.1)             # ... and a dead end's
+## THE LAKE (since the land's form LATER, 29 December; Darren: "lake of ice needs to be a lot bigger", "maybe with
+## obsicals thet you have to go round"): one great cave dealt before the other places, which is the "pool" then, with
+## pillars of rock left standing in it. On the few lands with no rock for it, smaller, or the pool as it was.
+const LAKE := [Vector2(9.6, 6.8), Vector2(8.4, 6.0), Vector2(7.2, 5.2)]
+const LAKE_WORTH := 40.0
+const VEINS := 14                            # tiles of ore at most in it
+const PILLARS := 5                           # at most so many pillars ...
+const APART := 4.6                           # ... their middles this far from each other (tiles), and two tiles of ice or more to the shore
 const ENOUGH := 174.0                        # (nearly everything, and a good walk: dealt no more)
 const SIZES := [[1.0, 2], [0.82, 2], [0.68, 1]]      # how big its places are and how many tiles of rock stand between two parts: on a land
                                              # with little rock round the Den it is dealt again, smaller and closer
@@ -49,6 +58,7 @@ class Part:
 class Ground:
 	var box := Rect2i()
 	var free := PackedByteArray()       # 1: may be cut
+	var ore := PackedByteArray()        # 1: ore that may be left standing in the lake, a pillar of it
 	var near := PackedInt32Array()      # which parts are within `apart` of a tile (their bits)
 	var reach := PackedByteArray()      # 1: a tunnel from the first ones could come here at all (_reach_of) ...
 	var cells := PackedInt32Array()     # ... and the tiles that lie under its block somewhere there
@@ -59,6 +69,8 @@ class Ground:
 	var salt := 0
 	var bits := 0
 	var door := Vector2i.ZERO           # the opening's tile
+	var great := false                  # this land's maze has the lake
+	var lakes: Array = []               # [[half its size, the middles there is rock for]], or [] (the older lands)
 	var apart := 2                      # tiles of rock left standing between two parts of it
 
 	func deal(dice: int) -> void:
@@ -106,6 +118,7 @@ class Ground:
 		var g := Ground.new()
 		g.box = box
 		g.free = free                   # (never changed once made, nor the next)
+		g.ore = ore
 		g.reach = reach
 		g.cells = cells
 		g.near = near.duplicate()
@@ -114,6 +127,7 @@ class Ground:
 		g.bits = bits
 		g.door = door
 		g.apart = apart
+		g.lakes = lakes
 		for k in parts:
 			var p := Part.new()
 			p.bit = parts[k].bit
@@ -145,6 +159,7 @@ static func make(map: LandMap, plan: Dictionary, cols: Vector2i, used: Dictionar
 ## Deals the maze again and again; `best` ends as [how good, the ground, [how big its places are,
 ## where a dead end has room]] of the best.
 static func _best_of(first: Ground, share: float, dice: int, best: Array) -> void:
+	first.lakes = _lake_spots(first) if first.great else []
 	var big := _spots(first, BIG * share)
 	var small := _spots(first, SMALL * share)
 	for n in TRIES:
@@ -220,6 +235,7 @@ static func from_save(d) -> Dictionary:
 static func _ground(map: LandMap, plan: Dictionary, cols: Vector2i, used: Dictionary, apart: int) -> Ground:
 	var g := Ground.new()
 	g.apart = apart
+	g.great = map.form >= LATER
 	g.door = plan["gap"]
 	var gap: Vector2i = plan["gap"]
 	g.box = Rect2i(gap + REACH.position, REACH.size)
@@ -306,6 +322,7 @@ static func _reach_of(g: Ground) -> void:
 ## What may be cut: plain rock, nobody's, with two tiles of rock round it to everything that is not the Den's.
 static func _free(map: LandMap, g: Ground, used: Dictionary) -> void:
 	var rows := g.box.size.x
+	g.ore.resize(g.free.size())
 	var open := PackedByteArray()          # ground that is not ours, dug or walked on
 	open.resize(g.free.size())
 	var land := map.region.grow(-5)
@@ -316,6 +333,8 @@ static func _free(map: LandMap, g: Ground, used: Dictionary) -> void:
 			open[i] = 1
 		elif k == LandMap.ROCK and land.has_point(t) and not map.fixed(t.x, t.y) and not map.is_granite(t.x, t.y) and not used.has(t):
 			g.free[i] = 1
+		elif LandMap.rocky(k) and k != LandMap.ROCK and land.has_point(t) and not map.fixed(t.x, t.y) and not map.is_granite(t.x, t.y) and not used.has(t):
+			g.ore[i] = 1
 	var end := g.box.size.y
 	for i in open.size():                # (one tile of rock to anybody else's ground, as the first tunnels)
 		if open[i] == 0:
@@ -325,6 +344,7 @@ static func _free(map: LandMap, g: Ground, used: Dictionary) -> void:
 		for v in range(maxi(y - 1, 0), mini(y + 2, end)):
 			for u in range(maxi(x - 1, 0), mini(x + 2, rows)):
 				g.free[v * rows + u] = 0
+				g.ore[v * rows + u] = 0
 	for x in rows:
 		g.free[x] = 0
 		g.free[(end - 1) * rows + x] = 0
@@ -343,14 +363,18 @@ static func _deal(g: Ground, dice: int, share: float, big: Array, small: Array) 
 	g.deal(dice)
 	var worth := 0.0
 	var rooms: Array = []
-	for name: String in ["big_0", "big_1", "big_2", "big_3"]:
+	for row: Array in g.lakes:
+		if _put_lake(g, rng, row[0], row[1]):
+			worth += LAKE_WORTH
+			break
+	for name: String in ["big_0", "big_1", "big_2"] + ([] if g.parts.has("lake") else ["big_3"]):
 		if _put(g, rng, name, BIG * share, big, 27.0, NEVER):
 			rooms.append(name)
 			worth += [36.0, 24.0, 12.0, 12.0][rooms.size() - 1]      # (hers, and one more she can strike in, before all else)
 	# Each place on to somewhere else as well: the loops.
 	var loops := 0
 	rooms.reverse()
-	for name: String in rooms + ["deep"]:
+	for name: String in (["lake"] if g.parts.has("lake") else []) + rooms + ["deep"]:
 		if loops < 3 and _join(g, name, NEVER + g.joins[name].keys(), "on_" + name):
 			loops += 1
 			worth += 16.0 if loops < 3 else 8.0
@@ -405,7 +429,7 @@ static func _too_near(g: Ground, lair: String) -> Array:
 	var mid := _middle(g, lair)
 	var round_it := _walk(g, lair, mid)
 	return g.parts.keys().filter(func(k: String) -> bool:
-		if k == lair or not (k in ["deep", "camp", "hole"] or k.begins_with("big") or k.begins_with("small")):
+		if k == lair or not (k in ["deep", "camp", "hole", "lake"] or k.begins_with("big") or k.begins_with("small")):
 			return false
 		var near := INF
 		for t: Vector2i in g.parts[k].tiles:
@@ -536,6 +560,57 @@ static func _room(g: Ground, mid: Vector2i, half: Vector2) -> bool:
 	return true
 
 
+## Every other middle where there is rock for the lake: for the biggest there is any for, and the next smaller.
+static func _lake_spots(g: Ground) -> Array:
+	var out: Array = []
+	for half: Vector2 in LAKE:
+		var tiles := _lake_tiles(g, Vector2i.ZERO, half)
+		var spots: Array = []
+		var r := Vector2i(half.ceil())
+		for y in range(g.box.position.y + r.y + 1, g.box.end.y - r.y - 1, 2):
+			for x in range(g.box.position.x + r.x + 1, g.box.end.x - r.x - 1, 2):
+				if _lake_fits(g, tiles, Vector2i(x, y)):
+					spots.append(Vector2i(x, y))
+		if not spots.is_empty():
+			out.append([half, spots])
+			if out.size() == 2:
+				break
+	return out
+
+
+static func _lake_tiles(g: Ground, mid: Vector2i, half: Vector2) -> Array:
+	var r := Vector2i(half.ceil())
+	return _tiles_of(Rect2i(-r, r * 2 + Vector2i.ONE)).filter(func(t): return _in_room(t, Vector2i.ZERO, half, g.salt)).map(func(t): return t + mid)
+
+
+## Plain rock, but for a little ore, which is left standing in it.
+static func _lake_fits(g: Ground, tiles: Array, mid: Vector2i) -> bool:
+	var veins := 0
+	var from := mid - g.box.position
+	for t: Vector2i in tiles:
+		var i := (t.y + from.y) * g.box.size.x + t.x + from.x
+		if g.near[i] != 0:
+			return false
+		if g.free[i] == 0:
+			veins += 1
+			if g.ore[i] == 0 or veins > VEINS:
+				return false
+	return true
+
+
+static func _put_lake(g: Ground, rng: RandomNumberGenerator, half: Vector2, spots: Array) -> bool:
+	var shape := _lake_tiles(g, Vector2i.ZERO, half)
+	for n in 12:
+		var mid: Vector2i = spots[rng.randi() % spots.size()]
+		if not _lake_fits(g, shape, mid):
+			continue
+		g.add("lake", shape.map(func(t): return t + mid).filter(func(t): return g.free[g.at(t)] == 1))
+		if _join(g, "lake", NEVER, "to_lake"):
+			return true
+		_take_back(g, "lake")
+	return false
+
+
 static func _take_back(g: Ground, name: String) -> void:
 	var p: Part = g.parts[name]
 	for i in g.near.size():
@@ -646,12 +721,33 @@ static func _plan_of(g: Ground) -> Dictionary:
 	for name: String in g.parts:
 		if name in OLD:
 			continue
-		out["places" if name.begins_with("big") or name.begins_with("small") else "ways"][name] = g.parts[name].tiles.keys()
+		if name == "lake":
+			for t: Vector2i in _pillars(g):
+				g.parts["lake"].tiles.erase(t)
+		out["places" if name.begins_with("big") or name.begins_with("small") or name == "lake" else "ways"][name] = g.parts[name].tiles.keys()
 		for t in g.parts[name].tiles:
 			cut[t] = true
 	out["tiles"] = cut.keys()
 	out["tiles"].sort()
 	_name(g, out)
+	return out
+
+
+## The rock left standing in the lake: [tiles]. Two or three tiles wide and two deep, well apart, with ice to go round each.
+static func _pillars(g: Ground) -> Array:
+	var tiles: Dictionary = g.parts["lake"].tiles
+	var out: Array = []
+	var mids: Array = []
+	var spots := tiles.keys()
+	spots.sort_custom(func(a, b): return Snow._h(a.x, a.y, g.salt + 9) < Snow._h(b.x, b.y, g.salt + 9))
+	for t: Vector2i in spots:
+		var wide := 2 + int(Snow._h(t.x, t.y, g.salt + 10) * 1.99)
+		var mid := Vector2(t) + Vector2(wide, 2) * 0.5
+		if mids.size() >= PILLARS or mids.any(func(m): return m.distance_to(mid) < APART):
+			continue
+		if _tiles_of(Rect2i(t - Vector2i(3, 3), Vector2i(wide + 6, 8))).all(func(n): return tiles.has(n)):
+			mids.append(mid)
+			out.append_array(_tiles_of(Rect2i(t, Vector2i(wide, 2))))
 	return out
 
 
@@ -663,16 +759,18 @@ static func _name(g: Ground, out: Dictionary) -> void:
 	var big: Array = []
 	var small: Array = []
 	for k: String in out["places"]:
-		(big if k.begins_with("big") else small).append(k)
+		if k != "lake":
+			(big if k.begins_with("big") else small).append(k)
 	for l: Array in [big, small]:
 		l.sort_custom(func(a, b): return int(steps[a]) < int(steps[b]) or (steps[a] == steps[b] and a < b))
-	var names := {}
+	var names := {"lake": "pool"} if out["places"].has("lake") else {}
 	if not big.is_empty():
 		names[big.pop_back()] = "lair"
-	var near := _too_near(g, names.keys()[0]) if not names.is_empty() else []
-	if big.size() > 2:
-		var nest: String = big[2]
-		for k: String in [big[1], big[2], big[0]]:
+	var near := _too_near(g, names.find_key("lair")) if names.find_key("lair") != null else []
+	var lake := names.has("lake")
+	if big.size() > (1 if lake else 2):
+		var nest: String = big[-1]
+		for k: String in ([big[1], big[0]] if lake else [big[1], big[2], big[0]]):
 			if _walk(g, k).has(names.find_key("lair")):
 				nest = k
 				break

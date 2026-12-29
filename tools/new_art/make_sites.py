@@ -603,44 +603,12 @@ def gate(opened):
 
 # --- The tongs ------------------------------------------------------------------------------------------------
 
-def tongs_pic(d):
-    d.line((3, 20, 13, 9), fill=IRON[1], width=3); d.line((3, 19, 13, 8), fill=IRON[3], width=1)
-    d.line((8, 21, 12, 9), fill=IRON[1], width=3); d.line((7, 21, 11, 9), fill=IRON[2], width=1)
-    d.arc((10, 1, 18, 11), 100, 300, fill=IRON[2], width=2); d.arc((12, 2, 21, 12), 250, 90, fill=IRON[2], width=2)
-    d.point((12, 9), fill=IRON[3]); d.rectangle((11, 8, 13, 10), fill=IRON[3])
-
-
-def tongs():
-    im = blank(24, 24)
-    tongs_pic(ImageDraw.Draw(im))
-    return outline(im), (12, 21)
+DRAWN = "/mnt/project-files/art/tools-carried-v1/tongs"      # the art thread's (29 December 2026), read only: stand-ins too
 
 
 def tongs_ground(there=True):
-    """The tongs leaning on the stub of an old stone anvil block, black with soot (the block alone once they are taken)."""
-    im = blank(56, 50)
-    d = ImageDraw.Draw(im)
-    d.polygon([(6, 28), (12, 18), (38, 16), (48, 24), (49, 42), (41, 46), (12, 46), (5, 40)], fill=STONE[2])
-    d.polygon([(8, 28), (13, 19), (38, 17), (46, 24), (41, 30), (14, 32)], fill=STONE[4])
-    px = im.load()
-    for y in range(50):
-        for x in range(56):
-            if px[x, y][3] and h2(x, y, 2) > 0.88:
-                px[x, y] = STONE[1 + int(h2(x, y, 3) * 4)] + (255,)
-            if px[x, y][3] and ((x - 24) / 13.0) ** 2 + ((y - 24) / 5.5) ** 2 < 0.7 + 0.5 * h2(x // 2, y, 8):
-                px[x, y] = (38, 36, 39, 255)
-    d.line((14, 32, 14, 45), fill=STONE[1]); d.line((41, 30, 42, 45), fill=STONE[1])
-    outline(im)
-    if not there:
-        return im, (28, 45)
-    t = blank(56, 50)
-    d = ImageDraw.Draw(t)
-    d.line((14, 47, 30, 18), fill=IRON[1], width=4); d.line((13, 47, 29, 18), fill=IRON[3])
-    d.line((24, 48, 29, 18), fill=IRON[1], width=4); d.line((23, 48, 28, 18), fill=IRON[2])
-    d.arc((22, 2, 33, 19), 110, 285, fill=IRON[2], width=3); d.arc((27, 2, 38, 19), 255, 70, fill=IRON[2], width=3)
-    d.arc((22, 2, 33, 19), 160, 260, fill=IRON[3]); d.rectangle((27, 15, 31, 19), fill=IRON[3]); d.point((29, 17), fill=INK)
-    im.alpha_composite(outline(t))
-    return im, (28, 45)
+    """The tongs leaning on the stub of an old stone anvil block (the block alone once they are taken)."""
+    return Image.open(os.path.join(DRAWN, "tongs.png" if there else "tongs_gone.png")).convert("RGBA"), (32, 52)
 
 
 # --- Together -------------------------------------------------------------------------------------------------
@@ -683,7 +651,7 @@ def main():
         entry.update(more)
         book["pieces"][name] = entry
     sheet.save(os.path.join(OUT, "sites.png"))
-    tongs()[0].save(os.path.join(ROOT, "art", "items", "keepers_tongs_icon.png"))
+    Image.open(os.path.join(DRAWN, "keepers_tongs_icon.png")).save(os.path.join(ROOT, "art", "items", "keepers_tongs_icon.png"))
     # Memory's own picture for the smith's price: the approved mote that flies to you, twice its size.
     mote = json.load(open(os.path.join(ROOT, "art", "loot", "loot.json")))["sprites"]["memory_mote"]
     x, y = mote["box"][:2]
