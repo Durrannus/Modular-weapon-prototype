@@ -553,10 +553,10 @@ func _open_at(at: Vector2) -> bool:
 	return is_open() or not fall_rect.grow(4.0).has_point(_world(at))
 
 
-## The keg's picture: [its sheet, its box there].
+## The keg's picture: [its sheet, its box there, its foot's row in it].
 func _keg_part() -> Array:
 	var b: Array = book["keg"]["box"]
-	return [sheet, Rect2(b[0], b[1], b[2], b[3])]
+	return [sheet, Rect2(b[0], b[1], b[2], b[3]), book["keg"]["foot"][1]]
 
 
 func _draw_keg(n: Piece, keg: Keg) -> void:

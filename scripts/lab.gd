@@ -1283,6 +1283,9 @@ static func _build_rows() -> void:
 	_add(p, g, "Each extra player adds", "wyrm:HP_MORE", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "One blow, each ring past the first", "wyrm:MORE_RINGS", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A ring of its body takes this share", "wyrm:BODY_TOUCH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Its tail takes this share", "wyrm:TAIL_TOUCH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "How much faster it is with no health left", "wyrm:QUICKER", "%", 0.05, 0.0, 3.0)
 	g = "The weave and the breach"
 	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
 	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
@@ -1292,6 +1295,9 @@ static func _build_rows() -> void:
 	g = "The acid"
 	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "Gobs that come down on each player", "wyrm:BLOBS", "", 1.0, 0.0, 12.0)
+	_add(p, g, "One gob after the other", "wyrm:BLOB_EVERY", "s", 0.05, 0.05, 3.0)
+	_add(p, g, "From a gob's shadow until it lands", "wyrm:BLOB_FALL", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 0.1, 0.0, 1000.0)
 	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.1, 0.0, 100.0)

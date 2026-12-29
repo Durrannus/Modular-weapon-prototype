@@ -268,6 +268,7 @@ var unstow := Callable()
 ## and walking at `burden` of your speed. Whoever hands it to you says so each tick.
 var hands_full := false
 var burden := 1.0
+var sunk := 0.0                      # how far they stand in water (world units): highlands/cold_water.gd
 
 ## Screen shake goes to the shared camera.
 var shake: float:
@@ -926,7 +927,7 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		return
 	if input.dash_pressed and not frozen and dodge_charges <= 0 and dodge_timer <= 0.0:
 		dodge_none_at = game_time
-	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0:
+	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0 and sunk <= 0.0:
 		dodge_charges -= 1
 		dodge_refill = 0.0
 		# (Mid-spin the body faces anywhere, so a standing dodge goes where you aim.)
@@ -5787,6 +5788,8 @@ static func _facing_of(d: Vector2) -> String:
 
 
 func _draw() -> void:
+	if sunk > 0.0:
+		RenderingServer.canvas_item_set_clip(get_canvas_item(), true)      # (what cold_water.gd cut off; a redraw forgets it)
 	var blink := invuln > 0.0 and dodge_timer <= 0.0 and int(invuln * 20.0) % 2 == 0
 	var b := _body_now()
 	if not b.is_empty():
@@ -6157,6 +6160,13 @@ func _draw_body_on(ci: CanvasItem, b: Dictionary, tint: Color) -> void:
 ## empty when there is no art for this character. The new look holding its weapon is drawn from HeldArt (version 117),
 ## and with "layers" when its own parts are laid in its hand (HandArt, version 121: `_draw_body_on` draws either).
 func _body_now() -> Dictionary:
+	var b := _body_dry()
+	if sunk > 0.0:
+		b["at"] = (b["at"] as Vector2) + Vector2(0, snappedf(sunk, Art.NEW_PX) / SIZE)
+	return b
+
+
+func _body_dry() -> Dictionary:
 	if carried != "":
 		var c := _carried_now()
 		if not c.is_empty():

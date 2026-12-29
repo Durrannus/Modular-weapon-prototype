@@ -7,3 +7,4 @@
 # Sentry for Godot and GodotSteam: fetched by tools/addons/fetch.sh, never kept here
 /addons/
 /crash_key.txt
+__pycache__/

@@ -6,11 +6,12 @@ extends "res://scripts/highlands/place.gd"
 ## All of it Claude's (the README says so):
 ##   - THE THIN ICE: the pup's collar lies in the middle of a frozen pool. The ice cracks under whoever steps on it and
 ##     gives way BREAK seconds later, whether they are still there or not, so nobody comes back the way they went. Whoever
-##     goes in is out at its edge again, cold and a little hurt (never knocked out by it). It freezes over again.
+##     goes in is in the water to the waist, slow and hurt by the cold until they climb out (cold_water.gd: Darren, 29
+##     December). It freezes over again. In a land made since 29 December it is a lake (den_things.gd `_lake`).
 ##   - THE SLEEPERS: two of the pack sleep deep among loose bones. They hear nothing but a bone crunching underfoot, or
 ##     somebody right beside them. There is always a way round the bones.
 ##   - THE PACKED SNOW: the pack's store is shut by it. A pickaxe goes through in SNOW_BLOWS blows, or Nib digs it out for
-##     whoever he follows.
+##     whoever he follows. In there lies the larder, all in one lump of ice, to be broken open.
 ##   - The adventurer's THREE THINGS (THINGS): the collar, a knife where the hounds sleep, and a last page under a
 ##     scratched wall. Whoever finds one, the squad has it; laid beside him in the camp they are worth a found part
 ##     (den.gd `lay_down`), once a world.
@@ -22,6 +23,8 @@ const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
 const DenThings := preload("res://scripts/highlands/den_things.gd")
 const DenFloor := preload("res://scripts/highlands/den_floor.gd")
+const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const ColdWater := preload("res://scripts/highlands/cold_water.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
@@ -36,7 +39,8 @@ const THINGS := ["collar", "knife", "page"]
 const REACH := 44.0
 const CRUNCH := 10.0                 # how near the middle of a loose bone a foot has to come (world units)
 const STRENGTH := {"hall": 0.95, "pool": 0.85, "grotto": 0.62, "lair": 0.62, "larder": 0.6, "nest": 0.66, "store": 0.75, "wall": 0.6, "camp": 0.6, "hole": 0.6}      # how bright each place's light is
-const PRESENT := {"purse": 45, "meat": 12, "store": 40}      # coins
+const PRESENT := {"purse": 15, "meat": 4, "store": 12}      # coins
+const LARDER := [["meat", 2], ["hide_large", 3], ["potion", 2], ["goat_horn", 1], ["hide_small", 3]]      # what lies about when it is broken open, with a weapon part
 
 const SAYS := {
 	"meat": "Dried meat. On the wrapping, by hand: \"for Nib\".",
@@ -44,7 +48,7 @@ const SAYS := {
 	"knife": "A good knife, dropped in a hurry.",
 	"page": "The last page: \"She strikes and runs. Follow the blood. She has one bed.\"",
 	"purse": "A miner's purse, grown over with moss.",
-	"store": "The pack's larder, frozen hard.",
+	"store": "The pack's larder. Somebody's pack froze in with the meat.",
 	"marks": "Days cut into the rock. Eleven. Then a hound, and a small one.",
 	"all": "That is all three of his things. He lies in the camp.",
 	"ice": "The ice gives way!",
@@ -57,6 +61,8 @@ var plan := {}
 var floors := {}                     # place -> its den_floor.gd
 var ice_floor
 var ice := {}                        # tile -> seconds since it was first stepped on (0: whole)
+var cold := ColdWater.new()          # whoever fell in
+var holes := {}                      # the lake's open water: tiles of `ice` that never freeze over
 var _ice_at := {}                    # tile -> the two nodes that draw it (_make_ice)
 var loose := {}                      # tile -> {at, node, broken}
 var found := {}                      # what was picked up: the three things, "meat", "purse", "store"
@@ -68,6 +74,8 @@ var _spill: Array = []               # the snow lying round its foot (it stays)
 var _shapes: Array = []
 var _shook := -9.0
 var clock := 0.0
+var _larder: Piece                   # the pack's larder, a lump of ice (null: this land has no store)
+var _larder_body: CollisionShape2D
 var _marks := {}                     # thing -> its node
 var _warned := false
 
@@ -82,6 +90,11 @@ func setup(plan_: Dictionary) -> void:
 	add_child(body)
 	for t in plan["ice"]:
 		ice[t] = 0.0
+	for t in plan["holes"]:
+		holes[t] = true
+		ice[t] = float(BREAK) + 0.01
+		_block(t)                        # (the hounds go round it)
+	cold.setup(self)
 	_make_floors()
 	_make_ice()
 	_make_light()
@@ -116,9 +129,10 @@ func _on_floor(t: Vector2i) -> bool:
 func _make_floors() -> void:
 	for name: String in plan["rooms"]:
 		var tiles: Array = plan["rooms"][name]
-		floors[name] = _floor("den/floor_%s.png" % name, tiles, DenThings.middle(tiles))
+		var great: bool = name == "pool" and tiles.size() >= DenThings.GREAT
+		floors[name] = _floor("den/floor_%s.png" % (name + "_great" if great else name), tiles, DenThings.middle(tiles))
 	if not ice.is_empty():
-		ice_floor = _floor("den/floor_ice.png", ice.keys(), DenThings.middle(ice.keys()), true)
+		ice_floor = _floor("den/floor_ice%s.png" % ("_great" if ice.size() >= 60 else ""), ice.keys(), DenThings.middle(ice.keys()), true)
 
 
 func _floor(picture: String, tiles: Array, mid: Vector2, own := false):
@@ -229,9 +243,15 @@ func _make_ice() -> void:
 				if float(ice[t]) >= BREAK:
 					_put(p, ("hole_%d" if water else "rim_%d") % k, Vector2.ZERO)
 				elif float(ice[t]) > 0.0 and not water:
-					_put(p, "crack_2" if float(ice[t]) >= BREAK * 0.45 else "crack_1", Vector2.ZERO), -8)
+					_put(p, "crack_2" if float(ice[t]) >= BREAK * 0.45 else "crack_1", Vector2.ZERO), -7 if water else -8)
 			n.scale.x = -1.0 if DenPlan._hash(t, 73) < 0.5 else 1.0
 			_ice_at[t] = _ice_at.get(t, []) + [n]
+		# (Open water is one pool: a piece more between each two tiles of it.)
+		for t: Vector2i in holes:
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				if holes.has(t + d):
+					var k := int(DenPlan._hash(t + d, 74) * 2.99)
+					_lay((_middle(t) + _middle(t + d)) * 0.5, func(p): _put(p, ("hole_%d" if water else "rim_%d") % k, Vector2.ZERO), -7 if water else -8)
 
 
 func _show_ice(t: Vector2i) -> void:
@@ -242,9 +262,11 @@ func _show_ice(t: Vector2i) -> void:
 func _tick_ice(delta: float) -> void:
 	for t in ice:
 		var was: float = ice[t]
-		if was <= 0.0:
+		if was <= 0.0 or holes.has(t):
 			continue
 		var now := was + delta
+		if now >= BREAK + MEND and cold.near(t):
+			now = float(BREAK) + float(MEND) - 0.5      # (it does not close over whoever is in it)
 		ice[t] = now if now < BREAK + MEND else 0.0
 		if (was < BREAK) != (now < BREAK) or (was < BREAK * 0.45) != (now < BREAK * 0.45) or float(ice[t]) == 0.0:
 			_show_ice(t)
@@ -255,38 +277,11 @@ func _tick_ice(delta: float) -> void:
 		if not is_instance_valid(p):
 			continue
 		var t := _tile(p.global_position + Vector2(0, SORT_BIAS))
-		if not ice.has(t):
-			continue
-		if float(ice[t]) <= 0.0:
-			ice[t] = 0.001
+		if ice.has(t) and float(ice[t]) <= 0.0:
+			ice[t] = float(BREAK) * 0.4 if cold.is_in(i) else 0.001      # (what somebody climbs out on is cracked already)
 			_show_ice(t)
 			Sfx.play(game, "click", -7.0, 1.5)
-		elif float(ice[t]) >= BREAK and not p.dodging():
-			_fall_in(p)
-
-
-## In, and out again at the nearest firm ground.
-func _fall_in(p) -> void:
-	var t := _tile(p.global_position + Vector2(0, SORT_BIAS))
-	var best := t
-	var best_d := INF
-	for y in range(-5, 6):
-		for x in range(-5, 6):
-			var n := t + Vector2i(x, y)
-			if ice.has(n) or not _on_floor(n) or (_foes() != null and not _foes().nav.is_free(n)):
-				continue
-			var d := Vector2(x, y).length() + 0.01 * float(x + 2 * y)
-			if d < best_d:
-				best_d = d
-				best = n
-	var hurt := minf(float(COLD), p.hp - 1.0)
-	if hurt > 0.0:
-		p.take_damage(hurt)
-	p.global_position = _middle(best) - Vector2(0, SORT_BIAS)
-	p.velocity = Vector2.ZERO
-	p.reset_physics_interpolation()
-	den.tell(SAYS["ice"])
-	Sounds.say(game, "acid_splash", 0.8, 0.0, p.global_position)
+		cold.tick(i, p, ice.has(t) and float(ice[t]) >= BREAK, delta)
 
 
 # --- What there is to find ----------------------------------------------------------------------------------------------
@@ -306,8 +301,7 @@ func _make_things() -> void:
 		var words: String = {"meat": "Take the wrapped meat", "collar": "Take the collar", "knife": "Take the knife", "page": "Take the page", "purse": "Take the purse"}[thing]
 		var it := _use(at, REACH, 24.0, words, func(_i): return not found.has(thing), func(i): take(thing, i))
 		it["lift_for"] = func(i): return Drops.clear_of(at, 24.0, players[i])           # (never over whoever stands on the ice)
-	if plan["things"].has("snow") and plan["rooms"].has("store"):
-		_use(_middle(plan["things"]["snow"]) + Vector2(0, 14), REACH, 30.0, "Take what is worth taking", func(_i): return snow_open and not found.has("store"), func(i): _take_store(i))
+	_make_larder()
 
 
 func take(thing: String, i: int) -> void:
@@ -333,19 +327,49 @@ func has_all() -> bool:
 func _show_things() -> void:
 	for thing in _marks:
 		_marks[thing].visible = not found.has(thing)
+	if _larder != null:
+		_larder.queue_redraw()
+		if found.has("store") and not _larder_body.disabled:
+			_larder_body.set_deferred("disabled", true)
+			if _foes() != null:
+				_foes().nav.unblock(plan["things"]["snow"])
 	den.show_remains()
 
 
-func _take_store(i: int) -> void:
+## The pack's larder: everything the pack dragged in here, frozen into one lump (Darren, 29 December: "nothing showed but
+## I could take a frozen larder or something"). Broken open it all spills out on the floor, a good weapon part in it.
+func _make_larder() -> void:
+	if not plan["things"].has("snow") or not plan["rooms"].has("store"):
+		return
+	var t: Vector2i = plan["things"]["snow"]
+	var foot := (Vector2(t) + Vector2(0.5, 0.62)) * TILE
+	_larder = _stand(foot, func(p):
+		_oval(p, Vector2(0, SORT_BIAS - 1.0), Vector2(26, 6))
+		_put(p, "larder_open" if found.has("store") else "larder", Vector2(0, SORT_BIAS)))
+	_larder_body = _solid(foot - Vector2(26, 15), Vector2(52, 15))
+	_block(t)
+	_use(foot + Vector2(0, 12), REACH, 66.0, "Break the ice open", func(_i): return snow_open and not found.has("store"), func(i): _take_store(i))
+
+
+func _take_store(_i: int) -> void:
 	if found.has("store"):
 		return
 	found["store"] = true
-	var at := _middle(plan["things"]["snow"])
-	game.loot.give(i, "coins", int(PRESENT["store"]), at)
-	game.loot.give(i, "hide_large", 2, at, 0.1)
-	game.loot.give(i, "goat_horn", 1, at, 0.2)
-	game.loot.give(i, "potion", 1, at, 0.3)
-	Sfx.play(game, "pickup", -8.0, 0.9)
+	_show_things()
+	var at := _middle(plan["things"]["snow"]) + Vector2(0, 20)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map.seed_value, "the pack's larder"])
+	game.loot.drop_part(LootPlan.roll_part("hidden", [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()]), at + Vector2(0, 14), at)
+	for k in LARDER.size():
+		var way := Vector2.from_angle(PI * (0.08 + 0.84 * float(k) / float(LARDER.size() - 1)))
+		game.loot.drops.drop(str(LARDER[k][0]), int(LARDER[k][1]), at + way * Vector2(52, 34), true, at)
+	var who: int = game.loot.nearest(at)
+	if who >= 0:
+		game.loot.give(who, "coins", int(PRESENT["store"]), at)
+	for d: Vector2 in [Vector2(-18, -18), Vector2(0, -26), Vector2(18, -18)]:
+		_puff(at + d)
+	Sfx.play(game, "slam", -6.0, 1.5)
+	Sfx.play(game, "gate", -10.0, 1.6)
 	den.tell(SAYS["store"])
 	den.save()
 
@@ -499,4 +523,4 @@ func net_state() -> Array:
 	var worn := 0.0
 	for t in ice:
 		worn += float(ice[t])
-	return [found.keys(), given, snow_open, snow_hits, worn, loose.values().map(func(row): return row.filter(func(b): return b["broken"]).size())]
+	return [found.keys(), given, snow_open, snow_hits, worn, cold.net_state(), loose.values().map(func(row): return row.filter(func(b): return b["broken"]).size())]

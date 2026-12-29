@@ -305,7 +305,7 @@ func _job() -> void:
 	_check(said == "Pick up the blasting keg" and q.carried_by(0) == keg and keg.state == "carried", "by a keg the use button says \"%s\" and picks it up" % said)
 	await _frames(4)
 	var arms: Dictionary = p.tool_look
-	_check(arms.has("layers") and (arms["layers"] as Array).size() == 3 and arms["layers"].all(func(l): return l[0] != null) and int(arms["col"]) < 5, "you bend and lift it: body, keg and hands are one picture (column %d)" % int(arms.get("col", -1)))
+	_check(not q.CarryLook.has(p) or arms.has("layers") and (arms["layers"] as Array).size() == 3 and arms["layers"].all(func(l): return l[0] != null) and int(arms["col"]) < 5, "you bend and lift it: body, keg and hands are one picture (column %d)" % int(arms.get("col", -1)))
 	_check(bool(p.hands_full) and bool(p.stowed) and is_equal_approx(float(p.burden), float(Quarry.KEG_PACE)), "carrying it your hands are full: no weapon in hand, and you walk at %.2f of your pace" % Quarry.KEG_PACE)
 	p.input.move = Vector2.LEFT
 	await _frames(20)

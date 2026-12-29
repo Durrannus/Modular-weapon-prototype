@@ -24,6 +24,11 @@ func _hunt() -> void:
 	_check(h._trails[0].all(func(n): return not n.visible), "and has left no trail yet")
 	_check(await _come(g, "hall"), "whoever comes into the hall is struck at")
 	var she = h.she
+	# (Darren, 29 December: "just appears out of nowhere".)
+	_check(she.after == p and not h._shows(she.global_position), "she sets out where no screen shows her (%.0f tiles off)" % (she.global_position.distance_to(p.global_position) / 32.0))
+	var ran := await _until(func(): return she.after == null, 600)
+	_check(ran > 30 and she._growl > 0.0 and she.global_position.distance_to(p.global_position) <= she.NEAR and p.hp == p.max_hp, "they see her run in for %.1f seconds, and she stops and growls before she goes for them" % (ran / 60.0))
+	await _until(func(): return she._growl <= 0.0, 60)
 	_check(she.elite and not she.has_meta("horn") and she.max_hp > 60.0 and is_equal_approx(she.hp, she.max_hp), "by the pack's leader, with all her health")
 	_check(g.foes.packs[Hunt.KEY].hunting() and g.fight_near(0), "it is a fight like any other")
 	_check(not she._may_howl(), "but she calls nobody")

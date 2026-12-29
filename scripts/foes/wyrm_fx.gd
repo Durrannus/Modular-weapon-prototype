@@ -58,7 +58,8 @@ class Hole extends Node2D:
 		WyrmArt.bit(near, "rim_front", Vector2(0, -14 + 7.0 * k), Color(1, 1, 1, 1.0 - k))
 
 
-## Where something is about to come down or up: the red danger ring every enemy uses.
+## The red danger ring round where it is about to come up. OFF (Darren, 29 December: "all red marks gone"): only the lab's
+## one switch for every boss (fx/warn.gd `MARKS`) brings it back.
 class Mark extends Node2D:
 	const Warn := preload("res://scripts/fx/warn.gd")
 	var reach := 40.0
@@ -75,8 +76,13 @@ class Mark extends Node2D:
 			queue_free()
 		queue_redraw()
 
+	static func on() -> bool:
+		var much = (Warn as Script).get("MARKS")
+		return much != null and float(much) > 0.0
+
 	func _draw() -> void:
-		Warn.circle(self, reach, t / time)
+		if on():
+			Warn.circle(self, reach, t / time)
 
 
 ## The floor cracking over it as it comes up: `time` seconds from the first crack to the burst.
@@ -92,8 +98,8 @@ class Crack extends Node2D:
 		t += delta
 		_spit -= delta
 		if _spit <= 0.0 and t < time:
-			_spit = 0.17
-			UniqueFx.Bits.chips(get_parent(), global_position + Vector2(randf_range(-26, 26), randf_range(-16, 16)) * (0.4 + t / time * 0.6), 3, randf() < 0.25)
+			_spit = lerpf(0.15, 0.06, t / time)      # (faster and faster: stones jump and dust blows out of the cracks)
+			UniqueFx.Bits.chips(get_parent(), global_position + Vector2(randf_range(-34, 34), randf_range(-22, 22)) * (0.4 + t / time * 0.6), 3 + int(t / time * 3.0), randf() < 0.3 + 0.3 * t / time)
 		if t > time + 0.2:
 			queue_free()
 		queue_redraw()
@@ -110,19 +116,26 @@ class Crack extends Node2D:
 				WyrmArt.bit(self, "chip_%d" % (j % 3), Vector2(cos(a) * 27.0, sin(a) * 17.0 - up))
 
 
-## A gob of acid on its way; where it lands it splashes and lies as a pool.
+## A gob of acid: up out of its mouth and out of sight, and `wait` seconds later down on whoever it is for. Its shadow
+## lies where they stood when it began to fall, and grows until it lands: that is all the warning, and the time to go.
 class Blob extends Node2D:
+	const HIGH := 520.0          # out of sight is this far up
+	const REACH := 26.0          # it splashes whoever is this near
 	var by = null
+	var whose = null             # the player it is for
 	var from := Vector2.ZERO
-	var to := Vector2.ZERO
+	var to := Vector2.INF        # where it comes down (INF: it is still on its way up)
 	var up := 60.0               # how high it leaves the mouth
-	var flight := 0.7
-	var damage := 5.8
+	var wait := 0.5
+	var fall := 0.8
+	var slant := 0.0
+	var damage := 8.0
 	var t := 0.0
 	var pool: Dictionary = {}    # {life, every, damage}: the pool it leaves
 
 	func _ready() -> void:
 		global_position = from
+		z_index = 1
 		add_to_group("acid_gobs")
 
 	func dry() -> void:
@@ -130,15 +143,20 @@ class Blob extends Node2D:
 
 	func _physics_process(delta: float) -> void:
 		t += delta
-		var k := clampf(t / flight, 0.0, 1.0)
-		global_position = from.lerp(to, k)
-		if k >= 1.0:
+		if t < wait:
+			return
+		if to == Vector2.INF:
+			var on: Vector2 = whose.global_position + Vector2(0, SORT) if is_instance_valid(whose) else from
+			to = by._wet(from, on) if is_instance_valid(by) else on
+			global_position = to
+			reset_physics_interpolation()
+		if t >= wait + fall:
 			_land()
 
 	func _land() -> void:
 		if is_instance_valid(by):
 			for p in by.players():
-				if p.global_position.distance_to(to - Vector2(0, SORT)) < 24.0 and p.can_be_hit(by):
+				if p.global_position.distance_to(to - Vector2(0, SORT)) < REACH and p.can_be_hit(by):
 					p.take_damage(damage, to, by, true)
 			var q := Pool.new()
 			q.by = by
@@ -154,10 +172,16 @@ class Blob extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		var k := clampf(t / flight, 0.0, 1.0)
-		UniqueFx.Bits.oval(self, Vector2.ZERO, 6.0 + 7.0 * k, 0.18 + 0.2 * k)
-		var h := lerpf(up, 0.0, k) + sin(k * PI) * 46.0
-		WyrmArt.bit(self, "blob_%d" % (int(t * 12.0) % 4), Vector2(0, -h * WyrmArt.LIFT))
+		var look := "blob_%d" % (int(t * 12.0) % 4)
+		if t < wait:
+			var u := t / 0.45
+			if u < 1.0:
+				WyrmArt.bit(self, look, Vector2(slant * u, -(up + HIGH * u) * WyrmArt.LIFT), Color.WHITE, 1.1)
+			return
+		var k := clampf((t - wait) / fall, 0.0, 1.0)
+		UniqueFx.Bits.oval(self, Vector2.ZERO, 7.0 + 17.0 * k, 0.16 + 0.36 * k)
+		var h := HIGH * (1.0 - k * k)
+		WyrmArt.bit(self, look, Vector2(slant * (1.0 - k), -h * WyrmArt.LIFT), Color.WHITE, 1.25)
 
 
 ## Acid lying on the floor: it hurts a little for as long as you stand in it.

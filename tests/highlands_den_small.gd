@@ -8,7 +8,7 @@ extends "res://tests/highlands_den_hunt.gd"
 func _parts() -> Array:
 	if only == "many":
 		return [["many", _many]]
-	return [["small", _small], ["one", _one], ["fight", _fight]]
+	return [["small", _small], ["lake", _lake], ["one", _one], ["fight", _fight]]
 
 
 func _what() -> String:
@@ -18,6 +18,42 @@ func _what() -> String:
 func _run() -> void:
 	form = WorldGen.NEWEST
 	await super()
+
+
+## The lake (Darren, 29 December: "a lot bigger", "maybe with obstacles that you have to go round").
+func _lake() -> void:
+	var lakes := 0
+	var least := 9999
+	var bad: Array = []
+	for s in range(1, 25):
+		var g = _land(s)
+		var plan: Dictionary = g.den_plan
+		if not plan["rooms"].has("pool") or plan["rooms"]["pool"].size() < 120:
+			g.free()
+			continue
+		lakes += 1
+		least = mini(least, plan["ice"].size())
+		var chest: Array = g.chest_plan.filter(func(c): return int(c["id"]) == DenThings.LAKE_CHEST)
+		if chest.size() != 1 or plan["holes"].size() < 4 or not plan["ice"].has(plan["things"]["collar"]) or plan["holes"].has(plan["things"]["collar"]):
+			bad.append(s)
+		elif plan["ice"].has(chest[0]["tile"]) or g.map.kind(chest[0]["tile"].x, chest[0]["tile"].y) != LandMap.FLOOR:
+			bad.append(-s)
+		g.free()
+	_check(lakes >= 23 and least >= 90 and bad.is_empty(), "%d of 24 lands have the lake, at least %d tiles of ice (13 before), with its open water, its islet's chest and the collar %s" % [lakes, least, bad])
+	var g = _game(WORLD)
+	await _frames(8)
+	var p = g.players[0]
+	var r = g.den.rooms
+	var chest: Dictionary = g.chest_plan.filter(func(c): return int(c["id"]) == DenThings.LAKE_CHEST)[0]
+	_check(g.foes.nav.steps(g.den.mouth_foot() + Vector2(0, 60), _middle(chest["tile"] + Vector2i(0, 1))) > 0, "the chest can be walked to")
+	_check(r.holes.keys().all(func(t): return not g.foes.nav.is_free(t)), "the hounds go round the open water")
+	_stand(p, _middle(r.holes.keys()[0]))
+	await _frames(20)
+	_check(r.cold.is_in(0), "whoever walks into it is in it")
+	_stand(p, _middle(chest["tile"] + Vector2i(0, 1)))
+	await _frames(120)
+	_check(not r.cold.is_in(0) and p.sunk == 0.0, "and the islet is firm")
+	await _end(g)
 
 
 ## Its hill is kept for it (WorldGen.DEN_HILL), so the maze is as good as whole everywhere, and she hunts on nearly every land.
