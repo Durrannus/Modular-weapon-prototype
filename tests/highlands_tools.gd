@@ -606,15 +606,32 @@ func _hotbar() -> void:
 	await _frames(3)
 	_check(tools.hotbar_slot(0, "potion") == -1 and bag.count("potion") == 1, "and it stays off (the potion is still in the inventory)")
 	_check(tools.put_on(0, "potion") == 4, "put on again it goes in the first free slot")
-	# None left.
-	bag.take("potion", 1)
-	await _slot(p, 4)
+	# None left: the slot empties by itself, the weapon comes back to the hand, and more of it goes back where it was
+	# (version 172, Darren: "when your hotbar runs out of that resouce it should be removed not just say 0").
+	tools.put_on(0, "potion", 6)
+	await _slot(p, 6)
 	p.hp = p.max_hp * 0.5
+	p.input.attack_held = true
 	await _press(p, "attack_pressed")
-	_check(bag.count("potion") == 0 and is_equal_approx(p.hp, p.max_hp * 0.5) and tools.slot_of(0, 4) == "potion", "with none left nothing happens, and the slot keeps its place for more")
-	await _slot(p, 0)
+	await _frames(2)
+	_check(bag.count("potion") == 0 and tools.slot_of(0, 6) == "" and tools.hotbar_slot(0, "potion") == -1, "the last one drunk, its slot is empty: no 0 is left standing there")
+	_check(h.slot == 0 and not p.stowed and p.current_step < 0, "and the weapon is back in the hand, not swung by the button that drank it")
+	p.input.attack_held = false
+	await _frames(2)
+	bag.add("potion", 1)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "potion") == 6, "the next one that comes in goes back to the slot it had")
 	await _press(p, "tool_prev_pressed")
-	_check(h.slot == 3, "(and the cycle steps over it: from the weapon back to the mallet)")
+	_check(h.slot == 6, "(and the cycle finds it again)")
+	bag.take("potion", 1)
+	await _frames(2)
+	tools.put_on(0, "chest", 6)
+	bag.add("chest", 1)
+	bag.add("potion", 1)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "potion") == 4 and tools.hotbar_slot(0, "chest") == 6, "unless something else has it by then: the first free slot")
+	bag.take("chest", 1)
+	await _slot(p, 3)
 	# Saved with the character.
 	var d: Dictionary = tools.hand_data(0)
 	_check(d.get("hotbar") == ["potion", "", "", ""] and int(d.get("tool", -1)) == 3 and int(d.get("bar", 0)) == Tools.BAR_FORM, "the bar is saved with the character (%s, slot %d)" % [str(d.get("hotbar")), int(d.get("tool", -1))])

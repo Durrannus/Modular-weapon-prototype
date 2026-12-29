@@ -715,7 +715,7 @@ func stat_groups(i: int) -> Array:
 	var w: Dictionary = p.weapon
 	var bare: bool = not p.armed()
 	var defence: int = gear.defence(i)
-	var pace: float = (1.0 + float(w.get("move_speed", 0.0))) * float(gear.pace(p))      # (of the Highlands' own walking pace: 100% as you are)
+	var pace: float = float(p.quicker())      # (of the Highlands' own walking pace: 100% as you are)
 	var body: Array = []
 	body.append(["Health", "%d / %d" % [ceili(p.hp), roundi(p.max_hp)]])
 	body.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])

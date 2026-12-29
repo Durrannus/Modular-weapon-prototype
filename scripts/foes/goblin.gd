@@ -12,7 +12,7 @@ extends "res://scripts/foes/foe.gd"
 ## (All Claude's, from the plan of 28 November: every number, the circling, that it has no elite, its Memory.)
 
 static var HP := 38.0  # (30 until 26 December 2026; Darren: "enemies are too easy")
-static var SPEED := 120.0             # (the slinger walks at 100, the brute at 70; you walk at 220)
+static var SPEED := 104.0             # (120 before version 172; the slinger walks at 100, the brute at 70; you walk at 143)
 static var CHOP := 10.0               # what a chop does (a pebble 7, the brute's club 18)
 static var WINDUP := 0.4              # the cleaver raised before the chop
 static var REST := 0.6                # the cleaver on the ground after a chop

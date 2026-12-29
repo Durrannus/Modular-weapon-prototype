@@ -17,8 +17,8 @@ extends "res://scripts/foes/foe.gd"
 const Rest := preload("res://scripts/foes/pack.gd")
 
 static var HP := 30.0  # (20 until 26 December 2026; Darren: "enemies are too easy")
-static var SPEED := 150.0            # circling
-static var RUN := 195.0              # running up to you
+static var SPEED := 130.0            # circling (you walk at 143; 150 before version 172, when you walked at 165)
+static var RUN := 170.0              # running up to you (195 before version 172)
 static var BITE := 9.0
 static var CROUCH_TIME := 0.2        # the warning before the lunge (Darren's lab, version 57; was 0.5)
 static var LUNGE_SPEED := 560.0

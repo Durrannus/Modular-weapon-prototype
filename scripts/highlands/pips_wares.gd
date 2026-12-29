@@ -13,8 +13,8 @@ extends RefCounted
 
 static var BOOTS_PRICE := 40
 static var BOTTLE_PRICE := 2
-static var BOOTS_PACE := 0.05      # Wanderer's Boots: how much faster you walk
-static var FEATHER_PACE := 0.05    # ... and the Feathered Boots on top of that ("each stage keeps earlier stages' effects")
+static var BOOTS_PACE := 0.03      # Wanderer's Boots: how much faster you walk (0.05 until version 172)
+static var FEATHER_PACE := 0.02    # (0.05 until version 172) ... and the Feathered Boots on top of that ("each stage keeps earlier stages' effects")
 static var MAP_PRICE := 25         # a buried-cache map, once Rattlecrown has been beaten (nib.gd `chart`)
 ## What he sews from, out of the buyer's own inventory.
 static var TAKES := {"pack_hide": {"hide_small": 6, "gut": 2}, "satchel_hide": {"hide_large": 3, "gut": 2}}

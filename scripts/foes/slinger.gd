@@ -13,7 +13,7 @@ const Rock := preload("res://scripts/foes/rock.gd")
 
 static var HP := 22.0  # (14 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 100.0
-static var FLEE := 125.0             # backing away (you walk at 220)
+static var FLEE := 108.0             # backing away (you walk at 143; 125 before version 172)
 static var PEBBLE := 7.0
 static var NEAR := 120.0             # it backs away inside this
 static var FAR := 250.0              # and comes closer beyond this

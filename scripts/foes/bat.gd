@@ -13,7 +13,7 @@ extends "res://scripts/foes/foe.gd"
 
 static var HP := 4.0
 static var NIGHT_HP := 19.0          # the night's own: just more than the hardest common blow (a found sledge's 18.1), so two of those or three of a tin maul
-static var SPEED := 150.0
+static var SPEED := 130.0      # (150 before version 172, when you walked at 165: you walk at 143)
 static var DIVE_SPEED := 350.0  # Darren's lab, 24 Nov (version 57; was 300.0)
 static var NIP := 4.0
 static var HOVER := 78.0             # how far from you it flutters

@@ -42,7 +42,7 @@ const FULL := "water_bottle"
 const MOSS := "moor_moss"
 
 static var LASTS := 180.0          # seconds a potion works
-static var SWIFT := 0.10           # Swiftfoot: this much faster on your feet
+static var SWIFT := 0.05           # Swiftfoot: this much faster on your feet (0.10 until version 172)
 static var IRON := 0.10            # Ironhide: this much off every hit, after armour
 static var MEND := 0.005           # Mending: the share of full health that comes back each second
 static var SIGHT := 1.5            # Night-eye: the map clears this many times as far round you

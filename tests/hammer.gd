@@ -7,6 +7,7 @@ extends SceneTree
 
 const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Ring := preload("res://scripts/weapon/range_ring.gd")
 const Player := preload("res://scripts/player.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
 const Art := preload("res://scripts/art.gd")
@@ -328,6 +329,8 @@ func _run() -> void:
 		e.queue_free()
 	await _still()
 
+	await _slam_where_it_lands()
+
 	# --- It pins: a long stun and a small shove ---------------------------------------------
 	_check(float(Player.MOVES["maul_swing"]["stun"]) > float(Player.MOVES["slash"]["stun"]) * 1.5 and float(Player.MOVES["maul_swing"]["knock"]) < float(Player.MOVES["slash"]["knock"]) * 0.6,
 		"a maul's swing stuns for nearly twice as long as a slash and shoves about half as far")
@@ -417,3 +420,30 @@ func _run() -> void:
 
 	print("RESULT: %s (%d failed)" % ["all passed" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)
+
+
+## The slam hits where the head is seen to land (version 172, Darren: "range on hammer seems a lot longer than it looks"):
+## nearer your feet facing up or down than to the side, as big as the player is drawn; and the lab's circle says the same.
+func _slam_where_it_lands() -> void:
+	var slam: Dictionary = Player.MOVES["maul_slam"]
+	var reach: float = p._move_reach(slam)
+	var size: float = p._impact_size(slam)
+	var side: float = p._impact_at(slam, Vector2.LEFT).length()
+	var down: float = p._impact_at(slam, Vector2.DOWN).length()
+	_check(_near(side, reach * Player.IMPACT_AT) and _near(down, reach * Player.IMPACT_NEAR) and down < side * 0.7, "a slam up or down the screen lands nearer your feet than one to the side (%.0f and %.0f)" % [down, side])
+	var was: float = Player.SIZE
+	Player.SIZE = 0.75
+	_check(_near(p._impact_size(slam), size * 0.75), "a smaller player's slam is as much smaller")
+	Player.SIZE = was
+	var hits := func(at: Vector2) -> bool: return (at - p._impact_at(slam, Vector2.UP)).length() <= size
+	_check(hits.call(Vector2(0, -(down + size - 2.0))) and not hits.call(Vector2(0, -(side + size - 2.0))), "facing up it no longer reaches as far as it does to the side")
+	# The lab's circle: off unless the switch is on, as wide as the furthest blow, and up while you have the weapon in hand.
+	var ring = p.get_children().filter(func(n): return n is Ring)[0]
+	await _frames(2)
+	_check(Ring.SHOWN == 0 and not ring.visible, "the lab's range circle is off by itself")
+	Ring.SHOWN = 1
+	await _frames(2)
+	_check(ring.visible and _near(ring.most(), maxf(side + size, p._move_reach(Player.MOVES["maul_swing"]))), "switched on, it is as wide as the furthest blow reaches (%.0f)" % ring.most())
+	Ring.SHOWN = 0
+	await _frames(2)
+	_check(not ring.visible, "and gone again")

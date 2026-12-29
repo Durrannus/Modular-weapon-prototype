@@ -14,6 +14,7 @@ extends SceneTree
 ## you come on; running tires them, so a walking player still catches each one. And the cows and the crows, which were
 ## only pictures on the land, run and fly off too (scripts/highlands/herd.gd).
 
+const PlayerScript := preload("res://scripts/player.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -38,6 +39,7 @@ const Heard := preload("res://scripts/highlands/noise.gd")
 const Herd := preload("res://scripts/highlands/herd.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
+static var WALK: float = 220.0 * Highlands.PLAYER_PACE      # how fast you walk in the Highlands (player.gd MOVE_SPEED)
 const START := Vector2(500, 560)       # the arena: the player stands left of the middle, and the animals run right
 const SEEDS := [424242, 1, 7, 123456, 987654]
 const LEAVES := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}}
@@ -252,7 +254,7 @@ func _hare() -> void:
 	var h = _put("rock_hare", Vector2(60, 0))
 	await _frames(2)
 	_check(h.max_hp == Hare.HP and h.timid and h.contact_damage == 0.0 and not h._sprite().is_empty(), "a rock hare has its health, is timid, hurts nobody, and is drawn from its pictures")
-	_check(Hare.BOLT < 165.0, "it bolts slower than you walk (%d)" % int(Hare.BOLT))
+	_check(Hare.BOLT < WALK * 0.9, "it bolts slower than you walk (%d)" % int(Hare.BOLT))
 	var hp0: float = p.hp
 	var t := await _wait(func(): return h.mode == "bolt", 30)
 	_check(t >= 0, "come near a rock hare and it bolts")
@@ -287,7 +289,7 @@ func _bird() -> void:
 	var b = _put("ptarmigan", Vector2(40, 0))
 	await _frames(2)
 	_check(b.max_hp == Bird.HP and b.timid and b.contact_damage == 0.0 and not b._sprite().is_empty(), "a ptarmigan has its health, is timid, hurts nobody, and is drawn from its pictures")
-	_check(Bird.FLY < 165.0, "it flies slower than you walk (%d)" % int(Bird.FLY))
+	_check(Bird.FLY < WALK * 0.9, "it flies slower than you walk (%d)" % int(Bird.FLY))
 	var hp0: float = p.hp
 	var t := await _wait(func(): return b.mode == "flush", 30)
 	_check(t >= 0, "come near a ptarmigan and it bursts up")
@@ -326,7 +328,7 @@ func _goat() -> void:
 	await _frames(2)
 	_check(gt.max_hp == Goat.HP and gt.timid and gt.contact_damage == 0.0 and not gt._sprite().is_empty(), "a mountain goat has its health, is timid, hurts nobody, and is drawn from its pictures")
 	_check(Goat.HP >= Hare.HP * 3.0 and Goat.SHY > Hare.SHY and Goat.SHY > Bird.SHY, "it takes more blows than a hare and sees you coming from farther off")
-	_check(Goat.RUN < 165.0, "even running it is slower than you walk (%d)" % int(Goat.RUN))
+	_check(Goat.RUN < WALK * 0.9, "even running it is slower than you walk (%d)" % int(Goat.RUN))
 	var hp0: float = p.hp
 	await _frames(10)
 	var a: Vector2 = gt.global_position
@@ -366,6 +368,7 @@ func _stand_at(e, d: float) -> void:
 
 ## They can still be hunted: walking after one, never quicker than a walk, you are on it within this many seconds.
 func _run_down() -> void:
+	PlayerScript.PACE = Highlands.PLAYER_PACE      # (the arena's own walk is the faster one)
 	for kind in Make.WILDLIFE + ["capercaillie"]:
 		await _reset(Vector2(250, 560))
 		var e = _put(kind, Vector2(150, 0))
@@ -383,6 +386,7 @@ func _run_down() -> void:
 		p.input.move = Vector2.ZERO
 		_check(ran and t > 60, "a %s runs from you and is not caught at once (%.1f s)" % [kind, t / 60.0])
 		_check(t >= 0, "and walking after it you catch a %s within 12 seconds" % kind)
+	PlayerScript.PACE = 1.0
 
 
 # --- On the land -----------------------------------------------------------------------------
@@ -578,7 +582,7 @@ func _herd() -> void:
 	q.unhurt = true
 	var left: Array = g.map.things.filter(func(t): return str(t["n"]) in Herd.KINDS)
 	_check(g.herd != null and g.herd.beasts.size() > 10 and left.is_empty(), "the cows and the crows live on the land as animals, not as things of it (%d, %d left as things)" % [g.herd.beasts.size(), left.size()])
-	_check(Herd.COW_RUN < 165.0, "a cow runs slower than you walk (%d)" % int(Herd.COW_RUN))
+	_check(Herd.COW_RUN < WALK * 0.9, "a cow runs slower than you walk (%d)" % int(Herd.COW_RUN))
 	# A cow: calm while you are off, running once it sees you, never into the rock, and grazing again after.
 	var cow := _beast_near(g, "cow", Herd.COW_SEES * 0.5)
 	_check(not cow.is_empty(), "there is a cow to walk up to")

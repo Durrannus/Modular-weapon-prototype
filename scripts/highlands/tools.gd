@@ -235,6 +235,7 @@ class Hand:
 	var target := {}              # what it will strike, or struck ({}: nothing)
 	var picked_at := -9.0         # when the picked tool last changed (the belt lights up)
 	var gained := {}              # item -> when some last went into the bag
+	var places := {}              # a kind of thing that ran out -> which of the four slots it was in
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
 	var put := PutMove.new()      # the move of putting a thing down
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
@@ -344,7 +345,32 @@ func slot_of(i: int, k: int) -> String:
 	if k >= FIRST_TOOL and k < FIRST_ITEM:
 		var tool: String = TOOLS[k - FIRST_TOOL]
 		return tool if str(h.belt.get(tool, "")) != "" else ""
-	return str(h.items[k - FIRST_ITEM]) if k >= FIRST_ITEM and k < HOTBAR else ""
+	var id := str(h.items[k - FIRST_ITEM]) if k >= FIRST_ITEM and k < HOTBAR else ""
+	return id if id == "" or h.bag.count(id) > 0 else ""      # (none left: the slot is empty, `_tidy_bar`)
+
+
+## WHAT HAS RUN OUT LEAVES THE BAR (version 172, Darren: "when your hotbar runs out of that resouce it should be removed not
+## just say 0"). Its slot is remembered, so that when some comes in again it goes back where it was if that is free. If
+## it was in your hand, the weapon comes back to it (the button still down from using the last one does not swing it).
+func _tidy_bar(i: int) -> void:
+	var h: Hand = hands[i]
+	for n in h.items.size():
+		var id := str(h.items[n])
+		if id == "" or h.bag.count(id) > 0:
+			continue
+		h.items[n] = ""
+		h.places[id] = n
+		if h.last == FIRST_ITEM + n:
+			h.last = FIRST_TOOL
+		if h.slot == FIRST_ITEM + n:
+			_choose(i, WEAPON_SLOT)
+			players[i].need_release = true
+
+
+## Where a thing that comes into the inventory goes on the bar by itself: the slot it had, else the first free one (-1).
+func _place_for(h: Hand, id: String) -> int:
+	var k := int(h.places.get(id, -1))
+	return FIRST_ITEM + k if k >= 0 and k < h.items.size() and str(h.items[k]) == "" else -1
 
 
 ## Can slot k be used right now (the weapon, a tool on the belt, or something there is some of)?
@@ -412,7 +438,7 @@ func bag_of(i: int) -> Bag:
 ## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
+	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "places": h.places.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
 
 
 ## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
@@ -442,6 +468,11 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 			var free := h.items.find("")
 			if free >= 0 and not id in h.items:
 				h.items[free] = id
+	var places = d.get("places")
+	h.places = {}
+	for id in places if places is Dictionary else {}:
+		if str(id) in USABLE and (places[id] is int or places[id] is float):
+			h.places[str(id)] = int(places[id])
 	if old:
 		h.slot = WEAPON_SLOT
 	elif d.get("tool") is int or d.get("tool") is float:
@@ -470,6 +501,7 @@ func tick(delta: float, busy: bool) -> void:
 		var p = players[i]
 		var h: Hand = hands[i]
 		Sfx.at = p.global_position      # (heard from where they are: sfx.gd)
+		_tidy_bar(i)
 		if busy or p.frozen or p.is_down or p.hands_full:
 			_stop(p, h)
 			p.stowed = h.slot != WEAPON_SLOT
@@ -482,7 +514,7 @@ func tick(delta: float, busy: bool) -> void:
 		# was taken off by hand).
 		for id in USABLE:
 			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id):
-				put_on(i, id, -1, false)
+				put_on(i, id, _place_for(h, id), false)
 		# Along the bar: the next or the one before (C, the wheel, Select, the cross's left and right), the weapon (the
 		# cross's up), what was held last (its down), or a slot by its key.
 		if inp.tool_next_pressed:

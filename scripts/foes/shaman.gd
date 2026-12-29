@@ -13,7 +13,7 @@ const Bat := preload("res://scripts/foes/bat.gd")
 
 static var HP := 36.0  # (30 until 26 December 2026: Darren's lab, 24 Nov, version 57; then "enemies are too easy")
 static var SPEED := 85.0
-static var FLEE := 110.0
+static var FLEE := 95.0               # (110 before version 172, when you walked faster)
 static var KEEP := 230.0             # how far from you it likes to stand
 static var NEAR := 150.0             # it backs away inside this
 static var CAST_TIME := 0.5          # the staff raised before a bat comes (Darren's lab, version 57; was 0.9)

@@ -1126,7 +1126,9 @@ func welcome_text() -> String:
 ## every blow doing 70% of what it did, the squad's and the enemies' alike (traps and falls too), so fights last
 ## longer both ways. Here only: the cave and the arena keep what they had.
 static var PLAYER_SIZE := 0.75
-static var PLAYER_PACE := 0.75
+## Version 172 (Darren, 29 December 2026: "i still think movement speed is too high, with feathered boots your way too
+## fast"): 143 world units a second, 165 before; a tile is 32. What runs from you is slower by as much (Claude's).
+static var PLAYER_PACE := 0.65
 static var DAMAGE_DEALT := 0.7
 static var DAMAGE_TAKEN := 0.7
 

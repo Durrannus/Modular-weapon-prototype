@@ -6,7 +6,7 @@ extends "res://scripts/foes/creature.gd"
 
 static var HP := 19.0  # (10 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 70.0             # strutting
-static var FLEE := 140.0             # running off (175 before version 142, faster than you walk: it only ran once hit)
+static var FLEE := 121.0             # running off (you walk at 143; 140 before version 172, 175 before version 142, faster than you walk: it only ran once hit)
 static var SHY := 220.0              # it runs when it sees you this near (version 142; only a blow set it off before)
 static var SAFE := 340.0             # it runs until nobody is this near
 static var DISPLAY := 0.25           # of its stops, the share where it fans its tail

@@ -8,7 +8,7 @@ extends "res://scripts/foes/wild.gd"
 static var HP := 5.0
 static var SPEED := 60.0             # hopping about
 static var SHY := 256.0              # it bolts when it sees you this near (90 before version 142)
-static var BOLT := 130.0             # running off (a player walks at 165; 200 before version 130)
+static var BOLT := 113.0             # running off (a player walks at 143; 130 before version 172)
 static var BOLT_TIME := 0.8          # one burst
 static var LOOK := 0.6               # the moment it sits up between bursts
 static var SAFE := 330.0             # it bolts again while you are this near; this far away it stops (150 before version 142)

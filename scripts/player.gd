@@ -43,6 +43,7 @@ static var MOVE_SPEED := 220.0      # about 3.7 body heights a second, like Core
 ## Highlands set these while they are open and put them back after; the cave and the arena keep 1.
 static var SIZE := 1.0              # how big the player is drawn, and how far their swing reaches and their body takes up
 static var PACE := 1.0              # how fast they walk, as a share of MOVE_SPEED
+static var FASTEST := 0.10          # boots, potions and parts together never make you more than this much faster (version 172)
 static var HURT_SHARE := 1.0        # how much of every blow, trap and fall they take
 var body_circle: CircleShape2D
 const ACCEL := 3000.0          # full speed in about 4 frames
@@ -525,12 +526,10 @@ func _ready() -> void:
 		add_child(shine)
 		shine.draw.connect(_draw_worn.bind(shine, slot, true))
 		worn_rims.append(shine)
+	add_child(preload("res://scripts/weapon/range_ring.gd").new(self))      # (the lab's circle: how far the weapon reaches)
 	# The swing's smear glows: added on top of the picture and never dimmed.
 	trail_layer = Node2D.new()
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	trail_layer.material = add
+	trail_layer.material = _glow_material()
 	add_child(trail_layer)
 	trail_layer.draw.connect(_draw_trail)
 	# Ghostwield's sword and its smears, under the real sword.
@@ -605,10 +604,7 @@ func resized() -> void:
 ## A layer of your own that glows: added on top of the picture and never dimmed.
 func _glow_layer() -> Node2D:
 	var n := Node2D.new()
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	n.material = add
+	n.material = _glow_material()
 	add_child(n)
 	return n
 
@@ -734,7 +730,7 @@ func _physics_process(delta: float) -> void:
 		move = _whirl_way()
 
 	# Walking: a few frames to get going and to stop, so it has weight without lag.
-	var speed: float = MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0))) * burden * (gear.pace(self) if gear != null else 1.0)
+	var speed: float = MOVE_SPEED * PACE * burden * quicker()
 	var target := move * speed
 	if hold_button >= 0:
 		target *= SwingBuild.LANCE_MOVE if _beaming() else HOLD_MOVE
@@ -775,6 +771,11 @@ func _physics_process(delta: float) -> void:
 
 	_update_steady(delta, move)
 	_update_combat(delta)
+
+
+## How much faster than a plain walk you go with all you wear, drank and hold: 1.05 is 5% faster. Never past FASTEST.
+func quicker() -> float:
+	return minf((1.0 + float(weapon.get("move_speed", 0.0))) * (gear.pace(self) if gear != null else 1.0), 1.0 + FASTEST)
 
 
 ## ROOM TO SWING A TOOL (version 166, Darren: "player still looks a little in the wall when mining and holding a direction
@@ -1159,9 +1160,25 @@ func _hold_power(info: Dictionary) -> float:
 	return 1.0 + float(info.get("hold_power", 0.0)) * held_share
 
 
-## How big a hammer's patch is for this blow: a held sledge's grows.
+## A picture added on top of what is under it and never dimmed.
+static func _glow_material() -> CanvasItemMaterial:
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	return add
+
+
+## Where a hammer's head comes down, from your middle. To the sides it lands a good step in front of you; seen from the
+## front or the back it lands close by your feet, so there the patch is nearer too (version 172, Darren: "range on hammer
+## seems a lot longer than it looks").
+func _impact_at(info: Dictionary, dir: Vector2) -> Vector2:
+	return Vector2(dir.x * IMPACT_AT, dir.y * IMPACT_NEAR) * _move_reach(info)
+
+
+## How big a hammer's patch is for this blow: a held sledge's grows. As big as the player is drawn, like their reach
+## (until version 172 it stayed a third too big in the Highlands).
 func _impact_size(info: Dictionary) -> float:
-	return float(weapon.get("impact", SwingBuild.HAMMER_IMPACT)) * (1.0 + float(info.get("hold_size", 0.0)) * held_share)
+	return float(weapon.get("impact", SwingBuild.HAMMER_IMPACT)) * SIZE * (1.0 + float(info.get("hold_size", 0.0)) * held_share)
 
 
 func _start_step() -> void:
@@ -1262,7 +1279,7 @@ func _do_move(move: String) -> void:
 	var swing := {"shape": shape, "dir": dir, "reach": reach,
 		"half_arc": deg_to_rad(float(info.get("arc", 120.0)) * 0.5), "width": float(info.get("width", 16.0))}
 	# Where it lands: an Aftershock rumbles there.
-	last_impact = global_position + dir * reach * (IMPACT_AT if shape == "impact" else 0.7)
+	last_impact = global_position + (_impact_at(info, dir) if shape == "impact" else dir * reach * 0.7)
 	var found := _swing_hits(info, dir, reach)
 	finishing = current_step == _steps().size() - 1 and _steps().size() > 1
 	for f in found:
@@ -1283,9 +1300,9 @@ func _do_move(move: String) -> void:
 		var patch := _impact_size(info)
 		var burst := str(info.get("burst", ""))
 		if Art.piece_texture(burst) != null:
-			Art.play_piece(self, burst, global_position + dir * reach * IMPACT_AT + Vector2(0, 8), 0.0, patch / 44.0)
+			Art.play_piece(self, burst, global_position + _impact_at(info, dir) + Vector2(0, 8), 0.0, patch / 44.0)
 		else:
-			Art.play_piece(self, str(info.get("burst_else", "slam_burst")), global_position + dir * reach * IMPACT_AT + Vector2(0, 8), 0.0, patch / 62.0)
+			Art.play_piece(self, str(info.get("burst_else", "slam_burst")), global_position + _impact_at(info, dir) + Vector2(0, 8), 0.0, patch / 62.0)
 	elif info.has("burst"):
 		# Where a slam lands: the ground breaks at the end of the blade. Seen from
 		# above, so it is never turned.
@@ -1594,7 +1611,8 @@ func arrow_spent(a) -> void:
 # slowly. (A cast can still be given a cost in the lab: with too little mana
 # for it, it is a weak, slow one that costs nothing.)
 
-const IMPACT_AT := 0.6           # a hammer's head comes down this far along its reach
+static var IMPACT_AT := 0.6      # a hammer's head comes down this far along its reach, to the left or right
+static var IMPACT_NEAR := 0.35   # and up or down the screen, where it is drawn landing by your feet
 var unique_fx := UniqueFx.new()  # what the Highlands' unique weapon parts do (weapon/unique_fx.gd)
 var meters := Meters.new()       # the sword's Focus and the hammer's Force (weapon/meters.gd)
 var mana := SwingBuild.MANA
@@ -3483,10 +3501,7 @@ func _end_lance() -> void:
 ## other effects. It sits at the world's origin, so it is drawn on in world places.
 func _beam_node() -> Node2D:
 	var n := Node2D.new()
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	n.material = add
+	n.material = _glow_material()
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_fx_root().add_child(n)
 	n.z_index = 30
@@ -3884,7 +3899,7 @@ func _swing_hits(info: Dictionary, dir: Vector2, reach: float) -> Array:
 			"circle":
 				hit = rel.length() <= reach + r
 			"impact":
-				hit = (rel - dir * reach * IMPACT_AT).length() <= _impact_size(info) + r
+				hit = (rel - _impact_at(info, dir)).length() <= _impact_size(info) + r
 			_:
 				# The arc only has to touch the enemy's body, not reach its middle.
 				var d := rel.length()
@@ -3896,7 +3911,7 @@ func _swing_hits(info: Dictionary, dir: Vector2, reach: float) -> Array:
 				kdir = dir
 			elif shape == "impact":
 				# Thrown out from where the head came down.
-				var from_patch := rel - dir * reach * IMPACT_AT
+				var from_patch := rel - _impact_at(info, dir)
 				kdir = from_patch.normalized() if from_patch.length() > 6.0 else dir
 			found.append([rel.dot(dir) if shape == "line" else rel.length(), e, kdir])
 	# A thrust stops after so many enemies, nearest first (the rapier goes through

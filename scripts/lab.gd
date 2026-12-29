@@ -26,6 +26,7 @@ const SCRIPTS := {
 	"golem": "res://scripts/weapon/golem.gd",
 	"player": "res://scripts/player.gd",
 	"words": "res://scripts/fx/words.gd",
+	"range": "res://scripts/weapon/range_ring.gd",
 	"enemy": "res://scripts/enemy.gd", "threat": "res://scripts/foes/threat.gd",
 	"crawler": "res://scripts/cave/crawler.gd",
 	"burrower": "res://scripts/cave/burrower.gd",
@@ -247,6 +248,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Between its blows", "golem:REST", "s", 0.05, 0.0, 3.0)
 	g = "Testing"
 	_add(p, g, "Words over heads (1 = on)", "words:SHOWN", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Circle: your weapon's reach (1 = on)", "range:SHOWN", "n", 1.0, 0.0, 1.0)
 
 	p = "Sword"
 	g = "Every sword"
@@ -308,6 +310,8 @@ static func _build_rows() -> void:
 	p = "Hammer"
 	_add(p, "Every hammer", "Damage, against what its shape says", "build:HAMMER_DAMAGE", "%", 0.05, 0.05, 2.0)
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
+	_add(p, "Every hammer", "A slam lands along its reach, sideways", "player:IMPACT_AT", "%", 0.05, 0.0, 1.0)
+	_add(p, "Every hammer", "... and up or down", "player:IMPACT_NEAR", "%", 0.05, 0.0, 1.0)
 	g = "Force"
 	_add(p, g, "Maul hits to fill it", "meters:FORCE_HITS", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "A full Force stuns for", "meters:FORCE_STUN", "s", 0.1, 0.1, 10.0)
@@ -533,6 +537,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Health", "player:MAX_HP", "", 5.0, 5.0, 5000.0)
 	g = "Moving"
 	_add(p, g, "Walking speed", "player:MOVE_SPEED", "d", 5.0, 60.0, 800.0)
+	_add(p, g, "All gifts of speed together add at most", "player:FASTEST", "%", 0.01, 0.0, 1.0)
 	g = "Dodge"
 	_add(p, g, "Dodge speed", "player:DODGE_SPEED", "d", 10.0, 200.0, 2500.0)
 	_add(p, g, "A dodge lasts", "player:DODGE_TIME", "s", 0.01, 0.05, 1.0)
