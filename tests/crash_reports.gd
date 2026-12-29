@@ -40,6 +40,15 @@ class FakeEvent:
 		fingerprint = f
 
 
+## What Sentry is started with: the same `set` as its own options.
+class FakeOptions:
+	extends RefCounted
+	var given := {}
+	func _set(k: StringName, v: Variant) -> bool:
+		given[str(k)] = v
+		return true
+
+
 class Called:
 	extends Node
 	var called := ""
@@ -57,6 +66,11 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	var o := FakeOptions.new()
+	CR._options(o, "key")
+	_check(o.given.get("auto_session_tracking") == false, "no note at each start and close: `before_send` is never asked about those")
+	_check(["send_default_pii", "attach_log", "attach_screenshot", "attach_scene_tree"].all(func(k): return o.given.get(k) == false) and int(o.given.get("max_breadcrumbs", 1)) == 0, "and no names, log, pictures, scene tree or breadcrumbs")
+	_check(o.given.get("before_send") is Callable, "every report is asked about first")
 	var file := Settings.file
 	Settings.file = "user://crash_reports_check.cfg"
 	_never_here()

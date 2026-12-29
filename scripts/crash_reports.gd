@@ -113,6 +113,9 @@ static func _options(o: Object, key: String) -> void:
 	o.set("attach_scene_tree", false)
 	o.set("max_breadcrumbs", 0)     # a breadcrumb keeps an error's words as they were: `before_send` cannot reach them
 	o.set("traces_sample_rate", 0.0)
+	# No note at each start and close ("sessions": how many games ended without a crash). Nobody asks `_before_send` about
+	# those, so on Windows the closing one still went with reports turned off (found in the packed copy, 29 December).
+	o.set("auto_session_tracking", false)
 	o.set("before_send", _before_send)
 
 
