@@ -222,8 +222,8 @@ func take(d: Dictionary, i: int) -> bool:
 
 
 ## Player i drops `n` of a thing out of their inventory onto the ground in front of them (the inventory screen asks):
-## one drop, for whoever picks it up. How many left the bag.
-func let_go(i: int, item: String, n: int) -> int:
+## one drop, for whoever picks it up. `way`: which side of them, if not the one they face. How many left the bag.
+func let_go(i: int, item: String, n: int, way := Vector2.ZERO) -> int:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or tools == null or n <= 0:
 		return 0
 	var bag: Bag = tools.bag_of(i)
@@ -232,6 +232,8 @@ func let_go(i: int, item: String, n: int) -> int:
 		return 0
 	var p = players[i]
 	var dir: Vector2 = p.face_dir.normalized() if p.face_dir.length() > 0.1 else Vector2.DOWN
+	if way.length() > 0.1:
+		dir = way.normalized()
 	drop(item, n, p.global_position + dir * LET_GO * Vector2(1.0, 0.8), false, p.global_position + Vector2(0, -10))
 	Sfx.play(game, "click", -9.0, 0.8)
 	_keep()

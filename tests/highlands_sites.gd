@@ -233,6 +233,13 @@ func _take() -> void:
 	var stump: Vector2 = g.sites._where(s, "stump")
 	said = await _use_at(g, 0, stump + Vector2(0, 16))
 	_check(said == "Pull out the axe" and str(g.tools.hands[0].belt["axe"]) == "tin", "the axe in the stump is a tin one, on the belt")
+	# Where it went (version 172, Darren: "i pulled axe oout of log and my invewntory was full where did it go ?").
+	var told := str(g.loot.said) if "said" in g.loot else ""
+	_check(g.tools.news.still(0, "axe", g.tools.clock) == ["belt_axe"] and g.tools.tool_name(0, "axe") == "Tin axe", "it is on its way to the bar, whose slot still shows the old one (%s)" % told)
+	await _frames(75)
+	_check(g.tools.news.still(0, "axe", g.tools.clock) == [] and g.tools.news.list.size() == 1, "then the slot has it, and is lit")
+	await _frames(200)
+	_check(g.tools.news.list.is_empty(), "and that is over by itself")
 	said = await _use_at(g, 0, stump + Vector2(0, 16))
 	_check(said != "Pull out the axe", "and it is taken once")
 	# The cart: coins by walking over them, and the crate.

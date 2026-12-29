@@ -601,13 +601,13 @@ static func _build_rows() -> void:
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "Falling snow: 0 none, 1 as drawn, 2 thick", "snow:FALL", "n", 1.0, 0.0, 2.0)
-	g = "Tools (blows of a basic tool)"
+	g = "Tools (blows of a shoddy tool)"
 	_add(p, g, "Rock", "tools:NEED/rock", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Tin", "tools:NEED/tin", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Copper", "tools:NEED/copper", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A boulder", "tools:NEED/boulder", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A pine", "tools:NEED/pine", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "One blow of a basic tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a shoddy tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
@@ -1009,7 +1009,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mending clears the map round it, tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
 	g = "Granite"
 	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
-	_add(p, g, "Basic blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "Shoddy blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)

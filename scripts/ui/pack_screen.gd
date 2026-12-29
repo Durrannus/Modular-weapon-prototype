@@ -1232,12 +1232,13 @@ func _quick(i: int) -> void:
 	_keep_in(i)
 
 
-## Can player i drop what their cursor is on? Only a thing in the bag, with nothing in hand and no chest open.
+## Can player i drop what their cursor is on? Only a thing in the bag, with nothing in hand. With a chest open too since
+## version 172 (Darren: "abilkity to drop while looking in chest", "from inventory").
 func can_drop(i: int) -> bool:
 	if not is_open(i) or loot == null or not ("drops" in loot) or loot.drops == null:
 		return false
 	var v: View = views[i]
-	return v.chest < 0 and v.page == 0 and v.side == 0 and v.held.is_empty() and not in_slot(i, v.slot).is_empty()
+	return (v.chest >= 0 or v.page == 0) and v.side == 0 and v.held.is_empty() and not in_slot(i, v.slot).is_empty()
 
 
 ## What the foot says of it ("" when nothing can be dropped): the button, for the device player i is on.
@@ -1259,13 +1260,15 @@ func _drop(i: int) -> void:
 	var s := in_slot(i, v.slot)
 	var id := str(s[0])
 	var n := int(s[1])
-	var went: int = loot.drops.let_go(i, id, n)
+	# (At an open chest it lies on the side of you the chest is not on, so that it is never behind or under it.)
+	var by_chest: bool = v.chest >= 0 and v.chest < loot.chests.size()
+	var went: int = loot.drops.let_go(i, id, n, players[i].global_position - loot.mouth_of(v.chest) if by_chest else Vector2.ZERO)
 	if went <= 0:
 		Sfx.play(self, "click", -14.0, 0.7)
 		return
 	if _for_hotbar(id) and _bag(i).count(id) <= 0 and tools.hotbar_slot(i, id) >= 0:
 		tools.take_off(i, id)      # (none left: its slot on the bar is free again)
-	say(i, "Dropped %s. It lies in front of you." % (name_of(id) if went <= 1 else "%s x %d" % [name_of(id), went]))
+	say(i, "Dropped %s. It lies %s you." % [name_of(id) if went <= 1 else "%s x %d" % [name_of(id), went], "beside" if by_chest else "in front of"])
 	_keep_in(i)
 
 
@@ -1584,6 +1587,8 @@ func _click(i: int, b: int, m: Vector2) -> void:
 			quick(i)
 		else:
 			turn(i)
+	elif b == MOUSE_BUTTON_MIDDLE:      # (version 172: the hand on the mouse needs no key to drop what it points at)
+		drop(i)
 
 
 ## One of the buttons' words was clicked (version 166): what its button does.

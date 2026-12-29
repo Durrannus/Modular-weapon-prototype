@@ -270,11 +270,14 @@ func _wants_axe(i: int) -> bool:
 
 
 func _axe(s: Site, i: int, at: Vector2) -> void:
-	if gone(s, "axe") or not game.tools.give_tool(i, "axe", "tin"):
+	if gone(s, "axe"):
+		return
+	var old: String = game.tools.tool_name(i, "axe").to_lower() if game.tools.make_of(i, "axe") != "" else ""
+	if not game.tools.give_tool(i, "axe", "tin", at + Vector2(0, -16)):
 		return
 	_gone_now(s, "axe")
 	Sfx.play(game, "thud", -5.0, 1.2)
-	_tell("You pulled a tin axe out of the stump. It fells trees faster than yours.")
+	_tell("You pulled a tin axe out of the stump. " + ("It is on your bar." if old == "" else "It takes your %s's place on the bar." % old))
 
 
 # --- The broken cart -----------------------------------------------------------------------------------------

@@ -63,6 +63,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
 const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
+const NewOnBar := preload("res://scripts/highlands/new_on_bar.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
 const UNIT := Art.PIXEL
@@ -79,6 +80,7 @@ const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhid
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
+const SHODDY := "Shoddy"           # what the "basic" make is called
 const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
@@ -263,6 +265,7 @@ var extras: Array = []            # what else a tool can strike (folk.gd's cage,
 var clock := 0.0
 var dice := RandomNumberGenerator.new()
 var chips: Array = []             # [{at, vel, life, col, size}] in world units
+var news := NewOnBar.new()        # what has just come onto a bar by itself: it flies there, its slot lights up
 var flies: Array = []             # [{from, spot, i, t, wait, item}] something won, on its way to player i
 var jolts: Array = []             # [{tile, t, dir}] tiles that have just been struck
 var over: Over
@@ -517,7 +520,8 @@ func tick(delta: float, busy: bool) -> void:
 		# was taken off by hand).
 		for id in USABLE:
 			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id):
-				put_on(i, id, _place_for(h, id), false)
+				if put_on(i, id, _place_for(h, id), false) >= 0 and clock > 1.0:
+					news.add(i, id, clock)
 		# Along the bar: the next or the one before (C, the wheel, Select, the cross's left and right), the weapon (the
 		# cross's up), what was held last (its down), or a slot by its key.
 		if inp.tool_next_pressed:
@@ -1940,6 +1944,7 @@ func _process(delta: float) -> void:
 			(hands[int(f["i"])] as Hand).gained[str(f["item"])] = clock      # its count lights as it arrives
 			Sfx.play(game, "click", -13.0, 1.5 + 0.12 * float(dice.randi() % 4))
 	flies = flies.filter(func(f): return f["t"] < HOP + float(f["wait"]) + FLY)
+	news.tick(self, clock)
 	queue_redraw()
 	over.queue_redraw()
 	panel.queue_redraw()
@@ -2137,11 +2142,19 @@ func _pic(h: Hand, kind: String, tool: String) -> String:
 	return own if make != "basic" and boxes.has(own) else "%s_%s" % [kind, tool]
 
 
-## What player i's tool of this kind is called: "Pickaxe", "Tin pickaxe".
+## What player i's tool of this kind is called: "Shoddy pickaxe" (Darren, 29 December 2026: "rename the basic tools to
+## shoddy"; in the code and in saves that make stays "basic"), "Tin pickaxe". The Builder's Tool is of one make only.
 func tool_name(i: int, tool: String) -> String:
 	var make := str((hands[i] as Hand).belt.get(tool, "basic")) if i >= 0 and i < hands.size() else "basic"
 	var plain := str(NAMES.get(tool, tool))
-	return plain if make == "basic" or make == "" else "%s %s" % [make.capitalize(), plain.to_lower()]
+	if make == "" or tool == "mallet":
+		return plain
+	return "%s %s" % [SHODDY if make == "basic" else make.capitalize(), plain.to_lower()]
+
+
+## What anything on player i's bar is called, a tool or a thing.
+func word_of(i: int, what: String) -> String:
+	return tool_name(i, what) if what in TOOLS else Bag.name_of(what)
 
 
 ## The make of player i's tool of this kind ("basic", "tin", ...; "" if they have none).
@@ -2150,14 +2163,16 @@ func make_of(i: int, tool: String) -> String:
 
 
 ## Gives player i a tool of this make, if it is better than the one they have (version 86: the anvil). Returns false,
-## and changes nothing, if theirs is as good already.
-func give_tool(i: int, tool: String, make: String) -> bool:
+## and changes nothing, if theirs is as good already. It takes the old one's slot on the bar; `from` is where in the world
+## it was won, and it is seen flying from there to its slot (new_on_bar.gd).
+func give_tool(i: int, tool: String, make: String, from := Vector2.INF) -> bool:
 	if i < 0 or i >= hands.size() or not (tool in TOOLS) or not POWER.has(make):
 		return false
 	var h: Hand = hands[i]
 	var now := str(h.belt.get(tool, ""))
 	if now != "" and float(POWER.get(now, 1.0)) >= float(POWER[make]):
 		return false
+	news.add(i, tool, clock, from, _pic(h, "belt", tool) if now != "" else "")
 	h.belt[tool] = make
 	h.picked_at = clock
 	return true
@@ -2393,6 +2408,7 @@ func _draw_hud() -> void:
 			_sprite(panel, "item_" + str(item), Vector2(x, belt.position.y + 2.0), 1.0, _f(Color.WHITE))
 			_head(n, Vector2(x + 17.0, belt.position.y + SLOT * 0.5 + 4.0), _f(INK.lerp(AMBER, fresh)))
 			x += 17.0 + _head_width(n) + 5.0
+		news.draw(self, panel, i, clock, h.fade)
 	_fade = 1.0
 
 
@@ -2452,6 +2468,7 @@ func _draw_fresh() -> void:
 		_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
 		_head(count, Vector2(x + 17.0, mats.position.y + SLOT * 0.5 + 5.0), _f(INK.lerp(AMBER, fresh_in)))
 		x += 17.0 + _head_width(count) + 5.0
+	news.draw(self, panel, mine, clock, h.fade)
 	_fade = 1.0
 
 
@@ -2523,7 +2540,8 @@ func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
 	if k == WEAPON_SLOT:
 		_draw_weapon_slot(ci, i, r, tint)
 	elif k < FIRST_ITEM:
-		_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
+		var still := news.still(i, what, clock)      # (the old one, until the new one lands in the slot)
+		_sprite(ci, _pic(h, "belt", what) if still.is_empty() else str(still[0]), r.position + Vector2(2, 2), 1.0, tint)
 	else:
 		var count := h.bag.count(what)
 		# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
