@@ -104,7 +104,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	# The Hound Den (den.gd, nib.gd).
 	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
-	"shovel": "Carry it with you: where Nib has scraped the ground open, you can dig.",
+	"shovel": "Put it on the bar and dig with it, where Nib has scraped the ground open.",
 	# Base building's pieces: each is put on the bar and built on the tile you aim at; the Builder's Tool takes it down.
 	"wall_wood": "Put it on the bar and use it: a wall on open ground, or a wooden covering on standing rock.",
 	"wall_stone": "Put it on the bar and use it: a wall on open ground, or a stone covering on standing rock.",

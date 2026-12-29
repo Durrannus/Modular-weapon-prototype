@@ -445,6 +445,7 @@ func _caches() -> void:
 	_check(g.loot.purses[0].coins == coins + int(held["coins"]) and bag.count(item) == had + int(held["item"][1]), "what it held is yours (%d coins, %s)" % [int(held["coins"]), str(held["item"])])
 	_check(not nib.dig(0, 0) and not _prompt(g, "Dig here"), "once")
 	_check(bag.count("shovel") == 1, "and the shovel is kept")
+	await _shovel_in_hand(g, p, nib)
 	# What they hold on many lands.
 	var parts := 0
 	var fine := true
@@ -536,3 +537,35 @@ func _saved() -> void:
 	await _frames(8)
 	_check(g.den.ok() and not g.den.searched and not g.den.nib.won, "a damaged save breaks nothing")
 	await _end(g)
+
+
+## Version 172 (Darren: "cant ad shovel to hotbar"): the shovel is on the bar, and in the hand the attack button digs a
+## cache up with it; the "Dig here" prompt plays the same move, whatever is in the hand.
+func _shovel_in_hand(g, p, nib) -> void:
+	var tools = g.tools
+	var slot: int = tools.hotbar_slot(0, "shovel")
+	_check(slot >= tools.FIRST_ITEM, "the shovel goes on the bar (slot %d)" % (slot + 1))
+	nib.find(3)
+	_stand(p, nib.caches[3]["at"] + Vector2(-26, 0))
+	tools._choose(0, slot)
+	p.input.stick_aim = Vector2.RIGHT
+	await _frames(3)
+	p.input.attack_held = true
+	await _frames(10)
+	_check(str(nib.caches[3]["state"]) == "found", "the blade is not in the ground yet")
+	p.input.attack_held = false
+	await _frames(30)
+	_check(str(nib.caches[3]["state"]) == "dug", "the attack button digs up what is buried in front of you")
+	await _frames(40)
+	tools.hold_weapon(0)
+	nib.find(4)
+	_stand(p, nib.caches[4]["at"] + Vector2(-20, 6))
+	await _frames(3)
+	var it: Dictionary = g.interactables.filter(func(e): return e["at"] == nib.caches[4]["at"])[0]
+	it["use"].call(0)
+	await _frames(6)
+	_check(not (p.tool_look as Dictionary).is_empty() and str(nib.caches[4]["state"]) == "found", "\"Dig here\" with the weapon in hand plays the same move")
+	await _frames(60)
+	_check(str(nib.caches[4]["state"]) == "dug" and p.tool_look.is_empty(), "and it is dug up")
+	p.input.stick_aim = Vector2.ZERO
+	await _frames(60)

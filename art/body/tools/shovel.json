@@ -1,0 +1,77 @@
+{
+ "_note": "Digging with the shovel, in the approved moves' own shape (moves.json). Stand-in.",
+ "file": "<body>_basic_shovel.png",
+ "cell": [
+  128,
+  122
+ ],
+ "feet": [
+  64,
+  103
+ ],
+ "rows": [
+  "south",
+  "east",
+  "north"
+ ],
+ "west": "east mirrored about x = 64",
+ "ms": [
+  100,
+  90,
+  90,
+  110,
+  60,
+  150,
+  90,
+  110
+ ],
+ "hit": 5,
+ "frame_names": [
+  "ready",
+  "lift",
+  "lifted",
+  "lifted_2",
+  "coming_down",
+  "in_the_ground",
+  "levered_out",
+  "thrown"
+ ],
+ "strike": {
+  "man": {
+   "south": [
+    4,
+    3
+   ],
+   "east": [
+    28,
+    -3
+   ],
+   "north": [
+    25,
+    -11
+   ],
+   "west": [
+    -28,
+    -3
+   ]
+  },
+  "woman": {
+   "south": [
+    5,
+    3
+   ],
+   "east": [
+    27,
+    -3
+   ],
+   "north": [
+    24,
+    -11
+   ],
+   "west": [
+    -27,
+    -3
+   ]
+  }
+ }
+}

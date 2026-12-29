@@ -6254,6 +6254,12 @@ func _tool_frame() -> Dictionary:
 		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
 		"scale": Vector2(px * squash.x * (-1.0 if body_left else 1.0), px * squash.y)}
 	var step := _tool_step()
+	if tool_look.has("carry"):
+		# Carried low at the side (version 172): whole bodies, standing rows and under them the walk's.
+		col = step if step >= 0 else int(anim_time / float(tool_look["carry"])) % 8
+		out["frame"] = col
+		out["src"] = Rect2(float(col) * cell.x, float(row + (3 if step >= 0 else 0)) * cell.y, cell.x, cell.y)
+		return out
 	if step >= 0:
 		# Really walking: the frame without its legs, set on the hips of this step's walking legs (tools.gd, MOVE_STRIDE).
 		var s: Dictionary = tool_look["stride"]
@@ -6280,7 +6286,7 @@ func _tool_frame() -> Dictionary:
 func _tool_step() -> int:
 	if bool(tool_look.get("rest", false)):
 		# Carried (version 142): the same walking steps as with the weapon in hand, and through a dodge as well.
-		if not tool_look.has("up"):
+		if not tool_look.has("up") and not tool_look.has("carry"):
 			return -1
 		if dodge_timer > 0.0:
 			return clampi(int((1.0 - dodge_timer / DODGE_TIME) * 8.0), 0, 7)

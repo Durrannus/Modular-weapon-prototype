@@ -61,6 +61,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
+const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
@@ -74,7 +75,7 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye"] # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID] # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -138,6 +139,7 @@ const WALK := 0.35                  # walking speed while a tool swings
 ## `_tool_step`). Standing still shows the approved frame whole.
 const MOVES := "body/tools/moves.json"
 const MOVE_STRIDE := "body/tools/stride.json"
+const CARRY := "body/tools/carry.json"
 const MOVE_FACING := {"down": "south", "right": "east", "up": "north", "left": "west"}
 const FORGET := 4.0                 # a part-dug tile is whole again after this long without a blow
 ## Looks only.
@@ -238,6 +240,7 @@ class Hand:
 	var places := {}              # a kind of thing that ran out -> which of the four slots it was in
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
 	var put := PutMove.new()      # the move of putting a thing down
+	var shovel := Shovel.new()    # and of digging with the shovel
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
 
@@ -535,7 +538,10 @@ func tick(delta: float, busy: bool) -> void:
 		# A thing of the bar's own in the hand: the attack button uses it, once a press.
 		if h.slot >= FIRST_ITEM:
 			_stop(p, h)
-			if inp.attack_pressed and not p.need_release:
+			if slot_of(i, h.slot) == Shovel.ID:
+				if inp.attack_held and not p.need_release and p.current_step < 0 and p.dodge_timer <= 0.0 and h.put.t < 0.0:
+					h.shovel.start(p, p.aim_dir)
+			elif inp.attack_pressed and not p.need_release:
 				use(i)
 			continue
 		# A tool in the hand: the attack button works it, blow after blow while it is held. Not through a dodge or a
@@ -567,6 +573,7 @@ func tick(delta: float, busy: bool) -> void:
 	for i in players.size():
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
+		hands[i].shovel.tick(self, i, delta)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -731,6 +738,31 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 	return ""
 
 
+## What is carried in this hand: [the tool, its make], or [] (the weapon's slot, a thing that is used, an empty one).
+func _carried(h: Hand) -> Array:
+	if h.tool >= 0:
+		var make := str(h.belt.get(TOOLS[h.tool], ""))
+		return [TOOLS[h.tool], make] if make != "" else []
+	var k := h.slot - FIRST_ITEM
+	return [Shovel.ID, "basic"] if k >= 0 and k < h.items.size() and str(h.items[k]) == Shovel.ID and h.bag.count(Shovel.ID) > 0 else []
+
+
+## A TOOL CARRIED, NOT SWUNG (version 172, Darren of the raised one with a loose hand: art/body/tools/carry.json, the art
+## thread's, a stand-in): low at the side, standing (rows 0 to 2) and on the walk's own steps (3 to 5), whole bodies.
+## {} for a character without the pictures (the move's first frame then, as before).
+func carry_look(p, tool: String, make: String) -> Dictionary:
+	var book: Dictionary = Art.json(CARRY)
+	if book.is_empty() or not str(p.character) in moves().get("bodies", []):
+		return {}
+	for m in [make, "basic"]:
+		if not "%s_%s" % [m, tool] in book["tools"]:
+			continue
+		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool])
+		return {"tex": tex, "col": 0, "rest": true, "carry": float(book["stand_ms"]) / 1000.0, "cell": Vector2(book["cell"][0], book["cell"][1]),
+			"feet": Vector2(book["feet"][0], book["feet"][1])} if tex != null else {}
+	return {}
+
+
 ## The sheets of the tools on player i's belt, with the legless ones (highlands.gd `ahead_all`).
 func belt_sheets(i: int) -> Array:
 	var who := str(players[i].character)
@@ -742,6 +774,8 @@ func belt_sheets(i: int) -> Array:
 			if FileAccess.file_exists(Art.ART_DIR + name + ".png"):
 				out.append(name + ".png")
 				out.append(name + "_up.png")
+				if FileAccess.file_exists(Art.ART_DIR + name + "_carry.png"):
+					out.append(name + "_carry.png")
 				break
 	return out
 
@@ -751,6 +785,11 @@ func belt_sheets(i: int) -> Array:
 ## only held, so the move's first frame, "ready". With the legless sheet and the
 ## walking legs there, also {up, legs, stride} (the stride book's entry for this body).
 func _move_look(p, h: Hand) -> Dictionary:
+	var held := _carried(h)
+	if h.swing < 0.0 and not held.is_empty():
+		var carry := carry_look(p, held[0], held[1])
+		if not carry.is_empty():
+			return carry
 	if h.tool < 0 or (h.swing < 0.0 and str(h.belt.get(TOOLS[h.tool], "")) == ""):
 		return {}
 	var book := moves()

@@ -1441,50 +1441,80 @@ func _approved_felling() -> void:
 
 
 ## Version 142 (Darren, 22 December: "tools dont show in hand untill swinging"): a tool picked on the bar is in the hands
-## all the time, the approved move's first frame ("ready"), standing and walking, and gone with the weapon.
+## all the time, standing and walking, and gone with the weapon. Version 172 (the art thread's carried tools): low at the
+## side in whole pictures, a row a facing standing, and three more of the walk's own steps; and the shovel like the rest.
 func _held_tools(g, p, tools) -> void:
-	for tool in ["pickaxe", "axe", "mallet"]:
-		tools.hold_tool(0, tool)
+	tools.bag_of(0).add("shovel", 1)
+	await _frames(2)
+	var start: Vector2 = p.global_position
+	for tool in ["pickaxe", "axe", "mallet", "shovel"]:
+		if tool == "shovel":
+			await _slot(p, tools.hotbar_slot(0, "shovel"))
+		else:
+			tools.hold_tool(0, tool)
 		p.input.move = Vector2.ZERO
 		await _frames(4)
-		var good := true
+		var tex: Texture2D = Art.texture("body/tools/man_basic_%s_carry.png" % tool)
+		var good := tex != null
 		var rows: Array = []
 		for way in [[Vector2.DOWN, 0], [Vector2.RIGHT, 1], [Vector2.UP, 2], [Vector2.LEFT, 1]]:
 			p.input.stick_aim = way[0]
 			await _frames(4)
 			var b: Dictionary = p._body_now()
 			rows.append(int((b.get("src", Rect2()) as Rect2).position.y) / 122)
-			good = good and str(b.get("anim", "")) == "tool" and b.get("tex") == Art.texture("body/tools/man_basic_%s.png" % tool) and (b["src"] as Rect2).position.x == 0.0 and rows[-1] == way[1]
-		_check(good and bool(p.tool_look.get("rest", false)), "standing with the %s picked, it is in the hands, whichever way you face (rows %s)" % [tool, str(rows)])
-	# Walking, on walking legs.
-	var steps := {}
-	var start: Vector2 = p.global_position
-	for way in [Vector2.RIGHT, Vector2.LEFT]:
-		p.input.move = way
-		for k in 30:
-			await physics_frame
-			var b: Dictionary = p._body_now()
-			var lb: Array = b.get("layers", [])
-			if str(b.get("anim", "")) == "tool" and lb.size() == 2 and lb[0][0] == Art.texture("body/hand/man_legs.png"):
-				steps[int((lb[0][1] as Rect2).position.x / 96.0)] = true
-	p.input.move = Vector2.ZERO
-	_check(steps.size() >= 6, "walking, it is carried on striding legs (%d of the walk's 8 steps)" % steps.size())
-	# Standing, it breathes: the body a pixel lower on the same legs, by turns.
-	var low := 0
-	var whole := 0
-	for k in 70:
-		await physics_frame
-		if p._body_now().has("layers"):
-			low += 1
-		else:
-			whole += 1
-	_check(low > 10 and whole > 10, "standing, it breathes (%d ticks low, %d high)" % [low, whole])
+			good = good and str(b.get("anim", "")) == "tool" and b.get("tex") == tex and not b.has("layers") and rows[-1] == way[1]
+		_check(good and bool(p.tool_look.get("rest", false)), "standing with the %s picked, it is in the hand, whichever way you face (rows %s)" % [tool, str(rows)])
+		var stood := await _columns(p, Vector2.ZERO, 70, 1 if p.facing in ["left", "right"] else 0)
+		_check(stood.size() == 8, "%s: standing, all eight pictures are shown (%d)" % [tool, stood.size()])
+		var steps := await _columns(p, Vector2.RIGHT, 40, 4)
+		steps.merge(await _columns(p, Vector2.LEFT, 40, 4))
+		p.input.move = Vector2.ZERO
+		_check(steps.size() == 8, "%s: walking, it goes along with the walk's 8 steps (%d)" % [tool, steps.size()])
 	tools.hold_weapon(0)
 	await _frames(3)
 	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "with the weapon picked again no tool shows")
 	p.global_position = start
 	p.reset_physics_interpolation()
-	await _frames(2)
+	await _shovel_digs(p, tools)
+
+
+## Which of a sheet's columns are shown in so many ticks with the stick this way, all of them in this row.
+func _columns(p, way: Vector2, ticks: int, row: int) -> Dictionary:
+	p.input.move = way
+	await _frames(6)
+	var out := {}
+	for k in ticks:
+		await physics_frame
+		var src: Rect2 = p._body_now().get("src", Rect2())
+		if roundi(src.position.y / 122.0) == row:
+			out[int(src.position.x / 128.0)] = true
+	return out
+
+
+## The shovel digs with the attack button, standing still (version 172, Darren: "cant ad shovel to hotbar").
+func _shovel_digs(p, tools) -> void:
+	await _slot(p, tools.hotbar_slot(0, "shovel"))
+	p.input.stick_aim = Vector2.RIGHT
+	await _frames(4)
+	var from: Vector2 = p.global_position
+	p.input.attack_held = true
+	p.input.move = Vector2.RIGHT
+	var cols := {}
+	var chips := 0
+	for k in 46:
+		await physics_frame
+		if p.tool_look.get("tex") == Art.texture("body/tools/man_basic_shovel.png"):
+			cols[int((p._body_now()["src"] as Rect2).position.x / 128.0)] = true
+		chips = maxi(chips, tools.chips.size())
+	p.input.attack_held = false
+	p.input.move = Vector2.ZERO
+	_check(cols.size() == 8 and chips >= 5 and p.current_step < 0, "the attack button digs with it: the whole move, earth flying, no weapon swung (%d pictures)" % cols.size())
+	_check(p.global_position.distance_to(from) < 14.0, "standing still while you dig (%.0f)" % p.global_position.distance_to(from))
+	await _frames(60)
+	_check(tools.hands[0].shovel.t < 0.0 and p.tool_look.has("carry"), "let go, it is carried again")
+	tools.hold_weapon(0)
+	tools.bag_of(0).take("shovel", 1)
+	await _frames(3)
 
 
 ## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
