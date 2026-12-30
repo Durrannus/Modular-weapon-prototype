@@ -160,7 +160,7 @@ const SAT_COUNT := Color8(60, 40, 16)          # the count on the brass plate
 const SAT_FULL := Color8(150, 40, 34)          # ... when the bag is full
 # A rarity's colour darkened for paper. (The kit gives the epic one; the others are Claude's, the same way.)
 const SAT_PAPER := {"common": Color8(52, 36, 30), "rare": Color8(40, 88, 150), "epic": Color8(112, 62, 150),
-	"legendary": Color8(176, 92, 16), "quest": Color8(46, 112, 58)}
+	"legendary": Color8(176, 92, 16), "quest": Color8(46, 112, 58), "accessory": Color8(158, 48, 98)}
 const SAT_TABS := Vector2(33, 13)              # the two tabs' words start here (the kit's place)
 const SAT_ROUND := Vector2(95, 107)            # the tag's dark round with the thing's picture ...
 const SAT_ROUND_R := 23.0
@@ -1672,6 +1672,7 @@ func _draw_piece(id: String, rot: int, at: Vector2, tint := Color.WHITE) -> void
 	var tex := Art.texture("accessories/%s_pack.png" % id)
 	if tex == null:
 		return
+	root.draw_texture(Rarity.piece_glow(id, rot), at, Color(1, 1, 1, tint.a * Accessories.glow(Accessories.grade(id))))
 	var s := tex.get_size()
 	match posmod(rot, 4):
 		0: root.draw_set_transform(at, 0.0, Vector2.ONE)
@@ -1788,17 +1789,14 @@ func _draw_plain_thing(id: String, n: int, sr: Rect2, tint := Color.WHITE, pocke
 		Plain.box(root, sr.grow(-1.0), 8, Color(0, 0, 0, 0), Color(Rarity.ink_of("quest"), 0.8), 2)
 	if Accessories.has(id):
 		var icon := Art.texture("accessories/%s_icon.png" % id)
+		Rarity.draw_glow(root, id, mid, tint.a)      # (version 172: their own colour, softly)
 		if icon != null:
 			root.draw_texture(icon, (mid - icon.get_size() * 0.5).floor(), tint)
 		return
 	if Rarity.is_part(id):
 		Rarity.draw_in(root, id, Rect2(mid - Vector2(12, 12), Vector2(24, 24)), 1.0, tint)
 		return
-	var rare := Rarity.of(id)
-	if rare in ["rare", "epic", "legendary"]:
-		var g := SwordArt.slot_glow(rare)
-		if g != null:
-			root.draw_texture(g, (mid - g.get_size() * 0.5).round(), Color(1, 1, 1, tint.a))
+	Rarity.draw_glow(root, id, mid, tint.a)
 	var icon := ItemArt.icon(id)
 	if icon != null:
 		root.draw_texture(icon, (mid - icon.get_size() * 0.5).floor(), tint)
@@ -2125,12 +2123,12 @@ func _draw_tag_picture(id: String, at: Vector2) -> void:
 	if Rarity.is_part(id):
 		var tex := SwordArt.icon(Rarity.part_of(id))
 		if tex != null:
-			var g := SwordArt.slot_glow(Rarity.of(id))
-			if g != null:
-				root.draw_texture(g, (at - g.get_size() * 0.5).round())
+			Rarity.draw_glow(root, id, at)
 			root.draw_texture_rect(tex, Rect2((at - tex.get_size()).round(), tex.get_size() * 2.0), false)
 			return
 	var icon := Art.texture("accessories/%s_icon.png" % id) if Accessories.has(id) else ItemArt.icon(id)
+	if Accessories.has(id):
+		Rarity.draw_glow(root, id, at)
 	if icon != null:
 		var k := 2.0 if icon.get_size().x <= 20.0 else 1.5
 		root.draw_texture_rect(icon, Rect2((at - icon.get_size() * k * 0.5).round(), icon.get_size() * k), false)

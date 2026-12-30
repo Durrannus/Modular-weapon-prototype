@@ -331,7 +331,7 @@ func _input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and key.begins_with("slot:"):
 			selected = int(key.split(":")[1])
 			_put("")
-		elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and TABS[tab] == "sword" and NL_ROLL.has_point(root.get_local_mouse_position()):
+		elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and NL_ROLL.has_point(root.get_local_mouse_position()):
 			_scroll_tray(TRAY_SCROLL * (-1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0))
 		get_viewport().set_input_as_handled()
 		root.queue_redraw()
@@ -394,6 +394,7 @@ func _click(key: String) -> void:
 			_set_tab(int(p[1]))
 		"card":
 			card = int(p[1])
+			_tray_card = card      # (it was in view to be clicked: the tray stays where it is)
 			_use_card(card)
 		"use":
 			_use_card(card)
@@ -464,11 +465,13 @@ func _set_tab(t: int) -> void:
 var tray_top := 0.0          # how far its cards are scrolled up
 var _tray_card := -1         # the card the scroll last brought into view
 var _tray_most := 0.0        # how far it can scroll
-const TRAY_SCROLL := 14.0    # one turn of the mouse wheel
+const TRAY_SCROLL := NL_PITCH    # one turn of the mouse wheel: a row of cards
 
 
 func _scroll_tray(by: float) -> void:
 	tray_top = clampf(tray_top + by, 0.0, _tray_most)
+	# (Once the cards lie in their new places, the one under the mouse is the one pointed at.)
+	root.draw.connect(func(): hover = _button_at(root.get_local_mouse_position()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	root.queue_redraw()
 
 

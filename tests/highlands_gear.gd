@@ -638,7 +638,7 @@ func _effects() -> void:
 	p.take_damage(20.0)
 	_check(is_equal_approx(p.hp, p.max_hp - 20.0 * PlayerScript.HURT_SHARE * (1.0 - float(Accessories.PIN_SOFTEN))), "Banner Pin: you take 5%% less (%.1f)" % (p.max_hp - p.hp))
 	_strip(g, 0)
-	# Iron Bracer.
+	# The Moorguard Bracer.
 	p.hp = p.max_hp
 	p.invuln = 0.0
 	p.take_damage(1.0, p.global_position + Vector2(50, 0))
@@ -647,7 +647,7 @@ func _effects() -> void:
 	p.invuln = 0.0
 	p.hurt_vel = Vector2.ZERO
 	p.take_damage(1.0, p.global_position + Vector2(50, 0))
-	_check(thrown > 10.0 and absf(p.hurt_vel.length() / thrown - float(Accessories.BRACER_KNOCK)) < 0.01, "Iron Bracer: a hit throws you half as far")
+	_check(thrown > 10.0 and absf(p.hurt_vel.length() / thrown - float(Accessories.BRACER_KNOCK)) < 0.01, "Moorguard Bracer: a hit throws you half as far")
 	_strip(g, 0)
 	# Thorn Charm.
 	var near = Make.make("hound")
@@ -1178,7 +1178,7 @@ func _hotbar_screen() -> void:
 	await _key(KEY_Q)
 	_check(tools.slot_of(0, 0) == "weapon" and v.note == PackScreen.FIXED_SLOTS, "nor taken off it")
 	await _key(KEY_D)
-	_check(v.bar == 1 and str(packs.under_cursor(0)["id"]) == "pickaxe" and str(packs.foot_of(0)["name"]) == "Pickaxe" and str(packs.foot_of(0)["state"]) == "on the bar, slot 2", "slot 2: the pickaxe (%s)" % str(packs.foot_of(0)))
+	_check(v.bar == 1 and str(packs.under_cursor(0)["id"]) == "pickaxe" and str(packs.foot_of(0)["name"]) == "Shoddy pickaxe" and str(packs.foot_of(0)["state"]) == "on the bar, slot 2", "slot 2: the pickaxe (%s)" % str(packs.foot_of(0)))
 	await _key(KEY_E)
 	_check(v.held.is_empty() and v.note == PackScreen.FIXED_SLOTS, "a tool cannot be picked up either")
 	for n in 3:

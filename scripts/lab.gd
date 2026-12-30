@@ -1166,6 +1166,8 @@ static func _build_rows() -> void:
 	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "An elite leaves one", "loot:ELITE_GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins for one you already have", "loot:GIFT_COINS", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Their glow in a slot, as found", "accessories:GLOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... each step of combining adds (later)", "accessories:GLOW_STEP", "%", 0.05, 0.0, 1.0)
 	g = "What they do"
 	_add(p, g, "Tinker's Thimble: your dodge comes back at", "accessories:THIMBLE_DODGE", "%", 0.05, 1.0, 5.0)
 	_add(p, g, "Hearthstone Pebble: time out of the fight", "accessories:PEBBLE_WAIT", "s", 0.5, 0.5, 60.0)
@@ -1176,7 +1178,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Banner Pin: how near a teammate must be", "accessories:PIN_REACH", "d", 10.0, 0.0, 3000.0)
 	_add(p, g, "Thorn Charm: the hit it gives back", "accessories:THORN_DAMAGE", "", 0.5, 0.0, 1000.0)
 	_add(p, g, "Thorn Charm: how near the enemy must be", "accessories:THORN_REACH", "d", 2.0, 0.0, 1000.0)
-	_add(p, g, "Iron Bracer: how far a hit still throws you", "accessories:BRACER_KNOCK", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Moorguard Bracer: how far a hit throws you", "accessories:BRACER_KNOCK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Prospector's Sieve: chance of one more ore", "accessories:SIEVE_CHANCE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Bandolier: active runes come back at", "accessories:BANDOLIER_RUNES", "%", 0.05, 1.0, 5.0)
 	_add(p, g, "Field Rations: your health is", "accessories:RATIONS_HEALTH", "%", 0.05, 1.0, 5.0)

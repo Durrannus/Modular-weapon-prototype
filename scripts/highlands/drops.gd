@@ -57,7 +57,8 @@ const GROUND_PX := 2.0             # looks: a pixel of a picture made for the gr
 const MOST := 400                  # what a world's save may hold at the very most
 const INK := Color("#e8e4bc")
 ## How tall each rarity's beam is, in window pixels (a player is about 54 tall).
-const BEAM := {"common": 84.0, "rare": 100.0, "epic": 116.0, "legendary": 136.0, "quest": 116.0}
+const BEAM := {"common": 84.0, "rare": 100.0, "epic": 116.0, "legendary": 136.0, "quest": 116.0, "accessory": 84.0}
+const BEAM_STEP := 14.0            # ... and an accessory's this much more for each step it has been combined (none can be yet)
 
 var loot                           # loot.gd (the purses, the bags, what is said)
 var game                           # the Highlands scene (its interactables, save_now)
@@ -334,7 +335,7 @@ func _draw_drop(n: Node2D, d: Dictionary) -> void:
 		_oval(n, Vector2(0, -1), 22.0, 8.0, Color(col, 0.16 * breath))
 		_oval(n, Vector2(0, -1), 15.0, 5.0, Color(col, 0.26 * breath))
 		_oval(n, Vector2(0, -1), 8.0, 3.0, Color(col.lightened(0.4), 0.55 * breath))
-		_beam(n, col, float(BEAM[rarity]) * grow, breath, phase)
+		_beam(n, col, beam_high(item) * grow, breath, phase)
 	else:
 		_oval(n, off * Vector2(1, 0) + Vector2(0, -1), 8.0, 3.0, Color(0.05, 0.04, 0.07, 0.4))
 	# Its picture, small (`_picture`): a thing with a rarity hovers just over the foot of its beam and bobs a pixel; a
@@ -353,6 +354,10 @@ func _draw_drop(n: Node2D, d: Dictionary) -> void:
 			n.draw_rect(Rect2(c.x - s, c.y, s * 2.0 + 1.0, 1), Color(1.0, 0.97, 0.85, 0.9))
 			n.draw_rect(Rect2(c.x, c.y - s, 1, s * 2.0 + 1.0), Color(1.0, 0.97, 0.85, 0.9))
 	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func beam_high(item: String) -> float:
+	return float(BEAM.get(Rarity.of(item), 0.0)) + BEAM_STEP * float(Accessories.grade(item) - 1)
 
 
 ## How a thing is drawn on the ground: {tex, size} for its small picture (Rarity.small: accessories, parts, armour),

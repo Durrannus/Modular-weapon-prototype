@@ -1814,9 +1814,9 @@ func _keepers() -> void:
 
 func _ground() -> void:
 	# How rare things are, and the colours.
-	_check(Rarity.of("tinkers_thimble") == "common" and Rarity.of("scrap_helm") == "common" and Rarity.of("passive_blank") == "rare" and Rarity.of("active_blank") == "epic"
+	_check(Rarity.of("tinkers_thimble") == "accessory" and Rarity.of("scrap_helm") == "common" and Rarity.of("passive_blank") == "rare" and Rarity.of("active_blank") == "epic"
 		and Rarity.of("horn_bell") == "quest" and Rarity.of("tin_ore") == "" and Rarity.of("coins") == "" and Rarity.ink("tin_ore").a == 0.0,
-		"an accessory and scrap armour are common, a passive blank rare, an active one epic, the Warhorn's pieces quest items; ore and coins have no rarity")
+		"an accessory has a colour of its own (version 172), scrap armour is common, a passive blank rare, an active one epic, the Warhorn's pieces quest items; ore and coins have no rarity")
 	var odd: Array = []
 	var ids := _part_ids()
 	for id in ids:
@@ -1834,8 +1834,14 @@ func _ground() -> void:
 			same = true
 	var c := Rarity.INK
 	_check(not same and (c["common"] as Color).s < 0.2 and (c["rare"] as Color).b > (c["rare"] as Color).r and absf((c["epic"] as Color).h - 0.75) < 0.08
-		and absf((c["legendary"] as Color).h - 0.08) < 0.04 and absf((c["quest"] as Color).h - 0.35) < 0.06,
-		"common white, rare blue, epic purple, legendary orange, quest items green: five colours, none the danger marks' red (%s)" % [inks])
+		and absf((c["legendary"] as Color).h - 0.08) < 0.04 and absf((c["quest"] as Color).h - 0.35) < 0.06
+		and absf((c["accessory"] as Color).h - 0.93) < 0.03 and (c["accessory"] as Color).s < 0.6,
+		"common white, rare blue, epic purple, legendary orange, quest items green, accessories rose: six colours, none the danger marks' red (%s)" % [inks])
+	# An accessory's glow and beam grow with each step of combining (none can be combined yet: every one is at its first).
+	var ones: Array = Accessories.ITEMS.keys().filter(func(id): return Accessories.grade(str(id)) == 1 and Rarity.of(str(id)) == "accessory")
+	_check(ones.size() == Accessories.ITEMS.size() and Accessories.glow(1) < Accessories.glow(2) and Accessories.glow(2) < Accessories.glow(3) and Accessories.glow(9) <= 1.0
+		and is_equal_approx(Drops.beam_high("tinkers_thimble"), Drops.BEAM["accessory"]) and Rarity.piece_glow("bandolier", 1).get_size() == Vector2(72, 24),
+		"every accessory is at its first step; each step of combining makes the glow stronger, and its light in the satchel follows its cells")
 	# (Version 121: what was rolled is the part's id, so the thing's own roll is always 0.)
 	_check(Rarity.part_thing("rapier~rare~bronze~-7") == "part:rapier~rare~bronze~-7:0" and Rarity.part_of("part:rapier~rare~bronze~-7:0") == "rapier~rare~bronze~-7" and is_equal_approx(Rarity.roll_of("part:rapier~rare~bronze~-7:0"), -0.07)
 		and is_equal_approx(Rarity.roll_of("part:rapier~rare~bronze~55:0"), SwingBuild.ROLL) and not Rarity.known("part:no_such_part:1") and not Rarity.known("part:rapier~rare~gold~3:0") and not Rarity.known("crown") and Rarity.known("coins"),
@@ -1923,7 +1929,7 @@ func _ground() -> void:
 	_check(not g.ui.prompts.any(func(pr): return str(pr["text"]).begins_with("Pick up")), "far from it, nothing is offered")
 	b.global_position = at + Vector2(0, 16)
 	await _frames(3)
-	_check(b.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Accessories.name_of(id) and pr.get("ink") == Rarity.INK["common"]),
+	_check(b.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Accessories.name_of(id) and pr.get("ink") == Rarity.INK["accessory"]),
 		"standing by it, the prompt names it in its rarity's colour (%s)" % str(g.ui.prompts))
 	await _frames(40)
 	_check(g.tools.bag_of(1).count(id) == 0 and drops.has(id), "it is not picked up by standing there")

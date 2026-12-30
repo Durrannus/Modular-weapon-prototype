@@ -322,7 +322,7 @@ func _shiny() -> void:
 	_press(shop, KEY_ENTER)
 	_check(e.partners() and shop.line == Errands.PIP["shiny_done"] and Trade.price(g.folk, Rarity.part_thing(spare[2])) == 56, "three sold: partners, and he pays a quarter more")
 	_pad(shop, JOY_BUTTON_A)
-	_check(g.owned[0].has(spare[2]) and shop.note.contains("Press again"), "an epic part asks to be pressed twice")
+	_check(g.owned[0].has(spare[2]) and shop.note.contains("Press E again"), "an epic part asks to be pressed twice, and says which button")
 	_pad(shop, JOY_BUTTON_A)
 	_check(not g.owned[0].has(spare[2]) and shop.items().is_empty(), "and then it is sold")
 	_press(shop, KEY_T)

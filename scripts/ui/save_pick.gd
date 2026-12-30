@@ -26,6 +26,7 @@ signal chosen(characters: Array, world: Dictionary)
 signal back
 
 const Art := preload("res://scripts/art.gd")
+const Turns := preload("res://scripts/ui/turns.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Save := preload("res://scripts/save.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -199,6 +200,8 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT: move(who, 1)
 			JOY_BUTTON_X: ask_delete(who)
 			JOY_BUTTON_Y: change(who)
+	elif Turns.way(event) != 0:
+		wheel(who, Turns.way(event))
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		_click(who, root.get_local_mouse_position())
 	get_viewport().set_input_as_handled()
@@ -233,6 +236,24 @@ func scroll(who: int, way: int) -> void:
 	var last := first + (SPOTS.size() if step == 0 else SHEETS.size()) - 1
 	var to := first - 1 if way < 0 else last + 1
 	move(who, to - (int(cursor[who]) if step == 0 else world_cursor))
+
+
+## The mouse wheel (turns.gd): the row moves by one, and the cursor keeps its place in it.
+func wheel(who: int, by: int) -> void:
+	if not asking.is_empty() or (step == 0 and locked[who]):
+		return
+	var was := char_top if step == 0 else world_top
+	var to := Turns.top(was, by, SPOTS.size() if step == 0 else SHEETS.size(), (characters if step == 0 else worlds).size() + 1)
+	if to == was:
+		return
+	if step == 0:
+		char_top = to
+		last_moved = who
+		cursor[who] = int(cursor[who]) + to - was
+	else:
+		world_top = to
+		world_cursor += to - was
+	Sfx.play(self, "click", -16.0)
 
 
 func _under_mouse() -> Array:
@@ -932,8 +953,8 @@ func _draw_asking() -> void:
 	var where := Plain.prompt_rects(Vector2(x, top), items)
 	for n in items.size():
 		foot.append([where[n], str(items[n][0]), str(items[n][1])])
-		if (where[n] as Rect2).has_point(root.get_local_mouse_position()):
-			Plain.box(root, where[n], 6, Color(PAPER_INK, 0.12))
+		# (Framed since version 172, as on every question's sheet: Crafted.choices.)
+		Plain.box(root, where[n], 5, Color(PAPER_INK, 0.2 if (where[n] as Rect2).has_point(root.get_local_mouse_position()) else 0.07), Color(PAPER_INK, 0.75))
 		var got: Array = Plain.prompt_piece(str(items[n][0])) if str(items[n][0]) != "" else []
 		if not got.is_empty():
 			var box: Rect2 = got[1]

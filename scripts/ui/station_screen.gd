@@ -30,6 +30,7 @@ signal closed(i: int)
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const Turns := preload("res://scripts/ui/turns.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -232,7 +233,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_LEFT_SHOULDER: flip(-1)
 			JOY_BUTTON_RIGHT_SHOULDER: flip(1)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		step(0, -1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		wheel(Turns.way(event))
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var m := (root.make_input_local(event) as InputEventMouseButton).position
 		for tr in tab_rects:
@@ -279,6 +280,7 @@ func step(dx: int, dy: int) -> void:
 			line = mini(line, maxi((n - 1) / COLS, 0))
 			row = line * COLS if dx > 0 else maxi(mini(line * COLS + COLS, n) - 1, 0)
 			column = row % COLS
+			_led()
 			return
 		elif n > 0:
 			row = line * COLS if dx > 0 else last
@@ -286,6 +288,18 @@ func step(dx: int, dy: int) -> void:
 	elif n > 0:
 		var lines := (n - 1) / COLS + 1
 		row = mini(posmod(row / COLS + dy, lines) * COLS + column, n - 1)
+	_led()
+	Sfx.play(self, "click", -16.0)
+
+
+## The mouse wheel (turns.gd): the slips move a line, and the pick keeps its place on the screen.
+func wheel(by: int) -> void:
+	var to := Turns.top(top, by, ROWS, lines_all())
+	if to == top:
+		return
+	row = clampi(row + (to - top) * COLS, 0, maxi(keys().size() - 1, 0))
+	column = row % COLS
+	top = to
 	Sfx.play(self, "click", -16.0)
 
 
@@ -359,8 +373,7 @@ func unseen() -> int:
 
 # --- Drawing ------------------------------------------------------------------------------
 
-## Which row of slips is on top, so that the picked one is in view (and with the last thing picked, the dim slip after
-## it, if that one starts a row of its own).
+## Which row of slips is on top, so that the picked one is in view.
 func _scroll() -> void:
 	var lines := lines_all()
 	var line := row / COLS
@@ -369,8 +382,14 @@ func _scroll() -> void:
 		top = line
 	elif line >= top + ROWS:
 		top = line - ROWS + 1
-	if keys().size() > 0 and line == (keys().size() - 1) / COLS:
-		top = maxi(top, lines - ROWS)
+
+
+## The keys or a controller moved the pick: the slips go after it, and with the last line of them comes the dim slip
+## after it, if that one starts a row of its own. (Not in `_scroll`: pointing at a slip never moves the slips.)
+func _led() -> void:
+	_scroll()
+	if keys().size() > 0 and row / COLS == (keys().size() - 1) / COLS:
+		top = maxi(top, lines_all() - ROWS)
 
 
 ## How many rows of slips this page has, and how many the board shows at once.

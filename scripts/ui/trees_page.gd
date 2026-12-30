@@ -36,7 +36,7 @@ const TAG := Rect2(446, 52, 182, 280)
 const TAG_IN := 12.0
 const WORDS_Y := 90.0                        # from the tag's top to the perk's words
 const COUNTS_UP := 46.0                      # from the tag's foot to the three counts
-const SHEET := Rect2(170, 112, 300, 110)     # "Forget every perk?"
+const SHEET := Rect2(170, 104, 300, 126)     # "Forget every perk?"
 const FOOT := Vector2(22, 337)               # the buttons' row
 const SOFT := 2.5                            # a light comes up or goes down in 1 / this many seconds
 
@@ -196,9 +196,9 @@ static func draw(hall) -> void:
 	_header(hall, shut)
 	_tag(hall, shut)
 	if hall.asking:
-		hall.rects = []
 		_sheet(hall)
-	_foot(hall, shut)
+	else:
+		_foot(hall, shut)
 
 
 ## The way from row r to the next, or out to a perk: "dark", "open" or "lit".
@@ -380,18 +380,20 @@ static func _sheet(hall) -> void:
 	Crafted.ink(ci, at + Vector2(0, 22), "Forget every perk?", "bold", TAG_INK, mid, SHEET.size.x)
 	Crafted.ink(ci, at + Vector2(0, 42), "You get %s back to spend again." % ("your point" if had == 1 else "all %d points" % had), "text", TAG_INK, mid, SHEET.size.x)
 	Crafted.ink(ci, at + Vector2(0, 55), "It costs %d Memory a perk: %d Memory." % [cost / maxi(had, 1), cost], "text", TAG_INK, mid, SHEET.size.x)
-	Crafted.ink(ci, at + Vector2(0, 76), "You carry %d Memory." % hall.levels.carried(hall.who), "bold", TAG_GOOD, mid, SHEET.size.x)
+	Crafted.ink(ci, at + Vector2(0, 72), "You carry %d Memory." % hall.levels.carried(hall.who), "bold", TAG_GOOD, mid, SHEET.size.x)
+	# (The buttons stand on the sheet itself since version 172: until then they were only in the screen's bottom corner.)
+	var pad := Crafted.on_pad(hall.players, hall.who)
+	var both := Crafted.choices(ci, SHEET, at.y + 98.0, [["pad_a" if pad else "e", "forget them"], ["pad_b" if pad else "esc", "keep them"]], TAG_INK)
+	hall.rects = [[both[0][0], "press", 0, 0], [both[1][0], "back", 0, 0]]
 
 
-## What the buttons do; each can be clicked too.
+## What the buttons do; each can be clicked too. (Not while the sheet is up: it has its own.)
 static func _foot(hall, shut: bool) -> void:
 	var pad := Crafted.on_pad(hall.players, hall.who)
 	var ok := "pad_a" if pad else "e"
 	var no := "pad_b" if pad else "esc"
 	var items: Array = [[[ok, "learn"], "press"], [["key:WASD", "choose"], ""], [["pad_y" if pad else "r", "forget all"], "forget"], [[no, "back"], "back"]]
-	if hall.asking:
-		items = [[[ok, "forget them"], "press"], [[no, "keep them"], "back"]]
-	elif shut:
+	if shut:
 		items = items.slice(3)
 	elif pad:
 		items.remove_at(1)

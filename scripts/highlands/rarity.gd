@@ -10,8 +10,9 @@ extends RefCounted
 ##   - A found weapon part has the rarity it was rolled with (SwingBuild.rarity, version 121: common, rare or epic);
 ##     a unique part is LEGENDARY.
 ##   - The Rusted Warhorn's pieces are QUEST items.
-##   - Claude's, until Darren says: an accessory and a piece of scrap armour are COMMON (nothing in the Bible gives
-##     them a rarity yet); a passive blank stone is RARE and an active one EPIC (they are the rarest things a chest and
+##   - An ACCESSORY has a colour of its own, rose (version 172; accessories.gd). Not a rarity: it says what sort of thing
+##     it is.
+##   - Claude's, until Darren says: a piece of scrap armour is COMMON (nothing in the Bible gives it a rarity yet); a passive blank stone is RARE and an active one EPIC (they are the rarest things a chest and
 ##     a boss hold). Coins, ore, bars and the other materials have no rarity: they glow no colour.
 ##
 ## A WEAPON PART AS A THING. Since version 137 a found part is carried in the inventory, one to a slot, until its
@@ -30,10 +31,11 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
 
-const ORDER := ["common", "rare", "epic", "legendary", "quest"]
+const ORDER := ["common", "rare", "epic", "legendary", "quest", "accessory"]
 ## The colours: clear of each other and of the danger marks' red, and soft enough to belong to the land (no neon).
-const INK := {"common": Color("#e9e5d2"), "rare": Color("#5fa0e8"), "epic": Color("#a874de"), "legendary": Color("#f0912e"), "quest": Color("#86d88e")}
-const WORDS := {"common": "Common", "rare": "Rare", "epic": "Epic", "legendary": "Legendary", "quest": "Quest item"}
+const INK := {"common": Color("#e9e5d2"), "rare": Color("#5fa0e8"), "epic": Color("#a874de"), "legendary": Color("#f0912e"), "quest": Color("#86d88e"),
+	"accessory": Color("#f08ab4")}
+const WORDS := {"common": "Common", "rare": "Rare", "epic": "Epic", "legendary": "Legendary", "quest": "Quest item", "accessory": "Accessory"}
 ## What the parts' tables call each rarity (SwingBuild's "found"): the same words since version 121.
 const OF_PART := {"common": "common", "rare": "rare", "epic": "epic", "legendary": "legendary"}
 ## The bosses' danger marks (Darren, 8 December: red, so that they never mix with legendary orange).
@@ -82,7 +84,9 @@ static func of(item: String) -> String:
 		return "epic"
 	if item == "passive_blank":
 		return "rare"
-	if Accessories.has(item) or Armour.has(item):
+	if Accessories.has(item):
+		return "accessory"
+	if Armour.has(item):
 		return "common"
 	return ""
 
@@ -133,6 +137,7 @@ const GROUND_BOX := Vector2(30, 13)
 const GROUND_MOST := 0.7
 
 static var _small := {}
+static var _piece_glows := {}
 
 
 ## The small picture of a thing for the ground (null if it has no icon: the caller draws its ground picture by name).
@@ -263,6 +268,47 @@ static func draw_in(ci: CanvasItem, item: String, rect: Rect2, px := 1.0, tint :
 	var fit := minf(1.0, minf(rect.size.x / size.x, rect.size.y / size.y))
 	size = (size * fit).round().max(Vector2.ONE)
 	ci.draw_texture_rect(tex, Rect2((rect.position + (rect.size - size) * 0.5).floor(), size), false, tint)
+
+
+## The soft glow under a thing's picture in a slot, its middle at `mid`: a rare, epic or legendary one's, or an accessory's
+## own, stronger with each step of combining (accessories.gd `glow`). Nothing for anything else.
+static func draw_glow(ci: CanvasItem, item: String, mid: Vector2, alpha := 1.0) -> void:
+	var tex := Art.half("accessories/slot_glow.png") if Accessories.has(item) else SwordArt.slot_glow(of(item))
+	if tex != null:
+		var much := Accessories.glow(Accessories.grade(item)) if Accessories.has(item) else 1.0
+		ci.draw_texture(tex, (mid - tex.get_size() * 0.5).round(), Color(1, 1, 1, alpha * much))
+
+
+## The same light for an accessory lying in the satchel, one glow along every cell it fills (made once for each turn of it;
+## 24 dots a cell).
+static func piece_glow(id: String, rot: int) -> Texture2D:
+	var key := "%s %d" % [id, posmod(rot, 4)]
+	if _piece_glows.has(key):
+		return _piece_glows[key]
+	var one := Art.image("res://art/accessories/slot_glow.png")
+	var n := one.get_width()
+	var cells: Array = Accessories.cells(id, rot)
+	var along: Array = []                   # the cells' middles, and points on the way from each to the next beside it
+	var size := Vector2i.ZERO
+	for c in cells:
+		size = Vector2i(maxi(size.x, c.x + 1), maxi(size.y, c.y + 1))
+		for to in [c, c + Vector2i.RIGHT, c + Vector2i.DOWN]:
+			if to in cells:
+				for q in 4:
+					along.append((Vector2(c).lerp(Vector2(to), float(q) * 0.25) + Vector2(0.5, 0.5)) * float(n))
+	var img := Image.create(size.x * n, size.y * n, false, Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var d := INF
+			for p in along:
+				d = minf(d, (p as Vector2).distance_squared_to(Vector2(float(x) + 0.5, float(y) + 0.5)))
+			d = sqrt(d)
+			if d < float(n) * 0.5:
+				img.set_pixel(x, y, one.get_pixel(n / 2 + int(d), n / 2))
+	var tex := ImageTexture.create_from_image(img)
+	tex.set_size_override(img.get_size() / 2)
+	_piece_glows[key] = tex
+	return tex
 
 
 ## The edge of a slot that holds a thing with a rarity: a ring of a pixel in its colour, with a fainter one inside.

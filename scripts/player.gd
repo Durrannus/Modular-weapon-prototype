@@ -5611,7 +5611,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := 
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()
 		# (Unmoved: in the middle of a swing or a held rune nothing knocks the Warden back.)
-		shove(away * 330.0 * (gear.knock(self) if gear != null else 1.0))      # (the Iron Bracer)
+		shove(away * 330.0 * (gear.knock(self) if gear != null else 1.0))      # (the Moorguard Bracer)
 	Art.play_piece(self, "hurt_burst", global_position + Vector2(0, -8), away.angle())
 	if gear != null:
 		gear.struck(self, by)      # (the Thorn Charm answers; the Hearthstone Pebble goes cold)

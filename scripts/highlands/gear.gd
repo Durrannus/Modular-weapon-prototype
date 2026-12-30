@@ -398,7 +398,7 @@ func softened(p, amount: float) -> float:
 	return amount
 
 
-## Iron Bracer: how far a hit throws player p, as a share of the usual.
+## Moorguard Bracer: how far a hit throws player p, as a share of the usual.
 func knock(p) -> float:
 	return float(Accessories.BRACER_KNOCK) if has(_who(p), "iron_bracer") else 1.0
 
