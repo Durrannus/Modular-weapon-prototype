@@ -1274,7 +1274,7 @@ func _do_move(move: String) -> void:
 	var hits := hit_list.size()
 	_add_momentum(hits)
 	_momentum_split(hit_list, dmg, dir)
-	unique_fx.landed(hit_list, dmg)      # (the Faultline Blade's rocks)
+	unique_fx.swung(dir, hit_list, dmg, current_step == _steps().size() - 1 and _steps().size() > 1)      # (the Faultline Blade's rocks)
 	meters.landed(hit_list)
 
 	if _holding_art():

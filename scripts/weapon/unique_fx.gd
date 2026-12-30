@@ -2,10 +2,13 @@ extends RefCounted
 ## What the Highlands' four unique weapon parts do (the Game Bible, Weapons: Parts, rarity and loot, "Zone uniques";
 ## Darren's, 8 to 14 December). One of these belongs to each player (player.gd `unique_fx`), which tells it what happens:
 ##
-##  - FAULTLINE BLADE, Rock Shower: each swing that lands brings down 2 or 3 small rocks scattered around the fight,
-##    each about a tenth of a swing. They set off no rune and hurt nobody but enemies.
-##  - CAIRN HEAD: while Bulwark is up, what it blocks goes back at whoever dealt it: half, and an eighth or so for a
-##    boss or a mini boss. Its hits land a tenth softer (SwingBuild.CAIRN_SOFT). Three seats.
+##  - FAULTLINE BLADE, Rock Shower: every swing calls a shower of small and big burning rocks down out of the sky, at a
+##    slant, to where you aim (sky_rock.gd; Darren, 29 December: "look at starfury from terraria thats what i want but
+##    with rocks maybe burning as they come down and go cool when they hit the ground"; 30 December: "make it shower smal
+##    and big ones for small damage"). Each does a little; all of them together are worth about half a swing. They set
+##    off no rune and hurt nobody but enemies.
+##  - CAIRN HEAD: while Bulwark is up, what it blocks goes back at whoever dealt it: half, and a fifth for a
+##    boss or a mini boss.
 ##  - CLIFFSTONE LIMBS: Volley fires boulders: a shorter way, a wide splash and a hard shove. The threads on Volley work
 ##    as ever (Wider sends more, Split splits each into three stones).
 ##  - GEODE CRYSTAL: under 30% mana a small stone golem forms beside you and fights what you fight (golem.gd).
@@ -19,11 +22,20 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
 const Golem := preload("res://scripts/weapon/golem.gd")
+const SkyRock := preload("res://scripts/weapon/sky_rock.gd")
 
-static var ROCK_SHARE := 0.1          # a falling rock, against the swing that brought it
-static var ROCK_SPREAD := 58.0        # how far round the enemy that was hit they come down (world units; a tile is 32)
+static var ROCK_BIG := 0.14           # a big rock's hit, against the swing that called it ...
+static var ROCK_SMALL := 0.07         # ... and a small one's
+static var ROCK_BIGS := 1             # how many big ones a swing calls (the combo's last: one more) ...
+static var ROCK_SMALLS := 5           # ... and how many small
+static var ROCK_WIDE := 34.0          # a big one hurts who is this near where it lands (world units; a tile is 32) ...
+static var ROCK_NARROW := 22.0        # ... and a small one
+static var ROCK_PUSH := 130.0         # a big one's shove
+static var ROCK_SPREAD := 48.0        # how far round the aimed spot they come down
+static var ROCK_OVER := 0.5           # the shower lasts this long (seconds)
+static var ROCK_KEEP := 14            # no more than this many of one player's lie cooling at once
 static var REFLECT := 0.5             # of what Bulwark blocks, what goes back
-static var REFLECT_TOUGH := 0.12
+static var REFLECT_TOUGH := 0.2
 static var BOULDER_RANGE := 0.6       # against the arrows they take the place of
 static var BOULDER_PACE := 0.5
 static var BOULDER_SPLASH := 52.0
@@ -34,9 +46,10 @@ static var GOLEM_LIFE := 10.0
 static var GOLEM_AGAIN := 5.0         # ... and not again until this long after the last one crumbled
 static var GOLEM_HIT := 1.0           # its blow, against the staff's basic attack
 
-const ROCK_REACH := 15.0              # a falling rock hurts who is this near where it lands (and their own width)
-const ROCK_HIGH := 150.0              # it is first seen this far up
-const ROCK_FALL := 0.34
+const ROCK_FAR := 104.0               # with nobody ahead it lands this far off, the way you aim ...
+const ROCK_SEEK := 210.0              # ... and it finds an enemy this far off, within ROCK_ASIDE of that way
+const ROCK_ASIDE := 0.6
+const ROCK_STUN := 0.12
 const KEPT := 5.0                     # the golem goes on after what you last hit for this long
 const STONE := Color("#b2bcbf")
 const VIOLET := Color("#c8a0e8")
@@ -46,6 +59,8 @@ var golem = null
 var golem_wait := 0.0
 var target = null                     # what this player last hit ...
 var target_t := 0.0                   # ... and how much longer that counts
+var rocks := 0                        # how many rocks this player has called (which side they come from, by turns)
+var fallen: Array = []                # ... and those still about
 
 
 func has(part: String) -> bool:
@@ -54,7 +69,7 @@ func has(part: String) -> bool:
 
 ## Online: what must be the same on both computers (README, "Playing online").
 func net_state() -> Array:
-	var out: Array = [golem_wait, target_t]
+	var out: Array = [golem_wait, target_t, rocks]
 	if is_instance_valid(golem):
 		out.append_array([golem.global_position, golem.mode, golem.t, golem.life, golem.rest])
 	return out
@@ -82,22 +97,69 @@ func hitting(e) -> void:
 
 # --- The Faultline Blade --------------------------------------------------------------------------------------------
 
-## A swing landed on `hits`, for `dmg` each.
-func landed(hits: Array, dmg: float) -> void:
-	if hits.is_empty() or not has("faultline_blade"):
+## A swing is made the way `dir`, for `dmg` a hit, landing on `hits` (it needs none). `last`: the combo's last.
+func swung(dir: Vector2, hits: Array, dmg: float, last: bool) -> void:
+	if not has("faultline_blade") or not p.is_inside_tree():
 		return
-	for k in 2 + (1 if Sim.chance() < 0.5 else 0):
-		var e = hits[k % hits.size()]
-		var a := Sim.between(0.0, TAU)
-		var far := Sim.between(0.0, ROCK_SPREAD)
-		var r := Rock.new()
+	var at := _rock_spot(dir, hits)
+	var bigs := maxi(int(ROCK_BIGS), 0) + (1 if last else 0)
+	var many := bigs + maxi(int(ROCK_SMALLS), 0)
+	# It comes over your shoulder: down to the right when you strike to the right.
+	var side := (1.0 if dir.x > 0.0 else -1.0) if absf(dir.x) > 0.35 else (1.0 if rocks % 2 == 0 else -1.0)
+	var turn := Sim.between(0.0, TAU)
+	for k in many:
+		var r := SkyRock.new()
 		r.by = p
-		r.damage = dmg * ROCK_SHARE
-		r.wait = 0.05 + 0.09 * float(k)
-		r.look = k % 3
+		# (The first big one comes right where you aim, a second one last of all, and the small ones between and round them.)
+		r.small = k >= 1 and k < many - (bigs - 1) if bigs > 0 else true
+		r.damage = dmg * (ROCK_SMALL if r.small else ROCK_BIG)
+		r.wide = ROCK_NARROW if r.small else ROCK_WIDE
+		r.push = 0.0 if r.small else ROCK_PUSH
+		r.stun = 0.0 if r.small else ROCK_STUN
+		r.count = rocks
+		r.look = int(Sim.between(0.0, 1000.0))
+		r.loud = not r.small or k % 3 == 1
+		r.side = side
+		r.wait = ROCK_OVER * (float(k) + (Sim.between(-0.3, 0.3) if k > 0 else 0.0)) / float(maxi(many - 1, 1))
+		var off := Vector2.ZERO
+		if k > 0:
+			var a := turn + float(k) * 2.4     # (each well away from the last)
+			off = Vector2(cos(a), sin(a) * 0.75) * Sim.between(0.3, 1.0) * ROCK_SPREAD * (1.0 if r.small else 0.6)
 		p.get_parent().add_child(r)
-		r.global_position = (e.global_position as Vector2) + Vector2(cos(a), sin(a) * 0.75) * far + Vector2(0, 8)
+		r.global_position = at + off - Vector2(0, SkyRock.SORT_BIAS)
 		r.reset_physics_interpolation()
+		fallen.append(r)
+		rocks += 1
+	_tidy()
+
+
+## Only so many lie about at once: the oldest go first.
+func _tidy() -> void:
+	fallen = fallen.filter(func(r): return is_instance_valid(r) and not r.is_queued_for_deletion())
+	var lie: Array = fallen.filter(func(r): return r.down)
+	for k in maxi(lie.size() - maxi(int(ROCK_KEEP), 0), 0):
+		lie[k].hurry()
+
+
+## Where it comes down: on the nearest enemy the swing hit, else the nearest one ahead, where they will be when it lands;
+## with nobody there, a few steps off the way you aim, this side of any wall.
+func _rock_spot(dir: Vector2, hits: Array) -> Vector2:
+	var best = null
+	var near := ROCK_SEEK
+	for e in (hits if not hits.is_empty() else p.get_tree().get_nodes_in_group("enemies")):
+		if not is_instance_valid(e) or e.dead or e.immune:
+			continue
+		var off: Vector2 = e.global_position - p.global_position
+		if off.length() < near and (not hits.is_empty() or off.length() < 24.0 or off.normalized().dot(dir) > ROCK_ASIDE):
+			near = off.length()
+			best = e
+	if best != null:
+		var goes: Vector2 = best.velocity if "velocity" in best else Vector2.ZERO
+		return (best.global_position as Vector2) + Vector2(0, 8) + (goes * SkyRock.FALL).limit_length(48.0)
+	var from: Vector2 = p.global_position
+	var q := PhysicsRayQueryParameters2D.create(from, from + dir * ROCK_FAR, 4)
+	var stop: Dictionary = p.get_world_2d().direct_space_state.intersect_ray(q)
+	return (stop["position"] - dir * 12.0 if not stop.is_empty() else from + dir * ROCK_FAR) + Vector2(0, 8)
 
 
 # --- The Cairn Head -------------------------------------------------------------------------------------------------
@@ -249,43 +311,6 @@ class Bits:
 			if w > 0.0:
 				ci.draw_rect(Rect2(at + Vector2(-w, snappedf(y, px)), Vector2(w * 2.0, px)), Color(0.05, 0.06, 0.09, dark))
 			y += px
-
-
-## One rock of the Rock Shower.
-class Rock extends Node2D:
-	var by = null
-	var damage := 1.0
-	var wait := 0.0
-	var look := 0
-	var t := 0.0
-	var down := false
-
-	func _physics_process(delta: float) -> void:
-		t += delta
-		if not down and t >= wait + ROCK_FALL:
-			down = true
-			_land()
-		if t >= wait + ROCK_FALL + 0.9:
-			queue_free()
-
-	func _process(_delta: float) -> void:
-		queue_redraw()
-
-	func _land() -> void:
-		for e in get_tree().get_nodes_in_group("enemies"):
-			if is_instance_valid(e) and not e.dead and not e.immune and (e.global_position as Vector2).distance_to(global_position - Vector2(0, 8)) <= ROCK_REACH + float(e.radius):
-				Bits.hurt(by, e, damage, Vector2.ZERO, 0.0, 0.0, STONE)
-		Bits.chips(get_parent(), global_position, 3)
-		Sfx.play(self, "thud", -20.0, 1.7 + 0.15 * float(look))
-
-	func _draw() -> void:
-		var k := (t - wait) / ROCK_FALL
-		if k < 0.0:
-			return
-		var fade := clampf((wait + ROCK_FALL + 0.9 - t) / 0.3, 0.0, 1.0)
-		Bits.oval(self, Vector2.ZERO, 3.0 + 2.0 * minf(k, 1.0), 0.3 * minf(k, 1.0) * fade)
-		var up := ROCK_HIGH * (1.0 - k * k) if k < 1.0 else 3.0 * absf(sin(minf((k - 1.0) * 1.6, 1.0) * PI))
-		Bits.draw_rock(self, look, int(minf(k, 1.0) * 5.0) % 4, Vector2(0, -3.0 - up).snapped(Vector2(Art.NEW_PX, Art.NEW_PX)), Color(1, 1, 1, fade))
 
 
 class Chips extends Node2D:
