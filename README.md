@@ -647,6 +647,7 @@ Darren, 30 December: *"Also I want torches and lanterns to be placeable, as a lo
 - That a torch in the hand lights as far as one put down, is never used up, takes a sixth of a second to brighten, and is put away while you carry a keg. (A further light in the hand is what the Hollowoak Forest's iron lantern will bring.)
 - That the attack button lights a keg's fuse too when a torch or a lantern is aimed at it (it is not stuck in the ground there), and that a tool swung at a keg leaves the torch behind it alone.
 - The pictures are the art thread's stand-ins.
+- One limit in the checks was loosened: how steeply a Forge Spark's light may fall from one step to the next, 0.35 to 0.4 (`tests/highlands_sparks.gd`). It measures 0.36 now, because the rock beyond the Spark's pocket is darker than it was; the light itself is as before. The Overseer accepted it.
 
 ## The Shale Wyrm's round, dimmer, and light that lives (the base building thread, 30 December, for version 173)
 
@@ -726,7 +727,7 @@ Darren, 29 December, of the smaller Highlands: *"felt much better but give me id
 
 The numbers are in the lab, on the page "Pip and waystone": The keepers' beacons, Cracks in the rock, Little scenes on the long paths. Checks: `tests/highlands_fill.gd` (`worlds=40` for the long one), `tests/online_scenes.gd` (two computers: `TEST=online_scenes tests/online_highlands.sh <godot> minutes=9`).
 
-## Less help text, and tips taught once (the abilities builder, 30 December)
+## Less help text, and tips taught once (the abilities builder, 30 December, for version 173)
 
 Darren, 30 December: *"I noticed a lot of help text in the game which is good for testing but I think there's too much of basic stuff that's just common sense."*
 
