@@ -1,0 +1,188 @@
+{
+ "about": "foot = the pixel that stands on the thing's spot. The foot pieces are drawn over the torch or lantern at the same spot.",
+ "flame_ms": 140,
+ "flame_from_foot": [
+  0,
+  -31
+ ],
+ "light_from_foot": [
+  0,
+  -31
+ ],
+ "carry": {
+  "cell": [
+   128,
+   122
+  ],
+  "feet": [
+   64,
+   103
+  ],
+  "rows": [
+   "stand_south",
+   "stand_east",
+   "stand_north",
+   "walk_south",
+   "walk_east",
+   "walk_north"
+  ],
+  "cols": 8,
+  "stand_ms": 120,
+  "walk_ms": 110
+ },
+ "light": {
+  "cell": [
+   128,
+   122
+  ],
+  "feet": [
+   64,
+   103
+  ],
+  "rows": [
+   "south",
+   "east",
+   "north"
+  ],
+  "cols": 4,
+  "ms": [
+   90,
+   90,
+   300,
+   120
+  ],
+  "touch_col": 1
+ },
+ "pieces": {
+  "ground_torch_0": {
+   "size": [
+    9,
+    36
+   ],
+   "foot": [
+    4,
+    35
+   ]
+  },
+  "ground_torch_1": {
+   "size": [
+    9,
+    36
+   ],
+   "foot": [
+    4,
+    35
+   ]
+  },
+  "ground_torch_2": {
+   "size": [
+    9,
+    36
+   ],
+   "foot": [
+    4,
+    35
+   ]
+  },
+  "ground_torch_3": {
+   "size": [
+    9,
+    36
+   ],
+   "foot": [
+    4,
+    35
+   ]
+  },
+  "ground_torch_cold": {
+   "size": [
+    9,
+    36
+   ],
+   "foot": [
+    4,
+    35
+   ]
+  },
+  "ground_torch_foot_earth": {
+   "size": [
+    23,
+    14
+   ],
+   "foot": [
+    11,
+    9
+   ]
+  },
+  "ground_torch_foot_grass": {
+   "size": [
+    21,
+    14
+   ],
+   "foot": [
+    10,
+    9
+   ]
+  },
+  "ground_torch_foot_snow": {
+   "size": [
+    27,
+    15
+   ],
+   "foot": [
+    13,
+    10
+   ]
+  },
+  "ground_torch_foot_dug": {
+   "size": [
+    23,
+    14
+   ],
+   "foot": [
+    11,
+    9
+   ]
+  },
+  "ground_torch_foot_floor": {
+   "size": [
+    17,
+    9
+   ],
+   "foot": [
+    8,
+    5
+   ]
+  },
+  "tin_lantern_foot_grass": {
+   "size": [
+    25,
+    11
+   ],
+   "foot": [
+    12,
+    7
+   ]
+  },
+  "tin_lantern_foot_snow": {
+   "size": [
+    25,
+    11
+   ],
+   "foot": [
+    12,
+    7
+   ]
+  },
+  "tin_lantern_foot_earth": {
+   "size": [
+    25,
+    11
+   ],
+   "foot": [
+    12,
+    7
+   ]
+  }
+ }
+}

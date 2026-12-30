@@ -31,6 +31,7 @@ const SIDE_DOOR := 4              # the wooden door in a wall running up the scr
 ## "block": the enemies' way-finding goes round its tiles. "foot": where its picture's foot point stands, in picture
 ## pixels from the aimed tile's top left corner. "pic": its picture in art/build/. "flat": it lies on the ground, under
 ## everybody ("under": and under the other flat things). "light": it is a light (reach in the map's pixels, 16 to a tile). "floor": it stands only on a floor.
+## "shade": how wide its shadow is where nothing of it stops you. "item": what it is in the bag, where that is not its own id.
 ## "small": it also stands on a table; "holds": where on this piece's top one stands, for each of its tiles, in picture pixels from its first tile.
 const PIECES := {
 	"wall_wood": {"kind": "wall", "mat": WOOD},
@@ -39,7 +40,7 @@ const PIECES := {
 	"floor_stone": {"kind": "floor", "mat": STONE},
 	"door_wood": {"kind": "door"},
 	"wall_torch": {"kind": "torch", "light": 46.0},
-	"tin_lantern": {"kind": "thing", "size": [1, 1], "pic": "tin_lantern_lit", "foot": [20, 30], "at": [6, 18], "solid": [9, 6], "light": 40.0, "floor": true, "small": true},
+	"tin_lantern": {"kind": "thing", "size": [1, 1], "pic": "tin_lantern_lit", "foot": [20, 30], "at": [6, 18], "shade": 9, "light": 46.0, "small": true},
 	"table": {"kind": "thing", "size": [2, 1], "pic": "table", "foot": [40, 36], "at": [35, 49], "solid": [62, 16], "block": true, "holds": [[22, 4], [58, 4]]},
 	"chair": {"kind": "thing", "size": [1, 1], "pic": "chair_front", "back": "chair_back", "foot": [20, 32], "at": [9, 30], "solid": [14, 8]},
 	"bed": {"kind": "thing", "size": [1, 2], "pic": "bed", "foot": [20, 78], "at": [20, 79], "solid": [34, 64], "block": true, "sleep": 480.0},
@@ -55,6 +56,8 @@ const PIECES := {
 	"field_anvil": {"kind": "thing", "size": [1, 1], "pic": "field_anvil", "foot": [20, 33], "at": [15, 31], "solid": [30, 12], "block": true, "gift": true},
 	# Raw stone (version 172): not made and no item of its own, the stone in the bag put back into the land as rock.
 	"stone": {"kind": "rock"},
+	# A torch stuck in open ground (version 173, build_lights.gd): in the bag it is the wall torch.
+	"ground_torch": {"kind": "thing", "size": [1, 1], "pic": "ground_torch_0", "foot": [20, 30], "at": [4, 35], "shade": 5, "light": 46.0, "item": "wall_torch"},
 }
 ## The same ids, in the order the workbench lists them (then the stations, and the goat-hide rug for Pip).
 const ITEMS := ["wall_wood", "wall_stone", "floor_plank", "floor_stone", "door_wood", "wall_torch", "tin_lantern", "table", "chair", "bed", "bedroll",

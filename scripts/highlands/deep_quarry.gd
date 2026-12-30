@@ -211,7 +211,6 @@ func _bring() -> void:
 	wyrm.position = home
 	wyrm.home = home
 	wyrm.floor_at = _is_floor
-	wyrm.add_to_group("unlit")           # (as he is, it is never dimmed by the light)
 	world.add_child(wyrm)
 	wyrm.show_bar = false                # (its health is the bar at the top of the screen, as Rattlecrown's)
 	wyrm.died.connect(_on_fell)

@@ -93,7 +93,7 @@ func _body_sheets(body: String) -> Array:
 		if d == null:
 			continue
 		for f in d.get_files():
-			if f.begins_with(body + "_") and f.ends_with(".png") and not f.contains("_fx"):
+			if f.begins_with(body + "_") and f.ends_with(".png") and not f.contains("_fx") and not f.ends_with("_fire.png"):      # (a flame has no hair on it, nor cloth)
 				out.append(dir + f)
 	return out
 

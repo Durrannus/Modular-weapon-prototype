@@ -49,7 +49,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"page_gorge": "Page from the gorge", "page_fault": "Page from the Fault", "page_body": "Keeper's last page",
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
-	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
+	"wall_torch": "Torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
 	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil",
 	# Getting around: granite, and what Pip sells besides.
 	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
@@ -117,8 +117,8 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"floor_plank": "Planks for a floor.",
 	"floor_stone": "Flagstones for a floor.",
 	"door_wood": "Enemies cannot open it.",
-	"wall_torch": "Hangs on a wall or rock. Lights a cave you dug.",
-	"tin_lantern": "A small tin lantern.",
+	"wall_torch": "A torch. Any tool takes it back up.",
+	"tin_lantern": "A small tin lantern. Any tool takes it back up.",
 	"table": "A plain wooden table.", "chair": "A plain wooden chair.",
 	"bed": "Sleep in a finished room (shut in, a door, a light, 6 by 6): full health and Rested.",
 	"bedroll": "Sleep in a finished room: full health and Rested for a while.",

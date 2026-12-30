@@ -872,7 +872,7 @@ func _walk_below(to: Vector2) -> bool:
 ## the door opened and shut, and then the Builder's Tool taking some of it down again.
 const PLAN := [["wall_wood", 0, 0], ["wall_stone", 2, 0], ["wall_stone", 3, 0], ["door_wood", 1, 0], ["floor_plank", 1, 1],
 	["floor_stone", 2, 1], ["wall_torch", 2, 0], ["tin_lantern", 3, 1], ["chair", 0, 1], ["table", 1, 3], ["bedroll", 3, 2],
-	["workbench", 5, 1], ["bed", 5, 2]]
+	["workbench", 5, 1], ["bed", 5, 2], ["wall_torch", 0, 2], ["tin_lantern", 4, 0]]
 
 func _build() -> void:
 	var corner := Vector2i(-1, -1)
@@ -903,6 +903,16 @@ func _build() -> void:
 			if k > 20 and g.tools.bag_of(me).count(id) == 0:
 				break
 		_count("placed " + id if g.tools.bag_of(me).count(id) == 0 else "not placed " + id)
+	# Torches made on the go, from the inventory.
+	Net.command(["test_give", "wood", 2])
+	await _rest(10)
+	if g.packs.open(me):
+		await _rest(16)
+		g.packs.make_torches(me)
+		await _rest(16)
+		_count("made torches" if g.tools.bag_of(me).count("wall_torch") >= 3 else "no torches made")
+		g.packs.close(me)
+		await _rest(6)
 	await _visit_at(Vector2(corner) * TILE + Vector2(1.5, 1.2) * TILE)        # the door
 	await _visit_at(Vector2(corner) * TILE + Vector2(5.5, 2.0) * TILE)        # the workbench
 	await _fiddle(60)
@@ -1271,6 +1281,7 @@ func _slide_for(i: int, n: int) -> void:
 func _bosses() -> void:
 	await _rest(30)
 	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	Net.command(["test_give", "wall_torch", 2])
 	await _rest(30)
 	for id in bosses:
 		for off in [true, false]:
@@ -1306,11 +1317,30 @@ func _boss_foes() -> Array:
 	return out
 
 
+## Both walk about in the fight's first moments with a lit torch in hand, and take their weapons again (version 173).
+func _by_torchlight(id: String) -> void:
+	for k in 12:
+		if g.tools.in_hand(me) == ["torch", ""]:
+			break
+		await _step()
+		session.local.slot_pick = g.tools.hotbar_slot(me, "wall_torch")
+		await _rest(8)
+	var from: Vector2 = _me().global_position
+	for k in 240:
+		await _step()
+		session.local.move = Vector2.from_angle(k * 0.05 + me * PI)
+	_count("%s by torchlight" % id if g.tools.in_hand(me) == ["torch", ""] and _me().global_position.distance_to(from) > 1.0 else "FAIL: no torch in hand")
+	session.local.move = Vector2.ZERO
+	await _weapon()
+
+
 func _boss(id: String, off: bool) -> void:
 	var t := 0
 	var fell := false
 	var phase := 0
 	var said := ""
+	if off:
+		await _by_torchlight(id)
 	while not over and t < 60 * 400:
 		await _step()
 		t += 1
@@ -1613,10 +1643,19 @@ func _snow_out() -> void:
 
 ## The altar: one touches it, both kill what comes, in the ring and out of it, until the wall opens.
 func _altar() -> void:
-	await _go(g.fault.altar_at() + Vector2(me * 70.0 - 35.0, 60.0))
-	if me == 0:
-		await _visit("Touch the altar", 1)
-	var ended: bool = await _clear(func(): return g.fault.is_open(), 60 * 240, 900.0, true)
+	# (When both are down or driven off at once the rest of a wave leaves, as in any game, and the altar waits for a hand on
+	# it again: until version 173 these two then stood about it till their time was up.)
+	var ended := false
+	while not over and not ended:
+		await _go(g.fault.altar_at() + Vector2(me * 70.0 - 35.0, 60.0))
+		if me == 0:
+			await _visit("Touch the altar", 1)
+		var still := [0]
+		var left := func() -> bool:
+			still[0] = still[0] + 1 if g.fault.wave < 0 and g.fault.open_t < 0.0 else 0
+			return still[0] > 240
+		await _clear(func(): return g.fault.is_open() or left.call(), 60 * 240, 900.0, true)
+		ended = g.fault.is_open()
 	_count("the altar's wall open" if ended else "the altar not done")
 	print("[%s] the altar: %d of %d fell in the ring, %d had their loot outside it, wave %d, at tick %d" % [role, g.fault.fell.size(), g.fault.total(), g.fault.spent.size(), g.fault.wave, session.tick])
 

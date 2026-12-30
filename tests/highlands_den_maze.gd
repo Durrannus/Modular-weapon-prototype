@@ -7,6 +7,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LandDark := preload("res://scripts/highlands/land_dark.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
@@ -375,7 +376,7 @@ func _look() -> void:
 	await _frames(20)
 	var r = g.den.rooms
 	_check(r.floors.size() == 10 and r.ice_floor != null, "all ten places of land %d are floored, and the ice" % WORLD)
-	_check(LandLight.extra.filter(func(e): return e.get("den") == true).size() == g.den_plan["lamps"].size(), "each with a light of its own")
+	_check(LandLight.extra.filter(func(e): return e.get("den") == true).size() == LandDark.den_lamps(g.den_plan).size(), "what glows or burns there has a light of its own, and nothing else has (version 173)")
 	var solid: int = r.body.get_child_count()
 	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers" and row.size() == 2).size() + g.den_plan["snow"].size() + int(g.den.rooms._larder != null), "what stands there stops you, but for what grows out of a wall (%d)" % solid)
 	_check(g.den_plan["props"].all(func(row): return row.size() > 2 or row[1] == "embers" or not g.foes.nav.is_free(row[0])), "and the way-finding goes round it")
