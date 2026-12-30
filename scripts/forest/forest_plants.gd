@@ -30,8 +30,12 @@ static func lay(gen) -> void:
 	dice.seed = gen.map.seed_value * 3253 + 29
 	for s in gen.map.spots:
 		if s["kind"] == "gather":
+			var mid := Vector2(s["at"]) + Vector2(0.5, 0.5)
+			var had: int = gen.map.herbs.size()
 			for k in dice.randi_range(PATCH[0], PATCH[1]):
-				_one(gen.map, dice, Vector2(s["at"]) + Vector2(0.5, 0.5), 0.0, PATCH_R, s)
+				_one(gen.map, dice, mid, 0.0, PATCH_R, s)
+			if gen.map.herbs.size() == had:
+				_one(gen.map, dice, mid, 0.0, PATCH_R + 1.0, s, true)      # (cramped or trodden: one, wherever it can stand)
 	for g in gen.map.glades:
 		if g["place"] == "" and g["entry"] < 0 and g["holds"] != "gather" and dice.randf() < LONE:
 			for k in dice.randi_range(1, 2):
@@ -51,11 +55,11 @@ static func _enough(map: ForestMap, dice: RandomNumberGenerator, ground: int) ->
 			_one(map, dice, Vector2(g["at"]) + Vector2(0.5, 0.5), g["r"] * 0.4, g["r"] + 0.5, {})
 
 
-static func _one(map: ForestMap, dice: RandomNumberGenerator, mid: Vector2, from: float, to: float, patch: Dictionary) -> void:
-	for again in 16:
+static func _one(map: ForestMap, dice: RandomNumberGenerator, mid: Vector2, from: float, to: float, patch: Dictionary, anywhere := false) -> void:
+	for again in 16 if not anywhere else 200:
 		var at := mid + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(from, to)
 		var t := Vector2i(at.floor())
-		if _fits(map, at, t, patch):
+		if _fits(map, at, t, patch, anywhere):
 			var its: Dictionary = HERBS[map.ground(t.x, t.y)]
 			var foot := Vector2i((at * ForestMap.TILE_PX).round())
 			var piece: String = its["pieces"][dice.randi() % its["pieces"].size()]
@@ -64,10 +68,10 @@ static func _one(map: ForestMap, dice: RandomNumberGenerator, mid: Vector2, from
 
 
 ## On open ground with nothing worn or wet about it (nor burnt, but for what is meant to be found there), in nobody's way.
-static func _fits(map: ForestMap, at: Vector2, t: Vector2i, patch: Dictionary) -> bool:
-	if not HERBS.has(map.ground(t.x, t.y)) or not map.walkable(t.x, t.y) or not map.walkable(t.x, t.y + 1):
+static func _fits(map: ForestMap, at: Vector2, t: Vector2i, patch: Dictionary, anywhere: bool) -> bool:
+	if not HERBS.has(map.ground(t.x, t.y)) or not map.walkable(t.x, t.y) or not map.walkable(t.x, t.y + 1) and not anywhere:
 		return false
-	if not map.kind(t.x, t.y) in [ForestMap.GRASS, ForestMap.SCRUB] or patch.is_empty() and map.burn[t.y * ForestMap.SIZE + t.x] > 90:
+	if map.kind(t.x, t.y) == ForestMap.WATER or not anywhere and not map.kind(t.x, t.y) in [ForestMap.GRASS, ForestMap.SCRUB] or patch.is_empty() and map.burn[t.y * ForestMap.SIZE + t.x] > 90:
 		return false
 	if map.herbs.any(func(h): return h["at"].distance_to(at) < APART) or map.spots.any(func(s): return not is_same(s, patch) and (Vector2(s["at"]) + Vector2(0.5, 0.8)).distance_to(at) < CLEAR):
 		return false
