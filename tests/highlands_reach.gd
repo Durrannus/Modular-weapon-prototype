@@ -30,7 +30,7 @@ const SEEN := 0.6                    # the share of them that nothing may cover
 const COVERED := 0.15                # and the share of a chest's own picture that something may
 const COMING := 256                  # places in a stretch somebody can come from: four tiles' worth
 ## What lies flat (one stands on it) and what is come upon from whichever side its way in is.
-const ANY_SIDE := ["Search the remains", "Take a loose bone", "Look at the boards"]
+const ANY_SIDE := ["Search the remains", "Take a loose bone", "Look at the boards", "Look at the boulders"]
 
 var fails := 0
 var checks := 0
