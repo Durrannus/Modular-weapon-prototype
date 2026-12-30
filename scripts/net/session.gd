@@ -45,7 +45,7 @@ const MIN_DELAY := 2
 const MAX_DELAY := 12
 const WAIT_NOTICE := 0.7           # seconds of waiting before "Waiting for your friend" shows
 const WAIT_GIVE_UP := 20.0
-const FIRST_GIVE_UP := 120.0       # and before the first tick: a slower computer takes longer to lay out a world
+const FIRST_GIVE_UP := 120.0       # and until the friend's world is up too (`_real_from`): a slower computer takes longer to lay one out
 const JOIN_GIVE_UP := 6.0          # how long each of a friend's addresses is tried for
 const KNOCK_MS := 400              # while letting a friend in, how often this computer knocks at their door
 const EASE_MS := 1000              # how often the delay is looked at while playing (see _ease)
@@ -107,6 +107,7 @@ var _inputs: Array = [{}, {}]      # per player: tick -> their controls for that
 var _outbox := {}                  # my controls the other computer hasn't confirmed yet
 var _newest := -1                  # the newest tick my controls are known for
 var _got_upto := -1                # I have the other player's controls for every tick up to this
+var _real_from := 0                # the first tick that needs the other player's own controls: once it has run, both worlds are up
 var _peer_got_upto := -1           # and they have mine up to this
 var _cmds: Array = []              # menu choices waiting to go out with the next tick
 var _hashes := {}                  # tick -> my checksum
@@ -838,6 +839,8 @@ func _begin(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionar
 	_roomy = 0
 	_holds = 0
 	_ease_at = 0
+	_real_from = delay
+	_patience(true)
 	_newest = delay - 1
 	_got_upto = delay - 1
 	_peer_got_upto = delay - 1
@@ -845,6 +848,18 @@ func _begin(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionar
 	# Hold everything still until the game exists; tick 0 starts it (see _step).
 	get_tree().paused = true
 	_announce_start.call_deferred()
+
+
+## How long the line to the friend may be silent before the engine calls it dead. Left alone it does so after 5 to 10
+## seconds, and a computer putting a world together answers nobody while it does: until both worlds are up it is as patient
+## as `_step` is. (Through Steam the line has its own rules.)
+func _patience(loading: bool) -> void:
+	if not peer is ENetMultiplayerPeer or not other_id in multiplayer.get_peers():
+		return
+	var line := (peer as ENetMultiplayerPeer).get_peer(other_id)
+	var ms := int(FIRST_GIVE_UP * 1000.0) if loading else 0      # (0: the engine's own)
+	if line != null:
+		line.set_timeout(0, ms, ms)
 
 
 func _announce_start() -> void:
@@ -997,11 +1012,13 @@ func _step() -> void:
 		if now - _resent_at >= RESEND_MS:
 			_resent_at = now
 			_send_inputs()
-		if waited > (FIRST_GIVE_UP if tick == 0 else WAIT_GIVE_UP):
+		if waited > (FIRST_GIVE_UP if tick <= _real_from else WAIT_GIVE_UP):
 			_lose_friend("Lost the connection to your friend.")
 		return
 	_wait_from = -1
 	_note.visible = false
+	if tick == _real_from:
+		_patience(false)
 	_slack = mini(_slack, _got_upto - tick)
 	_ease()
 	if _hold_wait > 0:

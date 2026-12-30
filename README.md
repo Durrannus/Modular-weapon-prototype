@@ -197,7 +197,7 @@ What is different from sharing a screen:
 - Each of you has your own forge screen and map. The game carries on for your friend while you look at them. You can't be hurt at the forge, and your friend sees "AT THE FORGE" over your head.
 - The pause menu no longer pauses the game. **Leave the game** in it ends the game for both of you.
 - Everything you do happens a moment after you press it (usually 50 to 100 thousandths of a second, depending on the connection). That delay is what keeps the two games identical. The game goes on measuring the connection and makes the delay longer or shorter as you play.
-- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and goes back to the "Play online" screen.
+- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and goes back to the "Play online" screen. While the world is still being made it waits up to two minutes instead, because a slower computer takes longer; the menu opens as ever, for whoever would rather leave (version 173).
 
 ### If your friend can't connect
 
@@ -649,6 +649,7 @@ Darren, 30 December: *"Also I want torches and lanterns to be placeable, as a lo
 - The pictures are the art thread's stand-ins.
 - One limit in the checks was loosened: how steeply a Forge Spark's light may fall from one step to the next, 0.35 to 0.4 (`tests/highlands_sparks.gd`). It measures 0.36 now, because the rock beyond the Spark's pocket is darker than it was; the light itself is as before. The Overseer accepted it.
 - Pale floor in the Hound Den (the snow under the hole in the roof, the snowed-in store, the ice and the straw) takes less of a torch's warmth the paler it is, so that it keeps its own light and dark. Seen in the last film for this version: beside a torch the snow burnt out to one plain white patch. Earth is lit as before (`shaders/den_floor.gdshader`, `PALE`).
+- Two players who start a game no longer lose each other because one computer takes long to make its world. The two minutes have been in the code since the Highlands could be played online, but never counted: the line itself was given up after 5 to 10 seconds in which one computer stood still, and the game after 20. Found in the last try of the packed copies for this version; version 172 does the same (`scripts/net/session.gd`, `_patience`, `_real_from`).
 
 ## The Shale Wyrm's round, dimmer, and light that lives (the base building thread, 30 December, for version 173)
 
