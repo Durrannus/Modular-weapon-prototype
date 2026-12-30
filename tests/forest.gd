@@ -36,6 +36,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	Forest.ForestFoes.ON = 0          # (its enemies are not what is tried here: tests/forest_foes.gd)
 	if only != "game":
 		_lands()
 	if only != "land":

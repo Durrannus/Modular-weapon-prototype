@@ -23,6 +23,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	Forest.ForestFoes.ON = 0          # (its enemies are not what is tried here: tests/forest_foes.gd)
 	g = Forest.new()
 	g.number = 1
 	g.inputs = [PlayerInput.make("script"), PlayerInput.make("script")]

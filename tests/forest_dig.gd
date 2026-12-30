@@ -34,6 +34,7 @@ func _run() -> void:
 	for s in range(1, seeds + 1):
 		_land(s, Gen.make(s))
 	_things()
+	Forest.ForestFoes.ON = 0          # (its enemies are not what is tried here: tests/forest_foes.gd)
 	g = Forest.new()
 	g.number = 1
 	g.inputs = [PlayerInput.make("script")]

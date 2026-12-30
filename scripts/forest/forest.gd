@@ -1,9 +1,9 @@
 extends "res://scripts/game_base.gd"
 ## HOLLOWOAK FOREST, A FIRST LOOK (Darren, 28 December 2026: "Can we start building the hollow oak area so we can see where
 ## things are placed"): the second biome's land and places, to walk round in. Opened from the lab as a test world by its
-## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No enemies or quests yet: pegs with a
-## strip of cloth stand where they will be (forest_things.gd). Since 30 December its trees are felled, its iron hills dug and its
-## plants gathered (forest_tools.gd), and its ancient roots, small sites and chests do something (forest_finds.gd).
+## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No quests yet, and three
+## of its twelve kinds of enemy (scripts/forest/foes/): pegs with a strip of cloth stand where the rest will be (forest_things.gd).
+## Since 30 December its trees are felled, its iron hills dug and its plants gathered (forest_tools.gd), and its ancient roots, small sites and chests do something (forest_finds.gd).
 ##
 ## The land is forest_gen.gd's, laid by `lay_land` on a thread while the loading screen shows; forest_view.gd draws it and
 ## the Highlands' land_solid.gd stops you. Always day. The players are as in the Highlands: their size, pace and bars.
@@ -15,6 +15,7 @@ const ForestView := preload("res://scripts/forest/forest_view.gd")
 const ForestCharts := preload("res://scripts/forest/forest_charts.gd")
 const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
+const ForestFoes := preload("res://scripts/forest/foes/forest_foes.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const LandSolid := preload("res://scripts/highlands/land_solid.gd")
@@ -31,6 +32,7 @@ var charts
 var ui: CaveUi                       # prompts, and the line at the top (charts.gd asks it, too)
 var tools: ForestTools
 var finds: ForestFinds
+var foes: ForestFoes
 var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack}, or {}
 var ash: CPUParticles2D
 var words: Label
@@ -55,7 +57,8 @@ func lay_land() -> void:
 
 func _ready() -> void:
 	randomize()
-	Sim.shuffle()
+	if not Net.online():
+		Sim.shuffle()
 	HudScript.new_look = true
 	Art.solid_backings = true
 	PlayerScript.SIZE = Highlands.PLAYER_SIZE
@@ -67,6 +70,8 @@ func _ready() -> void:
 	_add_players(map.spawn * TILE)
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
 	rig.snap()
+	foes = ForestFoes.new()
+	foes.plan_for(map)
 	land = ForestView.new()
 	land.map = map
 	land.world = world
@@ -81,7 +86,6 @@ func _ready() -> void:
 	for i in players.size():
 		players[i].face_dir = Vector2.UP
 		players[i].light.enabled = false      # (it is daylight here)
-		players[i].unhurt = true
 		_arm(i)
 	can_swap = true
 	_make_ui()
@@ -132,6 +136,17 @@ func _make_tools() -> void:
 	finds.players = players
 	add_child(finds)
 	finds.setup()
+	_make_foes()
+
+
+## Who lives here (scripts/forest/foes/). A player who falls wakes at the way in: nothing is lost, the forest is the lab's.
+func _make_foes() -> void:
+	foes.game = self
+	foes.world = world
+	foes.players = players
+	add_child(foes)
+	foes.setup()
+	foes.nav.looks = land.looks
 
 
 ## The weapon swapped to is in the hand (as in the Highlands).
@@ -203,6 +218,7 @@ func _physics_process(delta: float) -> void:
 	map.age += delta
 	tools.tick(delta, busy)
 	finds.tick(delta, busy)
+	foes.tick(delta)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
 	charts.allowed = not build_menu.is_open
@@ -242,12 +258,13 @@ func dug_at(tile: Vector2i) -> void:
 	var tiles := Array(map.veils[v]["tiles"]).map(func(i): return Vector2i(i % ForestMap.SIZE, i / ForestMap.SIZE))
 	for t: Vector2i in tiles:
 		land.changed(t)
+		foes.nav.tile_changed(t)
 	land.dug(tiles)
 	land.stand_new(land.things.peg(map.spots[map.veils[v]["spot"]]))
 
 
 func net_state() -> Array:
-	return super() + finds.net_state() + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+	return super() + finds.net_state() + foes.net_state() + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
 
 
 ## A tap of a controller's right stick: that player's other weapon.

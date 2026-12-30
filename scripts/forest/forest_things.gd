@@ -87,7 +87,7 @@ func _spot(s: Dictionary) -> void:
 			s["stands"] = {"book": "sites/sites", "piece": "chest", "flip": false}
 			_put(at, s["stands"])
 		_:
-			if s["where"] != "pocket":
+			if s["where"] != "pocket" and not s.has("lives"):      # (somebody lives there: foes/forest_plan.gd)
 				peg(s)
 
 

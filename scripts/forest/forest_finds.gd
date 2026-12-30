@@ -139,6 +139,7 @@ func _strike(i: int, where: Vector2, worth: float, k: int) -> void:
 	land.restand(r["stands"])
 	for t: Vector2i in r["tiles"]:
 		land.changed(t)
+		game.foes.nav.tile_changed(t)
 		var at := (Vector2(t) + Vector2(0.5, 0.5)) * TILE
 		tools._play("burst_wood", at)
 		tools._burst(at, 6, tools._cols("wood"))

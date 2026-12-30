@@ -52,7 +52,7 @@ func setup(map_: LandMap) -> void:
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
 	# Runs of tiles that stop you, a row at a time (far fewer calls than one for every tile).
-	var kinds := map.kinds
+	var kinds := _kinds()
 	for y in range(region.position.y, region.end.y):
 		var x := region.position.x
 		var row := y * LandMap.SIZE
@@ -71,6 +71,11 @@ func setup(map_: LandMap) -> void:
 	for t in map.things:
 		_cover(t, 1)
 	made_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+
+
+## What every tile is, as far as walking goes (the forest's shut ground counts as rock: forest/foes/forest_nav.gd).
+func _kinds() -> PackedByteArray:
+	return map.kinds
 
 
 static func _broad(t: Dictionary) -> bool:
@@ -193,7 +198,7 @@ func labels() -> void:
 	label = PackedInt32Array()
 	label.resize(w * h)
 	parent = PackedInt32Array([0])
-	var kinds := map.kinds.duplicate()
+	var kinds := _kinds().duplicate()
 	for key: int in blocked:
 		kinds[key] = LandMap.ROCK
 	for y in h:
