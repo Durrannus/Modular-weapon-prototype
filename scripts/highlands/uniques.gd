@@ -30,6 +30,7 @@ static func far_out(map) -> float:
 static func spots(chest_plan: Array, home: Vector2, seed_value: int, far := FAR_OUT) -> Array:
 	var out: Array = []
 	var at: Array = []
+	chest_plan = chest_plan.filter(func(c): return not c.has("plain"))      # (a chest that never holds one: quarry_plan.gd)
 	for c in chest_plan:
 		if c.has("unique"):
 			out.append(int(c["id"]))
@@ -69,7 +70,7 @@ static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null
 	var free: Array = spots(chest_plan, home, seed_value, far)
 	_shuffle(free, _dice(seed_value, "the uniques"))
 	# (with every one of the ten open: any hidden room that is not)
-	free.append_array(chest_plan.filter(func(c): return str(c["kind"]) == "hidden").map(func(c): return int(c["id"])))
+	free.append_array(chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not c.has("plain")).map(func(c): return int(c["id"])))
 	for part in SwingBuild.UNIQUE_PARTS:
 		if out.has(part):
 			continue

@@ -320,7 +320,7 @@ func _rules() -> void:
 	var first := WorldGen.make(4242, WorldGen.FIRST)
 	_check(WorldGen.REACH >= int(WorldGen.RINGS[3]) + 12 and first.region.size == Vector2i(WorldGen.REACH * 2, WorldGen.REACH * 2) and Array(first.rings) == WorldGen.RINGS, "a world begun before the small land lays out the base and all three rings (version 49)")
 	# The small land (Darren, 26 December: "the highlands is too big it has to much boring empty space in the outer ring").
-	_check(WorldGen.NEWEST == WorldGen.SMALL and a.form == WorldGen.SMALL and Array(a.rings) == WorldGen.FORMS[WorldGen.SMALL]["ends"] and is_equal_approx(float(a.rings[3]), 218.0), "a new world has the small land, its edge 218 tiles from the cave")
+	_check(WorldGen.NEWEST == WorldGen.LATER and WorldGen.FORMS[WorldGen.LATER] == WorldGen.FORMS[WorldGen.SMALL] and a.form == WorldGen.LATER and Array(a.rings) == WorldGen.FORMS[WorldGen.SMALL]["ends"] and is_equal_approx(float(a.rings[3]), 218.0), "a new world has the small land, its edge 218 tiles from the cave")
 	var slowest := 0
 	var total_tries := 0
 	var places := 0

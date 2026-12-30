@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """How a character looks (23 December): packs the art thread's hand-off into what scripts/look.gd reads.
 
-    python3 tools/new_art/make_looks.py [--from /mnt/project-files/art/player-looks-v1]
+    python3 tools/new_art/make_looks.py [--from /mnt/project-files/art/player-looks-v1] [--only _keg]
+
+--only <words>: just the sheets with those words in their name are packed afresh; every other sheet's list stays as it is
+(the keg's own sheets, 30 December: their hand-off's lists for the bow are not the ones the game has).
 
 In (read only; every sheet has the name it has under art/, e.g. body/man_walk_down.png, or its own name alone):
     regions.zip     looks.json, and for each sheet a grey picture of the same size: a pixel's number is the piece it is
@@ -25,6 +28,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = f"{ROOT}/art/body/look"
 BODIES = ["man", "woman"]
+ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
 
 
 def sheets(body):
@@ -34,7 +38,8 @@ def sheets(body):
         for f in sorted(os.listdir(f"{ROOT}/art/body/{sub}")):
             if f.startswith(body + "_") and f.endswith(".png") and "_fx" not in f:
                 out.append(f"body/{sub}{f}")
-    return out + [f"body/new_fist{f}.png" for f in ["", "_grip", "_draw", "_flat"]]      # (the loose hands)
+    out += [f"body/new_fist{f}.png" for f in ["", "_grip", "_draw", "_flat"]]      # (the loose hands)
+    return [f for f in out if ONLY in f]
 
 
 def rgba(path):
@@ -44,6 +49,13 @@ def rgba(path):
 def packed(name, entries):
     """entries: {sheet: (places, pixels RGBA, pieces, size)} -> <name>.json and <name>.bin."""
     blob, index = b"", {}
+    if ONLY:
+        had = json.load(open(f"{OUT}/{name}.json"))["sheets"]
+        old = open(f"{OUT}/{name}.bin", "rb").read()
+        for sheet, e in had.items():
+            if ONLY not in sheet:
+                index[sheet] = dict(e, at=len(blob))
+                blob += old[e["at"]:e["at"] + e["bytes"]]
     for sheet, (at, px, piece, size) in entries.items():
         if len(at) == 0:
             continue
@@ -131,7 +143,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     regions = Zip(f"{src}/regions.zip")
     book = regions.text("looks.json")
-    json.dump(book, open(f"{OUT}/looks.json", "w"), indent=1)
+    if not ONLY:
+        json.dump(book, open(f"{OUT}/looks.json", "w"), indent=1)
     own = {}
     for body in BODIES:
         def region_of(sheet):

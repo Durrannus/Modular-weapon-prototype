@@ -65,7 +65,7 @@ const SAYS := {
 	"journal": "An old journal. The smith might know the hand it is written in.",
 	"locked": "Locked. A watchtower is stamped on the lock.",
 	"open": "The foreman's key turns. The cellar is open.",
-	"given": "The smith gave you a passive blank rune stone for the journal.",
+	"given": "The smith gave you a Blank stone for the journal.",
 }
 
 
@@ -826,6 +826,8 @@ func give_journal(i: int) -> bool:
 	game.folk.smith_will_say("smith_journal")
 	Sfx.play(game, "pickup", -6.0, 1.1)
 	_save()
+	if "pages" in game and game.pages != null:
+		game.pages.handed()              # (one of the keepers' four: it may be the last)
 	return true
 
 

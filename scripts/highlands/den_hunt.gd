@@ -2,8 +2,8 @@ extends "res://scripts/highlands/place.gd"
 ## The hunt in the Hound Den's maze: the pack's leader comes at whoever walks into her tunnels, before they ever see her
 ## lair. Made by den.gd (`hunt`). All of it Claude's (the README says so); what she is out here is scripts/foes/hunted.gd.
 ##
-##   - Whoever comes into the first place of `at` hears her howl, and WARN seconds later she is on them, alone, out of the
-##     tunnel ahead. Once they have cost her SHARE of her health she slips off, and nothing holds her.
+##   - Whoever comes into the first place of `at` hears her howl, and WARN seconds later she sets out from the dark beyond
+##     their screen: they see her run in, she stops and growls, and only then goes for them (hunted.gd `_come`). Once they have cost her SHARE of her health she slips off, and nothing holds her.
 ##   - She leaves paw prints and dark blood to the second place, where she strikes once more, and from there to her
 ##     lair. There she and her three are fought as they always were, but she has only the health she got away with.
 ##   - Once a world. Whoever goes round by another way, or into the lair first, has simply not been hunted: she is in there
@@ -31,7 +31,7 @@ static var WARN := 1.3               # seconds from her howl until she comes
 
 const KEY := -7001                   # her own group's number among the land's (foes.gd; night.gd's are small ones below 0)
 const PIECE := "horn_mouthpiece"
-const FROM := [6, 13]                # how many steps off she comes from, at least and at most
+const FROM := [8, 34]                # how many steps off she comes from, at least and at most
 const AGAIN := 12.0                  # seconds before she tries again, when they got away from her
 const ENOUGH := [14, 11]             # tiles: a place with room for it, or with just enough where there are not two
 const VIEW := Vector2(1024, 576)     # world units: everybody's screen, whatever the camera does (camera_rig.gd)
@@ -263,11 +263,29 @@ func _hush_lair() -> void:
 	pack.inside = _bed() if not over() and (not pack.alert or _settling) else Rect2()
 
 
-## A tile she can come from: on the way to where she runs next, so many steps off, and out of their sight if there is one.
+## A tile she can come from: on the way to where she runs next (or to another place), the nearest that nobody's screen
+## shows. Where there is none, the farthest one out of their sight, and she comes up out of the dark there.
 func _where(who) -> Vector2:
-	var nav = _foes().nav
-	var way: PackedVector2Array = nav.path(who.global_position, middle((at + ["lair"])[stage + 1]))
 	var best := Vector2.INF
+	var most := 0.0
+	var names: Array = [(at + ["lair"])[stage + 1]] + (plan["rooms"] as Dictionary).keys().filter(func(n): return n != at[stage] and not n in ["store", "hole"])
+	for name: String in names:
+		for row: Array in _along(who, middle(name)):
+			var spot: Vector2 = row[0]
+			if not _shows(spot):
+				return spot
+			var worth := float(row[1]) + (100.0 if not _foes().nav.sees(spot, who.global_position) else 0.0)
+			if worth > most:
+				most = worth
+				best = spot
+	return best
+
+
+## The free tiles on the way there from this player, nearest first: [[where, how many steps off]].
+func _along(who, there: Vector2) -> Array:
+	var nav = _foes().nav
+	var way: PackedVector2Array = nav.path(who.global_position, there)
+	var out: Array = []
 	var gone := 0.0
 	for k in range(1, way.size()):
 		var long: float = way[k].distance_to(way[k - 1])
@@ -276,14 +294,12 @@ func _where(who) -> Vector2:
 			var spot: Vector2 = nav.middle_of(_tile(way[k - 1].lerp(way[k], s / long)))
 			var steps := (gone + s) / TILE
 			if steps > float(FROM[1]):
-				return best
+				return out
 			if steps >= float(FROM[0]) and nav.is_free(_tile(spot)):
-				best = spot
-				if not nav.sees(spot, who.global_position):
-					return spot
+				out.append([spot, steps])
 			s += TILE * 0.5
 		gone += long
-	return best
+	return out
 
 
 func _strike() -> void:
@@ -307,6 +323,7 @@ func _strike() -> void:
 	she.facing = (who.global_position - _from).normalized()
 	she.run_to = middle((at + ["lair"])[stage + 1])
 	she.bed = middle("lair")
+	she.after = who
 	world.add_child(she)
 	she.max_hp *= maxf(float(MORE), 0.1)
 	she.hp = she.max_hp * health_left()

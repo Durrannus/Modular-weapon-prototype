@@ -8,12 +8,18 @@ signal slipped                       # she has had enough of this fight
 
 const FLEE := 330.0                  # how fast she goes (world units a second: a player walks 220)
 const AWAY := 5.0                    # seconds, and then she is gone whatever is in her way, for whoever kept up with her
+const NEAR := 176.0                  # she is there once she is this near whom she comes for and sees them ...
+const GROWL := 0.6                   # ... and stands so long, growling, before she goes for them (Claude's)
+const TOO_LONG := 9.0                # (and whatever happens she has come after this long)
 const HOME := 15.0                   # the same on her way to her bed: they may see her all the way in
 
 var least := 1.0                     # her health never goes below this out here
 var run_to := Vector2.ZERO           # where she makes for once she has had enough, and she runs on from there to ...
 var bed := Vector2.ZERO              # ... her bed (den_hunt.gd takes her off the land once nobody's screen can show her)
 var fleeing := false
+var after = null                     # whom she is coming for, out of the dark of the tunnels (null: she is there, and fights)
+var _came := 0.0
+var _growl := 0.0                    # she has come: so long yet she stands and shows her teeth
 var homing := false                  # it is only her bed she runs for
 var _ran := 0.0
 
@@ -26,6 +32,8 @@ func _may_howl() -> bool:
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:
 	if fleeing or dead:
 		return
+	after = null                       # (whoever hits her first has her at once)
+	_growl = 0.0
 	super._apply_damage(minf(dmg, maxf(hp - least, 0.0)), crit, num_color)
 	if hp <= least + 0.01:
 		_slip()
@@ -95,9 +103,34 @@ func _physics_process(delta: float) -> void:
 
 
 func _think(delta: float) -> Vector2:
+	if after != null and not fleeing:
+		return _come(delta)
+	if _growl > 0.0 and not fleeing:
+		_growl -= delta
+		return Vector2.ZERO
 	if not fleeing:
 		return super._think(delta)
 	var v := _go(run_to, FLEE, delta)
+	if v.length() > 1.0:
+		facing = v.normalized()
+	return v
+
+
+## Down the tunnel to them, in full sight (Darren, 29 December: she "just appears out of nowhere").
+func _come(delta: float) -> Vector2:
+	_came += delta
+	if not is_instance_valid(after) or _came > TOO_LONG:
+		after = null
+		return Vector2.ZERO
+	var off: Vector2 = after.global_position - global_position
+	if off.length() < NEAR and (nav == null or nav.sees(global_position, after.global_position)):
+		after = null
+		_growl = GROWL
+		startled = GROWL
+		facing = off.normalized()
+		Sounds.foe(self, "notice")
+		return Vector2.ZERO
+	var v := _go(after.global_position, FLEE, delta)
 	if v.length() > 1.0:
 		facing = v.normalized()
 	return v

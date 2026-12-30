@@ -154,10 +154,12 @@ func _plans() -> void:
 		var round_: Dictionary = plan["round"]
 		var front: Vector2i = plan["front"]
 		n["front"] += 1 if m.walkable(front.x, front.y) and (plan["plug"] as Array).all(func(t): return m.is_granite(t.x, t.y)) else 0
-		n["veil"] += 1 if int(plan["veil"]) == m.veils.size() - 2 and int(plan["hoard"]["veil"]) == m.veils.size() - 1 else 0
+		n["veil"] += 1 if int(plan["veil"]) == m.veils.size() - 3 and int(plan["hoard"]["veil"]) == m.veils.size() - 2 else 0
 		# (Every other place's ground is left alone.)
 		var other := {}
-		for v in m.veils.size() - 2:
+		for v in m.veils.size():
+			if v in [int(plan["veil"]), int(plan["hoard"]["veil"])]:
+				continue
 			for i in m.veils[v]["tiles"]:
 				other[Vector2i(int(i) % LandMap.SIZE, int(i) / LandMap.SIZE)] = true
 		var ring: Dictionary = plan["ring"]
@@ -201,7 +203,7 @@ func _plans() -> void:
 	_check(n["hoard"] == all, "but nobody digs to its hoard")
 	_check(n["way"] == all, "inside, the way and the whole round can be walked (%d of %d)" % [n["way"], all])
 	_check(n["light"] == all, "every tile of the round is well within a light (%d of %d)" % [n["light"], all])
-	_check(n["veil"] == all, "its two veils take the numbers after every other")
+	_check(n["veil"] == all, "its two veils take the numbers after every other (but the Quarry's keg room, last of all)")
 	_check(n["clear"] == all, "it takes nothing of any other place")
 	_check(n["chest"] == all, "one chest, in the hoard, a place for a unique")
 

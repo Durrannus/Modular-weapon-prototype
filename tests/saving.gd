@@ -537,6 +537,7 @@ func _land_made_the_same() -> void:
 	var marks := {}
 	for form in [WorldGen.FIRST, WorldGen.SMALL]:
 		marks[form] = _land_mark(form)
+	_check(_land_mark(WorldGen.LATER) == marks[WorldGen.SMALL], "a new world's land is the small one tile for tile: what is new in it is cut into it afterwards")
 	if write_ref:
 		var f := FileAccess.open(REF, FileAccess.WRITE)
 		f.store_string(JSON.stringify({"gen": WorldGen.GEN, "seed": REF_SEED, "land": marks[WorldGen.FIRST], "small": marks[WorldGen.SMALL]}, "\t") + "\n")

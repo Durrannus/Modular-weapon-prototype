@@ -95,8 +95,8 @@ static var BLADES := {
 	# A Highlands unique (legendary; the art thread's of 11 December). What the four do: weapon/unique_fx.gd.
 	"faultline_blade": {"name": "Faultline Blade", "shape": "falchion", "metal": "bronze", "slots": 2, "element": "",
 		"found": "legendary", "art": "faultline_blade@legendary",
-		"desc": "Chop, chop, cleave: each swing that lands brings small rocks down around the fight. Two seats.",
-		"brief": "Each swing that lands brings small rocks down around the fight."},
+		"desc": "Every swing brings a shower of burning rocks, small and big, down from the sky where you aim. Two seats.",
+		"brief": "Every swing brings a shower of burning rocks down where you aim."},
 }
 ## Elemental blades are parked for now (Darren, 3 November), so only iron blades.
 const BLADE_ORDER := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword"]
@@ -107,7 +107,7 @@ const BLADE_ORDER := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapi
 static func blade_info(id: String) -> Dictionary:
 	_k(id)
 	var b: Dictionary = BLADES[id]
-	var s: Dictionary = SHAPES[b["shape"]]
+	var s := _shape_for(id, SHAPES[b["shape"]])
 	return {
 		"name": b["name"], "shape": b["shape"], "shape_name": s["name"], "metal": b["metal"],
 		"slots": int(b["slots"]), "element": b["element"],
@@ -349,10 +349,10 @@ static var HEADS := {
 	"bronze_maul": {"name": "Bronze Maul", "shape": "maul", "metal": "bronze", "slots": 1},
 	"bronze_warhammer": {"name": "Bronze Warhammer", "shape": "warhammer", "metal": "bronze", "slots": 1},
 	"bronze_spiked": {"name": "Bronze Spiked Hammer", "shape": "spiked", "metal": "bronze", "slots": 1},
-	# A Highlands unique (legendary): softer hits (CAIRN_SOFT) and a third seat.
-	"cairn_head": {"name": "Cairn Head", "shape": "maul", "metal": "bronze", "slots": 3, "found": "legendary", "art": "cairn_head@legendary",
-		"desc": "Swing, swing, slam: what Bulwark blocks goes back at whoever dealt it. Its hits are a little softer. Three seats.",
-		"brief": "What Bulwark blocks goes back at whoever dealt it. Softer hits."},
+	# A Highlands unique (legendary).
+	"cairn_head": {"name": "Cairn Head", "shape": "maul", "metal": "bronze", "slots": 2, "found": "legendary", "art": "cairn_head@legendary",
+		"desc": "Swing, swing, slam: what Bulwark blocks goes back at whoever dealt it. Two seats.",
+		"brief": "What Bulwark blocks goes back at whoever dealt it."},
 }
 const HEAD_ORDER := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 
@@ -834,7 +834,18 @@ const UNIQUE_PARTS := ["faultline_blade", "cairn_head", "cliffstone_limbs", "geo
 ## A unique hits this much harder than the bronze part of its shape (version 130: the boss simulator found the
 ## Cliffstone Limbs and the Geode Crystal no better than made bronze). Asked by compute().
 static var UNIQUE_POWER := 1.15
-static var CAIRN_SOFT := 0.9       # the Cairn Head's hits, against a unique's
+static var CAIRN_SOFT := 1.0       # the Cairn Head's hits, against a unique's (0.9 before version 172)
+## A unique's own numbers where its type's would hold it back (Darren, 29 December, of the Faultline Blade: "its stats are
+## terrible compared to even a tin broadsword": the falchion's slow swing and short reach): against the middle type of its
+## kind. The rest (how it swings, how heavy it feels) stays its type's.
+static var UNIQUE_OWN := {
+	"faultline_blade": {"damage": 1.1, "speed": 1.0, "reach": 1.05, "swing_move": 0.85},
+	"cliffstone_limbs": {"damage": 0.65, "speed": 1.8, "range": 0.8, "quiver": 1.8},
+}
+
+
+static func _shape_for(id: String, shape: Dictionary) -> Dictionary:
+	return shape.merged(UNIQUE_OWN[id], true) if UNIQUE_OWN.has(id) else shape
 
 
 ## A found part's id from what was rolled (`roll` in hundredths, -10 to 10).
@@ -1344,7 +1355,7 @@ static func both_metals(part_metal: String, shot_metal: String) -> float:
 static func limb_info(id: String, arrows: String) -> Dictionary:
 	_k(id)
 	var l: Dictionary = LIMBS[id]
-	var s: Dictionary = BOW_SHAPES[l["shape"]]
+	var s := _shape_for(id, BOW_SHAPES[l["shape"]])
 	var metal: String = ARROWS[arrows]["metal"] if ARROWS.has(arrows) else "wood"
 	return {
 		"name": l["name"], "shape": l["shape"], "shape_name": s["name"], "metal": metal,

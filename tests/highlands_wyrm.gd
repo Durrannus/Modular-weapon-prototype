@@ -218,7 +218,7 @@ func _moves() -> void:
 	var spot: Vector2 = w.spot
 	_check(warned and spot.distance_to(p.global_position) < 20.0, "it follows under somebody, and the floor cracks where they stand")
 	var marks := g.find_children("*", "Node2D", true, false).filter(func(n): return n is Wyrm.WyrmFx.Mark)
-	_check(marks.size() == 1 and marks[0].global_position.distance_to(spot) < 1.0, "with a red ring round the spot")
+	_check(marks.size() == 1 and marks[0].global_position.distance_to(spot) < 1.0 and not Wyrm.WyrmFx.Mark.on(), "with no red ring: the floor cracks and shakes")
 	var hp: float = p.hp
 	var t := 0
 	var held := true
@@ -234,7 +234,7 @@ func _moves() -> void:
 		high = maxf(high, w.z)
 		await physics_frame
 	_check(high > 100.0 and w.z < 0.0, "it goes up and over, and down again")
-	_check(p.hp > p.max_hp * (1.0 - Wyrm.BREACH - Wyrm.TOUCH - 0.01), "and hurts them no more than twice doing it")
+	_check(p.hp > p.max_hp * (1.0 - Wyrm.BREACH - Wyrm.TOUCH - 0.01), "(%.0f left) and hurts them no more than twice doing it" % p.hp)
 	await _close(g)
 	# Somebody who steps out of the ring.
 	g = await _arena()
@@ -255,6 +255,37 @@ func _moves() -> void:
 	await _until(func(): return p.hp < p.max_hp, 40)
 	_check(is_equal_approx(p.hp, p.max_hp * (1.0 - Wyrm.TOUCH)), "running into its head takes its share too (%.0f left)" % p.hp)
 	await _close(g)
+	# Every other piece of it (Darren, 29 December).
+	for what in [["body_1", Wyrm.BODY_TOUCH, "a ring of its body"], ["tail", Wyrm.TAIL_TOUCH, "its tail"]]:
+		g = await _arena()
+		p = g.players[0]
+		w = await _wyrm(g)
+		p.unhurt = true
+		p.global_position = w.home + Vector2(0, 260)
+		var q = w.parts.filter(func(b): return b.look == what[0])[0]
+		await _until(func(): return w.mode == "weave" and q.z > 12.0 and (w.z < 0.0 or w.foot.distance_to(q.foot) > 90.0), 900)
+		p.unhurt = false
+		p.invuln = 0.0
+		p.hp = p.max_hp
+		p.global_position = q.foot - Vector2(0, 8)
+		await _until(func(): return p.hp < p.max_hp, 10)
+		_check(is_equal_approx(p.hp, p.max_hp * (1.0 - float(what[1]))), "%s takes %.0f%%, less than its head (%.0f left)" % [what[2], float(what[1]) * 100.0, p.hp])
+		await _close(g)
+	_check(Wyrm.TOUCH > Wyrm.BODY_TOUCH and Wyrm.BODY_TOUCH > Wyrm.TAIL_TOUCH, "its head does the most of them")
+	# The less health it has, the faster it is.
+	g = await _arena()
+	_still(g)
+	w = await _wyrm(g)
+	await _until(func(): return w.mode == "weave")
+	var took: Array = []
+	for share in [1.0, 0.5, 0.05]:
+		w.hp = w.max_hp * share
+		await _until(func(): return w.mode == "weave" and w.gone < w.goal - 60.0)
+		var from: float = w.gone
+		await _frames(10)
+		took.append((w.gone - from) * 6.0)
+	_check(took[0] < took[1] - 20.0 and took[1] < took[2] - 20.0 and absf(took[0] - Wyrm.WEAVE_SPEED) < 4.0, "it weaves faster the lower its health gets (%.0f, %.0f, %.0f)" % took)
+	await _close(g)
 
 
 func _acid() -> void:
@@ -264,19 +295,27 @@ func _acid() -> void:
 	await _until(func(): return w.mode == "tell")
 	_check(w.look == "roar" and w.z > 90.0 and w.immune, "it rears up with its mouth open, its head out of reach")
 	_check(w.parts.filter(func(q): return not q.immune and q.foot.distance_to(w.spot) < 40.0).size() >= 2, "and its neck, where it comes out of the floor, can be hit")
-	_check(w.aims.size() == 5 and w.marks.size() >= 5, "five red rings show where the gobs will come down")
-	var near := 1e9
-	for a in w.aims:
-		near = minf(near, a.distance_to(p.global_position))
-	_check(near < 20.0, "the middle one on whoever it is after")
-	await _until(func(): return get_nodes_in_group("acid_pools").size() == 5, 120)
-	var pools := get_nodes_in_group("acid_pools")
-	_check(pools.size() == 5, "five pools lie there")
-	_check(is_equal_approx(p.hp, p.max_hp - Wyrm.BLOB_HURT), "the gob itself hurts a little (%.0f)" % (p.max_hp - p.hp))
+	await _until(func(): return not get_nodes_in_group("acid_gobs").is_empty())
+	var gobs := get_nodes_in_group("acid_gobs")
+	_check(gobs.size() == int(Wyrm.BLOBS) and gobs.all(func(b): return b.to == Vector2.INF and b.whose == p), "it fires %d gobs up into the air, all for the one player there" % gobs.size())
 	_check(w.mode == "open", "and it hangs there afterwards")
+	await _until(func(): return get_nodes_in_group("acid_gobs").any(func(b): return b.to != Vector2.INF), 60)
+	var b0 = get_nodes_in_group("acid_gobs").filter(func(b): return b.to != Vector2.INF)[0]
+	_check(b0.to.distance_to(p.global_position + Vector2(0, 14)) < 2.0 and is_equal_approx(p.hp, p.max_hp), "the first comes down where they stand, its shadow first")
+	_check(get_nodes_in_group("acid_gobs").filter(func(b): return b.to != Vector2.INF).size() == 1, "and the others a little after it")
+	var t0 := 0
+	while get_nodes_in_group("acid_pools").is_empty() and t0 < 120:
+		t0 += 1
+		await physics_frame
+	_check(absf(float(t0) / 60.0 - Wyrm.BLOB_FALL) < 0.1, "it gives them %.2f seconds" % (float(t0) / 60.0))
+	await _frames(2)
+	_check(is_equal_approx(p.hp, p.max_hp - Wyrm.BLOB_HURT), "whoever stays is splashed (%.0f)" % (p.max_hp - p.hp))
 	var back := await _until(func(): return w.mode == "under", 200)
 	_check(back and w.z < -40.0, "it sinks back the way it came")
 	w.asleep = true
+	await _until(func(): return get_nodes_in_group("acid_gobs").is_empty(), 300)
+	var pools := get_nodes_in_group("acid_pools")
+	_check(pools.size() == int(Wyrm.BLOBS), "%d pools lie there" % pools.size())
 	p.hp = p.max_hp
 	var hp: float = p.hp
 	var on = pools.filter(func(q): return q.holds(p.global_position + Vector2(0, 14)))

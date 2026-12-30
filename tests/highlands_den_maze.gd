@@ -377,7 +377,7 @@ func _look() -> void:
 	_check(r.floors.size() == 10 and r.ice_floor != null, "all ten places of land %d are floored, and the ice" % WORLD)
 	_check(LandLight.extra.filter(func(e): return e.get("den") == true).size() == g.den_plan["lamps"].size(), "each with a light of its own")
 	var solid: int = r.body.get_child_count()
-	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers" and row.size() == 2).size() + g.den_plan["snow"].size(), "what stands there stops you, but for what grows out of a wall (%d)" % solid)
+	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers" and row.size() == 2).size() + g.den_plan["snow"].size() + int(g.den.rooms._larder != null), "what stands there stops you, but for what grows out of a wall (%d)" % solid)
 	_check(g.den_plan["props"].all(func(row): return row.size() > 2 or row[1] == "embers" or not g.foes.nav.is_free(row[0])), "and the way-finding goes round it")
 	await _floors_lit(g)
 	await _end(g)
@@ -489,14 +489,32 @@ func _ice() -> void:
 	_stand(p, _middle(t))
 	got = await _until(func(): return p.hp < hp, 120)
 	_check(got >= int(Rooms.BREAK * 60.0) - 3 and p.hp < hp - 1.0 and p.hp >= hp - Rooms.COLD, "stood on it gives way (after %d ticks, for %.0f)" % [got, hp - p.hp])
-	var at: Vector2i = r._tile(p.global_position + Vector2(0, 14))
-	_check(not r.ice.has(at) and g.map.kind(at.x, at.y) == LandMap.FLOOR and g.foes.nav.is_free(at), "and you are out on firm ground at its edge")
+	# (Darren, 29 December: "it should partly submerge you and make you take damage".)
+	await _frames(20)
+	_check(r.cold.is_in(0) and p.sunk == r.cold.DEEP and p.global_position.distance_to(_middle(t)) < 24.0, "and you are in the water to the waist, where you went in")
+	_check(bool(p.hands_full) and is_equal_approx(p.burden, r.cold.PACE), "slow, and with no weapon")
+	var once: float = p.hp
+	got = await _until(func(): return p.hp < once, 90)
+	_check(got > 0 and p.hp < once - 1.0, "the cold goes on hurting (%.0f, then %.0f)" % [hp - once, once - p.hp])
+	p.input.dash_pressed = true
+	await _frames(1)
+	p.input.dash_pressed = false
+	_check(p.dodge_timer <= 0.0, "nobody dodges out of it")
+	p.input.move = Vector2.RIGHT
+	got = await _until(func(): return not r.cold.is_in(0), 240)
+	await _frames(12)
+	p.input.move = Vector2.ZERO
+	_check(got > 0 and p.sunk == 0.0 and p.burden == 1.0 and not p.hands_full, "whoever walks on climbs out (%.1f seconds)" % (got / 60.0))
+	_stand(p, _middle(row[0]) - Vector2(40, 0))
 	_check(float(r.ice[t]) >= Rooms.BREAK and not r.found.has("collar"), "the hole is there, and the collar beside it still")
 	await _frames(20)
 	p.hp = 3.0
 	_stand(p, _middle(t))
 	await _frames(20)
 	_check(p.hp > 0.5 and not p.is_down, "it never knocks anybody out (%.0f left)" % p.hp)
+	await _frames(int(Rooms.MEND * 60.0) + 60)
+	_check(float(r.ice[t]) > 0.0, "the hole does not close over whoever is in it")
+	_stand(p, _middle(row[0]) - Vector2(40, 0))
 	got = await _until(func(): return float(r.ice[t]) == 0.0, 900)
 	_check(got >= 0, "and freezes over again")
 	await _end(g)
@@ -574,7 +592,8 @@ func _snow() -> void:
 	var d = g.den
 	var r = d.rooms
 	var p = g.players[0]
-	var behind: Vector2 = _middle(d.plan["things"]["snow"])
+	var heap: Vector2 = _middle(d.plan["things"]["snow"])
+	var behind: Vector2 = _middle(d.plan["rooms"]["store"].filter(func(t): return g.foes.nav.is_free(t) and maxi(absi(t.x - d.plan["things"]["snow"].x), absi(t.y - d.plan["things"]["snow"].y)) == 1)[0])
 	_check(not r.snow_open and not g.foes.nav.joined(r._tile(behind), d.plan["mouth"]), "the store is shut")
 	var front: Vector2 = r.snow_front(_middle(d.plan["mouth"]))
 	_check(front != Vector2.INF, "and can be stood before")
@@ -591,11 +610,15 @@ func _snow() -> void:
 	_check(not r.snow_open and r.snow_hits == 4.0, "not in one blow")
 	x["strike"].call(0, front, 4.0)
 	_check(r.snow_open and g.foes.nav.joined(r._tile(behind), d.plan["mouth"]) and not x["can"].call(), "but then it is open, for good")
-	_stand(p, behind + Vector2(0, 24))
+	# (Darren, 29 December: "nothing showed but i could take a frozen larder or something".)
+	_check(r._larder != null and r._larder.visible, "the pack's frozen larder stands there, to be seen")
+	_stand(p, heap + Vector2(0, 26))
 	await _frames(8)
-	_check(_prompt(g, "Take what is worth taking"), "what the pack kept can be taken")
+	_check(_prompt(g, "Break the ice open"), "and can be broken open")
+	var lay: int = g.loot.drops.lying.size()
 	r._take_store(0)
-	_check(r.found.has("store") and not _prompt(g, "Take what is worth taking"), "once")
+	_check(r.found.has("store") and not _prompt(g, "Break the ice open"), "once")
+	_check(g.loot.drops.lying.size() >= lay + Rooms.LARDER.size() + 1, "what was in it lies round it, a weapon's part with it (%d things)" % (g.loot.drops.lying.size() - lay))
 	await _end(g)
 	# Nib does it too, for whoever he follows.
 	g = _game(WORLD)

@@ -1,0 +1,50 @@
+{
+ "note": "STAND-IN, 29 Dec 2026. One picture pixel to one window pixel at 720p. box = the first frame; frames run to the right, step px apart.",
+ "px": 1,
+ "pieces": {
+  "fall": {
+   "box": [
+    1,
+    1,
+    74,
+    96
+   ],
+   "foot": [
+    48,
+    76
+   ],
+   "frames": 6,
+   "step": 74,
+   "ms": 47
+  },
+  "hit": {
+   "box": [
+    1,
+    98,
+    100,
+    68
+   ],
+   "foot": [
+    50,
+    57
+   ],
+   "frames": 6,
+   "step": 100,
+   "ms": 50
+  },
+  "cool": {
+   "box": [
+    1,
+    167,
+    42,
+    32
+   ],
+   "foot": [
+    21,
+    28
+   ],
+   "frames": 6,
+   "step": 42
+  }
+ }
+}

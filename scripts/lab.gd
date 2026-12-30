@@ -82,7 +82,7 @@ const SCRIPTS := {
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
-	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
+	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "cold_water": "res://scripts/highlands/cold_water.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
 	"gorge": "res://scripts/highlands/gorge.gd",
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
@@ -230,11 +230,25 @@ static func _build_rows() -> void:
 	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
 	_add(p, g, "A unique part, against bronze of its shape", "build:UNIQUE_POWER", "%", 0.05, 0.5, 3.0)
 	g = "The Highlands' uniques"
-	_add(p, g, "Faultline Blade: a rock, against the swing", "unique:ROCK_SHARE", "%", 0.01, 0.0, 1.0)
-	_add(p, g, "Its rocks fall this far around", "unique:ROCK_SPREAD", "d", 4.0, 0.0, 200.0)
+	_add(p, g, "Faultline Blade: a big rock, against the swing", "unique:ROCK_BIG", "%", 0.01, 0.0, 3.0)
+	_add(p, g, "A small one, against the swing", "unique:ROCK_SMALL", "%", 0.01, 0.0, 3.0)
+	_add(p, g, "Big ones a swing (one more on the last)", "unique:ROCK_BIGS", "n", 1.0, 0.0, 6.0)
+	_add(p, g, "Small ones a swing", "unique:ROCK_SMALLS", "n", 1.0, 0.0, 12.0)
+	_add(p, g, "A big one hurts who is this near", "unique:ROCK_WIDE", "d", 2.0, 8.0, 200.0)
+	_add(p, g, "A small one hurts who is this near", "unique:ROCK_NARROW", "d", 2.0, 8.0, 200.0)
+	_add(p, g, "A big one's shove", "unique:ROCK_PUSH", "n", 10.0, 0.0, 1200.0)
+	_add(p, g, "They come down this far round", "unique:ROCK_SPREAD", "d", 4.0, 0.0, 200.0)
+	_add(p, g, "The shower lasts", "unique:ROCK_OVER", "s", 0.05, 0.0, 2.0)
+	_add(p, g, "This many lie cooling at once, at most", "unique:ROCK_KEEP", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "The blade's damage, against a broadsword's", "build:UNIQUE_OWN/faultline_blade/damage", "%", 0.05, 0.2, 5.0)
+	_add(p, g, "Its swing speed", "build:UNIQUE_OWN/faultline_blade/speed", "%", 0.05, 0.2, 3.0)
+	_add(p, g, "Its reach", "build:UNIQUE_OWN/faultline_blade/reach", "%", 0.05, 0.2, 3.0)
 	_add(p, g, "Cairn Head: Bulwark sends back", "unique:REFLECT", "%", 0.05, 0.0, 3.0)
 	_add(p, g, "Cairn Head: at the toughest enemies", "unique:REFLECT_TOUGH", "%", 0.02, 0.0, 3.0)
 	_add(p, g, "Its hits, against a unique's", "build:CAIRN_SOFT", "%", 0.05, 0.3, 1.5)
+	_add(p, g, "Cliffstone Limbs: damage, against a shortbow's", "build:UNIQUE_OWN/cliffstone_limbs/damage", "%", 0.05, 0.2, 5.0)
+	_add(p, g, "Their draw speed", "build:UNIQUE_OWN/cliffstone_limbs/speed", "%", 0.05, 0.2, 4.0)
+	_add(p, g, "Their range", "build:UNIQUE_OWN/cliffstone_limbs/range", "%", 0.05, 0.2, 3.0)
 	_add(p, g, "Cliffstone Limbs: a boulder flies", "unique:BOULDER_RANGE", "%", 0.05, 0.2, 2.0)
 	_add(p, g, "As fast as an arrow", "unique:BOULDER_PACE", "%", 0.05, 0.2, 2.0)
 	_add(p, g, "It bursts this wide", "unique:BOULDER_SPLASH", "d", 4.0, 0.0, 200.0)
@@ -1016,8 +1030,10 @@ static func _build_rows() -> void:
 	_add(p, g, "How far a blast reaches", "quarry:BLAST", "d", 4.0, 20.0, 400.0)
 	_add(p, g, "A blast's damage to a player", "quarry:BLAST_HURT", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A blast's damage to an enemy", "quarry:BLAST_FOE", "", 1.0, 0.0, 10000.0)
-	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 0.5, 0.5, 120.0)
-	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 0.5, 0.5, 120.0)
+	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 5.0, 0.5, 3600.0)
+	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 10.0, 0.5, 7200.0)
+	_add(p, g, "Put down this near the boulders, it is set", "quarry:SET_REACH", "d", 8.0, 20.0, 600.0)
+	_add(p, g, "Put down this near the hut's doorway, it is set", "quarry:DOOR_REACH", "d", 8.0, 20.0, 600.0)
 	g = "The Keeper's Watchpost"
 	_add(p, g, "The ghost's walking pace", "watchpost:GHOST_PACE", "", 2.0, 10.0, 300.0)
 	_add(p, g, "He waits when you are this far behind", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)
@@ -1041,6 +1057,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Thin ice gives way after", "den_rooms:BREAK", "s", 0.05, 0.1, 20.0)
 	_add(p, g, "The hole freezes over after", "den_rooms:MEND", "s", 1.0, 0.5, 600.0)
 	_add(p, g, "Falling in costs, in health", "den_rooms:COLD", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Each further second in the water costs", "cold_water:AGAIN", "", 1.0, 0.0, 100.0)
+	_add(p, g, "The pace in the icy water, against walking", "cold_water:PACE", "%", 0.02, 0.1, 1.0)
 	_add(p, g, "Quick blows for the packed snow", "den_rooms:SNOW_BLOWS", "n", 1.0, 1.0, 60.0)
 	_add(p, g, "A strike costs the leader, of its health", "den_hunt:SHARE", "%", 0.05, 0.05, 0.5)
 	_add(p, g, "The leader's health out in the tunnels", "den_hunt:MORE", "%", 0.25, 0.25, 10.0)
@@ -1288,6 +1306,9 @@ static func _build_rows() -> void:
 	_add(p, g, "Each extra player adds", "wyrm:HP_MORE", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "One blow, each ring past the first", "wyrm:MORE_RINGS", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A ring of its body takes this share", "wyrm:BODY_TOUCH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Its tail takes this share", "wyrm:TAIL_TOUCH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "How much faster it is with no health left", "wyrm:QUICKER", "%", 0.05, 0.0, 3.0)
 	g = "The weave and the breach"
 	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
 	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
@@ -1297,6 +1318,9 @@ static func _build_rows() -> void:
 	g = "The acid"
 	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "Gobs that come down on each player", "wyrm:BLOBS", "", 1.0, 0.0, 12.0)
+	_add(p, g, "One gob after the other", "wyrm:BLOB_EVERY", "s", 0.05, 0.05, 3.0)
+	_add(p, g, "From a gob's shadow until it lands", "wyrm:BLOB_FALL", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 0.1, 0.0, 1000.0)
 	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.1, 0.0, 100.0)

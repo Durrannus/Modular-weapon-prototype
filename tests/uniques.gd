@@ -137,7 +137,7 @@ func _arm(base: Array, line: Array, tail := "") -> void:
 
 
 func _rocks() -> Array:
-	return p.get_parent().get_children().filter(func(n): return n is UniqueFx.Rock)
+	return p.get_parent().get_children().filter(func(n): return n.get_script() == UniqueFx.SkyRock)
 
 
 ## One whole swing of the combo.
@@ -146,6 +146,15 @@ func _swing() -> void:
 	await _frames(1)
 	p.input.attack_pressed = false
 	await _frames(70)
+
+
+## Frames until `done` says so (-1: it never did).
+func _until(done: Callable, most: int) -> int:
+	for i in most:
+		if done.call():
+			return i
+		await _frames(1)
+	return -1
 
 
 func _run() -> void:
@@ -165,44 +174,67 @@ func _run() -> void:
 # --- The Faultline Blade --------------------------------------------------------------------------------------------
 
 func _blade() -> void:
+	await _arm(["tin_blade", "tin_grip", "tin_knob"], ["shards"])
+	var tin: Dictionary = p.weapon.duplicate()
+	await _arm(["bronze_broadsword", "bronze_grip", "bronze_knob"], ["shards"])
+	var bronze: Dictionary = p.weapon.duplicate()
 	await _arm(SWORD, ["shards"])
 	_check(str(p.weapon["unique"]) == "faultline_blade", "the Faultline Blade is in the hand")
-	await _swing()
-	_check(_rocks().is_empty(), "a swing at nothing brings nothing down")
+	# (Darren, 29 December: "its stats are terrible compared to even a tin broadsword".)
+	_check(["damage", "speed", "reach"].all(func(k): return float(p.weapon[k]) >= float(tin[k]) - 0.001 and float(p.weapon[k]) >= float(bronze[k]) * 0.96),
+		"it hits harder than a broadsword of tin or bronze, as fast and as far (damage %.1f against %.1f and %.1f, speed %.2f and %.2f, reach %.2f and %.2f)" % [p.weapon["damage"], tin["damage"], bronze["damage"], p.weapon["speed"], bronze["speed"], p.weapon["reach"], bronze["reach"]])
+	p.input.attack_pressed = true
+	await _frames(1)
+	p.input.attack_pressed = false
+	var got := await _until(func(): return not _rocks().is_empty(), 60)
+	var shower: Array = _rocks()
+	var bigs: Array = shower.filter(func(r): return not r.small)
+	_check(got >= 0 and shower.size() == 6 and bigs.size() == 1 and absf(bigs[0].spot().x - p.global_position.x - UniqueFx.ROCK_FAR) < 24.0, "a swing at nothing brings a shower down all the same, a big one a few steps off where you aim and five small ones")
+	_check(shower.all(func(r): return r.side == 1.0 and r._off(0.0).x < -100.0 and r._off(0.0).y < -200.0 and r._off(1.0).length() < 0.01), "out of the sky at a slant")
+	var gaps: Array = shower.map(func(r): return r.wait)
+	_check(range(1, 6).all(func(k): return gaps[k] > gaps[k - 1] + 0.02) and gaps.max() <= UniqueFx.ROCK_OVER * 1.1, "one after another, over half a second (%s)" % [gaps.map(func(w): return snappedf(w, 0.01))])
+	_check(shower.filter(func(r): return r.loud).size() <= 3, "one thump and no more than two clatters are heard")
+	await _frames(20)
+	var first = bigs[0]
+	_check(first.down and first.strength() > 0.0, "it breaks there, alight")
+	var glows: Array = []
+	for i in 10:
+		glows.append(first.strength())
+		await _frames(8)
+	_check(range(1, 10).all(func(i): return glows[i] <= glows[i - 1]) and glows[9] == 0.0, "its light fades as it cools")
 	p._reset_combo()
-	var e = _slime(Vector2(40, 0))
+	# On an enemy ahead, out of the sword's reach.
+	await _arm(SWORD, ["shards"])
+	var far = _slime(Vector2(150, 20))
+	var behind = _slime(Vector2(-120, 0))
 	var one: float = p.weapon["damage"]
+	var all: float = one * (UniqueFx.ROCK_BIG + 5.0 * UniqueFx.ROCK_SMALL)
 	await _frames(20)
 	p.input.attack_pressed = true
 	await _frames(1)
 	p.input.attack_pressed = false
-	var most := 0
-	var spread := true
-	for i in 45:
-		await _frames(1)
-		var now := _rocks()
-		most = maxi(most, now.size())
-		spread = spread and now.all(func(r): return (r.global_position as Vector2).distance_to(e.global_position) <= UniqueFx.ROCK_SPREAD + 40.0)
-	_check(most in [2, 3], "a swing that lands brings down two or three (%d)" % most)
-	_check(spread, "around the enemy it hit")
-	# What they do: worked out over many, each no more than a tenth of a swing, and no rune goes off.
+	await _frames(80)
+	_check(_lost(far) >= one * UniqueFx.ROCK_BIG - 0.01 and _lost(far) <= all + 0.01 and _lost(behind) == 0.0, "they find the enemy ahead, small damage each (%.1f of a swing's %.1f, at most %.1f), and not one behind you" % [_lost(far), one, all])
 	await _clear()
-	while not _rocks().is_empty():          # (the swing's own rocks still lying there would be counted with these)
+	while not _rocks().is_empty():
 		await _frames(1)
-	e = _slime(Vector2(40, 0))
+	# The last swing of the combo brings another big one; none sets off a rune.
+	var e = _slime(Vector2(40, 0))
 	var before: int = p.rune_queue.size()
-	var n := 0
-	for i in 12:
-		p.unique_fx.landed([e], one)
-		n += 1
-	n = _rocks().size()
-	await _frames(60)
-	var got := _lost(e)
-	_check(n >= 24 and n <= 36 and got > 0.0 and got <= one * UniqueFx.ROCK_SHARE * float(n) + 0.01 and _near(fmod(got / (one * UniqueFx.ROCK_SHARE) + 0.001, 1.0), 0.0, 0.01),
-		"each that comes down on an enemy does a tenth of the swing (%d rocks, %.1f of a swing's %.1f)" % [n, got, one])
-	_check(p.rune_queue.size() == before, "and sets off no rune")
-	await _frames(40)
-	_check(_rocks().is_empty(), "they are gone soon after")
+	p.unique_fx.swung(Vector2.RIGHT, [e], one, true)
+	_check(_rocks().filter(func(r): return not r.small).size() == 2 and _rocks().size() == 7, "the last swing brings two big ones")
+	_check(_rocks().all(func(r): return (r.spot() as Vector2).distance_to(e.global_position + Vector2(0, 8)) <= UniqueFx.ROCK_SPREAD + 1.0), "around the enemy it hit")
+	await _frames(80)
+	_check(_lost(e) >= one * UniqueFx.ROCK_BIG - 0.01 and _lost(e) <= all + one * UniqueFx.ROCK_BIG + 0.01 and p.rune_queue.size() == before, "they set off no rune (%.1f)" % _lost(e))
+	# Swung as fast as anybody can, only so many lie about.
+	var most := 0
+	for k in 24:
+		p.unique_fx.swung(Vector2.RIGHT, [], one, k % 3 == 2)
+		await _frames(20)
+		most = maxi(most, _rocks().filter(func(r): return r.down and r.t < r.life() - 0.35).size())
+	_check(most <= UniqueFx.ROCK_KEEP + 7, "however fast you swing, only so many lie cooling (%d)" % most)
+	await _frames(int((UniqueFx.SkyRock.COOL * 6.0 + 1.8) * 60.0))
+	_check(_rocks().is_empty(), "cold, they are gone soon after")
 
 
 # --- The Cairn Head -------------------------------------------------------------------------------------------------
@@ -211,7 +243,7 @@ func _cairn() -> void:
 	await _arm(["bronze_maul", "bronze_haft", "bronze_weight"], ["bulwark"])
 	var plain: float = p.weapon["damage"]
 	await _arm(HAMMER, ["bulwark"])
-	_check(_near(p.weapon["damage"], plain * SwingBuild.UNIQUE_POWER * SwingBuild.CAIRN_SOFT, 0.02), "the Cairn Head's hits are a tenth softer than a unique's")
+	_check(_near(p.weapon["damage"], plain * SwingBuild.UNIQUE_POWER * SwingBuild.CAIRN_SOFT, 0.02), "the Cairn Head hits as hard as any unique")
 	var foes := [_slime(Vector2(60, 0)), _slime(Vector2(-60, 0))]
 	foes[1].elite = true
 	var hurt: Array = []
@@ -227,7 +259,7 @@ func _cairn() -> void:
 			await _frames(3)
 	var worth: float = 20.0 * p.HURT_SHARE
 	_check(hurt[0] == 0.0 and hurt[1] == 0.0, "with no Bulwark up nothing goes back")
-	_check(_near(hurt[2], worth * UniqueFx.REFLECT) and _near(hurt[3], worth * UniqueFx.REFLECT_TOUGH), "what Bulwark blocks goes back: half, and an eighth to an elite (%s of %.1f)" % [str(hurt), worth])
+	_check(_near(hurt[2], worth * UniqueFx.REFLECT) and _near(hurt[3], worth * UniqueFx.REFLECT_TOUGH), "what Bulwark blocks goes back: half, and a fifth to an elite (%s of %.1f)" % [str(hurt), worth])
 	p.bulwark_blocked = -9.0
 	p._bulwark(4.0, 1.0, Color.WHITE)
 	p.take_damage(20.0, p.global_position + Vector2(40, 0), null)
@@ -365,7 +397,7 @@ func _seats() -> void:
 	b.set_data(["bronze_maul", "bronze_haft", "bronze_weight", ["", ""]])
 	var was := b.slot_count()
 	b.set_blade("cairn_head")
-	_check(b.slot_count() == was + 2, "the Cairn Head gives three seats")
+	_check(b.slot_count() == was + 1, "the Cairn Head gives two seats")
 	b.set_data(["bronze_apprentice", "bronze_shaft", "bronze_cap", ["orbit", "chain"], "bronze_crystal"])
 	b.set_arrows("geode_crystal")
 	_check(b.slot_count() == 3 and b.line == ["orbit", "chain", ""], "the Geode Crystal opens a second seat on a one-seat head")

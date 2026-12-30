@@ -21,7 +21,8 @@ const RareElites := preload("res://scripts/highlands/rare_elites.gd")
 const TILE := 32.0
 const WAKE := 1400.0           # a group is on the land while a player is this near its home (the screen is 1280 across)
 const SLEEP := 1800.0          # and put away again beyond this, if it is calm
-static var BACK_AFTER := 200.0 # seconds before one that died is back (Darren's lab, version 57; was 300.0)
+static var BACK_AFTER := 720.0 # seconds before one that died is back: a day and a night since version 172 (Darren, 29 December:
+                               # "enemies spawned back within one night which seemed fast"; 200 before, 300 before version 57)
 const BACK_UNSEEN := 900.0     # it only comes back with nobody this near its home
 const CHECK := 0.25
 const COVER := ["boulder", "cairn", "stone", "barrel"]     # what a slinger will stand behind

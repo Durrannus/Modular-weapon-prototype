@@ -9,6 +9,12 @@ extends "res://scripts/foes/wyrm_part.gd"
 ##
 ## Its moves, always in this order (no phases, the Bible): the weave, the breach, the weave, the acid. THE ART IS A
 ## STAND-IN (wyrm_art.gd).
+##
+## SINCE 29 DECEMBER (Darren: "shale wyrm has to deal damage with all its body parts that hit you but head does most. and
+## it speeds up the lower health it gets. the acid pools it fires into the air and they land on each player with small
+## delay", and "all red marks gone"): every ring that runs into somebody hurts (`_touch`), `haste` is how much quicker it
+## is for the health it has lost, its acid goes up out of sight and comes down on each player one gob after another
+## (wyrm_fx.gd `Blob`), and what is coming is told by the floor cracking and by a shadow that grows.
 
 const Part := preload("res://scripts/foes/wyrm_part.gd")
 const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
@@ -21,6 +27,9 @@ static var HP_MORE := 0.7            # more for each player past the first, as R
 # bit less, as the Bible has it; in whole tin about a third. No blow of it may take over half in whole tin or over a third
 # in bronze: highlands_deep.gd. Older numbers: 0.55 and 0.58 in 158, when armour took off more.)
 static var TOUCH := 0.52             # what its head does to whoever it runs into, of their whole health
+static var BODY_TOUCH := 0.26        # ... what a ring of its body does ...
+static var TAIL_TOUCH := 0.18        # ... and its tail
+static var QUICKER := 0.5            # how much faster it is with no health left, growing evenly from none at full health
 static var BREACH := 0.54            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
@@ -28,7 +37,10 @@ static var FOLLOW := 1.3             # seconds it follows under somebody before 
 static var CRACK_TIME := 1.0         # from the first crack to the burst: the time to get out
 static var SPIT_TELL := 0.75         # it rears up, mouth open
 static var SPIT_OPEN := 1.3          # it hangs there after spitting: the time to hit it
-static var BLOB_HURT := 5.8
+static var BLOBS := 4.0              # how many gobs come down on each player ...
+static var BLOB_EVERY := 0.45        # ... so many seconds one after the other
+static var BLOB_FALL := 0.8          # from a gob's shadow on the floor until it lands: the time to step out of it
+static var BLOB_HURT := 8.0          # (5.8 until 29 December, when it came in a fan about one player)
 static var POOL_LIFE := 6.0
 static var POOL_HURT := 1.8          # each half second in it
 static var MORE_RINGS := 0.35        # one blow over several rings: the first counts whole, each other one this much
@@ -48,9 +60,8 @@ const BURST_SPAN := 175.0
 const BURST_REACH := 46.0
 const RISE_SPEED := 330.0
 const REAR_HIGH := 150.0            # how high it holds its head to spit
-const FAN := 5
-const FAN_WIDE := 0.86               # radians each side
-const BLOB_REACH := 25.0
+const TOUCHES := 34.0                # its head hurts who is this near it; a ring, its own width and BODY_MORE
+const BODY_MORE := 8.0
 const ORDER := ["weave", "breach", "weave", "spit"]
 
 signal broke_out(at: Vector2)
@@ -74,7 +85,6 @@ var goal := 0.0
 var _back := 0.0                     # where along the way it sinks back to after the acid
 var spot := Vector2.ZERO
 var marks: Array = []
-var aims: Array = []
 var mouth := 0.0                     # the acid gathering in its mouth, 0 to 1
 var falling := -1.0
 var asleep := false                  # it waits under the floor (until somebody walks in)
@@ -289,8 +299,13 @@ func _do(m: String) -> void:
 	mode_t = 0.0
 
 
+## How much quicker it is than at full health: everything it does, and every warning it gives, by that much.
+func haste() -> float:
+	return 1.0 + float(QUICKER) * (1.0 - clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0))
+
+
 func _go(speed_now: float, delta: float) -> bool:
-	gone = minf(gone + speed_now * delta, goal)
+	gone = minf(gone + speed_now * haste() * delta, goal)
 	return gone >= goal - 0.01
 
 
@@ -330,7 +345,7 @@ func _act(delta: float) -> void:
 		"follow":
 			_follow(delta)
 		"crack":
-			if mode_t >= CRACK_TIME:
+			if mode_t >= CRACK_TIME / haste():
 				_burst()
 		"burst":
 			if _go(BURST_SPEED, delta):
@@ -340,11 +355,11 @@ func _act(delta: float) -> void:
 				_rear()
 		"rise":
 			if _go(RISE_SPEED, delta):
-				_aim()
+				look = "roar"
 				_do("tell")
 		"tell":
-			mouth = clampf(mode_t / SPIT_TELL, 0.0, 1.0)
-			if mode_t >= SPIT_TELL:
+			mouth = clampf(mode_t * haste() / SPIT_TELL, 0.0, 1.0)
+			if mode_t >= SPIT_TELL / haste():
 				_spit()
 				_do("open")
 		"open":
@@ -353,7 +368,7 @@ func _act(delta: float) -> void:
 			if mode_t >= SPIT_OPEN:
 				_do("sink")
 		"sink":
-			gone -= RISE_SPEED * delta
+			gone -= RISE_SPEED * haste() * delta
 			if gone <= goal:
 				gone = goal
 				way = way.slice(0, int(gone / STEP) + 1)
@@ -443,22 +458,24 @@ func _follow(delta: float) -> void:
 		return
 	var at := Vector2(way.back().x, way.back().y)
 	var to := _kept_in(target.global_position + Vector2(0, 8), 0.92)
-	var next := at.move_toward(to, UNDER_SPEED * delta)
+	var next := at.move_toward(to, UNDER_SPEED * haste() * delta)
 	_lay_loose(Vector3(next.x, next.y, DEEP))
 	gone = _end()
 	goal = gone
 	_rumble(delta, next, 1.0)
-	if mode_t >= FOLLOW and next.distance_to(to) < 14.0:
+	if mode_t >= FOLLOW / haste() and next.distance_to(to) < 14.0:
 		spot = next
 		var c := WyrmFx.Crack.new()
-		c.time = CRACK_TIME
+		c.time = CRACK_TIME / haste()
 		_put(c, spot)
 		var m := WyrmFx.Mark.new()
 		m.reach = BURST_REACH
-		m.time = CRACK_TIME
+		m.time = CRACK_TIME / haste()
 		_put(m, spot)
 		marks = [c, m]
 		Sfx.play(self, "rumble", -4.0, 1.15)
+		for p in players():
+			p.shake = maxf(p.shake, 4.0)
 		_do("crack")
 	elif mode_t >= FOLLOW * 3.0:
 		mode_t = FOLLOW       # (it has all the time in the world; but it stays with them)
@@ -516,24 +533,6 @@ func _rear() -> void:
 	Sounds.say(self, "wyrm_roar")
 
 
-## Where the gobs will come down: a fan about whoever it is after.
-func _aim() -> void:
-	look = "roar"
-	aims = []
-	var from := foot
-	var to: Vector2 = (target.global_position + Vector2(0, 8) - from) if target != null else heading * 150.0
-	var far := clampf(to.length(), 95.0, 250.0)
-	for k in FAN:
-		var a := (float(k) / float(FAN - 1) * 2.0 - 1.0) * FAN_WIDE
-		var at := _wet(from, from + to.normalized().rotated(a) * far * (1.0 - 0.12 * absf(a)))
-		aims.append(at)
-		var m := WyrmFx.Mark.new()
-		m.reach = BLOB_REACH
-		m.time = SPIT_TELL + 0.55
-		_put(m, at)
-		marks.append(m)
-
-
 ## Where a gob meant for `to` comes down: there, or as near as there is floor on the way.
 func _wet(from: Vector2, to: Vector2) -> Vector2:
 	if not floor_at.is_valid():
@@ -544,28 +543,53 @@ func _wet(from: Vector2, to: Vector2) -> Vector2:
 	return at
 
 
+## Its acid goes straight up out of sight, and comes down on everybody in the fight, one gob after another: each where
+## that player stands when its shadow shows, so whoever keeps moving is missed.
 func _spit() -> void:
 	Sounds.say(self, "wyrm_spit")
-	for k in aims.size():
-		var b := WyrmFx.Blob.new()
-		b.by = self
-		b.from = foot + dir * 20.0
-		b.to = aims[k]
-		b.up = z + 4.0
-		b.flight = 0.55
-		b.damage = BLOB_HURT
-		b.pool = {"life": POOL_LIFE, "damage": POOL_HURT}
-		get_parent().add_child(b)
+	var of: Array = players().filter(func(p): return is_instance_valid(p) and not p.is_down)
+	for i in of.size():
+		for k in int(BLOBS):
+			var b := WyrmFx.Blob.new()
+			b.by = self
+			b.whose = of[i]
+			b.from = foot + dir * 20.0
+			b.up = z + 4.0
+			b.wait = 0.5 + (float(k) * float(BLOB_EVERY) + 0.12 * float(i)) / haste()
+			b.fall = float(BLOB_FALL) / haste()
+			b.slant = float(k - 1) * 10.0
+			b.damage = BLOB_HURT
+			b.pool = {"life": POOL_LIFE, "damage": POOL_HURT}
+			get_parent().add_child(b)
 	goal = _back
 
 
-## Its head hurts whoever it runs into, while it moves low enough to.
+## Every piece of it hurts whoever it runs into, while it moves low enough to: the head the most, then a ring, then its
+## tail. (Reared up to spit it stands still, and its neck is there to be hit.)
 func _touch() -> void:
-	if z < 2.0 or z > 52.0 or not mode in ["weave", "burst", "off"]:
+	if not mode in ["to_weave", "weave", "burst", "off", "under", "rise", "to_spit", "follow"]:
 		return
 	for p in players():
-		if (p.global_position + Vector2(0, 8)).distance_to(foot) < 34.0 and p.can_be_hit(self):
-			p.take_damage(float(p.max_hp) * TOUCH, foot, self)
+		var feet: Vector2 = p.global_position + Vector2(0, 8)
+		var by := _runs_into(feet)
+		if by != null and p.can_be_hit(self):
+			p.take_damage(float(p.max_hp) * (float(TOUCH) if by == self else (float(TAIL_TOUCH) if by.look == "tail" else float(BODY_TOUCH))), by.foot, self)
+
+
+## Which piece of it is on that place: the head if it is, else the nearest ring, or null.
+func _runs_into(feet: Vector2) -> Part:
+	if z >= 2.0 and z <= 52.0 and feet.distance_to(foot) < TOUCHES:
+		return self
+	var best: Part = null
+	var near := INF
+	for q in parts:
+		if not is_instance_valid(q) or q.z < 2.0 or q.z > 40.0:
+			continue
+		var d := feet.distance_to(q.foot)
+		if d < float(q.radius) + BODY_MORE and d < near:
+			near = d
+			best = q
+	return best
 
 
 ## Holes where the head goes through the floor, open while anything of it is in them; dust over it while it goes just
@@ -710,4 +734,6 @@ func net_state() -> Array:
 	var out: Array = [foot, z, gone, mode, mode_t, step, hops, hp, asleep]
 	for q in get_tree().get_nodes_in_group("acid_pools"):
 		out.append_array([q.global_position, q.wide, q.t, q.life])
+	for q in get_tree().get_nodes_in_group("acid_gobs"):
+		out.append_array([q.to, q.t])
 	return out

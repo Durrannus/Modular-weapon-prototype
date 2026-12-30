@@ -12,8 +12,11 @@ extends "res://scripts/highlands/place.gd"
 ##     (by day it is taken from under a goblin camp's nose).
 ##   - the Fault's page says which way from the cave its writer went to sit down, so the last one can be looked for.
 ##   - they can be found in any order, and one that nobody has any more is back where it lay.
-##   - with all of them read, the smith takes the pages and feeds them to the forge: REWARD Memory for each player. He
-##     says nothing, because the Bible has no words for him here. (His own journal has its approved line already.)
+##   - THE SMITH TAKES THEM AS THEY COME (Darren, 29 December: "dont want the lore pages in inventory all the time, make
+##     the smith take them"): one press at the smith hands over every page you carry, the journal with them, however few.
+##     He keeps them on a stone beside him, where all he has can be read again (`_shelf`, `read_again`).
+##   - the last of the four in his hands: REWARD Memory for each player. He says nothing, because the Bible has no words
+##     for him here. (His own journal has its approved line already.)
 ##   - Hollowoak Forest is not built, so that is where it ends for now: the quest's line keeps saying where to look.
 ##   - the world's save keeps which were found and handed over ("pages").
 ##
@@ -27,6 +30,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const NAME := "Who Put the Forge to Sleep?"
 const KINDS := ["gorge", "fault", "body"]      # the loose pages; the journal is the fourth
 const REACH := 46.0
+const SHELF := [Vector2(36, 12), Vector2(-36, 12), Vector2(40, 34), Vector2(-40, 44), Vector2(30, 48)]      # where beside the smith his stone may lie: the first of these on open ground
 const TITLES := {"journal": "The Watchpost journal", "gorge": "A page from the gorge", "fault": "A page from the Fault", "body": "The page in his hands"}
 
 static var REWARD := 60              # Memory for each player once the smith has them all
@@ -35,10 +39,10 @@ static var REWARD := 60              # Memory for each player once the smith has
 const JOURNAL := "They voted again. Every hand but mine. They will put the forge out, so that nobody can have it. I told them we would want it one day. Nobody would look at me."
 const SAYS := {
 	"count": "%d of the keepers' %d writings read",
-	"later": "You took a keeper's page. Read it in your inventory.",
+	"later": "You took a keeper's page. The smith will want to see it.",
 	"all": "They all say the same. Look for a painted wall in Hollowoak Forest.",
-	"more": "The smith holds out his hand for the rest of them.",
-	"fire": "The smith reads them twice, then feeds them to the forge. It burns higher.",
+	"more": "The smith keeps them on the stone beside him. He has %d of %d.",
+	"fire": "The smith has all of them. He reads them twice, and the forge burns higher.",
 }
 
 var plan := {}
@@ -46,7 +50,10 @@ var state := {}                      # a page's name -> "" (lying there), "taken
 var journal := false                 # has the Watchpost's journal been read?
 var unread := -1                     # who took it with enemies about: its words wait for a quiet moment
 var spots := {}                      # a page's name -> the node it lies in
+var paid := false                    # has the smith all of them, and the Memory for it been given?
 var _look := 0.0
+var _shelf: Node2D                   # his stone, with what he has on it
+var _shelf_tile := Vector2i(-1, -1)
 
 
 static func item(kind: String) -> String:
@@ -76,10 +83,36 @@ func setup(plan_: Dictionary) -> void:
 		_use(foot + Vector2(0, 2), REACH, 44.0 if kind == "body" else 34.0, "Take the page",
 			func(_i): return state[kind] == "" and not shut_in(kind), func(i): take(i, kind))
 	if game != null and "folk" in game and game.folk != null and game.folk.smith != null:
-		_use(game.folk.smith_home() + Vector2(0, 6), REACH + 8.0, 74.0, "Show the smith the keepers' pages",
-			func(i): return all_read() and KINDS.any(func(k): return _holds(i, k)), func(i): give(i))
+		_use(game.folk.smith_home() + Vector2(0, 6), REACH + 8.0, 74.0, "Give the smith the keepers' pages",
+			func(i): return KINDS.any(func(k): return _holds(i, k)), func(i): give(i))
+		_make_shelf()
 	Bag.PAGE_WAY = "%s of the cave" % plan["way"] if str(plan["way"]) != "" else "above the sea"
 	_show()
+
+
+## The stone beside the smith: seen once he has one of them, and read there.
+func _make_shelf() -> void:
+	var home: Vector2 = game.folk.smith_home()
+	for by: Vector2 in SHELF:
+		var t := Vector2i(((home + by) / TILE).floor())
+		if map.walkable(t.x, t.y) and map.kind(t.x, t.y) != LandMap.WATER:
+			_shelf_tile = t
+			_shelf = _lay(home + by, func(c: Piece) -> void: _put(c, "page", Vector2.ZERO))
+			_use(home + by, REACH - 8.0, 84.0 + by.y, "Read the keepers' pages", func(i): return not kept().is_empty() and _quiet(i), func(i): read_again(i))
+			return
+
+
+## What the smith has, in the order they are read.
+func kept() -> Array:
+	var out: Array = ["journal"] if journal and _has_journal() and game.watchpost.journal == "given" else []
+	return out + KINDS.filter(func(k): return state.get(k, "") == "given")
+
+
+## Everything he has, one card after another.
+func read_again(i: int, k := 0) -> void:
+	var has := kept()
+	if k < has.size():
+		game.ui.card(TITLES[has[k]], words(has[k]), 0.0, func(): read_again(i, k + 1), i)
 
 
 ## Where a page lies (world units).
@@ -95,6 +128,8 @@ func _show() -> void:
 	for kind in spots:
 		(spots[kind] as Node2D).visible = not shut_in(kind)
 		(spots[kind] as Node2D).queue_redraw()
+	if _shelf != null:
+		_shelf.visible = not kept().is_empty()
 
 
 ## How many there are to read on this land, and how many have been.
@@ -110,8 +145,9 @@ func all_read() -> bool:
 	return not state.is_empty() and read_so_far() >= total()
 
 
+## Has the smith every one of them, the journal too?
 func done() -> bool:
-	return all_read() and not state.values().has("taken")
+	return all_read() and not state.values().has("taken") and (not _has_journal() or game.watchpost.journal != "taken")
 
 
 func _has_journal() -> bool:
@@ -177,11 +213,8 @@ func _quiet(i: int) -> bool:
 	return not (range(players.size()) if not Net.online() else [i]).any(func(k): return players[k].is_down or players[k].input.menu or game.fight_near(k) or (game.watchpost != null and game.watchpost.camp_near(k)))
 
 
-## Player i hands the smith what they carry of them. The last one handed over ends it.
+## Player i hands the smith what they carry of them, the journal too. The last one handed over ends it.
 func give(i: int) -> bool:
-	if not all_read():
-		return false
-	var was := done()
 	var some := false
 	for kind: String in KINDS:           # (one brought from another world goes too)
 		if _holds(i, kind):
@@ -192,16 +225,23 @@ func give(i: int) -> bool:
 	if not some:
 		return false
 	Sfx.play(game, "pickup", -6.0, 1.1)
-	if was:
-		pass
-	elif done():
+	if not paid:
+		_tell(SAYS["more"] % [kept().size(), total()])
+	if _has_journal() and game.watchpost.give_journal(i):
+		return true                      # (which asks `handed` itself)
+	handed()
+	return true
+
+
+## Something was handed to the smith, here or the journal (watchpost.gd): was it the last?
+func handed() -> void:
+	if done() and not paid:
+		paid = true
 		for k in players.size():
 			game.loot.give(k, "memory", REWARD, game.folk.smith_home(), 0.3, true)
 		_tell(SAYS["fire"], 6.0)
-	else:
-		_tell(SAYS["more"])
+	_show()
 	_save()
-	return true
 
 
 ## The quest's line for the list in the corner (folk.gd `quests`): {} until the first is read.
@@ -209,16 +249,18 @@ func quest() -> Dictionary:
 	if plan.is_empty() or read_so_far() == 0:
 		return {}
 	var text := "Keepers' writings read: %d of %d." % [read_so_far(), total()]
+	if state.values().has("taken"):
+		text += " The smith will keep them."
 	if done():
 		text = "A wall in Hollowoak Forest shows what the keepers did."
 	elif all_read():
-		text = "Show the keepers' pages to the smith."
+		text = "Give the keepers' pages to the smith."
 	return {"id": "pages", "name": NAME, "text": text}
 
 
 ## Is this ground a page's (build.gd: nothing is built on it)?
 func holds(t: Vector2i) -> bool:
-	return state.keys().any(func(k): return absi(plan[k].x - t.x) <= 1 and plan[k].y - t.y in [0, -1])
+	return t == _shelf_tile or state.keys().any(func(k): return absi(plan[k].x - t.x) <= 1 and plan[k].y - t.y in [0, -1])
 
 
 ## Nothing here can be lost: a page nobody has is back where it lay.
@@ -243,7 +285,7 @@ func tick(delta: float) -> void:
 
 
 func world_data() -> Dictionary:
-	return {"pages": {"journal": journal, "state": state.duplicate()}} if not plan.is_empty() else {}
+	return {"pages": {"journal": journal, "paid": paid, "state": state.duplicate()}} if not plan.is_empty() else {}
 
 
 func set_world_data(d) -> void:
@@ -259,12 +301,14 @@ func set_world_data(d) -> void:
 					state[kind] = str(w["state"][kind])
 	elif _has_journal() and game.watchpost.journal in ["taken", "given"]:
 		journal = true               # (a world from before the pages: the journal was found already)
+	# (A world from before the smith took them one by one: he had them only when all were read, and paid for them then.)
+	paid = w.get("paid") == true if w is Dictionary and w.has("paid") else all_read() and not state.values().has("taken")
 	_show()
 
 
 ## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
 func net_state() -> Array:
-	var out: Array = [journal, unread]
+	var out: Array = [journal, unread, paid]
 	var kinds: Array = state.keys()
 	kinds.sort()
 	for kind in kinds:

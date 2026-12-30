@@ -37,7 +37,7 @@ const BONE := "bone"
 const OUTSIDE := 2                   # hounds in the snow before the mouth ...
 const MIDDLE := 2                    # ... and asleep in the nest (in the camp, where there is no nest)
 const DEEP_SLEEP := 0.15             # how far those two see and hear while they sleep, as a share of the usual
-const LAID_COINS := 50               # what is under him, beside the part, once his things lie with him
+const LAID_COINS := 15               # what is under him, beside the part, once his things lie with him
 const SEE_THROUGH := 0.55
 const UNDER := [44.0, 104.0]         # how far in (world units) the brow of the mouth hides whoever stands there
 

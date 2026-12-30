@@ -21,6 +21,7 @@ const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
@@ -519,6 +520,8 @@ func _chest() -> void:
 	g.map.granite = granite
 	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
 	ChestsAside.step(g.map, planned, [], [], {}, ChestsAside.data(g.chests_moved))      # (and one that a cairn hid: tests/highlands_reach.gd)
+	planned.append_array(g.chest_plan.filter(func(c): return int(c["id"]) == 9206))     # (the Den's islet's: tests/highlands_den_small.gd)
+	planned.append_array(QuarryPlan.chests(g.map, g.quarry_plan))     # (and the room behind the Quarry's rockfall)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
@@ -1835,7 +1838,10 @@ func _keepers() -> void:
 		if str(finds.spots[i]["id"]) == "split":
 			k = i
 	var p = g.players[0]
-	_check(k >= 0 and not ("split" in g.owned[0]) and finds.lies(k), "the Split thread lies in the Old Quarry for a new character")
+	_check(k >= 0 and not ("split" in g.owned[0]) and not finds.lies(k) and finds.shut_in(k), "the Split thread waits in the Shale Wyrm's hoard for a new character, unseen")
+	g.find_room(int(g.deep_plan["hoard"]["veil"]))
+	await _frames(2)
+	_check(finds.lies(k), "and lies there once the Wyrm has fallen")
 	p.global_position = (finds.spots[k]["foot"] as Vector2) * 2.0 + Vector2(0, 22)
 	p.input.stick_aim = Vector2.UP
 	p.input.move = Vector2.ZERO

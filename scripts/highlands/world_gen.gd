@@ -89,12 +89,18 @@ const PASSES := [0, 5, 6]      # how many passes lead through the belt from the 
 ##   deep     as RING's "deep", by ring
 const FIRST := 1
 const SMALL := 2
-const NEWEST := SMALL
+## LATER (version 172; Darren, 29 December) is SMALL tile for tile, and only what is cut into it afterwards differs: the
+## Deep Quarry's shaft keeps clear of the Old Quarry's keg room (deep_quarry_plan.gd `APART`), and the Hound Den's maze has
+## a lake (den_maze.gd `LAKE`).
+const LATER := 3
+const NEWEST := LATER
+const SMALL_LAND := {"ends": [24.0, 106.0, 172.0, 218.0], "gate": 200.0, "wall": 186.0, "sites": [["roost", PI * 0.25], ["den", PI * 0.5], ["cairns", -PI * 0.75], ["gorge", -PI * 0.25]],
+		"fault": [PI * 0.86, 184.0, 0.27], "passes": [0, 8, 0], "deep": [0, 28, 60, 60]}
 const FORMS := {
 	FIRST: {"ends": RINGS, "gate": 255.0, "wall": SCRAPYARD_FROM, "sites": [["roost", 0.0], ["den", PI * 0.5], ["cairns", -PI * 0.75], ["gorge", -PI * 0.25]],
 		"fault": [PI * 0.25, FAULT_AT, FAULT_SPAN], "passes": PASSES, "deep": [0, 28, 80, 130]},
-	SMALL: {"ends": [24.0, 106.0, 172.0, 218.0], "gate": 200.0, "wall": 186.0, "sites": [["roost", PI * 0.25], ["den", PI * 0.5], ["cairns", -PI * 0.75], ["gorge", -PI * 0.25]],
-		"fault": [PI * 0.86, 184.0, 0.27], "passes": [0, 8, 0], "deep": [0, 28, 60, 60]},
+	SMALL: SMALL_LAND,
+	LATER: SMALL_LAND,
 }
 const SECOND_WAY := 40.0        # (the small land) a dead end's second way is never longer than this, tiles between the two middles
 const RIM := 14                # (the small land) rock left past the edge, tiles

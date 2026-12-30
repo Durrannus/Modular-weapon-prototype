@@ -5,8 +5,9 @@ extends Node2D
 ## Quarry pit, reached by rebuilding the collapsed scaffolds with the mallet while scavenging goblins attack" (30
 ## November), the Shale Limbs in Echo Gorge's sealed alcove (30 November, Claude's in the Highlands doc).
 ##
-## Split lies in the Old Quarry's sealed shrine (quarry_plan.gd) and Wider in the Watchpost's locked cellar
-## (watchpost_plan.gd): each tells `plan` its spot, and nobody sees or takes a find while its room is shut (`shut_in`).
+## Split lies in the Shale Wyrm's hoard under the Old Quarry since version 172 (Darren, 29 December: "split at the wyrm boss
+## reward"; `move`, deep_quarry_plan.gd `split_spot`; until then in the room behind the rockfall) and Wider in the
+## Watchpost's locked cellar (watchpost_plan.gd): each tells `plan` its spot, and nobody sees or takes a find while its room is shut (`shut_in`).
 ## The third, the Cliffstone Limbs, is one of the four uniques now and lies in a chest (uniques.gd). Each is on a slab of
 ## grey shale. The slab and the thing on it are drawn here in code until the Art builder draws them.
 ##
@@ -49,8 +50,7 @@ var clock := 0.0
 
 ## Where each find lies on this land: [{id, name, site, tile, foot}]. Worked out from the land as it was made (as the
 ## chests are), clear of the chests, the waystone and Pip's camp.
-## `fixed`: {a find's id: the tile it lies on}, for a find whose place has been built (quarry_plan.gd: Split on its
-## shrine's slab, behind the rockfall).
+## `fixed`: {a find's id: the tile it lies on}, for a find whose place has been built.
 static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: Dictionary = {}) -> Array:
 	var avoid: Array = []
 	for c in chest_plan:
@@ -106,6 +106,14 @@ static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: 
 		avoid.append(tile)
 		out.append({"id": str(f["id"]), "name": str(f["name"]), "site": site, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)})
 	return out
+
+
+## Find `id` lies on another tile than was planned.
+static func move(plan_: Array, id: String, tile: Vector2i) -> void:
+	for f in plan_:
+		if str(f["id"]) == id and tile.x >= 0:
+			f["tile"] = tile
+			f["foot"] = Vector2(tile.x * 16 + 8, tile.y * 16 + 12)
 
 
 func setup(plan_: Array) -> void:

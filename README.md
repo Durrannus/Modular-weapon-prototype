@@ -2676,6 +2676,58 @@ It is the Game Bible's Keeper's Watchpost (Highlands doc, "Places and quests").
 
 **How it is built.** `scripts/highlands/watchpost_plan.gd` (where everything goes; only the map and plain values, so it runs on the land's thread) and `scripts/highlands/watchpost.gd` (what happens). The shared files got hooks only: `highlands.gd`, `foe_plan.gd` (the group and who carries which piece), `folk_plan.gd` (the caravan's camp is never taken for Pip's Roost), `finds.gd` (`shut_in`: a find in a shut room is neither shown nor taken), `folk.gd`, `loot.gd`, `bag.gd`, `voice.gd`, `tests/run.sh`.
 
+## Darren's test of 29 December: the places (for version 172)
+
+What Darren found in the places on 29 December, in Darren's words, and what was done.
+
+### The Old Quarry
+
+- *"ok it worked but was fiddly, kegs needed to be really specificall placed to be able to light"*. With a keg in your arms the free places show as faint kegs against the rocks, and anywhere within six tiles that can see one the button reads "Set the keg against the rocks": the keg rolls into place by itself. (It was two tiles, with nothing shown.) By the boulders with nothing in your arms, "Look at the boulders" says what they need.
+- *"no pick up animation for keg"*. You bend, lift it and walk with it on both arms, leaning back, and set it down again (`scripts/highlands/carry_look.gd`, from the art thread's stand-ins; a commit of their own, and without them the keg is held before you as it was).
+- Found on the way: a loose fist floated beside anybody who carried a tool (since version 142). It is gone.
+- *"can also see through the rock ruble and the thread behind it"*, *"room behind rocks has to be hidden"*. The room behind the boulders is now a hidden room as every other: solid dark rock until the third blast opens it.
+- *"we have split at the wyrm boss reward and just a decenmt chest in the other keg room"*. The Split thread lies beside the chest in the Shale Wyrm's hoard. The keg room has a chest of its own, as rich as a hidden room's, and never one of the four uniques. Whoever has the thread keeps it; a world whose boulders are open already has its room open and the chest in it.
+- *"kegs moved back and enemies spawned back within one night which seemed fast"*. A keg nobody sees goes home after a whole day and night (12 minutes; it was 14 seconds), the goblins fetch one after a minute (it was 6 seconds), and never one that is set against the rocks. Enemies everywhere in the Highlands come back after a day and a night as well (it was 200 seconds).
+- *"can placve keg inside door here behind it"*, *"i think that needs top be a keg job"*. The foreman's hut can no longer be dug into: a keg set in its doorway opens it in one blast, and no keg can be put inside it. Spent kegs come back out of sight when fewer are left than the boulders and the hut still need, so there is always one. A hut that was dug open in an older world stays open.
+
+**What is Claude's here:** every number above, the faint kegs, the words, the chest being a hidden room's, kegs coming back.
+
+### The Hound Den
+
+- *"the ice in hound den is janky, it just pushed you off. it should party submerge you and make you take damage"*. Where the ice breaks you go in to the waist, cut off at the waterline: 8 health as you fall in, 3 for every further second, no weapon and no dodge, a slow wade until you climb out on firm ice (`scripts/highlands/cold_water.gd`). The hole stays, and freezes over behind you. It never knocks anybody out.
+- *"also lake of ice needs to be a lot bigger"*, *"maybe with obsicals thet you have to go round"*. In a new world the lake is 90 tiles of ice or more (it was 13), with rocks and open holes to go round and a snowy islet in it with a chest. Older worlds keep the lake they have.
+- *"area seems pointless and nothing showed but i could take a fronzen larder or something"*. The pack's larder is a heap of meat and hides frozen in ice that you can see, and "Break the ice open" spills it round you: a weapon part as a hidden chest would give, two raw meats, large and small hides, a goat horn, two healing potions and coins.
+- *"hound den elit kind of just appears out of nowhere when she attacks yopu again"*. The leader howls, then runs in from a tunnel's end you can see or the dark at the edge of your light, growling, before she strikes.
+
+### The Shale Wyrm
+
+- *"shale wyrm has to deal damage with all its body parts that hit you but head does most"*. Of your whole health, before armour: the head 52%, its breach out of the ground 54%, its coils 26%, the tail 18%.
+- *"it speeds up the lower health it gets"*. Up to one and a half times as fast at the end.
+- *"the acid pools it fires into the air and they land on each player with small delay"*. It spits four gobs for every player, high into the air; they come down one after another where that player is, and each leaves a small pool that burns while you stand in it.
+- *"no red marks"*. Nothing red is drawn on the ground: the dust it raises, its shadow and the gob's own shadow say where.
+
+### The four uniques
+
+- *"i got faultline blade, but it feels underwhelming, its stats are terrible compared to even a tin broadsword"*, *"look at starfury from terraria thats what i want but with rocks maybe burning as they come down and go cool when they hit the ground"*, *"make it shower smal and big ones for small damage"*. Every swing, landing or not, brings a shower of burning rocks down at a slant where you aim: one big and five small over half a second, two big on the combo's last swing (`scripts/weapon/sky_rock.gd`). A big one is worth 14% of a swing and shoves, a small one 7%; all of them together are half a swing. They crack open, cool to dark stone and are gone; no more than fourteen of one player's lie cooling at once, and one thump and two clatters are heard to a shower.
+- The numbers, with plain bronze fittings:
+
+| Part | Before | Now | Beside it |
+|---|---|---|---|
+| Faultline Blade | 12.9 damage at 0.68 speed (8.7 a second), reach 0.85 | 9.2 at 1.04 (9.5 a second), reach 1.05, and the rocks | Bronze broadsword 7.25, tin 5.0, both at 1.04 |
+| Cairn Head | 17.9 damage, three seats, sends 12% back to a boss | 19.8, two seats, 20% | Bronze maul 17.3 |
+| Cliffstone Limbs | 2.4 damage at 2.29 speed, range 286 | 3.4 at 1.87, range 416 | Bronze shortbow 4.6 at 1.04, range 520 |
+| Geode Crystal | 6.25 damage | the same | Bronze apprentice crook 3.84 |
+
+### The keepers' pages
+
+- *"dont want the lore pages in inventory all the time, make the smith take them"*. One press at the smith hands over every page you carry and the Watchpost's journal with them, however few. He keeps them on a stone beside him, where "Read the keepers' pages" shows all he has, one after another. The 60 Memory comes with the last of the four, as before. A world where some are carried already works the same: walk up to him.
+
+### Not in yet
+
+- *"cant really see symbol on bell"*: the first new stones were turned down (*"Nah bell stones not good"*), so Echo Gorge has its old ones until Darren has picked.
+
+**What is Claude's here:** every number; the islet's chest and what the larder holds; that no weapon or dodge works in the icy water; how far she is heard before she comes; the size of the pools; the counts, shares and limits of the burning rocks; the smith's stone and the lines of words.
+
 ## The Old Quarry's blasting job, the shrine and the cellar key (version 142, the places builder's first batch, 22 December)
 
 Built on its own branch from version 140 by the third builder ("Build the Old Quarry and Highlands puzzles"); the Prototype builder joins it to the game and numbers it. It is the Game Bible's Old Quarry (Highlands doc, "Places and quests"), in Darren's words of 2 December: the Split thread's shrine *"is sealed behind a big natural rockfall of a few huge rounded boulders, clearly bigger than rock tiles. No pickaxe breaks it. Old goblin blasting kegs lie around the Quarry, some in camps, some in awkward spots. Carrying a keg you move slowly and can't attack; one button drops or picks it up at any time ... Kegs don't explode when hit. A goblin may grab a keg left behind and drag it back to camp; with no goblins left, a keg left off screen goes back where it started. Place a keg against the rockfall and light it: each blast cracks the boulders further, the third breaks them open."* And the cellar key, which *"hangs on an old foreman's hook inside a collapsed hut you dig into, with no hint given."*

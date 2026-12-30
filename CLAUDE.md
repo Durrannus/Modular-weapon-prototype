@@ -110,6 +110,9 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/fault_plan.gd`, `fault.gd` | THE FAULT. `fault_plan.gd` (static; the map and plain values only, it runs on the land's thread): `make(map, chest_plan, folk_plan)` -> {ok, fall, shut, way, arena, altar, wall, mark, entrance, from, room, middle, seam, crystals, crusts; more in the notes. |
 | `scripts/highlands/wild_plants.gd` | WILD PLANTS TO GATHER: `ITEMS` (thistle, toadstool, bog_cotton, bracken, reeds: ingredients nothing uses yet), `item_of`, `near(m, from, reach)` read from the same drifts the painter draws; `tools.gd` `plants_near` adds them; more in the notes. |
 | `scripts/highlands/pages_plan.gd`, `pages.gd` | THE KEEPERS' PAGES, the side quest "Who Put the Forge to Sleep?". |
+| `scripts/highlands/carry_look.gd` | The keg in your arms: lifting, walking and putting down (told to the player through `tool_look` "layers"). |
+| `scripts/highlands/cold_water.gd` | Icy water you go into to the waist (the Den's lake; any place may ask it): the hurt, the wade, climbing out. |
+| `scripts/weapon/sky_rock.gd` | One burning rock out of the sky, big or small (the Faultline Blade's shower: `unique_fx.gd` `swung`). |
 | `scripts/highlands/deep_quarry_plan.gd`, `deep_quarry.gd` | THE DEEP QUARRY: the Shale Wyrm's round under the Old Quarry. |
 | Two computers, one game (23 December; README) | `net_state()` in quarry, watchpost, den (with nib), gorge, cairns, fault, deep_quarry (with `scripts/foes/wyrm.gd`), pages, sites, errands, and `scripts/weapon/unique_fx.gd` (one a player, with its golem): plain values only; more in the notes. |
 | Ways that stay open (version 154; README) | `scripts/highlands/way_through.gd` (static, map pixels, runs on the land's thread): `shuts(map, box, solids, own, body)` (would `box` part ground on foot, looked at `ROUND` tiles each way at `STEP` px; more in the notes. |
