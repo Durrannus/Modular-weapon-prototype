@@ -14,6 +14,7 @@ const NameTag := preload("res://scripts/ui/name_tag.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const HandArt := preload("res://scripts/weapon/hand_art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const C := Save.CHARACTERS
 
