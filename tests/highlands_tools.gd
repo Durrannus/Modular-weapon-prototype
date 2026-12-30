@@ -370,9 +370,9 @@ func _belt() -> void:
 	# which have not worked the tools since version 96.
 	var own = p.input
 	p.input = PlayerInput.make("kbm")
-	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) and "mallet. The left mouse button uses the one you have picked" in g.welcome_text(), "the arrival card names the button that works a tool: the left mouse button")
+	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) and "builder's tool. The left mouse button uses the one you have picked" in g.welcome_text(), "the arrival card names the button that works a tool: the left mouse button")
 	p.input = PlayerInput.make("pad", 0)
-	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X) and "mallet. X uses the one you have picked" in g.welcome_text(), "and X on a controller")
+	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X) and "builder's tool. X uses the one you have picked" in g.welcome_text(), "and X on a controller")
 	p.input = own
 	_check(tools.weapon_in_hand(0) and tools.slot_of(0, 0) == "weapon" and tools.tool_of(0) == "" and not p.stowed, "you start with the weapon in your hand, slot 1 of the bar (version 96)")
 	var belt: Dictionary = h.belt

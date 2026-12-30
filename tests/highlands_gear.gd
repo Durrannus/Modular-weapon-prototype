@@ -1194,11 +1194,11 @@ func _hotbar_screen() -> void:
 	await _key(KEY_E)
 	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 6 and tools.slot_of(0, 4) == "" and v.note == "Healing potion is on the bar, in slot 7.", "and E puts them down two slots along (\"%s\")" % v.note)
 	# Two things change places. (Only the potion goes on the bar yet: a stand-in holds the other slot.)
-	tools.hands[0].items[7 - Tools.FIRST_ITEM] = "stone"
+	tools.hands[0].items[7 - Tools.FIRST_ITEM] = "tin_ore"
 	await _key(KEY_E)
 	await _key(KEY_D)
 	await _key(KEY_E)
-	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 7 and tools.slot_of(0, 6) == "stone", "put down on a full slot, the two change places")
+	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 7 and tools.slot_of(0, 6) == "tin_ore", "put down on a full slot, the two change places")
 	tools.hands[0].items[6 - Tools.FIRST_ITEM] = ""
 	_check(tools.move_on(0, 7, 4) and tools.hotbar_slot(0, "potion") == 4 and tools.slot_of(0, 7) == "" and not tools.move_on(0, 4, 1) and not tools.move_on(0, 4, 0) and not tools.move_on(0, 6, 5),
 		"(tools.gd's move_on: to an empty slot, never onto the weapon or the tools, nothing from an empty slot)")
