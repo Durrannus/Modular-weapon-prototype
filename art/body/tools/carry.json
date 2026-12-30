@@ -1,0 +1,36 @@
+{
+ "_note": "Tools carried, standing and walking (Darren 29 Dec 2026). Stand-in.",
+ "cell": [
+  128,
+  122
+ ],
+ "feet": [
+  64,
+  103
+ ],
+ "cols": 8,
+ "rows": [
+  "stand_south",
+  "stand_east",
+  "stand_north",
+  "walk_south",
+  "walk_east",
+  "walk_north"
+ ],
+ "west": "east mirrored about x = 64",
+ "stand_ms": 120,
+ "walk_ms": 110,
+ "file": "<body>_<make>_<tool>_carry.png",
+ "tools": [
+  "basic_pickaxe",
+  "tin_pickaxe",
+  "copper_pickaxe",
+  "bronze_pickaxe",
+  "basic_axe",
+  "tin_axe",
+  "copper_axe",
+  "bronze_axe",
+  "basic_mallet",
+  "basic_shovel"
+ ]
+}

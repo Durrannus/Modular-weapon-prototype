@@ -8,7 +8,7 @@ extends "res://scripts/foes/wild.gd"
 static var HP := 4.0
 static var SPEED := 30.0             # pottering about
 static var SHY := 190.0              # it goes up when it sees you this near (70 before version 142: it still sits tightest)
-static var FLY := 140.0              # flying off (230 before version 130; a player walks at 165)
+static var FLY := 121.0              # flying off (a player walks at 143; 140 before version 172)
 static var FLY_TIME := 1.3           # before it comes down again
 static var SAFE := 300.0             # it comes down sooner once you are this far away (160 before version 142)
 const FLUSH := 0.25                  # bursting up (the flush strip: 3 frames at 12 a second)

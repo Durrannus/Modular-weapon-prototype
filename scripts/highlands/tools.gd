@@ -61,7 +61,9 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
+const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
+const NewOnBar := preload("res://scripts/highlands/new_on_bar.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
 const UNIT := Art.PIXEL
@@ -74,10 +76,13 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye"] # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const FULL_AGAIN := 4.0             # seconds between two lines that say the inventory is full
+const BY_HAND := ["stone"]           # goes on the hotbar too, but only when somebody puts it there (version 172)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
+const SHODDY := "Shoddy"           # what the "basic" make is called
 const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
@@ -138,6 +143,7 @@ const WALK := 0.35                  # walking speed while a tool swings
 ## `_tool_step`). Standing still shows the approved frame whole.
 const MOVES := "body/tools/moves.json"
 const MOVE_STRIDE := "body/tools/stride.json"
+const CARRY := "body/tools/carry.json"
 const MOVE_FACING := {"down": "south", "right": "east", "up": "north", "left": "west"}
 const FORGET := 4.0                 # a part-dug tile is whole again after this long without a blow
 ## Looks only.
@@ -235,9 +241,12 @@ class Hand:
 	var target := {}              # what it will strike, or struck ({}: nothing)
 	var picked_at := -9.0         # when the picked tool last changed (the belt lights up)
 	var gained := {}              # item -> when some last went into the bag
+	var places := {}              # a kind of thing that ran out -> which of the four slots it was in
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
 	var put := PutMove.new()      # the move of putting a thing down
+	var shovel := Shovel.new()    # and of digging with the shovel
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
+	var full_at := -9.0           # when the screen last said that the inventory is full
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
 
 
@@ -259,6 +268,7 @@ var extras: Array = []            # what else a tool can strike (folk.gd's cage,
 var clock := 0.0
 var dice := RandomNumberGenerator.new()
 var chips: Array = []             # [{at, vel, life, col, size}] in world units
+var news := NewOnBar.new()        # what has just come onto a bar by itself: it flies there, its slot lights up
 var flies: Array = []             # [{from, spot, i, t, wait, item}] something won, on its way to player i
 var jolts: Array = []             # [{tile, t, dir}] tiles that have just been struck
 var over: Over
@@ -326,6 +336,7 @@ func _add_hand(i: int) -> void:
 	players[i].tool_draw = _draw_hand.bind(i)
 	# A rune's button with a tool in the hand puts the weapon back (version 96).
 	players[i].unstow = hold_weapon.bind(i)
+	players[i].turns_it = func(b: int) -> bool: return b != 1 and BuildPieces.kind_of(slot_of(i, hands[i].slot)) == "wall"
 	players[i].stowed = false
 
 
@@ -344,7 +355,32 @@ func slot_of(i: int, k: int) -> String:
 	if k >= FIRST_TOOL and k < FIRST_ITEM:
 		var tool: String = TOOLS[k - FIRST_TOOL]
 		return tool if str(h.belt.get(tool, "")) != "" else ""
-	return str(h.items[k - FIRST_ITEM]) if k >= FIRST_ITEM and k < HOTBAR else ""
+	var id := str(h.items[k - FIRST_ITEM]) if k >= FIRST_ITEM and k < HOTBAR else ""
+	return id if id == "" or h.bag.count(id) > 0 else ""      # (none left: the slot is empty, `_tidy_bar`)
+
+
+## WHAT HAS RUN OUT LEAVES THE BAR (version 172, Darren: "when your hotbar runs out of that resouce it should be removed not
+## just say 0"). Its slot is remembered, so that when some comes in again it goes back where it was if that is free. If
+## it was in your hand, the weapon comes back to it (the button still down from using the last one does not swing it).
+func _tidy_bar(i: int) -> void:
+	var h: Hand = hands[i]
+	for n in h.items.size():
+		var id := str(h.items[n])
+		if id == "" or h.bag.count(id) > 0:
+			continue
+		h.items[n] = ""
+		h.places[id] = n
+		if h.last == FIRST_ITEM + n:
+			h.last = FIRST_TOOL
+		if h.slot == FIRST_ITEM + n:
+			_choose(i, WEAPON_SLOT)
+			players[i].need_release = true
+
+
+## Where a thing that comes into the inventory goes on the bar by itself: the slot it had, else the first free one (-1).
+func _place_for(h: Hand, id: String) -> int:
+	var k := int(h.places.get(id, -1))
+	return FIRST_ITEM + k if k >= 0 and k < h.items.size() and str(h.items[k]) == "" else -1
 
 
 ## Can slot k be used right now (the weapon, a tool on the belt, or something there is some of)?
@@ -412,7 +448,7 @@ func bag_of(i: int) -> Bag:
 ## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
+	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "places": h.places.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
 
 
 ## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
@@ -442,6 +478,11 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 			var free := h.items.find("")
 			if free >= 0 and not id in h.items:
 				h.items[free] = id
+	var places = d.get("places")
+	h.places = {}
+	for id in places if places is Dictionary else {}:
+		if str(id) in USABLE and (places[id] is int or places[id] is float):
+			h.places[str(id)] = int(places[id])
 	if old:
 		h.slot = WEAPON_SLOT
 	elif d.get("tool") is int or d.get("tool") is float:
@@ -470,6 +511,7 @@ func tick(delta: float, busy: bool) -> void:
 		var p = players[i]
 		var h: Hand = hands[i]
 		Sfx.at = p.global_position      # (heard from where they are: sfx.gd)
+		_tidy_bar(i)
 		if busy or p.frozen or p.is_down or p.hands_full:
 			_stop(p, h)
 			p.stowed = h.slot != WEAPON_SLOT
@@ -481,8 +523,9 @@ func tick(delta: float, busy: bool) -> void:
 		# Something for the hotbar that comes into the inventory goes on by itself, in the first free slot (unless it
 		# was taken off by hand).
 		for id in USABLE:
-			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id):
-				put_on(i, id, -1, false)
+			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id) and (not id in BY_HAND or h.places.has(id)):
+				if put_on(i, id, _place_for(h, id), false) >= 0 and clock > 1.0:
+					news.add(i, id, clock)
 		# Along the bar: the next or the one before (C, the wheel, Select, the cross's left and right), the weapon (the
 		# cross's up), what was held last (its down), or a slot by its key.
 		if inp.tool_next_pressed:
@@ -503,7 +546,10 @@ func tick(delta: float, busy: bool) -> void:
 		# A thing of the bar's own in the hand: the attack button uses it, once a press.
 		if h.slot >= FIRST_ITEM:
 			_stop(p, h)
-			if inp.attack_pressed and not p.need_release:
+			if slot_of(i, h.slot) == Shovel.ID:
+				if inp.attack_held and not p.need_release and p.current_step < 0 and p.dodge_timer <= 0.0 and h.put.t < 0.0:
+					h.shovel.start(p, p.aim_dir)
+			elif inp.attack_pressed and not p.need_release:
 				use(i)
 			continue
 		# A tool in the hand: the attack button works it, blow after blow while it is held. Not through a dodge or a
@@ -535,6 +581,7 @@ func tick(delta: float, busy: bool) -> void:
 	for i in players.size():
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
+		hands[i].shovel.tick(self, i, delta)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -699,6 +746,31 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 	return ""
 
 
+## What is carried in this hand: [the tool, its make], or [] (the weapon's slot, a thing that is used, an empty one).
+func _carried(h: Hand) -> Array:
+	if h.tool >= 0:
+		var make := str(h.belt.get(TOOLS[h.tool], ""))
+		return [TOOLS[h.tool], make] if make != "" else []
+	var k := h.slot - FIRST_ITEM
+	return [Shovel.ID, "basic"] if k >= 0 and k < h.items.size() and str(h.items[k]) == Shovel.ID and h.bag.count(Shovel.ID) > 0 else []
+
+
+## A TOOL CARRIED, NOT SWUNG (version 172, Darren of the raised one with a loose hand: art/body/tools/carry.json, the art
+## thread's, a stand-in): low at the side, standing (rows 0 to 2) and on the walk's own steps (3 to 5), whole bodies.
+## {} for a character without the pictures (the move's first frame then, as before).
+func carry_look(p, tool: String, make: String) -> Dictionary:
+	var book: Dictionary = Art.json(CARRY)
+	if book.is_empty() or not str(p.character) in moves().get("bodies", []):
+		return {}
+	for m in [make, "basic"]:
+		if not "%s_%s" % [m, tool] in book["tools"]:
+			continue
+		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool])
+		return {"tex": tex, "col": 0, "rest": true, "carry": float(book["stand_ms"]) / 1000.0, "cell": Vector2(book["cell"][0], book["cell"][1]),
+			"feet": Vector2(book["feet"][0], book["feet"][1])} if tex != null else {}
+	return {}
+
+
 ## The sheets of the tools on player i's belt, with the legless ones (highlands.gd `ahead_all`).
 func belt_sheets(i: int) -> Array:
 	var who := str(players[i].character)
@@ -710,6 +782,8 @@ func belt_sheets(i: int) -> Array:
 			if FileAccess.file_exists(Art.ART_DIR + name + ".png"):
 				out.append(name + ".png")
 				out.append(name + "_up.png")
+				if FileAccess.file_exists(Art.ART_DIR + name + "_carry.png"):
+					out.append(name + "_carry.png")
 				break
 	return out
 
@@ -719,6 +793,11 @@ func belt_sheets(i: int) -> Array:
 ## only held, so the move's first frame, "ready". With the legless sheet and the
 ## walking legs there, also {up, legs, stride} (the stride book's entry for this body).
 func _move_look(p, h: Hand) -> Dictionary:
+	var held := _carried(h)
+	if h.swing < 0.0 and not held.is_empty():
+		var carry := carry_look(p, held[0], held[1])
+		if not carry.is_empty():
+			return carry
 	if h.tool < 0 or (h.swing < 0.0 and str(h.belt.get(TOOLS[h.tool], "")) == ""):
 		return {}
 	var book := moves()
@@ -1039,12 +1118,7 @@ func _strike(i: int) -> void:
 		h.pause = HIT_STOP
 		return
 	var gives: Array = gives_of(t)
-	# Ore and wood are never thrown away: with no room for them the tool stays its blow. Stone is only rubble,
-	# and digging must always be possible, so a full inventory just leaves it lying.
-	if not str(gives[0]) in RUBBLE and h.bag.room(str(gives[0])) < int(gives[1]):
-		_tell(p, h, "Inventory full")
-		Sfx.play(game, "click", -10.0, 0.6)
-		return
+	# (A full inventory never stays the blow: what does not fit lies on the ground. Darren, 29 December: `won`.)
 	var key := _wear_key(t)
 	var need := need_of(t)
 	var w: Dictionary = wear.get(key, {"hits": 0.0})
@@ -1103,7 +1177,7 @@ func _go_on(i: int, from: Vector2i, left: float) -> void:
 		var t := {"tile": o, "kind": map.kind(o.x, o.y), "fixed": false}
 		_granite(t, h)
 		var gives: Array = gives_of(t)
-		if t["fixed"] or need_of(t) > left + 0.001 or h.bag.room(str(gives[0])) < int(gives[1]):
+		if t["fixed"] or need_of(t) > left + 0.001:
 			continue
 		var way := Vector2(d).dot(h.dir)
 		if way > best_way:
@@ -1213,7 +1287,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 	var more := 0
 	if t.has("tile") and game != null and "gear" in game and game.gear != null:
 		more = game.gear.extra_ore(i, str(gives[0]))
-	var got: int = h.bag.add(str(gives[0]), int(gives[1]) + more)
+	var got := won(i, str(gives[0]), int(gives[1]) + more, at, after)
 	# What was won jumps out, lies a moment, and flies to whoever won it. It lies on the far side of where it came
 	# from: dug from right against the rock, the near side is behind your own head.
 	var away: Vector2 = (at - p.global_position).normalized()
@@ -1221,9 +1295,31 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		var spot := at + away * dice.randf_range(5.0, 9.0) + away.rotated(PI * 0.5) * dice.randf_range(4.0, 10.0) * (1.0 if n % 2 == 0 else -1.0)
 		flies.append({"from": at, "spot": spot, "i": i, "t": -after, "wait": LIE + 0.08 * float(n), "item": str(gives[0])})
 	# Mining ore and felling a pine are worth a little Memory (loot.gd says how much).
-	if got > 0 and game != null and "loot" in game and game.loot != null:
+	if game != null and "loot" in game and game.loot != null:
 		game.loot.worked(i, str(gives[0]), at, after)
 	h.target = {}
+
+
+## What player i's tool has won goes into their inventory; what does not fit lies on the ground where it was, for
+## whoever comes with room, and the screen says so (Darren, 29 December 2026: "make ore still mineable when inventory full
+## and it drops you just wont pick up", "same with all resource"). `after`: it is won this much later (a tree's crown is
+## still falling). How many went in.
+func won(i: int, item: String, n: int, at: Vector2, after := 0.0) -> int:
+	var got: int = bag_of(i).add(item, n)
+	if got < n and game != null and "loot" in game and game.loot != null and game.loot.drops != null:
+		game.loot.drops.pile(item, n - got, at, after)
+		full(i, "Your inventory is full: it stays on the ground")
+	return got
+
+
+## The screen of player i says that their inventory is full.
+func full(i: int, words := "Your inventory is full") -> void:
+	if clock - float(hands[i].full_at) < FULL_AGAIN:
+		return
+	hands[i].full_at = clock
+	if game != null and "loot" in game and game.loot != null and (not Net.online() or i == Net.me()):
+		game.loot.say(words)
+	Sfx.play(game, "click", -10.0, 0.6)
 
 
 ## A heather bush or a flower is gathered (version 84): it goes in the inventory and flies to you, a few sprigs or
@@ -1234,10 +1330,6 @@ func _gather(i: int, t: Dictionary) -> void:
 	var g: Dictionary = t["plant"]
 	var item := str(g["item"])
 	h.pause = HIT_STOP * 0.6
-	if h.bag.room(item) < int(GATHER_EACH):
-		_tell(p, h, "Inventory full")
-		Sfx.play(game, "click", -10.0, 0.6)
-		return
 	map.pick(int(g["x"]), int(g["y"]), REGROW)
 	var foot := Vector2(float(g["x"]), float(g["y"]))
 	land.changed(Vector2i(int(g["x"]) / LandMap.TILE_PX, int(g["y"]) / LandMap.TILE_PX))
@@ -1248,7 +1340,7 @@ func _gather(i: int, t: Dictionary) -> void:
 	Sfx.play(game, "swing", -12.0, 1.6)
 	Sfx.play(game, "pickup", -14.0, 1.4)
 	p.squash = Vector2(1.03, 0.97)
-	var got: int = h.bag.add(item, int(GATHER_EACH))
+	var got := won(i, item, int(GATHER_EACH), at)
 	var away: Vector2 = (at - p.global_position).normalized()
 	for n in got:
 		var spot := at + away * dice.randf_range(4.0, 7.0) + away.rotated(PI * 0.5) * dice.randf_range(3.0, 7.0) * (1.0 if n % 2 == 0 else -1.0)
@@ -1869,6 +1961,7 @@ func _process(delta: float) -> void:
 			(hands[int(f["i"])] as Hand).gained[str(f["item"])] = clock      # its count lights as it arrives
 			Sfx.play(game, "click", -13.0, 1.5 + 0.12 * float(dice.randi() % 4))
 	flies = flies.filter(func(f): return f["t"] < HOP + float(f["wait"]) + FLY)
+	news.tick(self, clock)
 	queue_redraw()
 	over.queue_redraw()
 	panel.queue_redraw()
@@ -2066,11 +2159,19 @@ func _pic(h: Hand, kind: String, tool: String) -> String:
 	return own if make != "basic" and boxes.has(own) else "%s_%s" % [kind, tool]
 
 
-## What player i's tool of this kind is called: "Pickaxe", "Tin pickaxe".
+## What player i's tool of this kind is called: "Shoddy pickaxe" (Darren, 29 December 2026: "rename the basic tools to
+## shoddy"; in the code and in saves that make stays "basic"), "Tin pickaxe". The Builder's Tool is of one make only.
 func tool_name(i: int, tool: String) -> String:
 	var make := str((hands[i] as Hand).belt.get(tool, "basic")) if i >= 0 and i < hands.size() else "basic"
 	var plain := str(NAMES.get(tool, tool))
-	return plain if make == "basic" or make == "" else "%s %s" % [make.capitalize(), plain.to_lower()]
+	if make == "" or tool == "mallet":
+		return plain
+	return "%s %s" % [SHODDY if make == "basic" else make.capitalize(), plain.to_lower()]
+
+
+## What anything on player i's bar is called, a tool or a thing.
+func word_of(i: int, what: String) -> String:
+	return tool_name(i, what) if what in TOOLS else Bag.name_of(what)
 
 
 ## The make of player i's tool of this kind ("basic", "tin", ...; "" if they have none).
@@ -2079,14 +2180,16 @@ func make_of(i: int, tool: String) -> String:
 
 
 ## Gives player i a tool of this make, if it is better than the one they have (version 86: the anvil). Returns false,
-## and changes nothing, if theirs is as good already.
-func give_tool(i: int, tool: String, make: String) -> bool:
+## and changes nothing, if theirs is as good already. It takes the old one's slot on the bar; `from` is where in the world
+## it was won, and it is seen flying from there to its slot (new_on_bar.gd).
+func give_tool(i: int, tool: String, make: String, from := Vector2.INF) -> bool:
 	if i < 0 or i >= hands.size() or not (tool in TOOLS) or not POWER.has(make):
 		return false
 	var h: Hand = hands[i]
 	var now := str(h.belt.get(tool, ""))
 	if now != "" and float(POWER.get(now, 1.0)) >= float(POWER[make]):
 		return false
+	news.add(i, tool, clock, from, _pic(h, "belt", tool) if now != "" else "")
 	h.belt[tool] = make
 	h.picked_at = clock
 	return true
@@ -2322,6 +2425,7 @@ func _draw_hud() -> void:
 			_sprite(panel, "item_" + str(item), Vector2(x, belt.position.y + 2.0), 1.0, _f(Color.WHITE))
 			_head(n, Vector2(x + 17.0, belt.position.y + SLOT * 0.5 + 4.0), _f(INK.lerp(AMBER, fresh)))
 			x += 17.0 + _head_width(n) + 5.0
+		news.draw(self, panel, i, clock, h.fade)
 	_fade = 1.0
 
 
@@ -2381,6 +2485,7 @@ func _draw_fresh() -> void:
 		_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
 		_head(count, Vector2(x + 17.0, mats.position.y + SLOT * 0.5 + 5.0), _f(INK.lerp(AMBER, fresh_in)))
 		x += 17.0 + _head_width(count) + 5.0
+	news.draw(self, panel, mine, clock, h.fade)
 	_fade = 1.0
 
 
@@ -2452,7 +2557,8 @@ func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
 	if k == WEAPON_SLOT:
 		_draw_weapon_slot(ci, i, r, tint)
 	elif k < FIRST_ITEM:
-		_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
+		var still := news.still(i, what, clock)      # (the old one, until the new one lands in the slot)
+		_sprite(ci, _pic(h, "belt", what) if still.is_empty() else str(still[0]), r.position + Vector2(2, 2), 1.0, tint)
 	else:
 		var count := h.bag.count(what)
 		# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)

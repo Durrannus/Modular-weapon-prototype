@@ -370,9 +370,9 @@ func _belt() -> void:
 	# which have not worked the tools since version 96.
 	var own = p.input
 	p.input = PlayerInput.make("kbm")
-	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) and "mallet. The left mouse button uses the one you have picked" in g.welcome_text(), "the arrival card names the button that works a tool: the left mouse button")
+	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) and "builder's tool. The left mouse button uses the one you have picked" in g.welcome_text(), "the arrival card names the button that works a tool: the left mouse button")
 	p.input = PlayerInput.make("pad", 0)
-	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X) and "mallet. X uses the one you have picked" in g.welcome_text(), "and X on a controller")
+	_check(InputMap.action_get_events("attack").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X) and "builder's tool. X uses the one you have picked" in g.welcome_text(), "and X on a controller")
 	p.input = own
 	_check(tools.weapon_in_hand(0) and tools.slot_of(0, 0) == "weapon" and tools.tool_of(0) == "" and not p.stowed, "you start with the weapon in your hand, slot 1 of the bar (version 96)")
 	var belt: Dictionary = h.belt
@@ -601,24 +601,53 @@ func _hotbar() -> void:
 	_check(_word_over(p, "AT FULL HEALTH"), "and AT FULL HEALTH floats up, a potion's words too")
 	# Moved, taken off, put on again.
 	_check(tools.put_on(0, "potion", 6) == 6 and tools.slot_of(0, 4) == "" and tools.slot_of(0, 6) == "potion", "a potion moved to slot 7 leaves slot 5")
-	_check(tools.put_on(0, "potion", 0) == -1 and tools.put_on(0, "potion", 2) == -1 and tools.put_on(0, "stone", 5) == -1 and tools.slot_of(0, 2) == "axe" and tools.slot_of(0, 0) == "weapon", "the weapon's and the tools' slots, and stone, are not for the bar")
+	_check(tools.put_on(0, "potion", 0) == -1 and tools.put_on(0, "potion", 2) == -1 and tools.put_on(0, "wood", 5) == -1 and tools.slot_of(0, 2) == "axe" and tools.slot_of(0, 0) == "weapon", "the weapon's and the tools' slots, and stone, are not for the bar")
 	_check(tools.take_off(0, "potion") and tools.hotbar_slot(0, "potion") == -1, "taken off, the slot is empty")
 	await _frames(3)
 	_check(tools.hotbar_slot(0, "potion") == -1 and bag.count("potion") == 1, "and it stays off (the potion is still in the inventory)")
 	_check(tools.put_on(0, "potion") == 4, "put on again it goes in the first free slot")
-	# None left.
-	bag.take("potion", 1)
-	await _slot(p, 4)
+	# None left: the slot empties by itself, the weapon comes back to the hand, and more of it goes back where it was
+	# (version 172, Darren: "when your hotbar runs out of that resouce it should be removed not just say 0").
+	tools.put_on(0, "potion", 6)
+	await _slot(p, 6)
 	p.hp = p.max_hp * 0.5
+	p.input.attack_held = true
 	await _press(p, "attack_pressed")
-	_check(bag.count("potion") == 0 and is_equal_approx(p.hp, p.max_hp * 0.5) and tools.slot_of(0, 4) == "potion", "with none left nothing happens, and the slot keeps its place for more")
-	await _slot(p, 0)
+	await _frames(2)
+	_check(bag.count("potion") == 0 and tools.slot_of(0, 6) == "" and tools.hotbar_slot(0, "potion") == -1, "the last one drunk, its slot is empty: no 0 is left standing there")
+	_check(h.slot == 0 and not p.stowed and p.current_step < 0, "and the weapon is back in the hand, not swung by the button that drank it")
+	p.input.attack_held = false
+	await _frames(2)
+	bag.add("potion", 1)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "potion") == 6, "the next one that comes in goes back to the slot it had")
 	await _press(p, "tool_prev_pressed")
-	_check(h.slot == 3, "(and the cycle steps over it: from the weapon back to the mallet)")
+	_check(h.slot == 6, "(and the cycle finds it again)")
+	bag.take("potion", 1)
+	await _frames(2)
+	tools.put_on(0, "chest", 6)
+	bag.add("chest", 1)
+	bag.add("potion", 1)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "potion") == 4 and tools.hotbar_slot(0, "chest") == 6, "unless something else has it by then: the first free slot")
+	bag.take("chest", 1)
+	# Stone goes on the bar only by hand; put there and all used up, the next that comes in goes back.
+	bag.add("stone", 2)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "stone") == -1, "stone does not go on the bar by itself")
+	tools.put_on(0, "stone", 5)
+	bag.take("stone", 2)
+	await _frames(2)
+	bag.add("stone", 1)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "stone") == 5, "once somebody has put it there, it comes back to its slot after it ran out")
+	tools.take_off(0, "stone")
+	bag.take("stone", 1)
+	await _slot(p, 3)
 	# Saved with the character.
 	var d: Dictionary = tools.hand_data(0)
 	_check(d.get("hotbar") == ["potion", "", "", ""] and int(d.get("tool", -1)) == 3 and int(d.get("bar", 0)) == Tools.BAR_FORM, "the bar is saved with the character (%s, slot %d)" % [str(d.get("hotbar")), int(d.get("tool", -1))])
-	d["hotbar"] = ["", "stone", "potion", 5]
+	d["hotbar"] = ["", "wood", "potion", 5]
 	d["tool"] = 12
 	tools.set_hand_data(0, d)
 	_check(h.items == ["", "", "potion", ""] and h.slot == 7, "and comes back; what cannot go on the bar is left off (%s, slot %d)" % [str(h.items), h.slot])
@@ -1424,50 +1453,80 @@ func _approved_felling() -> void:
 
 
 ## Version 142 (Darren, 22 December: "tools dont show in hand untill swinging"): a tool picked on the bar is in the hands
-## all the time, the approved move's first frame ("ready"), standing and walking, and gone with the weapon.
+## all the time, standing and walking, and gone with the weapon. Version 172 (the art thread's carried tools): low at the
+## side in whole pictures, a row a facing standing, and three more of the walk's own steps; and the shovel like the rest.
 func _held_tools(g, p, tools) -> void:
-	for tool in ["pickaxe", "axe", "mallet"]:
-		tools.hold_tool(0, tool)
+	tools.bag_of(0).add("shovel", 1)
+	await _frames(2)
+	var start: Vector2 = p.global_position
+	for tool in ["pickaxe", "axe", "mallet", "shovel"]:
+		if tool == "shovel":
+			await _slot(p, tools.hotbar_slot(0, "shovel"))
+		else:
+			tools.hold_tool(0, tool)
 		p.input.move = Vector2.ZERO
 		await _frames(4)
-		var good := true
+		var tex: Texture2D = Art.texture("body/tools/man_basic_%s_carry.png" % tool)
+		var good := tex != null
 		var rows: Array = []
 		for way in [[Vector2.DOWN, 0], [Vector2.RIGHT, 1], [Vector2.UP, 2], [Vector2.LEFT, 1]]:
 			p.input.stick_aim = way[0]
 			await _frames(4)
 			var b: Dictionary = p._body_now()
 			rows.append(int((b.get("src", Rect2()) as Rect2).position.y) / 122)
-			good = good and str(b.get("anim", "")) == "tool" and b.get("tex") == Art.texture("body/tools/man_basic_%s.png" % tool) and (b["src"] as Rect2).position.x == 0.0 and rows[-1] == way[1]
-		_check(good and bool(p.tool_look.get("rest", false)), "standing with the %s picked, it is in the hands, whichever way you face (rows %s)" % [tool, str(rows)])
-	# Walking, on walking legs.
-	var steps := {}
-	var start: Vector2 = p.global_position
-	for way in [Vector2.RIGHT, Vector2.LEFT]:
-		p.input.move = way
-		for k in 30:
-			await physics_frame
-			var b: Dictionary = p._body_now()
-			var lb: Array = b.get("layers", [])
-			if str(b.get("anim", "")) == "tool" and lb.size() == 2 and lb[0][0] == Art.texture("body/hand/man_legs.png"):
-				steps[int((lb[0][1] as Rect2).position.x / 96.0)] = true
-	p.input.move = Vector2.ZERO
-	_check(steps.size() >= 6, "walking, it is carried on striding legs (%d of the walk's 8 steps)" % steps.size())
-	# Standing, it breathes: the body a pixel lower on the same legs, by turns.
-	var low := 0
-	var whole := 0
-	for k in 70:
-		await physics_frame
-		if p._body_now().has("layers"):
-			low += 1
-		else:
-			whole += 1
-	_check(low > 10 and whole > 10, "standing, it breathes (%d ticks low, %d high)" % [low, whole])
+			good = good and str(b.get("anim", "")) == "tool" and b.get("tex") == tex and not b.has("layers") and rows[-1] == way[1]
+		_check(good and bool(p.tool_look.get("rest", false)), "standing with the %s picked, it is in the hand, whichever way you face (rows %s)" % [tool, str(rows)])
+		var stood := await _columns(p, Vector2.ZERO, 70, 1 if p.facing in ["left", "right"] else 0)
+		_check(stood.size() == 8, "%s: standing, all eight pictures are shown (%d)" % [tool, stood.size()])
+		var steps := await _columns(p, Vector2.RIGHT, 40, 4)
+		steps.merge(await _columns(p, Vector2.LEFT, 40, 4))
+		p.input.move = Vector2.ZERO
+		_check(steps.size() == 8, "%s: walking, it goes along with the walk's 8 steps (%d)" % [tool, steps.size()])
 	tools.hold_weapon(0)
 	await _frames(3)
 	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "with the weapon picked again no tool shows")
 	p.global_position = start
 	p.reset_physics_interpolation()
-	await _frames(2)
+	await _shovel_digs(p, tools)
+
+
+## Which of a sheet's columns are shown in so many ticks with the stick this way, all of them in this row.
+func _columns(p, way: Vector2, ticks: int, row: int) -> Dictionary:
+	p.input.move = way
+	await _frames(6)
+	var out := {}
+	for k in ticks:
+		await physics_frame
+		var src: Rect2 = p._body_now().get("src", Rect2())
+		if roundi(src.position.y / 122.0) == row:
+			out[int(src.position.x / 128.0)] = true
+	return out
+
+
+## The shovel digs with the attack button, standing still (version 172, Darren: "cant ad shovel to hotbar").
+func _shovel_digs(p, tools) -> void:
+	await _slot(p, tools.hotbar_slot(0, "shovel"))
+	p.input.stick_aim = Vector2.RIGHT
+	await _frames(4)
+	var from: Vector2 = p.global_position
+	p.input.attack_held = true
+	p.input.move = Vector2.RIGHT
+	var cols := {}
+	var chips := 0
+	for k in 46:
+		await physics_frame
+		if p.tool_look.get("tex") == Art.texture("body/tools/man_basic_shovel.png"):
+			cols[int((p._body_now()["src"] as Rect2).position.x / 128.0)] = true
+		chips = maxi(chips, tools.chips.size())
+	p.input.attack_held = false
+	p.input.move = Vector2.ZERO
+	_check(cols.size() == 8 and chips >= 5 and p.current_step < 0, "the attack button digs with it: the whole move, earth flying, no weapon swung (%d pictures)" % cols.size())
+	_check(p.global_position.distance_to(from) < 14.0, "standing still while you dig (%.0f)" % p.global_position.distance_to(from))
+	await _frames(60)
+	_check(tools.hands[0].shovel.t < 0.0 and p.tool_look.has("carry"), "let go, it is carried again")
+	tools.hold_weapon(0)
+	tools.bag_of(0).take("shovel", 1)
+	await _frames(3)
 
 
 ## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
@@ -1922,20 +1981,22 @@ func _limits() -> void:
 		await _stand(g, p, hill[0], hill[1])
 		await _work(p, 5)
 		_check(m.is_rock(hill[0].x, hill[0].y) and tools.wear.is_empty() and tools.bag_of(0).slots.is_empty(), "fixed rock takes no mark and gives nothing")
-	# A full bag: ore stays in the rock, plain rock can still be dug (the stone is left).
+	# A full bag: ore and rock still break, and what does not fit lies there (version 172).
 	tools.bag_of(0).add("stone", 99 * Bag.SLOTS)
 	var ore := _face(m, LandMap.TIN)
 	await _stand(g, p, ore[0], ore[1])
 	await _work(p, 6)
-	_check(m.kind(ore[0].x, ore[0].y) == LandMap.TIN, "with a full bag the ore stays in the rock")
+	var there := func(id: String) -> int: return g.loot.drops.lying.reduce(func(n, d): return n + (int(d["n"]) if str(d["item"]) == id else 0), 0)
+	_check(m.kind(ore[0].x, ore[0].y) == LandMap.FLOOR and tools.bag_of(0).count("tin_ore") == 0 and there.call("tin_ore") == 1, "with a full bag the ore breaks all the same, and lies there")
+	_check(str(g.loot.said).begins_with("Your inventory is full"), "and the screen says why (\"%s\")" % g.loot.said)
 	var rock := _face(m, LandMap.ROCK)
 	await _stand(g, p, rock[0], rock[1])
 	await _work(p, 3)
-	_check(m.kind(rock[0].x, rock[0].y) == LandMap.FLOOR and tools.bag_of(0).count("stone") == 99 * Bag.SLOTS, "but rock can still be dug: the stone is left behind")
-	_check(tools.bag_of(0).take("stone", 99) and tools.bag_of(0).room("tin_ore") == 99, "taking a stack out makes room again")
+	_check(m.kind(rock[0].x, rock[0].y) == LandMap.FLOOR and tools.bag_of(0).count("stone") == 99 * Bag.SLOTS, "rock too")
+	_check(tools.bag_of(0).take("stone", 99) and tools.bag_of(0).room("tin_ore") > 0, "taking a stack out makes room again")
 	await _stand(g, p, ore[0], ore[1])
-	await _work(p, 4)
-	_check(m.kind(ore[0].x, ore[0].y) == LandMap.FLOOR and tools.bag_of(0).count("tin_ore") == 1, "and then the ore can be mined")
+	await _work(p, 1)
+	_check(tools.bag_of(0).count("tin_ore") == 1 and there.call("tin_ore") == 0, "and what lay there comes to you")
 	g.queue_free()
 	await _frames(3)
 

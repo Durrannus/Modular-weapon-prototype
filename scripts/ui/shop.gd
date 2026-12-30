@@ -27,6 +27,7 @@ signal closed(i: int)
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const Turns := preload("res://scripts/ui/turns.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -215,7 +216,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_LEFT: step(-1, 0)
 			JOY_BUTTON_DPAD_RIGHT: step(1, 0)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		step(0, -1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		wheel(Turns.way(event))
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var m := (root.make_input_local(event) as InputEventMouseButton).position
 		for n in tab_rects.size():
@@ -270,6 +271,18 @@ func step(dx: int, dy: int) -> void:
 		if r * COLS + c >= n:
 			r = 0 if dy > 0 else (n - 1 - c) / COLS
 	row = clampi(r * COLS + c, 0, n - 1)
+	note_until = -9.0
+	Sfx.play(self, "click", -16.0)
+
+
+## The mouse wheel (turns.gd): his wares move a line, and the cursor keeps its place on the cloth.
+func wheel(by: int) -> void:
+	var n := items().size()
+	var to := Turns.top(top, by, ROWS_MOST, ceili(float(n) / float(COLS)))
+	if to == top:
+		return
+	row = clampi(row + (to - top) * COLS, 0, maxi(n - 1, 0))
+	top = to
 	note_until = -9.0
 	Sfx.play(self, "click", -16.0)
 
@@ -342,7 +355,7 @@ func _sell(item: String) -> void:
 	if Rarity.of(item) == "epic" and sure != item:
 		sure = item
 		Sfx.play(self, "click", -14.0, 0.7)
-		say("Sell the %s for %d coins? Press again." % [Rarity.name_of(item), cost], 4.0)
+		say("Sell the %s for %d coins? Press %s again." % [Rarity.name_of(item), cost, "A" if Crafted.on_pad(folk.players, who) else "E"], 4.0)
 		return
 	sure = ""
 	Net.act(folk, "sell_part", who, [item], func(got): _sold(item, cost, str(got[0]), str(got[1])))
@@ -483,6 +496,7 @@ func draw_ware(item: String, r: Rect2, tint := Color.WHITE) -> void:
 		Crafted.part(root, Rarity.part_of(item), r.get_center(), 1.0, 0.0, tint)
 	elif Accessories.has(item):
 		var icon := Art.texture("accessories/%s_icon.png" % item)
+		Rarity.draw_glow(root, item, r.get_center(), tint.a)
 		if icon != null:
 			root.draw_texture(icon, (r.position + (r.size - icon.get_size()) * 0.5).floor(), tint)
 	elif Wares.SEWN.has(item):
@@ -491,9 +505,9 @@ func draw_ware(item: String, r: Rect2, tint := Color.WHITE) -> void:
 		ItemArt.draw_small(root, item, r, tint)
 
 
-## What a thing's name is written in on paper: a weapon part's rarity, ink for the rest.
+## What a thing's name is written in on paper: a weapon part's rarity, an accessory's rose, ink for the rest.
 func name_ink(item: String) -> Color:
-	return Crafted.PAPER.get(Rarity.of(item), Crafted.INK) if Rarity.is_part(item) else Crafted.INK
+	return Crafted.PAPER.get(Rarity.of(item), Crafted.INK) if Rarity.is_part(item) or Accessories.has(item) else Crafted.INK
 
 
 ## A price in things, for the tag's pictures: [[thing, how many], ...] (hides for a pack, the rug for bronze). [] in coins.

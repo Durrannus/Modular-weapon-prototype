@@ -73,6 +73,7 @@ const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and
 const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
 const Trees := preload("res://scripts/ui/trees_page.gd")         # (the role trees)
+const Turns := preload("res://scripts/ui/turns.gd")              # (the mouse wheel)
 
 var levels                    # scripts/highlands/levels.gd
 var loot                      # scripts/highlands/loot.gd, for the blank stones (may be null)
@@ -96,7 +97,8 @@ var note_bad := false         # ... and is it why nothing was done?
 var tree_lights := {}         # the trees: each of their lights and how bright it is (looks only)
 var tree_step := 0.0          # ... and how long the last frame was
 var flash_at := -9.0          # when a level was last reached: the meter's light
-var list_top := 0             # a list longer than the tablet: the first row shown
+var list_top := 0             # a list longer than the tablet: the first row shown ...
+var list_said := [0, 0]       # ... how many rows it shows, and how many it has (`slips` says; the wheel asks)
 var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot; not the role trees')
 var pour := {}                # the meter running up after a pour: {from, to, t, levels}
 var t := 0.0
@@ -311,6 +313,8 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_LEFT: move(-1, 0)
 			JOY_BUTTON_DPAD_RIGHT: move(1, 0)
 			JOY_BUTTON_Y: ask_forget()
+	elif Turns.way(event) != 0:
+		wheel(Turns.way(event))
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := _under_mouse()
 		if view == "trees" and not hit.is_empty():
@@ -460,6 +464,22 @@ func move(dx: int, dy: int) -> void:
 			Sfx.play(self, "click", -16.0)
 		return
 	Trees.move(self, dx, dy)
+
+
+## The mouse wheel (turns.gd): a list longer than the tablet moves a row, and the pick keeps its place on the tablet.
+func wheel(by: int) -> void:
+	if asking or view == "trees":
+		return
+	var to := Turns.top(list_top, by, int(list_said[0]), int(list_said[1]))
+	if to == list_top:
+		return
+	if view == "hall":
+		row += to - list_top
+	else:
+		blank_row += to - list_top
+		sure = ""
+	list_top = to
+	Sfx.play(self, "click", -16.0)
 
 
 ## The perk the trees' cursor is on.
@@ -731,6 +751,7 @@ func slips(n: int, picked: int, from: float, to: float, what: String, one: Calla
 	if shown < n:
 		step = maxf(step, floorf((to - from) / float(shown)))
 	list_top = clampi(clampi(list_top, picked - shown + 1, picked), 0, n - shown)
+	list_said = [shown, n]
 	for k in range(list_top, list_top + shown):
 		var r := Rect2(IN_X, from + float(k - list_top) * step, IN_W, step - 4.0)
 		rects.append([r, what, k, 0])

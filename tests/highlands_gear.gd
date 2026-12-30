@@ -638,7 +638,7 @@ func _effects() -> void:
 	p.take_damage(20.0)
 	_check(is_equal_approx(p.hp, p.max_hp - 20.0 * PlayerScript.HURT_SHARE * (1.0 - float(Accessories.PIN_SOFTEN))), "Banner Pin: you take 5%% less (%.1f)" % (p.max_hp - p.hp))
 	_strip(g, 0)
-	# Iron Bracer.
+	# The Moorguard Bracer.
 	p.hp = p.max_hp
 	p.invuln = 0.0
 	p.take_damage(1.0, p.global_position + Vector2(50, 0))
@@ -647,7 +647,7 @@ func _effects() -> void:
 	p.invuln = 0.0
 	p.hurt_vel = Vector2.ZERO
 	p.take_damage(1.0, p.global_position + Vector2(50, 0))
-	_check(thrown > 10.0 and absf(p.hurt_vel.length() / thrown - float(Accessories.BRACER_KNOCK)) < 0.01, "Iron Bracer: a hit throws you half as far")
+	_check(thrown > 10.0 and absf(p.hurt_vel.length() / thrown - float(Accessories.BRACER_KNOCK)) < 0.01, "Moorguard Bracer: a hit throws you half as far")
 	_strip(g, 0)
 	# Thorn Charm.
 	var near = Make.make("hound")
@@ -901,7 +901,7 @@ func _screen() -> void:
 	var packs = g.packs
 	var bag: Bag = g.tools.bag_of(0)
 	var p = g.players[0]
-	bag.add("stone", 130)
+	bag.add("tin_ore", 130)
 	bag.add("tin_bar", 3)
 	for id in ["tinkers_thimble", "bandolier", "field_rations", "iron_bracer"]:
 		bag.add(id, 1)
@@ -910,10 +910,10 @@ func _screen() -> void:
 	_check(packs.is_open(0) and paused and packs.root.visible, "Tab opens the inventory, and the game stands still")
 	var v = packs.views[0]
 	_check(v.side == 0 and v.slot == 0 and v.held.is_empty(), "(the cursor is on the first slot)")
-	_check(str(packs.under_cursor(0).get("id", "")) == "stone" and int(packs.under_cursor(0)["n"]) == 99, "which holds a stack of stone")
+	_check(str(packs.under_cursor(0).get("id", "")) == "tin_ore" and int(packs.under_cursor(0)["n"]) == 99, "which holds a stack of tin ore")
 	await _frames(10)
 	await _key(KEY_E)
-	_check(v.held.is_empty() and v.note == "Only accessories go in the satchel.", "stone cannot be picked up for the satchel (\"%s\")" % v.note)
+	_check(v.held.is_empty() and v.note == "Only accessories go in the satchel.", "ore cannot be picked up for the satchel (\"%s\")" % v.note)
 	await _key(KEY_D)
 	await _key(KEY_D)
 	_check(v.slot == 2 and str(packs.under_cursor(0)["id"]) == "tin_bar", "D moves the cursor along the row")
@@ -1128,7 +1128,7 @@ func _hotbar_screen() -> void:
 	var packs = g.packs
 	var tools = g.tools
 	var bag: Bag = tools.bag_of(0)
-	bag.add("stone", 5)
+	bag.add("tin_ore", 5)
 	bag.add("potion", 2)
 	await _frames(3)
 	_check(tools.hotbar_slot(0, "potion") == 4, "(the potions went on the bar by themselves, in slot 5)")
@@ -1178,7 +1178,7 @@ func _hotbar_screen() -> void:
 	await _key(KEY_Q)
 	_check(tools.slot_of(0, 0) == "weapon" and v.note == PackScreen.FIXED_SLOTS, "nor taken off it")
 	await _key(KEY_D)
-	_check(v.bar == 1 and str(packs.under_cursor(0)["id"]) == "pickaxe" and str(packs.foot_of(0)["name"]) == "Pickaxe" and str(packs.foot_of(0)["state"]) == "on the bar, slot 2", "slot 2: the pickaxe (%s)" % str(packs.foot_of(0)))
+	_check(v.bar == 1 and str(packs.under_cursor(0)["id"]) == "pickaxe" and str(packs.foot_of(0)["name"]) == "Shoddy pickaxe" and str(packs.foot_of(0)["state"]) == "on the bar, slot 2", "slot 2: the pickaxe (%s)" % str(packs.foot_of(0)))
 	await _key(KEY_E)
 	_check(v.held.is_empty() and v.note == PackScreen.FIXED_SLOTS, "a tool cannot be picked up either")
 	for n in 3:
@@ -1194,11 +1194,11 @@ func _hotbar_screen() -> void:
 	await _key(KEY_E)
 	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 6 and tools.slot_of(0, 4) == "" and v.note == "Healing potion is on the bar, in slot 7.", "and E puts them down two slots along (\"%s\")" % v.note)
 	# Two things change places. (Only the potion goes on the bar yet: a stand-in holds the other slot.)
-	tools.hands[0].items[7 - Tools.FIRST_ITEM] = "stone"
+	tools.hands[0].items[7 - Tools.FIRST_ITEM] = "tin_ore"
 	await _key(KEY_E)
 	await _key(KEY_D)
 	await _key(KEY_E)
-	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 7 and tools.slot_of(0, 6) == "stone", "put down on a full slot, the two change places")
+	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 7 and tools.slot_of(0, 6) == "tin_ore", "put down on a full slot, the two change places")
 	tools.hands[0].items[6 - Tools.FIRST_ITEM] = ""
 	_check(tools.move_on(0, 7, 4) and tools.hotbar_slot(0, "potion") == 4 and tools.slot_of(0, 7) == "" and not tools.move_on(0, 4, 1) and not tools.move_on(0, 4, 0) and not tools.move_on(0, 6, 5),
 		"(tools.gd's move_on: to an empty slot, never onto the weapon or the tools, nothing from an empty slot)")
@@ -1249,7 +1249,7 @@ func _hotbar_screen() -> void:
 	_check(tools.hotbar_slot(0, "potion") == 6 and tools.slot_of(0, 0) == "weapon" and v.note == PackScreen.FIXED_SLOTS, "nor the weapon's")
 	await _key(KEY_A)
 	await _key(KEY_7)
-	_check(tools.hotbar_slot(0, "potion") == 6 and str(packs.under_cursor(0).get("id", "")) == "stone", "a number key on stone does nothing")
+	_check(tools.hotbar_slot(0, "potion") == 6 and str(packs.under_cursor(0).get("id", "")) == "tin_ore", "a number key on ore does nothing")
 	# The mouse.
 	packs._point(0, packs.bar_rect(0, 6).get_center())
 	_check(v.side == 2 and v.bar == 6, "the mouse puts the cursor on the bar's slot under it")

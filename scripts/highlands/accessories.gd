@@ -10,6 +10,15 @@ extends RefCounted
 ## names, shapes and effects are its own). Their numbers are first guesses for playtesting, and are in the lab.
 ## The Dowsing Rod was listed but not handed out until the land had something for it to find (dowsing.gd).
 ##
+## A name here is only what is shown: a save holds the id. "iron_bracer" is the MOORGUARD BRACER since version 172 (Darren,
+## 29 December: "iron bracer accessory cant be called that due to later armour types", then of Claude's new name: "moodguard
+## is fine"): no accessory is named after a metal that comes later.
+##
+## THEIR OWN COLOUR (version 172). Darren, 29 December: "give accessories thier own drop colour", "and glow in inventory",
+## "somethinig subtle but growing as you combine them later in game": rose (Rarity.INK), for the beam on the ground, the
+## name and a soft glow in the slot. `grade` is how many steps of combining a piece has been through (1: as it is found;
+## nothing can be combined yet), and the glow and the beam grow with it.
+##
 ## Nothing in here is random, and it knows nothing about the screen.
 
 ## cells: [column, row] inside the piece's own box, as it lies unturned (the art's accessories.json agrees).
@@ -20,7 +29,7 @@ const ITEMS := {
 	"lucky_copper": {"name": "Lucky Copper", "cells": [[0, 0]], "text": "Chests and elites give you about 20% more coins."},
 	"banner_pin": {"name": "Banner Pin", "cells": [[0, 0]], "text": "You and teammates near you take 5% less damage."},
 	"thorn_charm": {"name": "Thorn Charm", "cells": [[0, 0]], "text": "Enemies that hit you up close take a small hit back."},
-	"iron_bracer": {"name": "Iron Bracer", "cells": [[0, 0]], "text": "Enemy hits knock you back half as far."},
+	"iron_bracer": {"name": "Moorguard Bracer", "cells": [[0, 0]], "text": "Enemy hits knock you back half as far."},
 	"wayfinders_compass": {"name": "Wayfinder's Compass", "cells": [[0, 0]], "text": "An arrow at the screen's edge points to the nearest place you have not explored."},
 	"dowsing_rod": {"name": "Dowsing Rod", "cells": [[0, 0], [0, 1]], "text": "It hums and what is hidden glints when you are close: buried caches, stashes, a keeper's remains."},
 	"prospectors_sieve": {"name": "Prospector's Sieve", "cells": [[0, 0], [1, 0]], "text": "Each ore you mine has a 1 in 4 chance to give one more."},
@@ -50,12 +59,25 @@ static var BANDOLIER_RUNES := 1.1     # how much faster active runes come back
 static var RATIONS_HEALTH := 1.15
 
 
+static var GLOW := 0.6                 # how strong its glow in a slot is as it is found ...
+static var GLOW_STEP := 0.2           # ... and how much stronger with each step of combining
+
+
 static func has(id) -> bool:
 	return id is String and ITEMS.has(id)
 
 
 static func name_of(id: String) -> String:
 	return str(ITEMS[id]["name"]) if ITEMS.has(id) else id.capitalize()
+
+
+static func grade(id: String) -> int:
+	return int(ITEMS[id].get("grade", 1)) if ITEMS.has(id) else 1
+
+
+## How strongly a piece of that grade glows, 0 to 1.
+static func glow(of_grade: int) -> float:
+	return clampf(GLOW + GLOW_STEP * float(maxi(of_grade, 1) - 1), 0.0, 1.0)
 
 
 static func text_of(id: String) -> String:

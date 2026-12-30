@@ -1122,7 +1122,7 @@ func welcome_text() -> String:
 		kept = "A new land. The game saves by itself: your character, and what you dig and fell here."
 	if Net.online():
 		kept = "A new land, for the two of you. The game saves by itself: the land on the host's computer, each character on its own."
-	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it to your forge at the cave mouth: it raises the squad's level.\n\nWorld number %d" \
+	return "%s\nYou carry a shoddy pickaxe, a shoddy axe and a builder's tool. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it to your forge at the cave mouth: it raises the squad's level.\n\nWorld number %d" \
 		% [kept, "X" if pad else "The left mouse button", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
 
@@ -1135,7 +1135,9 @@ func welcome_text() -> String:
 ## every blow doing 70% of what it did, the squad's and the enemies' alike (traps and falls too), so fights last
 ## longer both ways. Here only: the cave and the arena keep what they had.
 static var PLAYER_SIZE := 0.75
-static var PLAYER_PACE := 0.75
+## Version 172 (Darren, 29 December 2026: "i still think movement speed is too high, with feathered boots your way too
+## fast"): 143 world units a second, 165 before; a tile is 32. What runs from you is slower by as much (Claude's).
+static var PLAYER_PACE := 0.65
 static var DAMAGE_DEALT := 0.7
 static var DAMAGE_TAKEN := 0.7
 
@@ -1209,6 +1211,8 @@ func find_room(v: int) -> bool:
 			foes.nav.stood(t)
 		for i in tiles:
 			foes.nav.tile_changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+	if homes != null:
+		homes.opened(Array(tiles).map(func(i): return Vector2i(i % LandMap.SIZE, i / LandMap.SIZE)))
 	var chests: int = loot.uncover() if loot != null else 0
 	if loot != null:
 		loot.say(ROOM_FOUND if bool(veil["hidden"]) or chests > 0 else HOLLOW_FOUND)
@@ -2038,7 +2042,11 @@ func _update_interactions(card_up := []) -> void:
 		for k in interactables.size():
 			var it: Dictionary = interactables[k]
 			var d: float = p.global_position.distance_to(it["at"])
-			if d < float(it["radius"]) and d < best_d and it["can"].call(i):
+			if d >= float(it["radius"]):
+				continue
+			if it.has("first") and it["first"].call(i):
+				d -= 1000.0                # (a thing on the ground you can take comes before all else in reach: version 172)
+			if d < best_d and it["can"].call(i):
 				best = k
 				best_d = d
 		if best < 0:

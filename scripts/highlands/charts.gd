@@ -48,6 +48,8 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const MapMarks := preload("res://scripts/highlands/map_marks.gd")
+const MapHills := preload("res://scripts/highlands/map_hills.gd")
 
 const SCREEN := Vector2(640, 360)
 const MARGIN := 10.0
@@ -91,6 +93,7 @@ const SNOW_COLOURS := {
 ## On the paper map (version 161, the Overseer: the land's edge "in brown rather than navy") the rock is brown ink
 ## and the scree at its foot a paler one (Claude's colours). Snow keeps its own.
 const PAPER_COLOURS := { LandMap.ROCK: "6b4f36", LandMap.TIN: "6b4f36", LandMap.COPPER: "6b4f36", LandMap.SCREE: "8c7a60" }
+const PAPER_SNOW := "8b919c"        # the rock under the snow there (Claude's)
 ## What the named places are called on the whole map.
 const PLACE_NAMES := {
 	"quarry": "Old Quarry", "watchpost": "Keeper's Watchpost", "roost": "Slinger Roost", "den": "Hound Den",
@@ -123,8 +126,12 @@ uniform bool clear_dark = false;
 // into the paper over FADE dots, never cut off (version 161). `dots`: the screen's dots to a tile.
 uniform bool on_paper = false;
 uniform float dots = 1.0;
+// The rock is drawn as hills (map_hills.gd): r the light on a slope (half: level), g a ridge's ink.
+uniform sampler2D hills : filter_linear;
+uniform bool hilly = false;
 uniform vec4 whole = vec4(0.0);      // (the lab's switch shows it all: the land's own edges, in tiles, fade then)
 const int FADE = 7;
+const bool rocky[16] = { ROCKY };
 const float GRAIN[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
 // How far this dot is from what nobody has seen: 0 beside it, 1 from FADE dots in.
 float inland(vec2 dot_at, vec2 size) {
@@ -156,6 +163,17 @@ void fragment() {
 		vec2 dot_at = floor(UV * size * dots);
 		float grain = (GRAIN[(int(dot_at.y) % 4) * 4 + int(dot_at.x) % 4] + 0.5) / 16.0;
 		COLOR.a = s ? min(floor(inland(dot_at, size) * 4.0 + grain) / 4.0, 1.0) : 0.0;
+		if (hilly && s && rocky[k]) {
+			vec2 hill = texture(hills, (dot_at + 0.5) / (size * dots)).rg;
+			bool white = (texture(snow, UV).r - 0.5) * 2.0 > grain;
+			// (Three lights and three shades, a dot wholly one or the other, as everything on the paper is.)
+			float lit = clamp(floor((hill.r - 0.5) * 6.0 + grain), -3.0, 3.0) / 3.0;
+			vec3 light = white ? vec3(0.90, 0.92, 0.92) : vec3(0.80, 0.68, 0.48);
+			vec3 shade = white ? vec3(0.30, 0.33, 0.42) : vec3(0.20, 0.13, 0.11);
+			COLOR.rgb = texelFetch(palette, ivec2(k, white ? 1 : 0), 0).rgb;
+			COLOR.rgb = lit > 0.0 ? mix(COLOR.rgb, light, lit * 0.42) : mix(COLOR.rgb, shade, -lit * 0.42);
+			COLOR.rgb = mix(COLOR.rgb, shade, hill.g > 0.45 ? 0.45 : 0.0);
+		}
 	}
 }
 """
@@ -198,6 +216,9 @@ var note_until := -9.0
 var point := Vector2(-99, -99)     # what is pointed at on the whole map: the mouse, or the controller's cursor (dots)
 var by_pad := false                # the cursor is the controller's (it is drawn then: the mouse has its own)
 var _push := {}                    # a controller -> where its left stick is pushed
+var marks := MapMarks.new()        # the small marks on the whole map (map_marks.gd)
+var hilly := true                  # (not the forest: its colours and its solid ground are other things)
+var hills := MapHills.new()        # and its rock as hills (map_hills.gd)
 var nav                            # the enemies' way-finding grid (nav.gd): which tiles can be stood on
 
 
@@ -210,8 +231,9 @@ static func snow_image(m: LandMap) -> Image:
 		var r := int(Snow.REACH + Snow.EDGE * 4.0) + 2
 		for y in range(maxi(int(c.y) - r, 0), mini(int(c.y) + r + 1, LandMap.SIZE)):
 			for x in range(maxi(int(c.x) - r, 0), mini(int(c.x) + r + 1, LandMap.SIZE)):
-				if Snow.depth(m, x + 0.5, y + 0.5) > 0.0:
-					data[y * LandMap.SIZE + x] = 255
+				var deep := Snow.depth(m, x + 0.5, y + 0.5)
+				if deep > 0.0:
+					data[y * LandMap.SIZE + x] = 128 + int(clampf(deep, 0.0, 1.0) * 127.0)       # (over half: snow. How deep: the hills on the whole map whiten bit by bit)
 	return Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, data)
 
 
@@ -233,12 +255,19 @@ func _ready() -> void:
 	_dug = map.dug.size()
 	_found = map.opened.size()
 	var shader := Shader.new()
-	shader.code = SHADER
+	shader.code = SHADER.replace("ROCKY", ", ".join(range(16).map(func(k): return "true" if LandMap.rocky(k) else "false")))
 	mat = ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("seen", seen_tex)
 	mat.set_shader_parameter("palette", ImageTexture.create_from_image(pal))
 	mat.set_shader_parameter("snow", ImageTexture.create_from_image(snow_image(map)))
+	mat.set_shader_parameter("hills", hills.tex)
+	mat.set_shader_parameter("hilly", hilly)
+	if hilly:
+		hills.ask(map)
+	marks.game = game
+	marks.charts = self
+	marks.map = map
 	# The small map, with the HUD.
 	var low := CanvasLayer.new()
 	low.layer = 5
@@ -256,7 +285,7 @@ func _ready() -> void:
 	corner_mat.set_shader_parameter("clear_dark", true)
 	for k in PAPER_COLOURS:
 		pal.set_pixel(int(k), 0, Color(str(PAPER_COLOURS[k])))
-		pal.set_pixel(int(k), 1, Color(str(SNOW_COLOURS.get(k, PAPER_COLOURS[k]))))
+		pal.set_pixel(int(k), 1, Color(PAPER_SNOW if LandMap.rocky(k) else str(SNOW_COLOURS.get(k, PAPER_COLOURS[k]))))
 	mat.set_shader_parameter("palette", ImageTexture.create_from_image(pal))
 	corner_land.material = corner_mat
 	corner.add_child(corner_land)
@@ -286,6 +315,7 @@ func tick(delta: float) -> void:
 	if _look > 0.0:
 		return
 	_look = LOOK
+	marks.tick()
 	if Net.online():
 		# (Each player's screen shows other land, and both computers' maps must hold the same: what either has seen.)
 		for p in players:
@@ -383,6 +413,8 @@ func open() -> bool:
 		return false
 	is_open = true
 	_opened_at = clock
+	if hilly:
+		hills.ask(map)
 	Net.pause(get_tree(), true)
 	_refresh()
 	_push.clear()
@@ -460,6 +492,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _exit_tree() -> void:
+	hills.settle()
+
+
 func _process(delta: float) -> void:
 	clock += delta
 	for device in _stick_at.keys():
@@ -479,6 +515,7 @@ func _process(delta: float) -> void:
 		corner.queue_redraw()
 		corner_land.queue_redraw()
 		corner_marks.queue_redraw()
+	hills.look()
 	if is_open:
 		_move_point(delta)
 		screen.queue_redraw()
@@ -508,7 +545,8 @@ func _move_point(delta: float) -> void:
 	if not by_pad:
 		by_pad = true
 		point = point.clamp(PAPER.position, PAPER.end)
-	var over := not pointed(pins(), point).is_empty()
+	var on := pointed(pins(), point)
+	var over: bool = not on.is_empty() and not on.has("small")      # (there are too many small ones to be slowed by each)
 	point += push.limit_length(1.0) * POINT_SPEED * (POINT_SLOW if over else 1.0) * delta
 	point = point.clamp(PAPER.position, PAPER.end)
 
@@ -537,6 +575,8 @@ func hop(way: Vector2) -> void:
 	var best := {}
 	var least := INF
 	for pin in pins():
+		if pin.has("small"):
+			continue
 		var to: Vector2 = (pin["at"] as Vector2) - from
 		var ahead := to.dot(way)
 		if ahead < 2.0:
@@ -552,7 +592,7 @@ func hop(way: Vector2) -> void:
 
 ## Everything on the whole map that has a name: [{id, text, at (where it is drawn, dots), reach (how near the cursor
 ## must be), icon (it has one of the places' pictures)}]. Your own cave, each place somebody has found (or all of them
-## while the lab's switch is on), and the smaller marks.
+## while the lab's switch is on), and the smaller marks (those of map_marks.gd have "small": true, and come last).
 func pins() -> Array:
 	var l := layout()
 	var dest: Rect2 = l[0]
@@ -594,7 +634,7 @@ func pins() -> Array:
 	if den != null and den.nib != null:
 		for c in den.nib.crosses():
 			add.call("cache", "Buried cache", c)
-	return out
+	return out + marks.pins(out, l)
 
 
 ## Icons that would lie over each other are moved aside, each a little (no farther than ICON_ASIDE from its place).
@@ -629,7 +669,7 @@ func pointed(list: Array, at: Vector2) -> Dictionary:
 	var least := INF
 	for pin in list:
 		var d: float = (pin["at"] as Vector2).distance_to(at)
-		if d <= float(pin["reach"]) + 1.0 and d < least:
+		if d <= float(pin["reach"]) + 1.0 and d < least and not (pin.has("small") and not best.is_empty()):
 			least = d
 			best = pin
 	return best
@@ -754,11 +794,17 @@ func _free_beside(tile: Vector2i, taken: Array) -> Vector2i:
 # --- What is saved (with the world) ---------------------------------------------------------
 
 func world_data() -> Dictionary:
-	return {"seen": Marshalls.raw_to_base64(explored.compress(FileAccess.COMPRESSION_DEFLATE))}
+	return {"seen": Marshalls.raw_to_base64(explored.compress(FileAccess.COMPRESSION_DEFLATE)), "camps": marks.data()}
+
+
+## The camps crossed out, for the two computers of an online game to compare.
+func net_state() -> Array:
+	return marks.net_state()
 
 
 ## And back. A save from before version 56, or one that does not read, leaves the land unseen.
 func set_world_data(d: Dictionary) -> void:
+	marks.set_data(d.get("camps"))
 	if not d.get("seen") is String:
 		return
 	var text := str(d["seen"])
@@ -1123,6 +1169,9 @@ func _draw_over() -> void:
 	var scale: float = over.get_meta("scale")
 	var list := pins()
 	var on := pointed(list, point)
+	for pin in list:
+		if pin.has("small"):
+			marks.draw(over, pin)
 	for pin in list:
 		if pin["icon"]:
 			_draw_icon(over, pin["id"], pin["at"])

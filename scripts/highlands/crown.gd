@@ -89,10 +89,10 @@ static var WAVE_HP := 0.25         # each of the wave has this much more health 
 static var MEND_TIN := 3
 static var MEND_COPPER := 3
 static var FIRST_MEMORY := 150
-static var FIRST_COINS := 27
+static var FIRST_COINS := 15
 static var FIRST_BARS := 4         # of tin, and of copper
 static var AGAIN_MEMORY := 40
-static var AGAIN_COINS := 13
+static var AGAIN_COINS := 6
 static var AGAIN_BARS := 2
 
 ## What the tip line says as the fight goes on (his own lines are the Bible's), and as each attack begins. Since version

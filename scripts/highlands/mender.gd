@@ -29,7 +29,7 @@ const TILE := 16.0 * UNIT
 const FEET := 14.0
 const PICK := 30.0                  # this near a Spark you take it
 const PALE := Color("#7fe0c0")      # the Spark's verdigris, for the number it heals
-const WARD := Color("#d8d2b0")      # a banked shield's pale brass
+const WARD := Color("#c6cfd5")      # a banked shield's silver, as on the health bar (ui/shield_piece.gd)
 const WARM := Color("#e8b070")      # the Hearth's light
 const NO_GROUND := ["hook", "bulwark", "weak_point", "ghostwield", "spectre", "ricochet", "chain", "momentum",
 	"stagger", "overflow", "pierce", "steady_aim"]

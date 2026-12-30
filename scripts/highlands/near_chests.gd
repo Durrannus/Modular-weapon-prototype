@@ -8,14 +8,18 @@ extends RefCounted
 ## Only chests somebody put down count (loot.gd's stores), never one of the land's own. What you carry goes first, the
 ## nearest chest after it. Nothing here is saved but what a character has held (bag.gd `seen`, in its save as "held").
 ##
-## Claude's: how far "a few tiles" is (6, from where you stand); that it works at every station and by hand; that
+## Since version 172 (Darren, 29 December 2026) a recipe shows for good once its MATERIAL was held once, dim with what is
+## missing: "once you have the material once it shows everything built from it" (`material_of`; it took every ingredient
+## before). And chests lend from further off: "let the crafting stations use nearby nearby chests".
+##
+## Claude's: how far "a few tiles" is (12 from where you stand, 6 before version 172: any room and most yards); that it works at every station and by hand; that
 ## something lying in a chest beside you counts as held; the recipes that are never hidden (ALWAYS); that a character
 ## from before this has every recipe it could see.
 
 const Bag := preload("res://scripts/highlands/bag.gd")
 const TILE := 32.0
-static var TILES := 6.0          # how far a chest may stand from you (0: only what you carry)
-static var ALL := 0.0            # 0: a recipe shows once everything it takes has been held; 1: all show
+static var TILES := 12.0         # how far a chest may stand from you (0: only what you carry)
+static var ALL := 0.0            # 0: a recipe shows once its material has been held; 1: all show
 ## Never hidden: the first station, and all that Pip's room asks for with what leads there.
 const ALWAYS := ["workbench", "smelter", "tin_bar", "wall_wood", "wall_stone", "door_wood", "tin_lantern", "bedroll", "table", "chair"]
 
@@ -70,8 +74,21 @@ static func take(loot, near: Array, bag: Bag, item: String, n: int) -> bool:
 	return true
 
 
-## Does a recipe show for whoever carries this bag?
+## Does a recipe show for whoever carries this bag? (One that takes nothing, as the Field Anvil, always does.)
 static func shows(key: String, needs: Dictionary, bag: Bag, loot, near: Array) -> bool:
 	if ALL > 0.5 or key in ALWAYS:
 		return true
-	return needs.keys().all(func(item): return bag.has_held(str(item)) or inside(loot, near, str(item)) > 0)
+	var from := material_of(needs)
+	return from.is_empty() or from.any(func(item): return bag.has_held(str(item)) or inside(loot, near, str(item)) > 0)
+
+
+## What a thing is made FROM: its metal, as a bar or as the ore it comes from, whatever else goes in; or, with no metal in
+## it, each thing it takes (but not the bottle a potion is drunk from). Holding any one of these once shows it for good.
+static func material_of(needs: Dictionary) -> Array:
+	var bars: Array = needs.keys().filter(func(item): return str(item).ends_with("_bar"))
+	if not bars.is_empty():
+		return bars + bars.map(func(item): return str(item).trim_suffix("_bar") + "_ore")
+	var ores: Array = needs.keys().filter(func(item): return str(item).ends_with("_ore"))
+	if not ores.is_empty():
+		return ores
+	return needs.keys().filter(func(item): return str(item) != "water_bottle")

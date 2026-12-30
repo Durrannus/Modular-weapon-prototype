@@ -7,6 +7,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const ShieldPiece := preload("res://scripts/ui/shield_piece.gd")
 
 const TILE := 32.0            # world units
 const HIGH := 21.0            # one plate and the room under it
@@ -41,9 +42,14 @@ static func draw(ci: CanvasItem, players: Array, me: int, at: Vector2, view: Rec
 			if frac > 0.0:
 				var ramp: Array = Plain.HEALTH
 				Plain.box(ci, Rect2(track.position, Vector2(maxf(roundf(BAR * frac), 2.0), track.size.y)), 4, Color(ramp[3] if frac > LOW else ramp[2], 0.92 * fade))
+			# (A shield: its silver after the health, its mark and number beside the bar. Version 172.)
+			var ward: float = p.roles.shield_share(p) if p.get("roles") != null else 0.0
+			var after := track.end.x + ShieldPiece.draw(ci, track.grow_individual(0.0, 1.0, 0.0, 1.0), maxf(roundf(BAR * frac), 2.0), ward, fade)
+			if ward > 0.0:
+				after += 3.0 + ShieldPiece.mark(ci, Vector2(after + 3.0, y + 8.0), ward * p.max_hp, fade, "small")
 			var way := far_off(p.global_position, view)
 			if not way.is_empty():
-				var tip := Vector2(track.end.x + 9.0, track.get_center().y)
+				var tip := Vector2(after + 9.0, track.get_center().y)
 				_arrow(ci, tip, way[0], Color(col, fade))
 				Plain.text(ci, Vector2(tip.x + 7.0, y + 7.0), "%d" % int(way[1]), "small", Color(Plain.DIM, fade))
 		y += HIGH

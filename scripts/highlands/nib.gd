@@ -16,8 +16,8 @@ extends Node2D
 ##   - "secret spots" are the hidden rooms behind a fake wall: he runs to the wall and barks at it. Nobody needs a shovel
 ##     there, only a pickaxe. The rooms that belong to a place's own puzzle (the Quarry's hut, the cellar) he leaves
 ##     alone: no hint is given of those.
-##   - Pip sells the shovel, once Nib has been won. It is carried in the inventory: the bar's slots are all spoken
-##     for, and there is no picture yet of somebody digging with one.
+##   - Pip sells the shovel, once Nib has been won. Since version 172 it goes on the bar and is dug with by hand too
+##     (shovel.gd).
 ##   - what the world's save keeps: that he was won, his caches found and dug. He starts at the base.
 ##
 ## HIS PICTURES ARE STAND-INS: the approved snow hound's, made small by code (tools/new_art/make_den.py).
@@ -33,7 +33,8 @@ const PX := Art.NEW_PX
 const TILE := 32.0
 const SORT_BIAS := 14.0
 const FOODS := ["meat", "bone"]          # what wins him, in the order it is offered
-const SHOVEL := "shovel"
+const Shovel := preload("res://scripts/highlands/shovel.gd")
+const SHOVEL := Shovel.ID
 const VIEW8 := ["", "_se", "_s", "_sw", "_w", "_nw", "_n", "_ne"]
 
 static var TROT := 130.0             # world units a second
@@ -42,8 +43,8 @@ static var HEEL := 58.0              # he stops this near whoever he follows (fu
 static var SMELL := 10.0             # tiles: a cache this near, and he is off
 static var LOST := 34.0              # tiles: further behind than this for a while, and he goes home
 static var STILL := 1.0              # seconds you stand still before he can be told anything
-static var CACHE_COINS_MIN := 5
-static var CACHE_COINS_MAX := 12
+static var CACHE_COINS_MIN := 2
+static var CACHE_COINS_MAX := 5
 static var CACHE_PART := 0.2         # how often a cache holds a found weapon part
 static var CACHE_MEMORY := 10        # and the Memory in each, for everybody ("ore, Memory, rare parts")
 static var DRIFT := 6.0              # tiles: the Den's packed snow this near, and he goes to dig it out ...
@@ -483,7 +484,7 @@ func _make_cache(t: Vector2i) -> void:
 	var k := caches.size() - 1
 	if game != null and "interactables" in game:
 		game.interactables.append({"at": n.position, "radius": 46.0, "lift": 26.0, "text": "Dig here", "can": func(_i): return c["state"] == "found",
-			"words": func(i): return "Dig here" if has_shovel(i) else "Dig here (you need a shovel)", "use": func(i): dig(k, i)})
+			"words": func(i): return "Dig here" if has_shovel(i) else "Dig here (you need a shovel)", "use": func(i): _dig_here(k, i)})
 
 
 ## The nearest cache nobody has found that he can smell and walk to, or -1.
@@ -581,6 +582,27 @@ func holds(k: int) -> Dictionary:
 	var fill: Array = FILLS[rng.randi_range(0, FILLS.size() - 1)]
 	var dice: Array = [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()]
 	return {"coins": coins, "item": fill, "part": LootPlan.roll_part("chest", dice) if rng.randf() < float(CACHE_PART) else ""}
+
+
+## The cache nearest to where the blade goes in, or to the feet of whoever digs, that is found and not dug (-1: none).
+func open_near(blade: Vector2, feet: Vector2, reach: float) -> int:
+	var best := -1
+	var best_d := reach
+	for k in caches.size():
+		var d := minf(blade.distance_to(caches[k]["at"]), feet.distance_to(caches[k]["at"]))
+		if str(caches[k]["state"]) == "found" and d <= best_d:
+			best = k
+			best_d = d
+	return best
+
+
+## "Dig here": whoever has a shovel digs, with the move (shovel.gd), and the cache opens as the blade goes in.
+func _dig_here(k: int, i: int) -> void:
+	var p = _player(i)
+	if has_shovel(i) and p != null and Shovel.sheet(p) != null:
+		_tools().hands[i].shovel.start(p, caches[k]["at"] - p.global_position, k)
+	else:
+		dig(k, i)
 
 
 func dig(k: int, i: int) -> bool:

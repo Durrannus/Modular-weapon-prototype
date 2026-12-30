@@ -30,10 +30,10 @@ const FADE := 5.0                    # how fast the bothy's roof goes and comes 
 const BEHIND := 0.55                 # how much of it is left while somebody is hidden behind it
 ## What a bothy's chest and a cart's crate can hold: one of these, by the world's own dice.
 const GIVES := {
-	"chest": [["coins", 18], ["tin_ore", 8], ["potion", 1]],
+	"chest": [["coins", 6], ["tin_ore", 8], ["potion", 1]],
 	"crate": [["water_bottle", 2], ["tin_bar", 3], ["hide_small", 3], ["potion", 1]],
 }
-const COINS := 12
+const COINS := 4
 ## Where each thing stands, in the pictures' pixels from the site's own foot (x turned over where the site is mirrored).
 const AT := {
 	# (Whoever takes something stands before it, and the ground kept clear ends 50 of these pixels below the foot: nothing
@@ -270,11 +270,14 @@ func _wants_axe(i: int) -> bool:
 
 
 func _axe(s: Site, i: int, at: Vector2) -> void:
-	if gone(s, "axe") or not game.tools.give_tool(i, "axe", "tin"):
+	if gone(s, "axe"):
+		return
+	var old: String = game.tools.tool_name(i, "axe").to_lower() if game.tools.make_of(i, "axe") != "" else ""
+	if not game.tools.give_tool(i, "axe", "tin", at + Vector2(0, -16)):
 		return
 	_gone_now(s, "axe")
 	Sfx.play(game, "thud", -5.0, 1.2)
-	_tell("You pulled a tin axe out of the stump. It fells trees faster than yours.")
+	_tell("You pulled a tin axe out of the stump. " + ("It is on your bar." if old == "" else "It takes your %s's place on the bar." % old))
 
 
 # --- The broken cart -----------------------------------------------------------------------------------------

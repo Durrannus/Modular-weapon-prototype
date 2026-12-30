@@ -40,6 +40,14 @@ const SavePick := preload("res://scripts/ui/save_pick.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
+const Folk := preload("res://scripts/highlands/folk.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const Trade := preload("res://scripts/highlands/pips_trade.gd")
+const Nib := preload("res://scripts/highlands/nib.gd")
+const Den := preload("res://scripts/highlands/den.gd")
+const DenRooms := preload("res://scripts/highlands/den_rooms.gd")
+const Sites := preload("res://scripts/highlands/sites.gd")
+const Crown := preload("res://scripts/highlands/crown.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const TILE := 32.0
@@ -93,6 +101,10 @@ func _run() -> void:
 		quit()
 		return
 	_art()
+	_whole_run()
+	if "coins" in OS.get_cmdline_user_args():
+		quit()
+		return
 	_plans()
 	await _chest()
 	await _two_players()
@@ -185,6 +197,42 @@ func _art() -> void:
 	_check(ItemArt.size("item_nothing") == Vector2.ZERO, "a picture nobody drew has no size")
 	for piece in Loot.HORN.values():
 		_check(piece in Loot.KEPT and Loot.KEPT_NAMES.has(piece), "%s is a kept thing with a name" % piece)
+
+
+# --- A whole run's coins ---------------------------------------------------------------------
+
+## Darren, 29 December 2026: "feel like coins are still too pleny/plenty". Everything a player who misses nothing gets out
+## of one land, added up, against what Pip sells once: enough for the lot and some potions, never so much that nobody has
+## to choose. (Before version 172 it was about 3000 coins against 368.)
+func _whole_run() -> void:
+	var goods := 3 * int(Folk.ACCESSORY_PRICE) + int(Folk.SHOVEL_PRICE) + int(Wares.BOOTS_PRICE)
+	for id in Armour.PRICE:
+		goods += int(Armour.PRICE[id])
+	for seed_value in [1, 2]:
+		var land := WholeLand.make(seed_value)
+		var sum := {"chests": 0, "accessories twice": 0, "parts sold": 0, "elites": 0.0}
+		var had := {}
+		for c in land["chests"]:
+			sum["chests"] += int(c["coins"])
+			if had.has(c["gift"]) and str(c["gift"]) != "":
+				sum["accessories twice"] += int(Loot.GIFT_COINS)
+			had[c["gift"]] = true
+			if str(c.get("part", "")) != "":
+				sum["parts sold"] += int(Trade.WORTH.get(SwingBuild.rarity(str(c["part"])), 0))
+		for group in land["groups"]:
+			for member in group["members"]:
+				if bool(member[1]):
+					sum["elites"] += (int(Loot.ELITE_COINS_MIN) + int(Loot.ELITE_COINS_MAX)) / 2.0
+		sum["caches"] = (land["den"].get("caches", []) as Array).size() * (int(Nib.CACHE_COINS_MIN) + int(Nib.CACHE_COINS_MAX)) / 2.0
+		sum["Den"] = DenRooms.PRESENT.values().reduce(func(a, b): return a + b) + int(Den.LAID_COINS)
+		sum["small places"] = Sites.COINS + 2 * int(Sites.GIVES["chest"][0][1])
+		sum["Rattlecrown, three times"] = int(Crown.FIRST_COINS) + 2 * int(Crown.AGAIN_COINS)
+		var all := 0.0
+		for k in sum:
+			all += float(sum[k])
+		if "coins" in OS.get_cmdline_user_args():
+			print("land %d: %d coins against %d of goods: %s" % [seed_value, roundi(all), goods, sum])
+		_check(all > goods * 1.8 and all < goods * 3.4, "land %d: a whole run gives %d coins, Pip's one-time goods cost %d: he has to be chosen from (%s)" % [seed_value, roundi(all), goods, sum])
 
 
 # --- Where the chests stand ----------------------------------------------------------------
@@ -1820,9 +1868,9 @@ func _keepers() -> void:
 
 func _ground() -> void:
 	# How rare things are, and the colours.
-	_check(Rarity.of("tinkers_thimble") == "common" and Rarity.of("scrap_helm") == "common" and Rarity.of("passive_blank") == "rare" and Rarity.of("active_blank") == "epic"
+	_check(Rarity.of("tinkers_thimble") == "accessory" and Rarity.of("scrap_helm") == "common" and Rarity.of("passive_blank") == "rare" and Rarity.of("active_blank") == "epic"
 		and Rarity.of("horn_bell") == "quest" and Rarity.of("tin_ore") == "" and Rarity.of("coins") == "" and Rarity.ink("tin_ore").a == 0.0,
-		"an accessory and scrap armour are common, a passive blank rare, an active one epic, the Warhorn's pieces quest items; ore and coins have no rarity")
+		"an accessory has a colour of its own (version 172), scrap armour is common, a passive blank rare, an active one epic, the Warhorn's pieces quest items; ore and coins have no rarity")
 	var odd: Array = []
 	var ids := _part_ids()
 	for id in ids:
@@ -1840,8 +1888,14 @@ func _ground() -> void:
 			same = true
 	var c := Rarity.INK
 	_check(not same and (c["common"] as Color).s < 0.2 and (c["rare"] as Color).b > (c["rare"] as Color).r and absf((c["epic"] as Color).h - 0.75) < 0.08
-		and absf((c["legendary"] as Color).h - 0.08) < 0.04 and absf((c["quest"] as Color).h - 0.35) < 0.06,
-		"common white, rare blue, epic purple, legendary orange, quest items green: five colours, none the danger marks' red (%s)" % [inks])
+		and absf((c["legendary"] as Color).h - 0.08) < 0.04 and absf((c["quest"] as Color).h - 0.35) < 0.06
+		and absf((c["accessory"] as Color).h - 0.93) < 0.03 and (c["accessory"] as Color).s < 0.6,
+		"common white, rare blue, epic purple, legendary orange, quest items green, accessories rose: six colours, none the danger marks' red (%s)" % [inks])
+	# An accessory's glow and beam grow with each step of combining (none can be combined yet: every one is at its first).
+	var ones: Array = Accessories.ITEMS.keys().filter(func(id): return Accessories.grade(str(id)) == 1 and Rarity.of(str(id)) == "accessory")
+	_check(ones.size() == Accessories.ITEMS.size() and Accessories.glow(1) < Accessories.glow(2) and Accessories.glow(2) < Accessories.glow(3) and Accessories.glow(9) <= 1.0
+		and is_equal_approx(Drops.beam_high("tinkers_thimble"), Drops.BEAM["accessory"]) and Rarity.piece_glow("bandolier", 1).get_size() == Vector2(72, 24),
+		"every accessory is at its first step; each step of combining makes the glow stronger, and its light in the satchel follows its cells")
 	# (Version 121: what was rolled is the part's id, so the thing's own roll is always 0.)
 	_check(Rarity.part_thing("rapier~rare~bronze~-7") == "part:rapier~rare~bronze~-7:0" and Rarity.part_of("part:rapier~rare~bronze~-7:0") == "rapier~rare~bronze~-7" and is_equal_approx(Rarity.roll_of("part:rapier~rare~bronze~-7:0"), -0.07)
 		and is_equal_approx(Rarity.roll_of("part:rapier~rare~bronze~55:0"), SwingBuild.ROLL) and not Rarity.known("part:no_such_part:1") and not Rarity.known("part:rapier~rare~gold~3:0") and not Rarity.known("crown") and Rarity.known("coins"),
@@ -1929,7 +1983,7 @@ func _ground() -> void:
 	_check(not g.ui.prompts.any(func(pr): return str(pr["text"]).begins_with("Pick up")), "far from it, nothing is offered")
 	b.global_position = at + Vector2(0, 16)
 	await _frames(3)
-	_check(b.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Accessories.name_of(id) and pr.get("ink") == Rarity.INK["common"]),
+	_check(b.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Accessories.name_of(id) and pr.get("ink") == Rarity.INK["accessory"]),
 		"standing by it, the prompt names it in its rarity's colour (%s)" % str(g.ui.prompts))
 	await _frames(40)
 	_check(g.tools.bag_of(1).count(id) == 0 and drops.has(id), "it is not picked up by standing there")

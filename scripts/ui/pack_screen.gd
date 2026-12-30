@@ -160,7 +160,7 @@ const SAT_COUNT := Color8(60, 40, 16)          # the count on the brass plate
 const SAT_FULL := Color8(150, 40, 34)          # ... when the bag is full
 # A rarity's colour darkened for paper. (The kit gives the epic one; the others are Claude's, the same way.)
 const SAT_PAPER := {"common": Color8(52, 36, 30), "rare": Color8(40, 88, 150), "epic": Color8(112, 62, 150),
-	"legendary": Color8(176, 92, 16), "quest": Color8(46, 112, 58)}
+	"legendary": Color8(176, 92, 16), "quest": Color8(46, 112, 58), "accessory": Color8(158, 48, 98)}
 const SAT_TABS := Vector2(33, 13)              # the two tabs' words start here (the kit's place)
 const SAT_ROUND := Vector2(95, 107)            # the tag's dark round with the thing's picture ...
 const SAT_ROUND_R := 23.0
@@ -195,6 +195,7 @@ class View:
 	var page := 0                # 0 the inventory, 1 the Character page (version 92)
 	var eq := 0                  # on the Character page: 0 the weapon, 1 to 3 the head, body and legs, 4 the boots
 	var bar := 3                 # with `side` 2 the cursor is on the equipment bar: which of its slots (0 to 7)
+	var grabbed := Vector2.INF   # where the mouse's button went down on what is in hand now, while it is held (dragging)
 
 
 var game                         # the Highlands scene
@@ -715,7 +716,7 @@ func stat_groups(i: int) -> Array:
 	var w: Dictionary = p.weapon
 	var bare: bool = not p.armed()
 	var defence: int = gear.defence(i)
-	var pace: float = (1.0 + float(w.get("move_speed", 0.0))) * float(gear.pace(p))      # (of the Highlands' own walking pace: 100% as you are)
+	var pace: float = float(p.quicker())      # (of the Highlands' own walking pace: 100% as you are)
 	var body: Array = []
 	body.append(["Health", "%d / %d" % [ceili(p.hp), roundi(p.max_hp)]])
 	body.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])
@@ -1232,12 +1233,13 @@ func _quick(i: int) -> void:
 	_keep_in(i)
 
 
-## Can player i drop what their cursor is on? Only a thing in the bag, with nothing in hand and no chest open.
+## Can player i drop what their cursor is on? Only a thing in the bag, with nothing in hand. With a chest open too since
+## version 172 (Darren: "abilkity to drop while looking in chest", "from inventory").
 func can_drop(i: int) -> bool:
 	if not is_open(i) or loot == null or not ("drops" in loot) or loot.drops == null:
 		return false
 	var v: View = views[i]
-	return v.chest < 0 and v.page == 0 and v.side == 0 and v.held.is_empty() and not in_slot(i, v.slot).is_empty()
+	return (v.chest >= 0 or v.page == 0) and v.side == 0 and v.held.is_empty() and not in_slot(i, v.slot).is_empty()
 
 
 ## What the foot says of it ("" when nothing can be dropped): the button, for the device player i is on.
@@ -1259,13 +1261,15 @@ func _drop(i: int) -> void:
 	var s := in_slot(i, v.slot)
 	var id := str(s[0])
 	var n := int(s[1])
-	var went: int = loot.drops.let_go(i, id, n)
+	# (At an open chest it lies on the side of you the chest is not on, so that it is never behind or under it.)
+	var by_chest: bool = v.chest >= 0 and v.chest < loot.chests.size()
+	var went: int = loot.drops.let_go(i, id, n, players[i].global_position - loot.mouth_of(v.chest) if by_chest else Vector2.ZERO)
 	if went <= 0:
 		Sfx.play(self, "click", -14.0, 0.7)
 		return
 	if _for_hotbar(id) and _bag(i).count(id) <= 0 and tools.hotbar_slot(i, id) >= 0:
 		tools.take_off(i, id)      # (none left: its slot on the bar is free again)
-	say(i, "Dropped %s. It lies in front of you." % (name_of(id) if went <= 1 else "%s x %d" % [name_of(id), went]))
+	say(i, "Dropped %s. It lies %s you." % [name_of(id) if went <= 1 else "%s x %d" % [name_of(id), went], "beside" if by_chest else "in front of"])
 	_keep_in(i)
 
 
@@ -1520,7 +1524,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_pressed() and Pad.is_pad(event, "pause"):
 		close(i)
 		return
-	if not event.is_pressed() or t - v.opened_at < 0.12:
+	if _let_go(i, event) or t - v.opened_at < 0.12:
 		return
 	if event is InputEventKey:
 		var code := (event as InputEventKey).physical_keycode
@@ -1578,12 +1582,34 @@ func _click(i: int, b: int, m: Vector2) -> void:
 	if not _point(i, m):
 		return
 	if b == MOUSE_BUTTON_LEFT:
+		v.grabbed = m if v.held.is_empty() else Vector2.INF
 		press(i)
 	elif b == MOUSE_BUTTON_RIGHT:
 		if v.held.is_empty():
 			quick(i)
 		else:
 			turn(i)
+	elif b == MOUSE_BUTTON_MIDDLE:      # (version 172: the hand on the mouse needs no key to drop what it points at)
+		drop(i)
+
+
+## Was this a button or a key coming up? If it was the mouse's left one: what was picked up as it went down, and pulled somewhere else meanwhile, is put down
+## there (version 172; Darren, 29 December: "can seem to drag thing onto hotbar like rock anymore"). Let go where it was
+## picked up, or beside every slot, it stays in hand and the next click puts it down, as before.
+func _let_go(i: int, event: InputEvent) -> bool:
+	if event.is_pressed():
+		return false
+	if not (event is InputEventMouseButton) or (event as InputEventMouseButton).button_index != MOUSE_BUTTON_LEFT:
+		return true
+	var v: View = views[i]
+	var m := root.get_local_mouse_position()
+	var from := v.grabbed
+	v.grabbed = Vector2.INF
+	if from == Vector2.INF or v.held.is_empty() or v.chest >= 0 or v.page != 0 or m.distance_to(from) < slot_rect(i, 0).size.x * 0.7:
+		return true
+	if _point(i, m):
+		press(i)
+	return true
 
 
 ## One of the buttons' words was clicked (version 166): what its button does.
@@ -1667,6 +1693,7 @@ func _draw_piece(id: String, rot: int, at: Vector2, tint := Color.WHITE) -> void
 	var tex := Art.texture("accessories/%s_pack.png" % id)
 	if tex == null:
 		return
+	root.draw_texture(Rarity.piece_glow(id, rot), at, Color(1, 1, 1, tint.a * Accessories.glow(Accessories.grade(id))))
 	var s := tex.get_size()
 	match posmod(rot, 4):
 		0: root.draw_set_transform(at, 0.0, Vector2.ONE)
@@ -1783,17 +1810,14 @@ func _draw_plain_thing(id: String, n: int, sr: Rect2, tint := Color.WHITE, pocke
 		Plain.box(root, sr.grow(-1.0), 8, Color(0, 0, 0, 0), Color(Rarity.ink_of("quest"), 0.8), 2)
 	if Accessories.has(id):
 		var icon := Art.texture("accessories/%s_icon.png" % id)
+		Rarity.draw_glow(root, id, mid, tint.a)      # (version 172: their own colour, softly)
 		if icon != null:
 			root.draw_texture(icon, (mid - icon.get_size() * 0.5).floor(), tint)
 		return
 	if Rarity.is_part(id):
 		Rarity.draw_in(root, id, Rect2(mid - Vector2(12, 12), Vector2(24, 24)), 1.0, tint)
 		return
-	var rare := Rarity.of(id)
-	if rare in ["rare", "epic", "legendary"]:
-		var g := SwordArt.slot_glow(rare)
-		if g != null:
-			root.draw_texture(g, (mid - g.get_size() * 0.5).round(), Color(1, 1, 1, tint.a))
+	Rarity.draw_glow(root, id, mid, tint.a)
 	var icon := ItemArt.icon(id)
 	if icon != null:
 		root.draw_texture(icon, (mid - icon.get_size() * 0.5).floor(), tint)
@@ -2120,12 +2144,12 @@ func _draw_tag_picture(id: String, at: Vector2) -> void:
 	if Rarity.is_part(id):
 		var tex := SwordArt.icon(Rarity.part_of(id))
 		if tex != null:
-			var g := SwordArt.slot_glow(Rarity.of(id))
-			if g != null:
-				root.draw_texture(g, (at - g.get_size() * 0.5).round())
+			Rarity.draw_glow(root, id, at)
 			root.draw_texture_rect(tex, Rect2((at - tex.get_size()).round(), tex.get_size() * 2.0), false)
 			return
 	var icon := Art.texture("accessories/%s_icon.png" % id) if Accessories.has(id) else ItemArt.icon(id)
+	if Accessories.has(id):
+		Rarity.draw_glow(root, id, at)
 	if icon != null:
 		var k := 2.0 if icon.get_size().x <= 20.0 else 1.5
 		root.draw_texture_rect(icon, Rect2((at - icon.get_size() * k * 0.5).round(), icon.get_size() * k), false)

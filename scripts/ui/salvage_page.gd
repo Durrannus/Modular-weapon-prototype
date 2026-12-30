@@ -41,7 +41,7 @@ static func press(hall) -> void:
 	if ask != "" and hall.sure != str(part["id"]):
 		hall.sure = str(part["id"])
 		Sfx.play(hall, "click", -10.0, 0.8)
-		hall.say(ask, 6.0)
+		hall.say(ask.replace("Press again", "Press %s again" % ("A" if Crafted.on_pad(hall.players, hall.who) else "E")), 6.0)
 		return
 	hall.sure = ""
 	hall.ask("salvage", str(part["id"]), func(why): _done(hall, part, str(why)))

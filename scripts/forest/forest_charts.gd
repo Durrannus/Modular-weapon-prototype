@@ -18,6 +18,7 @@ const KEY := ["fight", "trap", "find", "site", "gather", "stag", "spark", "stone
 
 func _ready() -> void:
 	title = "Hollowoak Forest"
+	hilly = false
 	super()
 	var data := PackedByteArray()
 	var shut := PackedByteArray()

@@ -61,10 +61,12 @@ func _run() -> void:
 	root.add_child(g)
 	await hands.frames(20)
 	await _tabs()
+	await _drags()
 	await _found_chest()
 	await _base_chest()
 	await _ten_rows()
 	await _satchel()
+	await _wheel()
 	print("menus by the mouse: %d checks, %d failed" % [checks, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -91,6 +93,24 @@ func _to_the_end(s, seen: Callable) -> Array:
 	return out
 
 
+## A row of the start screens by the mouse's wheel: over the last of the row, two turns on and one too many back.
+func _wheel_row(s, what: String, seen: Callable, at: Callable) -> void:
+	var over: Vector2 = s.rects[-1][0].get_center()
+	while int(seen.call()) > 0:
+		await hands.click(over, MOUSE_BUTTON_WHEEL_UP)
+	await hands.point(over)
+	var from := int(at.call())
+	await hands.click(over, MOUSE_BUTTON_WHEEL_DOWN)
+	await hands.click(over, MOUSE_BUTTON_WHEEL_DOWN)
+	_check(int(seen.call()) == 2 and int(at.call()) == from + 2, "the mouse wheel moves the %s (two on), and picks the one under the mouse" % what)
+	for r in s.rects.duplicate():
+		await hands.point((r[0] as Rect2).get_center())
+	_check(int(seen.call()) == 2, "pointing along the row does not move it")
+	for n in 3:
+		await hands.click(over, MOUSE_BUTTON_WHEEL_UP)
+	_check(int(seen.call()) == 0 and int(at.call()) == from, "back at its start it stops")
+
+
 func _back_one(s) -> void:
 	var on: Array = s.ends.filter(func(e): return int(e[1]) < 0)
 	_check(not on.is_empty(), "there is an arrow back")
@@ -108,6 +128,7 @@ func _who(s) -> void:
 	_check(tops.size() >= 3 and int(tops[-1]) >= 3, "the arrow at the right of the characters goes on (%s)" % str(tops))
 	await _back_one(s)
 	_check(int(s.char_top) < int(tops[-1]), "and the one at the left goes back")
+	await _wheel_row(s, "characters", func(): return s.char_top, func(): return s.cursor[0])
 	await hands.click(_word(s.foot, "change"))
 	_check(s.maker != null, "\"change\" at the foot opens the character")
 	if s.maker != null:
@@ -130,6 +151,7 @@ func _where(s) -> void:
 	_check(tops.size() >= 3, "the arrow at the right of the worlds goes on (%s)" % str(tops))
 	await _back_one(s)
 	_check(int(s.world_top) < int(tops[-1]), "and the one at the left goes back")
+	await _wheel_row(s, "worlds", func(): return s.world_top, func(): return s.world_cursor)
 	await hands.click(_word(s.foot, "back"))
 	_check(s.step == 0, "\"back\" goes back to who plays")
 
@@ -232,7 +254,8 @@ func _tabs() -> void:
 		st.close_by_hand()
 		await hands.frames(15)
 	var f = g.build_menu
-	f.open()
+	g._open_weapons(0)
+	f._set_tab(0)
 	await hands.frames(40)
 	for n in [1, 2, 0]:
 		await hands.click((f.buttons.get("tab:%d" % n, Rect2(-5, -5, 1, 1)) as Rect2).get_center())
@@ -247,6 +270,47 @@ func _tabs() -> void:
 	_check(g.pause_menu.settings.page == 1, "the settings under the pause menu")
 	g.pause_menu.resume()
 	await hands.frames(4)
+
+
+## Things pulled from the inventory onto the equipment bar with the button held down, and off it again (Darren, 29
+## December: "can seem to drag thing onto hotbar like rock anymore"); a click still picks up and the next puts down.
+func _drags() -> void:
+	print("DRAGGED ONTO THE BAR")
+	var packs = g.packs
+	var bag = g.tools.bag_of(0)
+	for it in [["stone", 20], ["wall_wood", 5], ["potion", 2], ["tin_ore", 3]]:
+		bag.add(it[0], it[1])
+	packs.open(0)
+	await hands.frames(20)
+	var slot_of := func(id: String) -> Vector2:
+		for n in bag.slots.size():
+			if str(bag.slots[n][0]) == id:
+				return packs.slot_rect(0, n).get_center()
+		return Vector2(-9, -9)
+	var drag := func(a: Vector2, b: Vector2) -> void:
+		await hands.point(a)
+		await hands.mouse(a, true)
+		await hands.point(a.lerp(b, 0.5), true)
+		await hands.point(b, true)
+		await hands.mouse(b, false)
+		await hands.frames(2)
+	var v = packs.views[0]
+	for one in [["stone", 7], ["wall_wood", 5], ["potion", 6]]:
+		await drag.call(slot_of.call(one[0]), packs.bar_rect(0, one[1]).get_center())
+		_check(g.tools.hotbar_slot(0, one[0]) == one[1] and v.held.is_empty(), "%s is pulled onto slot %d" % [one[0], one[1] + 1])
+	await drag.call(packs.bar_rect(0, 7).get_center(), packs.bar_rect(0, 4).get_center())
+	_check(g.tools.hotbar_slot(0, "stone") == 4, "and from one slot of the bar to another")
+	await drag.call(slot_of.call("tin_ore"), packs.bar_rect(0, 7).get_center())
+	_check(g.tools.hotbar_slot(0, "tin_ore") < 0 and v.held.is_empty(), "ore is not for the bar (\"%s\")" % v.note)
+	await hands.click(slot_of.call("stone"))
+	_check(str(v.held.get("id", "")) == "stone", "a click picks up")
+	await hands.click(packs.bar_rect(0, 7).get_center())
+	_check(v.held.is_empty() and g.tools.hotbar_slot(0, "stone") == 7, "and the next click puts down")
+	for id in ["stone", "wall_wood", "potion"]:
+		g.tools.take_off(0, id)
+	packs.close(0)
+	bag.slots.clear()
+	await hands.frames(10)
 
 
 ## A found chest's number, with these things in it, open.
@@ -349,3 +413,156 @@ func _satchel() -> void:
 	_check(bag.slots.size() == had - 1, "\"drop\" is clicked")
 	await hands.click(_word(packs.foot, "close"))
 	_check(not packs.is_open(0), "and \"close\"")
+
+
+# --- The wheel (version 172) -----------------------------------------------------------------------
+#
+# Darren, 29 December: "scrolling through menus like building menu fights with mouse, make mouse unable to scroll and just
+# scroll wheel", "pips shop cant scroll eiother".
+
+## A screen with a grid of `cols` and `shown` lines of `lines`: turns of the wheel over its last whole line and back, and
+## the mouse over everything on it. `n`: how many things can be picked.
+func _wheel_grid(sc, what: String, cols: int, shown: int, lines: int, n: int) -> void:
+	await hands.frames(3)
+	var over: Vector2 = (sc.rects[0][0] as Rect2).get_center()
+	await hands.point(over)
+	var most := lines - shown
+	var good := true
+	for k in most + 2:
+		await hands.click(over, MOUSE_BUTTON_WHEEL_DOWN)
+		var to := mini(k + 1, most)
+		var under: Array = sc.rects.filter(func(r): return (r[0] as Rect2).has_point(over))
+		good = good and int(sc.top) == to and not under.is_empty() and int(under[0][1]) == int(sc.row) and int(sc.row) == to * cols
+	_check(good, "%s: each turn of the wheel moves it a line, %d lines to its end and no round again, and the one under the mouse is picked" % [what, most])
+	good = true
+	for at_end in [true, false]:
+		for r in sc.rects.duplicate():
+			await hands.point((r[0] as Rect2).get_center())
+			good = good and int(sc.row) == int(r[1]) and int(sc.top) == (most if at_end else 0)
+		for k in most + 1:
+			await hands.click(over, MOUSE_BUTTON_WHEEL_UP)
+	_check(good and int(sc.top) == 0, "... pointing at each thing picks it and never moves the list, and the wheel goes back to the top")
+	for k in (n - 1) / cols:
+		await hands.tap(KEY_DOWN)
+	good = int(sc.row) / cols == (n - 1) / cols and int(sc.top) == most
+	_check(good, "... and by the keys the list goes after the pick, to its end (row %d, from line %d)" % [int(sc.row), int(sc.top)])
+
+
+func _wheel() -> void:
+	print("THE WHEEL")
+	if g.packs.is_open(0):
+		g.packs.close(0)
+	await hands.frames(4)
+	var bag = g.tools.bag_of(0)
+	bag.all_seen = true
+	for kind in g.stations.RECIPES:
+		g.stations.screen.open(0, kind)
+		await hands.frames(12)
+		var sc = g.stations.screen
+		for p in sc.pages().size():
+			print("   (%s %d: %d of %d, %d lines)" % [kind, p, sc.keys().size(), sc.unseen(), sc.lines_all()])
+			if sc.lines_all() > sc.ROWS:
+				await _wheel_grid(sc, "%s, %s" % [kind, sc.page_key()], sc.COLS, sc.ROWS, sc.lines_all(), sc.keys().size())
+			sc.flip(1)
+		sc.close()
+		await hands.frames(4)
+	await _dim_slip(bag)
+	bag.all_seen = false
+	var shop = g.folk.shop
+	shop.open(0)
+	await hands.frames(4)
+	print("   (Pip: %d things)" % shop.items().size())
+	await _wheel_grid(shop, "Pip's shop", shop.COLS, shop.ROWS_MOST, ceili(float(shop.items().size()) / float(shop.COLS)), shop.items().size())
+	shop.close()
+	await _spare_parts()
+	await _weapon_forge()
+
+
+## The spare parts to break down: a list of slips, more than fit.
+func _spare_parts() -> void:
+	for n in 14:
+		var id := SwingBuild.found_id("cliffbone_grip", "common", "tin", n - 7)
+		SwingBuild.know(id)
+		g.owned[0].append(id)
+	var h = g.hall
+	h.open(0, "salvage")
+	await hands.frames(6)
+	var most: int = int(h.list_said[1]) - int(h.list_said[0])
+	print("   (spare parts: %d, %d shown)" % [h.list_said[1], h.list_said[0]])
+	var over: Vector2 = (h.rects.filter(func(r): return str(r[1]) == "row" or int(r[2]) >= 0)[1][0] as Rect2).get_center()
+	await hands.point(over)
+	var picked := int(h.blank_row)
+	await hands.click(over, MOUSE_BUTTON_WHEEL_DOWN)
+	_check(most > 1 and int(h.list_top) == 1 and int(h.blank_row) == picked + 1, "the wheel moves the spare parts a line and picks the one under the mouse")
+	for k in most + 2:
+		await hands.click(over, MOUSE_BUTTON_WHEEL_DOWN)
+	_check(int(h.list_top) == most, "... to their end, and no round again")
+	for r in h.rects.duplicate():
+		await hands.point((r[0] as Rect2).get_center())
+	_check(int(h.list_top) == most, "... and pointing along them does not move them")
+	h.close()
+	await hands.frames(4)
+
+
+## The weapon forge's cards: the wheel moves the tray a row, the mouse over it or a click on a card does not.
+func _weapon_forge() -> void:
+	for n in 14:      # (heads enough that the tray has more than it shows)
+		var id := SwingBuild.found_id("greatsword", "common", "tin", n - 7)
+		SwingBuild.know(id)
+		g.owned[0].append(id)
+	var f = g.build_menu
+	g._open_weapons(0)
+	f._set_tab(0)
+	await hands.frames(6)
+	var over: Vector2 = (f.NL_ROLL as Rect2).get_center() + Vector2(0, 30)
+	await hands.point(over)
+	var from: float = f.tray_top
+	await hands.click(over, MOUSE_BUTTON_WHEEL_DOWN)
+	_check(f._tray_most > 0.0 and is_equal_approx(f.tray_top, minf(from + f.TRAY_SCROLL, f._tray_most)), "the wheel moves the forge's cards a row (%.0f of %.0f)" % [f.tray_top, f._tray_most])
+	var at: float = f.tray_top
+	for n in 6:
+		await hands.point((f.NL_ROLL as Rect2).position + Vector2(20.0 + 24.0 * n, 60.0 + 16.0 * n))
+	_check(is_equal_approx(f.tray_top, at), "... pointing at them does not")
+	await hands.click(over)
+	await hands.frames(4)
+	_check(is_equal_approx(f.tray_top, at), "... and a click on one leaves them where they lie")
+	f.close()
+	await hands.frames(4)
+
+
+## The build page with one recipe not shown yet, so that the dim slip ("1 more") has a row of its own under the last
+## whole row: pointing at that row leaves the slips alone (until version 172 they jumped a line), the keys and the wheel
+## bring the dim one in.
+func _dim_slip(bag) -> void:
+	var sc = g.stations.screen
+	var needs := {}
+	for key in g.stations.all_keys("build", 0):
+		for id in g.stations.needs_of(key):
+			needs[id] = true
+	bag.all_seen = false
+	sc.open(0, "build")
+	var found := false
+	for id in needs:
+		bag.seen = needs.duplicate()
+		bag.seen.erase(id)
+		if bag.count(id) == 0 and sc.unseen() > 0 and sc.keys().size() % sc.COLS == 0 and sc.lines_all() > sc.ROWS:
+			found = true
+			break
+	print("   (a dim slip on a row of its own: %d shown, %d not, %d lines)" % [sc.keys().size(), sc.unseen(), sc.lines_all()])
+	if not found:
+		sc.close()
+		return
+	await hands.frames(12)
+	var good := true
+	for r in sc.rects.duplicate():
+		await hands.point((r[0] as Rect2).get_center())
+		good = good and int(sc.top) == 0
+	_check(good and sc.rects.size() == sc.ROWS * sc.COLS, "pointing at the last whole row does not pull the dim slip in")
+	await hands.click(sc.rects[0][0].get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	_check(int(sc.top) == 1, "the wheel does")
+	await hands.click(sc.rects[0][0].get_center(), MOUSE_BUTTON_WHEEL_UP)
+	for k in sc.ROWS - 1:
+		await hands.tap(KEY_DOWN)
+	_check(int(sc.top) == 1 and int(sc.row) / sc.COLS == sc.ROWS - 1, "and so do the keys, once they come to the last row")
+	sc.close()
+	await hands.frames(4)

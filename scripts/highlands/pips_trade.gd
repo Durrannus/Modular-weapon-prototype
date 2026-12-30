@@ -14,7 +14,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 const SHOWN := 10                    # how many the shop's page holds: the rest come up as these are sold
 
-static var WORTH := {"common": 8, "rare": 20, "epic": 45}
+static var WORTH := {"common": 3, "rare": 8, "epic": 20}      # (8, 20 and 45 until version 172: too many coins, Darren, 29 December)
 static var MORE := 0.25
 
 

@@ -104,7 +104,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	# The Hound Den (den.gd, nib.gd).
 	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
-	"shovel": "Carry it with you: where Nib has scraped the ground open, you can dig.",
+	"shovel": "Put it on the bar and dig with it, where Nib has scraped the ground open.",
 	# Base building's pieces: each is put on the bar and built on the tile you aim at; the Builder's Tool takes it down.
 	"wall_wood": "Put it on the bar and use it: a wall on open ground, or a wooden covering on standing rock.",
 	"wall_stone": "Put it on the bar and use it: a wall on open ground, or a stone covering on standing rock.",
@@ -122,8 +122,8 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"granite": "What a bronze pickaxe breaks granite into. For the Ironhide potion, at the brewing stand.",
 	"bottle": "Clear glass. Fill it at the water's edge or at a well: every potion is brewed in one.",
 	"hound_fang": "Now and then from a cliff hound. The waystone near their den is mended with them.",
-	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster. Five feathers better them.",
-	"feathered_boots": "Worn on your feet, on the Character page. You walk 10% faster.",
+	"wanderer_boots": "Worn on your feet, on the Character page. You walk 3% faster. Five feathers better them.",
+	"feathered_boots": "Worn on your feet, on the Character page. You walk 5% faster.",
 	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",
 	"water_bottle": "Fresh water in a bottle. With heather and one thing more, the brewing stand makes a potion of it.",
 	"hare_foot": "Now and then a rock hare leaves one. For the Swiftfoot potion, at the brewing stand.",

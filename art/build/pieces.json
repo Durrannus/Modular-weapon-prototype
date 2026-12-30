@@ -58,18 +58,6 @@
     512,
     512
    ]
-  },
-  "wood_cover_face": {
-   "size": [
-    218,
-    64
-   ]
-  },
-  "stone_cover_face": {
-   "size": [
-    240,
-    64
-   ]
   }
  },
  "floor": {
@@ -213,15 +201,5 @@
   "no_face": "lighting any other side (the side walls of a room, the inside of the wall along a room's bottom): no face can be seen there, so the same picture STANDS ON THE WALL'S THIN TOP. On an upright wall: picture at (16, -50). On the top strip of a left-right wall whose face looks away: picture at (16, -44), so the flame stands above the strip. Sorted just after its wall tile. No shadow.",
   "claude_choices": "where it hangs (20 px above the foot of the face), standing on the top where no face shows, and the light note: all Claude's, not from the Bible. room_view.png shows all three cases.",
   "light": "the light should come from the tile the torch lights, not from inside the wall tile (the land's light stops at rock tops today). The home rule (closed room + door + light) should count a torch on any of the room's wall tiles that lights a tile inside."
- },
- "rock_cover": {
-  "what": "a wooden or stone wall piece put on STANDING ROCK beside open ground covers that rock and changes nothing else (the room stays the same size, the rock is still rock). Asked for by the Overseer after Darren's question 22 Dec 08:01Z ('can the player add walls and floors like terraria? Where it doesn't actually change the room size it just changes the appearance'). Darren 22 Dec 08:16Z, shown the picture: 'Walls are good and yes I want it like this'.",
-  "squares_the_rock": "the painted look chips the rock's outline off the tile grid (blur + noise). Round a covered tile it must not: the covered tile is whole rock and the open tile on the covered side is open right up to the tile line (20 px in is enough), so the covering is built on a straight line.",
-  "on_a_face": "a covered rock tile with open ground SOUTH of it (it shows the 64 px rock face): draw wood_cover_face.png / stone_cover_face.png (64 px tall, read by world x) in place of the rock face, its bottom on the tile's bottom edge, so its top is 24 px above the tile. The picture is: 1 ink row, 5 rows of the covering's own top, 1 lit row, 1 ink row, then the 56 px wall face with an ink foot row. Add 1 px ink down each end of a covered run. A wall torch hangs on it as on any wall face (picture at (16, -4)).",
-  "meets_the_rock": "along the covering's top row the rock comes down over it: every 5 to 13 px cut 1 to 3 px wide, 1 or 2 px deep out of the covering so the rock behind shows; darken the 2 rows of rock just above the covering to 72 percent. The rock's own contact shadow on the floor under it stays.",
-  "edge_only": "a covered rock tile with open ground EAST, WEST or NORTH of it shows no face, only the covering's 8 px top edge: an 8 px strip inside the rock tile along that side (east or west: wood_wall_top_upright / stone_wall_top, 8 wide, 40 tall; north: wood_wall_top / stone_wall_top, 40 wide, 8 tall), 1 px ink all round it; where it meets rock, drop about 1 in 6 of its edge pixels so the rock bites into it. Where a side edge and a front edge meet, fill the 8 x 8 corner between them.",
-  "floors": "a floor piece on dug ground is the plain floor rule: the picture shows plank and stone floors on the open part of their tiles.",
-  "picture": "rock_room.png (code/rock.py: a mock-up of painted_land.gd's rock with the coverings on it)",
-  "claude_choices": "all of the look: 8 px edge, the 64 px picture, the chipped top, squaring the rock"
  }
 }

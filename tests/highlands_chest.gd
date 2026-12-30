@@ -45,6 +45,7 @@ func _run() -> void:
 	await process_frame
 	await _game([PlayerInput.make("any")])
 	await _goes_on()
+	await _drops_by_it()
 	await _still()
 	await _nothing_after()
 	await _shut_by()
@@ -126,6 +127,42 @@ func _goes_on() -> void:
 	p.hp = p.max_hp
 	_check(loot.left_in(k, 0) == [["tin_ore", 5], ["wood", 3]], "what was in the chest is still there")
 	await _ticks(60)
+
+
+## Dropping out of your own inventory with a chest open (version 172, Darren: "abilkity to drop while looking in chest",
+## "from inventory"): G, Select, the wheel's click, or a click on the word.
+func _drops_by_it() -> void:
+	print("DROPPING WHILE A CHEST IS OPEN")
+	var bag = g.tools.bag_of(0)
+	for button in ["key", "pad", "wheel"]:
+		var k := await _open([["tin_ore", 5], ["wood", 3]])
+		bag.add("goat_horn", 4)
+		var v = packs.views[0]
+		for n in bag.slots.size():
+			if str(bag.slots[n][0]) == "goat_horn":
+				v.slot = n
+		v.side = 1
+		v.cslot = 0
+		_check(not packs.can_drop(0), "what lies in the chest is not dropped from it")
+		v.side = 0
+		_check(packs.can_drop(0) and str(packs.sat_prompts(0)).contains("drop"), "on your own side the buttons offer it: %s" % str(packs.sat_prompts(0)))
+		if button == "key":
+			await hands.tap(KEY_G)
+		elif button == "pad":
+			await hands.pad_tap(JOY_BUTTON_BACK)
+		else:
+			await hands.click(packs.slot_rect(0, v.slot).get_center(), MOUSE_BUTTON_MIDDLE)
+		var lies: Array = loot.drops.lying.filter(func(l): return str(l["item"]) == "goat_horn")
+		_check(_has(0, "goat_horn") == 0 and lies.size() == 1 and int(lies[0]["n"]) == 4, "%s: the stack is out of the bag and on the ground (%s)" % [button, str(v.note)])
+		_check(packs.in_chest(0) and loot.left_in(k, 0) == [["tin_ore", 5], ["wood", 3]], "the chest stays open, and what is in it is as it was")
+		if lies.size() == 1:
+			var at: Vector2 = lies[0]["at"]
+			_check(at.distance_to(loot.mouth_of(k)) > g.players[0].global_position.distance_to(loot.mouth_of(k)), "it lies on the side of you the chest is not on")
+			loot.drops.take(lies[0], 0)
+			_check(_has(0, "goat_horn") == 4, "and can be picked up again")
+		bag.take("goat_horn", 4)
+		packs.close(0)
+		await _ticks(20)
 
 
 func _still() -> void:

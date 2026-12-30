@@ -390,6 +390,13 @@ func _edge() -> void:
 	g.free()
 
 
+## A save's pieces as words, whatever order its kinds are in.
+func _sorted(d: Dictionary) -> Array:
+	var out := d.keys().map(func(k): return "%s %s" % [k, str(d[k])])
+	out.sort()
+	return out
+
+
 # --- A world from before -------------------------------------------------------------------------------------------------
 
 func _older() -> void:
@@ -413,7 +420,16 @@ func _older() -> void:
 	_check(m.form == WorldGen.FIRST and g.relaid == false and hash.finish().hex_encode().left(16) == str(was["kinds"]), "a world version 166 saved has the land it had, tile for tile, its digging with it")
 	_check(m.dug.size() == int(was["dug"]) and str(m.mouth) == str(was["mouth"]) and str(m.region) == str(was["region"]), "its %d dug tiles, its edge and its cave" % int(was["dug"]))
 	_check(m.things.size() + room["things"].size() == int(was["n_things"]) and not m.things.any(func(t): return t.has("to")), "everything that stood on it, and no carved stones")
-	_check(str(JSON.parse_string(JSON.stringify(g.homes.data()))) == str(was["built"]), "what was built in it")
+	# (Version 172: a wall and a covering say how they are turned, 0 for one from before, and there are things on tables.)
+	var now: Dictionary = JSON.parse_string(JSON.stringify(g.homes.data()))
+	for key in ["walls", "covers"]:
+		for r: Array in now[key]:
+			_check(r.size() == 4 and int(r[3]) == 0, "(a %s from before is not turned: %s)" % [key.trim_suffix("s"), str(r)])
+			r.resize(3)
+	_check(now["tops"].is_empty(), "(and nothing stands on a table)")
+	now.erase("tops")
+	now["v"] = was["built"]["v"]
+	_check(_sorted(now) == _sorted(was["built"]), "what was built in it (%s)" % str(now))
 	var chests: Array = []
 	for c in g.loot.chests:
 		if int(c["plan"]["id"]) == QuarryPlan.CHEST_ID:

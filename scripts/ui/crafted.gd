@@ -34,7 +34,7 @@ static var COINS := _ink("coins")
 static var ROLL := _ink("roll_label")       # words on the tool roll's leather
 ## A rarity's colour, dark enough for paper.
 static var PAPER := {"common": _ink("common"), "rare": _ink("rare"), "epic": _ink("epic"), "legendary": _ink("legendary"),
-	"quest": _ink("quest")}
+	"quest": _ink("quest"), "accessory": Color8(168, 56, 106)}
 
 static var _boxes := {}
 static var _parts := {}                      # a part's icon to [its size, how tall what is drawn of it is]
@@ -254,6 +254,23 @@ static func price_tag(ci: CanvasItem, mid: Vector2, words: String, things: Array
 ## Is a player on a controller now (for the buttons a menu names)?
 static func on_pad(players: Array, i: int) -> bool:
 	return i >= 0 and i < players.size() and is_instance_valid(players[i]) and players[i].input.on_pad()
+
+
+## The two buttons of a question, side by side in the middle of its sheet `r`, their tops at `y`: each a button's stone and
+## what it does, in a frame that is lit under the mouse (version 172; Darren, 29 December: "forget perk confirmation doest
+## say which button to press"). Where each is, as Plain.foot says it: [[Rect2, the button's name, its words], ...].
+static func choices(ci: CanvasItem, r: Rect2, y: float, items: Array, ink: Color) -> Array:
+	var x := floorf(r.position.x + (r.size.x - Plain.prompts_width(items) - 14.0 * float(items.size() - 1)) * 0.5)
+	var out: Array = []
+	var m := ci.get_local_mouse_position()
+	for item in items:
+		var w := Plain.prompts_width([item])
+		var at := Rect2(x - 7.0, y - 4.0, w + 14.0, 23.0)
+		Plain.box(ci, at, 5, Color(ink, 0.2 if at.has_point(m) else 0.07), Color(ink, 0.75))
+		Plain.prompts(ci, Vector2(x, y), [item], Color.WHITE, ink)
+		out.append([at, str(item[0]), str(item[1])])
+		x += w + 27.0
+	return out
 
 
 ## Which player has the menu, where more than one plays on this screen.

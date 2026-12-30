@@ -45,7 +45,6 @@ static var covered := false
 var no_path := false       # the swing paths are not drawn now (the ship's crate is open over them)
 static var belt_up := false        # (version 141) the inventory is open as a satchel: its belt is the equipment bar, so
                                    # the two bottom bars are not drawn, and the world is dimmed as the satchel kit says
-const WARD := Color("#e6dfc0")      # a banked shield (the Mender's Banked Warmth), at the end of the health bar
 const BELT_DIM := 150.0 / 255.0
 static var belt_dark := 1.0         # how much of that dark there is (pack_screen.gd `_dark`: less while the land goes on)
 
@@ -58,6 +57,7 @@ const Net := preload("res://scripts/net/net.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const MeterRow := preload("res://scripts/ui/meter_row.gd")
 const PartnerPlates := preload("res://scripts/ui/partner_plates.gd")
+const ShieldPiece := preload("res://scripts/ui/shield_piece.gd")
 const Art := preload("res://scripts/art.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -286,10 +286,7 @@ func _draw_hud() -> void:
 			panel.draw_texture_rect_region(fill, Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), Rect2(0, 0, fw, FILL.y))
 		else:
 			panel.draw_rect(Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), who)
-		var ward := warded(p)
-		if ward > 0.0:
-			var ww := minf(maxf(roundf(FILL.x * ward), 3.0), fw)
-			panel.draw_rect(Rect2(bar + FILL_AT + Vector2(fw - ww, 0.0), Vector2(ww, FILL.y)), WARD)
+		_old_shield(p, bar, fw, y + 13.0 + drop)
 		if meter_drop > 0.0:
 			_draw_meter(p, bar + Vector2(0, 11), 1.0)
 		_head("%d" % roundi(p.hp), Vector2(bar.x + 40, y + 22 + drop), FAINT, 8, 50, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -594,6 +591,7 @@ static func row_drop(p, more := 0.0) -> float:
 
 ## The dark that fades out of the top left corner in the new look: how far it goes before it starts to fade, how dark.
 const CORNER_W := 126.0
+const SHIELD_ROOM := 44.0          # (a shield's piece, its mark and its number make the row longer)
 const CORNER_DARK := 0.62
 
 
@@ -652,19 +650,21 @@ func _draw_fresh(p) -> void:
 	var meter := row_drop(p) > 0.0
 	# A soft dark fade out of the corner, so that the numbers read on snow (as the goal's words have one behind them).
 	var plate := health_plate(p)
-	Plain.shade(panel, Rect2(-40.0, -40.0, 40.0 + CORNER_W, 40.0 + plate.end.y - 6.0), CORNER_DARK * fade, 20)
+	var ward := warded(p)
+	Plain.shade(panel, Rect2(-40.0, -40.0, 40.0 + CORNER_W + (SHIELD_ROOM if ward > 0.0 else 0.0), 40.0 + plate.end.y - 6.0), CORNER_DARK * fade, 20)
 	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
 	var was: float = trail[lead()] if trail.size() > lead() and trail[lead()] != null else frac
-	_health_bar(track, frac, was, fade, warded(p))
+	var over := _health_bar(track, frac, was, fade, ward)
 	if meter:
 		_draw_meter(p, Vector2(x, 18.0), fade)
 	# The number, beside the bar: what is left, then what a full bar is.
 	var left := "%d" % ceili(p.hp)
-	var nx := x + NUMBER_X
+	var nx := x + NUMBER_X + over
 	nx += Plain.text(panel, Vector2(nx, y - 3.0), left, "text", Color(Plain.CREAM, fade))
-	Plain.text(panel, Vector2(nx, y - 3.0), "/%d" % roundi(p.max_hp), "text", Color(Plain.DIM, fade))
+	nx += Plain.text(panel, Vector2(nx, y - 3.0), "/%d" % roundi(p.max_hp), "text", Color(Plain.DIM, fade))
+	ShieldPiece.mark(panel, Vector2(nx + 6.0, y - 2.0), ward * p.max_hp, fade)
 	# Dodge charges, or the bad news: under the number (since version 135, after the Overseer's look: the level and
 	# the coins have the row under the meter, as the kit; a lone pip there read as a stray dot). A single dodge shows
 	# its pip only while it comes back, as a stamina wheel does; more than one show all the time. Since version 155 a
@@ -701,9 +701,19 @@ static func warded(p) -> float:
 	return p.roles.shield_share(p) if p.get("roles") != null else 0.0
 
 
+## The two players' bars, whose frame is at `bar`: the shield's piece past the end of the health (`fw` dots of it), its
+## mark and number in the row under it, after the dodges.
+func _old_shield(p, bar: Vector2, fw: float, row: float) -> void:
+	var ward := warded(p)
+	ShieldPiece.draw(panel, Rect2(bar + FILL_AT, FILL), fw, ward)
+	if not p.is_down:
+		ShieldPiece.mark(panel, Vector2(bar.x + 6.0 + 10.0 * float(maxi(p.dodge_most(), p.dodge_charges)), row), ward * p.max_hp)
+
+
 ## The new look's health bar in `r`: a dark rounded track, the trail of what was just lost, and what is left in the red
-## ramp (a light band along its top), with a faint pale edge.
-func _health_bar(r: Rect2, frac: float, was: float, fade: float, ward := 0.0) -> void:
+## ramp (a light band along its top), with a faint pale edge. A shield's silver goes on from the end of it (shield_piece.gd).
+## How far that goes past the bar.
+func _health_bar(r: Rect2, frac: float, was: float, fade: float, ward := 0.0) -> float:
 	Plain.box(panel, r, 8, Color(0, 0, 0, 140.0 / 255.0 * fade))
 	if was > frac:
 		Plain.box(panel, Rect2(r.position, Vector2(maxf(roundf(r.size.x * was), 4.0), r.size.y)), 8, Color(0.93, 0.85, 0.78, 0.45 * fade))
@@ -713,11 +723,8 @@ func _health_bar(r: Rect2, frac: float, was: float, fade: float, ward := 0.0) ->
 		Plain.box(panel, Rect2(r.position, Vector2(w, r.size.y)), 8, Color(ramp[2], 235.0 / 255.0 * fade))
 		Plain.box(panel, Rect2(r.position + Vector2(1.0, 1.0), Vector2(maxf(w - 2.0, 1.0), 2.0)), 3, Color(ramp[3], 0.9 * fade))
 		Plain.box(panel, Rect2(r.position + Vector2(0.5, r.size.y - 2.0), Vector2(maxf(w - 1.0, 1.0), 1.5)), 2, Color(ramp[1], 0.9 * fade))
-	if ward > 0.0:      # (a banked shield: the pale end of what is left, as long as what it holds)
-		var end := maxf(roundf(r.size.x * frac), 4.0)
-		var w := minf(maxf(roundf(r.size.x * ward), 3.0), end)
-		Plain.box(panel, Rect2(r.position + Vector2(end - w, 0.0), Vector2(w, r.size.y)), 4, Color(WARD, 0.95 * fade))
 	Plain.box(panel, r, 8, Color(0, 0, 0, 0), Color(1.0, 0.96, 0.86, 60.0 / 255.0 * fade))
+	return ShieldPiece.draw(panel, r, maxf(roundf(r.size.x * frac), 4.0), ward, fade)
 
 
 ## A bow's count of arrows left, just above the ability bar (Darren, 11 December: "take the ammo counter and put it

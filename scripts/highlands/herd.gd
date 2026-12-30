@@ -20,7 +20,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 
 const KINDS := ["cow", "crow"]
 static var COW_SEES := 230.0      # a cow runs from somebody this near, in plain sight (world units; a tile is 32)
-static var COW_RUN := 125.0       # as it runs (a player walks at 165)
+static var COW_RUN := 108.0       # as it runs (a player walks at 143; 125 before version 172)
 static var COW_SAFE := 380.0      # until they are this far
 static var CROW_SEES := 200.0
 static var CROW_FLY := 240.0

@@ -596,7 +596,7 @@ func text_of(key: String) -> String:
 			var size: Array = gear.SATCHELS[int(r["level"])]["size"] if gear != null else [3, 4]
 			return "A bigger Accessory Satchel: %d by %d." % [int(size[0]), int(size[1])]
 		"tool":
-			return "Each blow is worth %s of a basic one. It takes your old %s's place." % [_times(float(tools.POWER.get(str(r["make"]), 1.0))) if tools != null else "more", id]
+			return "Each blow is worth %s of a shoddy one's. It takes your old %s's place on the bar." % [_times(float(tools.POWER.get(str(r["make"]), 1.0))) if tools != null else "more", id]
 		"bars":
 			var n := int(r["n"])
 			var bar := Bag.name_of(str(r["bar"])).to_lower()

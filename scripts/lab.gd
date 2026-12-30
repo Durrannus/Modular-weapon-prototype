@@ -26,6 +26,7 @@ const SCRIPTS := {
 	"golem": "res://scripts/weapon/golem.gd",
 	"player": "res://scripts/player.gd",
 	"words": "res://scripts/fx/words.gd",
+	"range": "res://scripts/weapon/range_ring.gd",
 	"enemy": "res://scripts/enemy.gd", "threat": "res://scripts/foes/threat.gd",
 	"crawler": "res://scripts/cave/crawler.gd",
 	"burrower": "res://scripts/cave/burrower.gd",
@@ -261,6 +262,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Between its blows", "golem:REST", "s", 0.05, 0.0, 3.0)
 	g = "Testing"
 	_add(p, g, "Words over heads (1 = on)", "words:SHOWN", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Circle: your weapon's reach (1 = on)", "range:SHOWN", "n", 1.0, 0.0, 1.0)
 
 	p = "Sword"
 	g = "Every sword"
@@ -322,6 +324,8 @@ static func _build_rows() -> void:
 	p = "Hammer"
 	_add(p, "Every hammer", "Damage, against what its shape says", "build:HAMMER_DAMAGE", "%", 0.05, 0.05, 2.0)
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
+	_add(p, "Every hammer", "A slam lands along its reach, sideways", "player:IMPACT_AT", "%", 0.05, 0.0, 1.0)
+	_add(p, "Every hammer", "... and up or down", "player:IMPACT_NEAR", "%", 0.05, 0.0, 1.0)
 	g = "Force"
 	_add(p, g, "Maul hits to fill it", "meters:FORCE_HITS", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "A full Force stuns for", "meters:FORCE_STUN", "s", 0.1, 0.1, 10.0)
@@ -547,6 +551,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Health", "player:MAX_HP", "", 5.0, 5.0, 5000.0)
 	g = "Moving"
 	_add(p, g, "Walking speed", "player:MOVE_SPEED", "d", 5.0, 60.0, 800.0)
+	_add(p, g, "All gifts of speed together add at most", "player:FASTEST", "%", 0.01, 0.0, 1.0)
 	g = "Dodge"
 	_add(p, g, "Dodge speed", "player:DODGE_SPEED", "d", 10.0, 200.0, 2500.0)
 	_add(p, g, "A dodge lasts", "player:DODGE_TIME", "s", 0.01, 0.05, 1.0)
@@ -610,13 +615,13 @@ static func _build_rows() -> void:
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "Falling snow: 0 none, 1 as drawn, 2 thick", "snow:FALL", "n", 1.0, 0.0, 2.0)
-	g = "Tools (blows of a basic tool)"
+	g = "Tools (blows of a shoddy tool)"
 	_add(p, g, "Rock", "tools:NEED/rock", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Tin", "tools:NEED/tin", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Copper", "tools:NEED/copper", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A boulder", "tools:NEED/boulder", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A pine", "tools:NEED/pine", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "One blow of a basic tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a shoddy tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
@@ -1018,7 +1023,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mending clears the map round it, tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
 	g = "Granite"
 	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
-	_add(p, g, "Basic blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "Shoddy blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)
@@ -1095,7 +1100,7 @@ static func _build_rows() -> void:
 	g = "Base building"
 	_add(p, g, "Everybody gets a building kit (1)", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Test stations (0 none; next world)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 2.0)
-	_add(p, g, "A piece can be placed this many tiles away", "homes:REACH", "", 0.5, 1.5, 6.0)
+	_add(p, g, "The Builder's Tool reaches this many tiles", "homes:REACH", "", 0.5, 1.5, 6.0)
 	_add(p, g, "A wall torch lights this far (16 is a tile)", "homes:TORCH_REACH", "", 2.0, 16.0, 120.0)
 	_add(p, g, "A tin lantern lights this far (16 is a tile)", "homes:LANTERN_REACH", "", 2.0, 16.0, 120.0)
 	_add(p, g, "Put down, a thing drops this far (0 none)", "settle:DROP", "d", 1.0, 0.0, 40.0)
@@ -1179,6 +1184,8 @@ static func _build_rows() -> void:
 	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "An elite leaves one", "loot:ELITE_GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins for one you already have", "loot:GIFT_COINS", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Their glow in a slot, as found", "accessories:GLOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... each step of combining adds (later)", "accessories:GLOW_STEP", "%", 0.05, 0.0, 1.0)
 	g = "What they do"
 	_add(p, g, "Tinker's Thimble: your dodge comes back at", "accessories:THIMBLE_DODGE", "%", 0.05, 1.0, 5.0)
 	_add(p, g, "Hearthstone Pebble: time out of the fight", "accessories:PEBBLE_WAIT", "s", 0.5, 0.5, 60.0)
@@ -1189,7 +1196,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Banner Pin: how near a teammate must be", "accessories:PIN_REACH", "d", 10.0, 0.0, 3000.0)
 	_add(p, g, "Thorn Charm: the hit it gives back", "accessories:THORN_DAMAGE", "", 0.5, 0.0, 1000.0)
 	_add(p, g, "Thorn Charm: how near the enemy must be", "accessories:THORN_REACH", "d", 2.0, 0.0, 1000.0)
-	_add(p, g, "Iron Bracer: how far a hit still throws you", "accessories:BRACER_KNOCK", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Moorguard Bracer: how far a hit throws you", "accessories:BRACER_KNOCK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Prospector's Sieve: chance of one more ore", "accessories:SIEVE_CHANCE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Bandolier: active runes come back at", "accessories:BANDOLIER_RUNES", "%", 0.05, 1.0, 5.0)
 	_add(p, g, "Field Rations: your health is", "accessories:RATIONS_HEALTH", "%", 0.05, 1.0, 5.0)

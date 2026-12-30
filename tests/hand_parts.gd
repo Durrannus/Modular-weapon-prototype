@@ -64,6 +64,12 @@ const TURNED_NOW := {
 	"man/tin_shortbow": [335, 771], "woman/tin_shortbow": [341, 820],
 }
 
+## THE BOW KEPT IN ONE HAND (version 172, Darren, 29 December 2026: it changed hands between standing, walking and the
+## shot; the art thread's stand-in): these of its frames seen from the side are new, and are held against the older ones
+## the same way: {row: [columns]}, and how far each body's are from them.
+const ONE_HAND := {1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17], 4: [0, 1, 2, 3, 4, 5, 6, 7]}
+const ONE_HAND_NOW := {"man": [3519, 1200], "woman": [3384, 1228]}
+
 var m
 var p
 var fails := 0
@@ -319,9 +325,13 @@ func _examples() -> void:
 			var turned := 0
 			var moved := 0
 			var turn_sum := [0, 0]
+			var hand_sum := [0, 0]
 			for row in 6:
 				for col in (int(HeldArt.book()["cols"]) if row < 3 else HeldArt.FLOW_STAND):
 					var d := _differ(_frame(l, row, col), approved.get_region(Rect2i(col * int(cell.x), row * int(cell.y), int(cell.x), int(cell.y))))
+					if kind == "bow" and col in ONE_HAND.get(row, []):
+						hand_sum = [hand_sum[0] + d[0], hand_sum[1] + d[1]]
+						continue
 					if _turned(kind, body, row, col):
 						turned += 1
 						moved += 1 if d != [0, 0] else 0
@@ -336,6 +346,8 @@ func _examples() -> void:
 			var near: Array = NEAR[kind]
 			_check(worst[0] <= int(near[0]) and worst[1] <= int(near[1]) and sum[0] <= int(near[2]) and sum[1] <= int(near[3]),
 				"%s's %s forged from its own parts is the approved animation but for pixels along the weapon's edges: at most %d px of another shape and %d of another colour in a frame (%s), %d and %d over its %d frames (%d to the pixel)" % [body, item, worst[0], worst[1], where, sum[0], sum[1], n, same])
+			if kind == "bow":
+				_check(hand_sum == ONE_HAND_NOW[body], "and the %s's frames with the bow kept in one hand are the art thread's, as they went in (%s)" % [body, str(hand_sum)])
 			if TURNED.has(kind):
 				var want: Array = TURNED_NOW.get(body + "/" + item, [])
 				_check(turned > 0 and moved == turned and turn_sum == want,

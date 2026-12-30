@@ -90,7 +90,7 @@ func _in_chest(g, k: int, item: String) -> int:
 
 func _run() -> void:
 	await process_frame
-	for part in [["chests", _chests], ["hidden", _hidden], ["light", _light], ["mites", _mites]]:
+	for part in [["chests", _chests], ["all", _all_stations], ["hidden", _hidden], ["light", _light], ["mites", _mites]]:
 		if only == "" or only == part[0]:
 			await part[1].call()
 	print("Crafting from chests, the recipes that wait, the light and the mites: %d checks, %d failed" % [checks, fails])
@@ -136,11 +136,11 @@ func _chests() -> void:
 	_check(st.why_not(0, "workbench") == "" and st.make(0, "workbench") == "" and _in_chest(g, k, "wood") == 30 and bag.count("stone") == 0, "a workbench made by hand from the chest's wood")
 	# Too far, taken up, switched off, not ours.
 	_put_at(g, 0, _chest_at(g, k) + Vector2((Near.TILES + 1.0) * T, 0))
-	_check(st.chests_by(0).is_empty() and st.have(0, "wood") == bag.count("wood"), "seven tiles off it lends nothing")
+	_check(st.chests_by(0).is_empty() and st.have(0, "wood") == bag.count("wood"), "a tile past its reach it lends nothing")
 	_put_at(g, 0, _chest_at(g, k) + Vector2(2.0 * T, 0))
 	Near.TILES = 0.0
 	_check(st.chests_by(0).is_empty(), "nor with the lab's switch at 0")
-	Near.TILES = 6.0
+	Near.TILES = 12.0
 	g.loot.chests[k]["gone"] = true
 	_check(st.chests_by(0).is_empty(), "nor a chest that was taken up")
 	g.loot.chests[k]["gone"] = false
@@ -177,6 +177,45 @@ func _chests() -> void:
 	await _end(g)
 
 
+## Every recipe of every station, made of what lies in a chest at the far end of a big room (version 172, Darren: "let the
+## crafting stations use nearby nearby chests to see what recepies are available").
+func _all_stations() -> void:
+	print("--- every station from a chest")
+	var g = _game()
+	await _frames(4)
+	var st = g.stations
+	var bag: Bag = g.tools.bag_of(0)
+	g.owned[0] = []
+	g.loot.purses[0].learned = ["bronze"]
+	g.loot.store_by_cave([["wood", 1]])
+	var k: int = g.loot.chests.size() - 1
+	_put_at(g, 0, _chest_at(g, k) + Vector2((Near.TILES - 0.5) * T, 0))
+	var made := 0
+	var bad: Array = []
+	for kind in Stations.RECIPES:
+		if kind == "build":
+			continue
+		for page in Stations.PAGES.get(kind, [""]):
+			for key in st.all_keys(kind, 0, page):
+				if Stations.recipe(key).has("asked") or Stations.recipe(key)["gives"] == "tool":
+					continue
+				bag.set_data([])
+				bag.set_held([])
+				var needs: Dictionary = Stations.needs_of(key)
+				var stock: Array = []
+				for item in needs:
+					var left := int(needs[item])
+					while left > 0:
+						stock.append([item, mini(left, Bag.stack_of(item))])
+						left -= int(stock[-1][1])
+				g.loot.chests[k]["slots"] = stock
+				if not key in st.keys_for(kind, 0, page) or st.from_chests(0, key) != needs or st.make(0, key) != "" or not g.loot.chests[k]["slots"].is_empty():
+					bad.append("%s: %s" % [key, st.why_not(0, key)])
+				made += 1
+	_check(bad.is_empty() and made > 70, "%d recipes of every station, each seen, counted and made with all it takes in a chest %d tiles off (%s)" % [made, int(Near.TILES), str(bad)])
+	await _end(g)
+
+
 func _hidden() -> void:
 	print("--- recipes that wait")
 	var g = _game()
@@ -207,15 +246,29 @@ func _hidden() -> void:
 	_check("tin_helm" in st.keys_for("anvil", 0) and not "copper_helm" in st.keys_for("anvil", 0), "one tin bar held: the tin armour shows, the copper does not")
 	bag.take("tin_bar", 1)
 	_check("tin_helm" in st.keys_for("anvil", 0), "and stays once the bar is gone")
-	# Every ingredient, not one of them.
+	# Its metal, not the wood that goes in with it; the ore is enough (version 172, Darren: "once you have the material once
+	# it shows everything built from it").
 	bag.add("wood", 1)
 	_check(not "brewing_stand" in st.keys_for("workbench", 0, "build"), "wood alone does not show the stand (it takes copper bars too)")
 	bag.add("copper_bar", 1)
-	_check("brewing_stand" in st.keys_for("workbench", 0, "build"), "wood and copper bars do")
+	_check("brewing_stand" in st.keys_for("workbench", 0, "build"), "a copper bar does")
+	for metal in ["tin", "copper"]:
+		bag.set_data([])
+		bag.set_held([])
+		bag.add("%s_ore" % metal, 1)
+		bag.take("%s_ore" % metal, 1)
+		var short: Array = []
+		for page in Stations.PAGES["anvil"]:
+			for key in st.all_keys("anvil", 0, page):
+				var from: Array = (Stations.needs_of(key) as Dictionary).keys()
+				if ("%s_bar" % metal in from) != (key in st.keys_for("anvil", 0, page)):
+					short.append(key)
+		_check(short.is_empty(), "%s ore held once: everything the anvil makes of %s shows, and nothing else (%s)" % [metal, metal, str(short)])
+	bag.set_held(["tin_ore", "tin_bar", "copper_bar", "wood"])
 	# A chest beside you counts as held.
 	var brews: int = st.keys_for("brew", 0).size()
 	_check(brews == 0, "no potion shows before its things were held")
-	g.loot.store_by_cave([["water_bottle", 1], ["heather", 2], ["feather", 1]])
+	g.loot.store_by_cave([["water_bottle", 1], ["feather", 1]])
 	_put_at(g, 0, _chest_at(g, g.loot.chests.size() - 1))
 	_check(st.keys_for("brew", 0).size() == 1, "one shows with what it takes in a chest beside you")
 	# An empty page still opens, moves and leaves, and says how many wait.

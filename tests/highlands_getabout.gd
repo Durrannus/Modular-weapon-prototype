@@ -623,9 +623,9 @@ func _shop() -> void:
 	# On and off, on the Character page.
 	var packs = g.packs
 	_check(is_equal_approx(g.gear.pace(p), 1.0), "carried, they do nothing")
-	_check(g.gear.boots_on(0, "wanderer_boots") and bag.count("wanderer_boots") == 0 and is_equal_approx(g.gear.pace(p), 1.05), "worn, you walk 5% faster")
+	_check(g.gear.boots_on(0, "wanderer_boots") and bag.count("wanderer_boots") == 0 and is_equal_approx(g.gear.pace(p), 1.03), "worn, you walk 3% faster")
 	var body: Array = packs.stat_groups(0)[0][1]
-	_check(body.any(func(r): return r[0] == "Move speed" and r[1] == "105%"), "and the Character page says so")
+	_check(body.any(func(r): return r[0] == "Move speed" and r[1] == "103%"), "and the Character page says so")
 	packs.open(0)
 	packs.flip(0, 1)
 	packs.views[0].eq = packs.BOOTS_SPOT
@@ -648,7 +648,7 @@ func _shop() -> void:
 		ran.append(p.global_position.x - from)
 		p.input.move = Vector2.ZERO
 		await _frames(20)
-	_check(ran[0] > ran[1] * 1.03 and ran[0] < ran[1] * 1.07, "over the ground too (%.1f against %.1f)" % ran)
+	_check(ran[0] > ran[1] * 1.015 and ran[0] < ran[1] * 1.05, "over the ground too (%.1f against %.1f)" % ran)
 	await _end(g)
 
 

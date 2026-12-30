@@ -732,6 +732,7 @@ func _trees_by_mouse(g) -> void:
 	Trees.click(hall, hit.call("forget"))
 	await _frames(3)
 	_check(hall.asking and hall.rects.map(func(r): return r[1]) == ["press", "back"], "FORGET ALL can be clicked, and asks: only yes and no are left to click")
+	_check(hall.rects.all(func(r): return (Trees.SHEET as Rect2).encloses(r[0])) and not (hall.rects[0][0] as Rect2).intersects(hall.rects[1][0]), "and both stand on the question's own sheet, each with its button")
 	Trees.click(hall, hit.call("press"))
 	await _frames(1)
 	var late: float = hall.tree_lights.get("punish", 0.0)
