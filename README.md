@@ -628,7 +628,7 @@ Darren's test of version 170, his points 8, 15, 16, 25, 27, 29, 33, 34, 37, 44, 
 | A Swiftfoot potion | 10% | 5% |
 | Everything together | no limit (about 200) | never more than 10% (157) |
 
-The animals and the enemies that walk or run at you are slower by the same share, so nobody is harder to catch or to get away from.
+The animals, the hounds, the bats, the goblin warriors and a slinger or shaman backing away are slower by the same share, so none of them is harder to catch or to get away from. The brute, Rattlecrown and the Shale Wyrm keep their pace, so on foot those fights are a little harder.
 
 **The bar and the bag.** *"when your hotbar runs out of that resouce it should be removed not just say 0"*: what has run out leaves the bar, the weapon comes back to the hand, and the next one that comes in goes back to its slot. *"cant ad shovel to hotbar"*: the shovel goes on it; the attack button digs with it, anywhere, and a cache opens where Nib has scraped or the map has a cross (E at the prompt works as before). *"abilkity to drop while looking in chest"*, *"from inventory"*: with a chest open, a thing under the cursor in your own bag can be dropped with G, Select, a click of the wheel, or a click on the word "drop".
 

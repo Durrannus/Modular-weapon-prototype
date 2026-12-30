@@ -106,8 +106,8 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
 	"shovel": "Put it on the bar and dig with it, where Nib has scraped the ground open.",
 	# Base building's pieces: each is put on the bar and built on the tile you aim at; the Builder's Tool takes it down.
-	"wall_wood": "Put it on the bar and use it: a wall on open ground, or a wooden covering on standing rock.",
-	"wall_stone": "Put it on the bar and use it: a wall on open ground, or a stone covering on standing rock.",
+	"wall_wood": "Put it on the bar and use it: a wall on open ground or on rock. R, RB or the right mouse button turns it.",
+	"wall_stone": "Put it on the bar and use it: a wall on open ground or on rock. R, RB or the right mouse button turns it.",
 	"floor_plank": "Put it on the bar and use it: planks laid on open ground. It changes only the look.",
 	"floor_stone": "Put it on the bar and use it: flagstones laid on open ground. It changes only the look.",
 	"door_wood": "Built in a gap with wall or rock on both sides. Use it to open and shut it: enemies cannot.",
