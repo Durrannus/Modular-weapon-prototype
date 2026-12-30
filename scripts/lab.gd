@@ -49,6 +49,7 @@ const SCRIPTS := {
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
+	"critters": "res://scripts/highlands/critters.gd",
 	"scrap_hound": "res://scripts/foes/scrap_hound.gd",
 	"foe": "res://scripts/foes/foe.gd",
 	"foes": "res://scripts/highlands/foes.gd",
@@ -806,6 +807,10 @@ static func _build_rows() -> void:
 	_add(p, g, "Cow: stops once you are this far", "herd:COW_SAFE", "d", 10.0, 0.0, 1500.0)
 	_add(p, g, "Crow: flies when it sees you within", "herd:CROW_SEES", "d", 10.0, 0.0, 1500.0)
 	_add(p, g, "Crow: back after this long with nobody near", "herd:CROW_BACK", "s", 1.0, 1.0, 600.0)
+	g = "Little critters (only to look at)"
+	_add(p, g, "Little critters about (1 = on)", "critters:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "How many, on screen and just off it", "critters:MOST", "n", 1.0, 0.0, 80.0)
+	_add(p, g, "Under the hill, the share of that", "critters:UNDER", "%", 0.05, 0.0, 1.0)
 	g = "Capercaillie (never fights)"
 	_add(p, g, "Health", "capercaillie:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Strutting speed", "capercaillie:SPEED", "d", 5.0, 0.0, 600.0)

@@ -1,0 +1,465 @@
+{
+ "about": "Each move: frames of w x h from (x, y), one every `step` px. `foot` is the pixel that goes on the spot. Every picture faces right or up; mirror for left, turn over for down.",
+ "critters": {
+  "beetle": {
+   "top": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 5,
+    "step": 10,
+    "frames": 2,
+    "ms": 110,
+    "foot": [
+     4,
+     2
+    ],
+    "faces": "right"
+   },
+   "top_up": {
+    "x": 0,
+    "y": 7,
+    "w": 6,
+    "h": 6,
+    "step": 8,
+    "frames": 2,
+    "ms": 110,
+    "foot": [
+     3,
+     3
+    ],
+    "faces": "up"
+   },
+   "face": {
+    "x": 0,
+    "y": 15,
+    "w": 8,
+    "h": 6,
+    "step": 10,
+    "frames": 2,
+    "ms": 110,
+    "foot": [
+     4,
+     3
+    ],
+    "faces": "right"
+   },
+   "face_up": {
+    "x": 0,
+    "y": 23,
+    "w": 6,
+    "h": 8,
+    "step": 8,
+    "frames": 2,
+    "ms": 110,
+    "foot": [
+     3,
+     4
+    ],
+    "faces": "up"
+   }
+  },
+  "snail": {
+   "top": {
+    "x": 0,
+    "y": 33,
+    "w": 10,
+    "h": 6,
+    "step": 12,
+    "frames": 2,
+    "ms": 420,
+    "foot": [
+     5,
+     5
+    ],
+    "faces": "right"
+   },
+   "face_up": {
+    "x": 0,
+    "y": 41,
+    "w": 5,
+    "h": 9,
+    "step": 7,
+    "frames": 2,
+    "ms": 420,
+    "foot": [
+     2,
+     4
+    ],
+    "faces": "up"
+   }
+  },
+  "spider": {
+   "top": {
+    "x": 0,
+    "y": 52,
+    "w": 9,
+    "h": 5,
+    "step": 11,
+    "frames": 2,
+    "ms": 80,
+    "foot": [
+     4,
+     2
+    ],
+    "faces": "right"
+   },
+   "face": {
+    "x": 0,
+    "y": 59,
+    "w": 9,
+    "h": 7,
+    "step": 11,
+    "frames": 2,
+    "ms": 80,
+    "foot": [
+     4,
+     3
+    ],
+    "faces": "right"
+   },
+   "thread": {
+    "x": 0,
+    "y": 68,
+    "w": 9,
+    "h": 6,
+    "step": 11,
+    "frames": 2,
+    "ms": 300,
+    "foot": [
+     4,
+     3
+    ],
+    "faces": "up"
+   }
+  },
+  "woodlouse": {
+   "top": {
+    "x": 0,
+    "y": 76,
+    "w": 8,
+    "h": 5,
+    "step": 10,
+    "frames": 2,
+    "ms": 130,
+    "foot": [
+     4,
+     2
+    ],
+    "faces": "right"
+   },
+   "face_up": {
+    "x": 0,
+    "y": 83,
+    "w": 5,
+    "h": 7,
+    "step": 7,
+    "frames": 2,
+    "ms": 130,
+    "foot": [
+     2,
+     3
+    ],
+    "faces": "up"
+   },
+   "ball": {
+    "x": 0,
+    "y": 92,
+    "w": 5,
+    "h": 4,
+    "step": 7,
+    "frames": 1,
+    "ms": 1000,
+    "foot": [
+     2,
+     2
+    ],
+    "faces": "up"
+   }
+  },
+  "glow_worm": {
+   "top": {
+    "x": 0,
+    "y": 98,
+    "w": 9,
+    "h": 3,
+    "step": 11,
+    "frames": 2,
+    "ms": 500,
+    "foot": [
+     4,
+     1
+    ],
+    "faces": "right"
+   }
+  },
+  "butterfly_cream": {
+   "fly": {
+    "x": 0,
+    "y": 103,
+    "w": 7,
+    "h": 6,
+    "step": 9,
+    "frames": 4,
+    "ms": 70,
+    "foot": [
+     3,
+     3
+    ],
+    "faces": "up"
+   },
+   "sit": {
+    "x": 0,
+    "y": 111,
+    "w": 5,
+    "h": 5,
+    "step": 7,
+    "frames": 2,
+    "ms": 600,
+    "foot": [
+     2,
+     2
+    ],
+    "faces": "right"
+   }
+  },
+  "butterfly_blue": {
+   "fly": {
+    "x": 0,
+    "y": 118,
+    "w": 7,
+    "h": 6,
+    "step": 9,
+    "frames": 4,
+    "ms": 70,
+    "foot": [
+     3,
+     3
+    ],
+    "faces": "up"
+   },
+   "sit": {
+    "x": 0,
+    "y": 126,
+    "w": 5,
+    "h": 5,
+    "step": 7,
+    "frames": 2,
+    "ms": 600,
+    "foot": [
+     2,
+     2
+    ],
+    "faces": "right"
+   }
+  },
+  "moth": {
+   "fly": {
+    "x": 0,
+    "y": 133,
+    "w": 7,
+    "h": 6,
+    "step": 9,
+    "frames": 4,
+    "ms": 55,
+    "foot": [
+     3,
+     3
+    ],
+    "faces": "up"
+   },
+   "rest": {
+    "x": 0,
+    "y": 141,
+    "w": 7,
+    "h": 6,
+    "step": 9,
+    "frames": 1,
+    "ms": 1000,
+    "foot": [
+     3,
+     3
+    ],
+    "faces": "up"
+   }
+  },
+  "bee": {
+   "fly": {
+    "x": 0,
+    "y": 149,
+    "w": 7,
+    "h": 4,
+    "step": 9,
+    "frames": 2,
+    "ms": 40,
+    "foot": [
+     3,
+     2
+    ],
+    "faces": "right"
+   },
+   "sit": {
+    "x": 0,
+    "y": 155,
+    "w": 7,
+    "h": 4,
+    "step": 9,
+    "frames": 2,
+    "ms": 500,
+    "foot": [
+     3,
+     2
+    ],
+    "faces": "right"
+   }
+  },
+  "dragonfly": {
+   "hover": {
+    "x": 0,
+    "y": 161,
+    "w": 12,
+    "h": 5,
+    "step": 14,
+    "frames": 2,
+    "ms": 40,
+    "foot": [
+     6,
+     2
+    ],
+    "faces": "right"
+   },
+   "sit": {
+    "x": 0,
+    "y": 168,
+    "w": 12,
+    "h": 4,
+    "step": 14,
+    "frames": 1,
+    "ms": 1200,
+    "foot": [
+     6,
+     2
+    ],
+    "faces": "right"
+   }
+  },
+  "bird": {
+   "stand": {
+    "x": 0,
+    "y": 174,
+    "w": 11,
+    "h": 9,
+    "step": 13,
+    "frames": 2,
+    "ms": 900,
+    "foot": [
+     5,
+     8
+    ],
+    "faces": "right"
+   },
+   "peck": {
+    "x": 0,
+    "y": 185,
+    "w": 11,
+    "h": 9,
+    "step": 13,
+    "frames": 2,
+    "ms": 120,
+    "foot": [
+     5,
+     8
+    ],
+    "faces": "right"
+   },
+   "hop": {
+    "x": 0,
+    "y": 196,
+    "w": 11,
+    "h": 10,
+    "step": 13,
+    "frames": 1,
+    "ms": 90,
+    "foot": [
+     5,
+     9
+    ],
+    "faces": "right"
+   },
+   "fly": {
+    "x": 0,
+    "y": 208,
+    "w": 13,
+    "h": 10,
+    "step": 15,
+    "frames": 4,
+    "ms": 60,
+    "foot": [
+     6,
+     5
+    ],
+    "faces": "right"
+   }
+  },
+  "frog": {
+   "sit": {
+    "x": 0,
+    "y": 220,
+    "w": 11,
+    "h": 8,
+    "step": 13,
+    "frames": 2,
+    "ms": 700,
+    "foot": [
+     5,
+     7
+    ],
+    "faces": "right"
+   },
+   "hop": {
+    "x": 0,
+    "y": 230,
+    "w": 12,
+    "h": 8,
+    "step": 14,
+    "frames": 3,
+    "ms": 90,
+    "foot": [
+     6,
+     7
+    ],
+    "faces": "right"
+   }
+  },
+  "mouse": {
+   "sit": {
+    "x": 0,
+    "y": 240,
+    "w": 10,
+    "h": 7,
+    "step": 12,
+    "frames": 2,
+    "ms": 380,
+    "foot": [
+     5,
+     6
+    ],
+    "faces": "right"
+   },
+   "run": {
+    "x": 0,
+    "y": 249,
+    "w": 11,
+    "h": 6,
+    "step": 13,
+    "frames": 2,
+    "ms": 60,
+    "foot": [
+     5,
+     5
+    ],
+    "faces": "right"
+   }
+  }
+ }
+}

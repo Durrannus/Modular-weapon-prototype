@@ -629,6 +629,21 @@ Darren, 29 December: *"cant really see symbol on bell"*, and on 30 December of t
 
 **What is Claude's here:** the art thread's sizes and places for the rocks and signs, the words "Four signs are cut in the rock under it." **Stand-ins:** the bells' pictures (`art/gorge/`). `tools/new_art/make_gorge.py` would bring the old frames back: do not run it again. Checks: `tests/highlands_gorge.gd`.
 
+## Little critters (the places builder, 30 December, for version 173)
+
+Darren, 30 December: *"add little things like the crows about the land or little critters crawling on things etc. u don't interact with them but they just make it more alive"*.
+
+- **On the moor by day:** beetles and snails on the boulders, the cairns, the rock faces and the grass; two kinds of butterfly and bees that go from flower to flower (the beds' flowers, heather and gorse) and sit on them; small brown birds pecking about three or four together, which are all up at once when you come near.
+- **By water** (the tarns and the streams under the little waterfalls): a dragonfly that hovers and darts, and now and then sits on a reed; a frog that hops into the water when you come, with a ring where it went.
+- **Under the hill:** spiders on the rock, some hanging on a thread and running up it when you come; woodlice in twos and threes that roll into a ball; a moth asleep on the wall.
+- **In the snow:** a white mouse that dashes about.
+- **At night:** glow-worms in the grass, whose glow fades in and out softly and dims while you are close; moths round whatever is lit (lanterns, torches, a burning beacon), two to a light at most. The butterflies, bees, birds and dragonflies go home at dusk.
+- **More crows:** one in four of the cairns and standing stones outside the snow has one sitting up on it. It flies when you come and comes back later, as the others do.
+
+They are only to look at: nothing hits them, they give nothing, they make no sound, they are on no map, the game's rules never ask about them, and nothing of them is saved. Online each player sees their own (the crows are the same for both). They come and go off the edge of the screen, never appearing or vanishing in sight. They have the light of the place they are in. **Dig away the rock one is on and it falls and scuttles off**, or flies; a flower picked or a boulder broken up does the same. A beetle you come close to goes over the back of its boulder and comes out again later. There are none on anything built or in a base, on a boss's ground, in the Scrapyard or the Hound Den, or beside anything you can use, and they clear off from a fight (all but a snail).
+
+**What is Claude's here:** the thirteen kinds, where and how each lives, and every number. **Every picture is a stand-in** (`art/critters/`, drawn by the art thread). In the lab, "Highlands enemies" > "Little critters (only to look at)": a switch for all of them, how many there are at once (30 on the screen and just off it, so about six in sight), and the share of that under the hill. They take about 0.3 thousandths of a second a frame, 0.6 with 65 on the screen. Checks: `tests/highlands_critters.gd`.
+
 ## Beacons, grottos and little scenes on the long walks (the places builder, 30 December, for version 173)
 
 Darren, 29 December, of the smaller Highlands: *"felt much better but give me ideas too"*, and of the list of ideas that followed: *"Do your picks etc"*. Three of the picks are here. All of them lie where the walk from one thing worth remembering to the next was longest, on every world, old and new: an older world gets them the next time it is opened, clear of every place in it and of whatever anybody has dug or built there. The land itself is made exactly as before.

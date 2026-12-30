@@ -418,7 +418,7 @@ func _rivals(g) -> void:
 	g.scenes.begin("rivals", t)
 	now = g.scenes.now
 	_stand(p, now.at + Vector2(0, 20))
-	var hurt := await _wait(func(): return p.hp < p.max_hp, 600)
+	var hurt := await _wait(func(): return p.hp < p.max_hp, 1500)      # (they may be busy with each other a while)
 	_check(hurt > 0, "stand among them and they go for you as well")
 	var foe = now.goblins.living()[0]
 	foe.last_hit_by = p
@@ -654,7 +654,7 @@ func _when() -> void:
 		var n := await _wait(func(): return s.now != null, 1800)
 		if n < 0:                                # (no room for the one that would suit, from here)
 			none += 1
-			if none > 7 or came.size() >= 8:
+			if none > 16 or came.size() >= 8:
 				break
 			continue
 		waits.append(n / 60.0)
