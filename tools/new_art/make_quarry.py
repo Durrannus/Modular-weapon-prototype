@@ -172,56 +172,15 @@ def rockfall():
     return frames, (W, H), (W // 2, Y0 + 80)
 
 
+DRAWN = "/mnt/project-files/art/keg-tongs-v3/pieces"      # the art thread's (30 December 2026), read only: stand-ins too
+
+
 def keg():
-    """The approved barrel, 0.62 of its size, snapped back to its own colours, outlined again; a bung, a fuse and the
-    goblins' red daub. Frames: standing, and standing with the fuse lit shorter (the spark is drawn by the game)."""
-    sheet = Image.open(os.path.join(ROOT, "art", "folk", "new", "folk.png")).convert("RGBA")
-    barrel = sheet.crop((0, 1728, 41, 1728 + 56))
-    pal = [c for c, n in sorted(((c, n) for n, c in barrel.getcolors(4096) if c[3] == 255), key=lambda t: -t[1])[:22]]
-    w, h = 25, 34
-    small = barrel.resize((w, h), Image.LANCZOS)
-    body = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = small.getpixel((x, y))
-            if a < 128:
-                continue
-            best = min(pal, key=lambda c: (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2)
-            body.putpixel((x, y), best)
-    # its outline again, one pixel
-    a = body.getchannel("A")
-    for y in range(h):
-        for x in range(w):
-            if a.getpixel((x, y)) == 0:
-                continue
-            edge = x == 0 or y == 0 or x == w - 1 or y == h - 1 or 0 in (a.getpixel((x - 1, y)), a.getpixel((x + 1, y)), a.getpixel((x, y - 1)), a.getpixel((x, y + 1)))
-            if edge:
-                body.putpixel((x, y), INK)
-    frames = []
-    for lit in (False, True):
-        im = Image.new("RGBA", (w + 6, h + 8), (0, 0, 0, 0))
-        im.alpha_composite(body, (3, 8))
-        d = ImageDraw.Draw(im)
-        # the red daub: a rough flame on the front staves
-        for x, y in [(12, 26), (13, 25), (14, 24), (15, 23), (16, 24), (17, 25), (18, 26), (15, 25), (15, 26), (15, 27), (13, 27), (17, 27), (14, 28), (16, 28), (15, 29)]:
-            im.putpixel((x, y), RED[1] + (255,))
-        for x, y in [(15, 24), (14, 26), (16, 26)]:
-            im.putpixel((x, y), RED[2] + (255,))
-        for x, y in [(12, 27), (18, 27), (15, 30)]:
-            im.putpixel((x, y), RED[0] + (255,))
-        # the bung in the lid, and the fuse out of it
-        d.rectangle((14, 10, 17, 11), fill=IRON[1] + (255,))
-        d.point((14, 10), fill=IRON[2] + (255,))
-        fuse = [(16, 9), (17, 8), (18, 7), (19, 6), (20, 5), (21, 5), (22, 4), (23, 3)]
-        if lit:
-            fuse = fuse[:5]
-        for i, (x, y) in enumerate(fuse):
-            im.putpixel((x, y), CORD[i % 2] + (255,))
-            if im.getpixel((x, y + 1))[3] == 0:
-                im.putpixel((x, y + 1), INK)
-        frames.append(im)
-    tip = [(26, 11), (23, 13)]         # where the spark sits, from the picture's corner
-    return frames, (w + 6, h + 8), (15, h + 6), tip
+    """The art thread's keg: standing, standing with its fuse burned shorter (the spark is drawn by the game), and with its
+    fuse lying down on the lid (carried before the face). [(name, picture, foot, what else its entry says), ...]"""
+    book = json.load(open(os.path.join(DRAWN, "pieces.json")))
+    return [(n, Image.open(os.path.join(DRAWN, n + ".png")).convert("RGBA"), tuple(book[n]["foot"]),
+             {k: book[n][k] for k in ("spark", "middle") if k in book[n]}) for n in ("keg", "keg_lit", "keg_held")]
 
 
 def timbers():
@@ -364,9 +323,7 @@ def main():
     halves = {"rockfall_open": {"split": 72, "back_foot": 72}, "rockfall_open_across": {"split": 64, "back_foot": 46}}
     for name, im in zip(["rockfall_0", "rockfall_1", "rockfall_2", "rockfall_open", "rockfall_open_across"], f):
         sets.append((name, im, foot, halves.get(name, {})))
-    f, size, foot, tip = keg()
-    sets.append(("keg", f[0], foot, {"spark": tip[0]}))
-    sets.append(("keg_lit", f[1], foot, {"spark": tip[1]}))
+    sets += keg()
     f, size, foot = timbers()
     sets.append(("hut_shut", f[0], foot, {}))
     sets.append(("hut_open", f[1], foot, {}))
