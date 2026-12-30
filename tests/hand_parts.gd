@@ -18,6 +18,7 @@ const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const HandArt := preload("res://scripts/weapon/hand_art.gd")
+const Look := preload("res://scripts/look.gd")
 
 const KINDS := ["sword", "hammer", "staff", "bow"]
 const BODIES := ["man", "woman"]
@@ -221,6 +222,7 @@ func _run() -> void:
 	p.reset_physics_interpolation()
 	await _frames(2)
 	_book()
+	_clean_walks()
 	_every_part()
 	_examples()
 	_every_frame()
@@ -263,6 +265,37 @@ func _book() -> void:
 	_check(same_canvas, "each kind's canvas is the approved frames' own, so the feet stand where they stood")
 	var fx_ok: bool = book["bodies"]["man"]["sword"].get("fx", false) and book["bodies"]["man"]["hammer"].get("fx", false) and book["bodies"]["man"]["bow"].get("top", false)
 	_check(fx_ok, "the sword has its slash and the hammer its dust on a layer of their own, the bow its fists over the arrow")
+
+
+## Walking down with a sword or a bow the far arm is behind the body on these steps: the game draws a copy of the approved
+## sheet without the scrap of its hand by the hip (tools/new_art/clean_carry.py), whatever the hair. Nothing else differs.
+func _clean_walks() -> void:
+	var steps := {"man": [2, 3, 6], "woman": [2, 6]}
+	var gone := {}
+	var wrong := 0
+	var drawn: Array = []
+	for name in HandArt.CLEANED:
+		var who: String = name.get_slice("_", 0)
+		var was := _img(Art.texture(HandArt.DIR + name + "_under.png"))
+		var now := _img(Art.texture(HandArt.DIR + name + "_under_clean.png"))
+		gone[name] = 0
+		for y in was.get_height():
+			for x in was.get_width():
+				var a := was.get_pixel(x, y)
+				var b := now.get_pixel(x, y)
+				if a == b or (a.a == 0.0 and b.a == 0.0):
+					continue
+				gone[name] += 1
+				var at := Vector2i(x % 96, y - 3 * 96)
+				wrong += 0 if (x / 96) in steps[who] and at.x >= 57 and at.x < 63 and at.y >= 51 and at.y <= 60 else 1
+		for cut in Look.cuts(who).map(func(c): return str(c["id"])):
+			var l := HandArt.look(who, _weapon(name.get_slice("_", 1)), "", Look.clean({"cut": cut}, who))
+			for step in steps[who]:
+				if not _img(l["under"]).get_region(Rect2i(step * 96 + 59, 3 * 96 + 53, 4, 6)).is_invisible():
+					drawn.append("%s %s step %d" % [name, cut, step])
+	_check(gone == {"man_sword": 53, "woman_sword": 28, "man_bow": 48, "woman_bow": 18} and wrong == 0,
+		"the cleaned walks differ from the approved ones only by the scrap of a hand at the hip (%s; %d elsewhere)" % [gone, wrong])
+	_check(drawn.is_empty(), "walking down with a sword or a bow no scrap of a hand is drawn by the hip, whatever the hair (%s)" % ", ".join(drawn))
 
 
 # --- Every part has its cells ---------------------------------------------------------------------------------------

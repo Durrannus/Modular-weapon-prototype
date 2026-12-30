@@ -246,7 +246,6 @@ class Hand:
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
 	var put := PutMove.new()      # the move of putting a thing down
 	var shovel := Shovel.new()    # and of digging with the shovel
-	var touch := BuildLights.Touch.new()      # and of holding a flame out to a fuse
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
 	var full_at := -9.0           # when the screen last said that the inventory is full
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
@@ -584,7 +583,6 @@ func tick(delta: float, busy: bool) -> void:
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
 		hands[i].shovel.tick(self, i, delta)
-		hands[i].touch.tick(players[i], delta)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -919,6 +917,8 @@ func use(i: int) -> bool:
 				return game.brews.drink(i, id)       # (a brewed potion: brews.gd)
 			# One of base building's pieces: built on the tile you aim at (build.gd).
 			if not BuildPieces.has(id) or game == null or not ("homes" in game) or game.homes == null:
+				return false
+			if BuildLights.is_light(id) and BuildLights.for_fuse(game, i):
 				return false
 			var why: String = game.homes.place(i, id)
 			if why != "":
@@ -2253,11 +2253,6 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var pivot: Array = info["pivot"]
 	layer.draw_set_transform(hand, a + PI * 0.5, Vector2(-UNIT if side < 0.0 else UNIT, UNIT))
 	layer.draw_texture_rect_region(_tex(info), Rect2(-float(pivot[0]), -float(pivot[1]), float(box[2]), float(box[3])), Rect2(box[0], box[1], box[2], box[3]))
-	# The fist sits on the haft, upright, as it does on a weapon.
-	var fist := Art.texture("body/hand.png")
-	if fist != null:
-		layer.draw_set_transform(hand, 0.0, Vector2(UNIT, UNIT))
-		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

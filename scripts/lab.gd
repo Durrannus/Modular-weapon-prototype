@@ -49,6 +49,7 @@ const SCRIPTS := {
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
+	"critters": "res://scripts/highlands/critters.gd",
 	"scrap_hound": "res://scripts/foes/scrap_hound.gd",
 	"foe": "res://scripts/foes/foe.gd",
 	"foes": "res://scripts/highlands/foes.gd",
@@ -806,6 +807,10 @@ static func _build_rows() -> void:
 	_add(p, g, "Cow: stops once you are this far", "herd:COW_SAFE", "d", 10.0, 0.0, 1500.0)
 	_add(p, g, "Crow: flies when it sees you within", "herd:CROW_SEES", "d", 10.0, 0.0, 1500.0)
 	_add(p, g, "Crow: back after this long with nobody near", "herd:CROW_BACK", "s", 1.0, 1.0, 600.0)
+	g = "Little critters (only to look at)"
+	_add(p, g, "Little critters about (1 = on)", "critters:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "How many, on screen and just off it", "critters:MOST", "n", 1.0, 0.0, 80.0)
+	_add(p, g, "Under the hill, the share of that", "critters:UNDER", "%", 0.05, 0.0, 1.0)
 	g = "Capercaillie (never fights)"
 	_add(p, g, "Health", "capercaillie:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Strutting speed", "capercaillie:SPEED", "d", 5.0, 0.0, 600.0)
@@ -967,7 +972,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Bodyguard: a friend below", "warden:GUARD_BELOW", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Bodyguard: you take", "warden:GUARD_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Payback: every so many hits", "warden:PAYBACK_EVERY", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "Payback: of your defence", "warden:PAYBACK_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Payback: of your defence", "warden:PAYBACK_SHARE", "%", 0.01, 0.0, 10.0)
 	_add(p, g, "Shoulder Charge: shoves", "warden:SHOVE", "", 20.0, 0.0, 2000.0)
 	_add(p, g, "Shoulder Charge: flat for", "warden:FLAT", "s", 0.1, 0.0, 10.0)
 	_add(p, g, "Rally: less damage by", "warden:RALLY_LESS", "%", 0.05, 0.0, 1.0)
@@ -1062,8 +1067,6 @@ static func _build_rows() -> void:
 	_add(p, g, "A blast's damage to an enemy", "quarry:BLAST_FOE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 5.0, 0.5, 3600.0)
 	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 10.0, 0.5, 7200.0)
-	_add(p, g, "Put down this near the boulders, it is set", "quarry:SET_REACH", "d", 8.0, 20.0, 600.0)
-	_add(p, g, "Put down this near the hut's doorway, it is set", "quarry:DOOR_REACH", "d", 8.0, 20.0, 600.0)
 	g = "The Keeper's Watchpost"
 	_add(p, g, "The ghost's walking pace", "watchpost:GHOST_PACE", "", 2.0, 10.0, 300.0)
 	_add(p, g, "He waits when you are this far behind", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)
@@ -1151,10 +1154,10 @@ static func _build_rows() -> void:
 	_add(p, g, "A rock hare leaves its foot", "brews:FOOT_CHANCE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Land with moor moss (next world)", "brews:MOSS_SHARE", "%", 0.05, 0.0, 1.0)
 	g = "Scrap armour"
-	_add(p, g, "Scrap helm: defence", "armour:DEFENCE/scrap_helm", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Scrap jerkin: defence", "armour:DEFENCE/scrap_jerkin", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Scrap leg guards: defence", "armour:DEFENCE/scrap_boots", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Defence that halves a hit", "armour:DEFENCE_HALF", "n", 5.0, 5.0, 500.0)
+	_add(p, g, "Scrap helm: defence", "armour:DEFENCE/scrap_helm", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Scrap jerkin: defence", "armour:DEFENCE/scrap_jerkin", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Scrap leg guards: defence", "armour:DEFENCE/scrap_boots", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Defence that halves a hit", "armour:DEFENCE_HALF", "n", 5.0, 5.0, 1500.0)
 	_add(p, g, "All of it together never more than", "armour:DEFENCE_MOST", "%", 0.05, 0.0, 0.95)
 	_add(p, g, "An ordinary chest holds a piece", "loot_plan:ARMOUR", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named place's chest holds a piece", "loot_plan:ARMOUR_RICH", "%", 0.05, 0.0, 1.0)
@@ -1191,16 +1194,16 @@ static func _build_rows() -> void:
 	g = "Chests taken up and put down"
 	_add(p, g, "Blows of the pickaxe to take a chest up", "loot:CHEST_BLOWS", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Put down this near the cave mouth, in tiles", "loot:STORE_REACH", "", 1.0, 2.0, 200.0)
-	_add(p, g, "Tin helm: defence", "armour:DEFENCE/tin_helm", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Tin breastplate: defence", "armour:DEFENCE/tin_mail", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Tin leg plates: defence", "armour:DEFENCE/tin_boots", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Copper helm: defence", "armour:DEFENCE/copper_helm", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Copper breastplate: defence", "armour:DEFENCE/copper_mail", "n", 1.0, 0.0, 20.0)
-	_add(p, g, "Copper leg plates: defence", "armour:DEFENCE/copper_boots", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Tin helm: defence", "armour:DEFENCE/tin_helm", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Tin breastplate: defence", "armour:DEFENCE/tin_mail", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Tin leg plates: defence", "armour:DEFENCE/tin_boots", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Copper helm: defence", "armour:DEFENCE/copper_helm", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Copper breastplate: defence", "armour:DEFENCE/copper_mail", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Copper leg plates: defence", "armour:DEFENCE/copper_boots", "n", 1.0, 0.0, 60.0)
 	g = "Bronze armour (test)"
 	for piece in [["Sword helm", "sword_helm"], ["Hammer helm", "hammer_helm"], ["Bow helm", "bow_helm"], ["Staff helm", "staff_helm"], ["Guard helm", "guard_helm"],
 			["Cuirass", "cuirass"], ["Legplates", "legplates"]]:
-		_add(p, g, "%s: defence" % piece[0], "armour:DEFENCE/bronze_%s" % piece[1], "n", 1.0, 0.0, 20.0)
+		_add(p, g, "%s: defence" % piece[0], "armour:DEFENCE/bronze_%s" % piece[1], "n", 1.0, 0.0, 60.0)
 	_add(p, g, "Sword helm: more crit chance", "armour_gifts:MUCH/bronze_sword_helm", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Hammer helm: more knockback", "armour_gifts:MUCH/bronze_hammer_helm", "%", 0.01, 0.0, 2.0)
 	_add(p, g, "Bow helm: faster reload", "armour_gifts:MUCH/bronze_bow_helm", "%", 0.01, 0.0, 2.0)

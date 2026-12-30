@@ -1623,10 +1623,19 @@ func _snow_out() -> void:
 
 ## The altar: one touches it, both kill what comes, in the ring and out of it, until the wall opens.
 func _altar() -> void:
-	await _go(g.fault.altar_at() + Vector2(me * 70.0 - 35.0, 60.0))
-	if me == 0:
-		await _visit("Touch the altar", 1)
-	var ended: bool = await _clear(func(): return g.fault.is_open(), 60 * 240, 900.0, true)
+	# (When both are down or driven off at once the rest of a wave leaves, as in any game, and the altar waits for a hand on
+	# it again: until version 173 these two then stood about it till their time was up.)
+	var ended := false
+	while not over and not ended:
+		await _go(g.fault.altar_at() + Vector2(me * 70.0 - 35.0, 60.0))
+		if me == 0:
+			await _visit("Touch the altar", 1)
+		var still := [0]
+		var left := func() -> bool:
+			still[0] = still[0] + 1 if g.fault.wave < 0 and g.fault.open_t < 0.0 else 0
+			return still[0] > 240
+		await _clear(func(): return g.fault.is_open() or left.call(), 60 * 240, 900.0, true)
+		ended = g.fault.is_open()
 	_count("the altar's wall open" if ended else "the altar not done")
 	print("[%s] the altar: %d of %d fell in the ring, %d had their loot outside it, wave %d, at tick %d" % [role, g.fault.fell.size(), g.fault.total(), g.fault.spent.size(), g.fault.wave, session.tick])
 

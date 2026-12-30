@@ -61,6 +61,8 @@ static func _in_use(homes, t: Vector2i) -> bool:
 	for ch in game.loot.chests if "loot" in game and game.loot != null else []:
 		if ch["plan"].get("tile") == t:
 			return true
+	if not kegs_at(game, tile, 0.0).is_empty():
+		return true
 	var with_them: Array = (game.delver.hooks if "delver" in game and game.delver != null else []) + (game.quarry.drops if "quarry" in game and game.quarry != null else [])
 	for it in game.interactables if "interactables" in game else []:
 		# (What lies about moves aside, and an entry that goes about with a player says nothing of the ground.)
@@ -139,6 +141,8 @@ static func find(homes, from: Vector2, dir: Vector2, tool: String, most: float) 
 	var d := NEAR
 	while d < most:
 		var q := from + dir * d
+		if not kegs_at(homes.game, Rect2(q, Vector2.ZERO), 14.0).is_empty():
+			return {}                 # (a keg in the way: the torch behind it stays where it is)
 		var t: Vector2i = homes.tile_of(q)
 		var got := _light_on(homes, t, q, own, tool)
 		if not got.is_empty():
@@ -160,6 +164,25 @@ static func _light_on(homes, t: Vector2i, q: Vector2, own: Vector2i, tool: Strin
 		if homes.torches.has(k * 4 + s) and Vector2(t + homes.SIDES[s] - own).length() < 1.5:
 			return {"what": "torch", "k": k * 4 + s, "tile": t, "box": box}
 	return {}
+
+
+# --- Beside a keg (quarry.gd) ----------------------------------------------------------------------------
+
+## The blasting kegs that stand within `near` of this box (world units), burning or not.
+static func kegs_at(game, box: Rect2, near: float) -> Array:
+	var quarry = game.get("quarry") if game != null else null
+	return quarry.kegs.filter(func(k): return k.state in ["ground", "lit"] and box.grow(near).has_point(quarry._world(k.at))) if quarry != null else []
+
+
+## The attack button with a torch or a lantern aimed at a keg: it lights the fuse, as the use button does, and is not stuck
+## in the ground there (the Overseer, 30 December). True: it was for a keg.
+static func for_fuse(game, i: int) -> bool:
+	var tile: Vector2i = game.homes.aim_tile(i)
+	if game.get("quarry") == null or not game.quarry.lights_here(i, tile):
+		return false
+	for keg in kegs_at(game, Rect2(Vector2(tile) * TILE, Vector2(TILE, TILE)), 12.0).slice(0, 1):
+		game.quarry._use_keg(keg, i)
+	return true
 
 
 # --- In the hand ---------------------------------------------------------------------------------------
@@ -192,42 +215,6 @@ static func reach_in_hand(homes, i: int) -> float:
 	if held.is_empty() or not held[0] in ["torch", "lantern"]:
 		return 0.0
 	return float(homes.TORCH_REACH if held[0] == "torch" else homes.LANTERN_REACH)
-
-
-## HELD OUT TO A FUSE: with a torch or a lantern in the hand, the keg is lit with it (the art thread's <body>_torch_light.png,
-## laid out as the tools' moves are). Only a picture: the fuse burns from the press on, as with empty hands, and walking on
-## ends it. tools.gd holds one of these for each player, beside the move of putting a thing down.
-class Touch:
-	const MS := [90, 90, 300, 120]
-	const OF := 0.18             # seconds until the flame is at the fuse: from then on walking ends it
-	var t := -1.0
-	var tool := ""
-	var dir := Vector2.DOWN
-
-	func start(p, held: Array, way: Vector2) -> void:
-		if not held.is_empty() and held[0] in ["torch", "lantern"]:
-			t = 0.0
-			tool = held[0]
-			dir = way.normalized() if way.length() > 0.1 else p.face_dir
-
-	func tick(p, delta: float) -> void:
-		if t < 0.0:
-			return
-		t += delta
-		var tex: Texture2D = p.dressed("body/tools/%s_%s_light.png" % [str(p.character), tool])
-		var col := 0
-		var till := 0.0
-		for ms in MS:
-			till += ms / 1000.0
-			col += 1 if t >= till else 0
-		if col >= MS.size() or tex == null or p.is_down or p.frozen or p.hands_full or p.dodge_timer > 0.0 or p.current_step >= 0 or not p.stowed or (t > OF and p.input.move.length() > 0.3):
-			t = -1.0
-			p.tool_dir = Vector2.ZERO
-			return
-		var carry: Dictionary = Art.json("body/tools/carry.json")
-		p.tool_dir = dir
-		p.tool_look = {"tex": tex, "col": col, "rest": true, "cell": Vector2(carry["cell"][0], carry["cell"][1]), "feet": Vector2(carry["feet"][0], carry["feet"][1]),
-			"fire": Art.texture("body/tools/%s_%s_light_fire.png" % [str(p.character), tool])}
 
 
 # --- Made on the go -------------------------------------------------------------------------------------

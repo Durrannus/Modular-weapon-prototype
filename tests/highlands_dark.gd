@@ -333,17 +333,38 @@ func _hand() -> void:
 			seen += 1
 			through += 1 if _lum(g.land.light_at((Vector2(up) + Vector2(0.5, 0.5)) * TILE)) > dark + 0.1 and not g.map.is_rock(up.x, up.y) else 0
 	_check(through == 0, "and it does not shine through rock (%d places looked at)" % seen)
-	# It lights a fuse: the move with the flame held out is shown, walking on ends it, and the hand is as it was.
-	g.tools.hands[0].touch.start(p, g.tools.in_hand(0), Vector2.RIGHT)
-	await _frames(8)
-	_check(str(p.tool_look["tex"].resource_path if p.tool_look["tex"].resource_path != "" else "torch_light") .contains("torch_light") and p.tool_look.get("fire") != null and p.facing == "right", "held out to a fuse, the flame is shown at it")
-	p.input.move = Vector2.LEFT
-	await _frames(16)
-	p.input.move = Vector2.ZERO
-	await _frames(2)
-	_check(g.tools.hands[0].touch.t < 0.0 and p.tool_look.has("carry"), "and walking on ends that")
+	await _at_a_keg(g, p, at)
 	_check(not JSON.stringify(g.net_state()).contains("carried") if g.has_method("net_state") else true, "nothing of it is sent")
 	await _leave(g)
+
+
+## A keg stands beside them (quarry.gd): a torch aimed at it lights its fuse and is not stuck in the ground there, with the flame
+## held out, still lit; and a tool swung at the keg leaves the torch behind it alone.
+func _at_a_keg(g, p, at: Vector2i) -> void:
+	var keg = g.quarry.kegs[0]
+	keg.at = (Vector2(at) + Vector2(1.5, 0.7)) * 16.0
+	g.quarry._place(keg)
+	p.global_position = (Vector2(at) + Vector2(0.5, 0.5)) * TILE
+	p.face_dir = Vector2.RIGHT
+	p.input.stick_aim = Vector2.RIGHT
+	await _frames(3)
+	var had: int = g.tools.bag_of(0).count("wall_torch")
+	var stood: int = g.homes.things.size()
+	_check(g.homes.aim_tile(0) == at + Vector2i(1, 0) and g.homes.why_not("wall_torch", at + Vector2i(1, 0)) != "", "no torch goes into the ground a keg stands on")
+	g.tools.use(0)
+	await _frames(12)
+	_check(keg.state == "lit" and g.tools.bag_of(0).count("wall_torch") == had and g.homes.things.size() == stood, "a torch aimed at a keg lights its fuse, and stays in the hand")
+	_check(p.tool_look.get("fire") != null and p.tool_look["cell"].x == 128.0 and LandLight.carried.size() == 1, "its flame is held out to the fuse, burning")
+	keg.state = "ground"
+	g.quarry._place(keg)
+	var behind := at + Vector2i(2, 0)
+	var why: String = g.homes.put("wall_torch", behind)
+	var foot: Vector2 = p.global_position
+	var got: Dictionary = Lights.find(g.homes, foot, Vector2.RIGHT, "axe", 90.0)
+	_check(why == "" and got.is_empty(), "a tool swung at a keg does not take up the torch behind it (%s)" % why)
+	keg.state = "spent"
+	g.quarry._place(keg)
+	_check(not Lights.find(g.homes, foot, Vector2.RIGHT, "axe", 90.0).is_empty(), "and with the keg gone it does")
 
 
 func _old() -> void:

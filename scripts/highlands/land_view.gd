@@ -7,6 +7,7 @@ extends Node2D
 ## pictures are painted on other threads (scripts/highlands/land_painter.gd), so
 ## walking never waits for one; what stops you is made at once, before the picture.
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
@@ -434,6 +435,7 @@ func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
 	if flip:
 		fx = wide - 1.0 - fx
 	f.offset = Vector2(-fx, -float(Painted.FEET_UP) + SORT_BIAS / UNIT)
+	f.material = GrownFoot.material()
 	s.add_child(f)
 
 
@@ -1163,6 +1165,9 @@ func _off(at: Vector2) -> float:
 func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
 	if ci.has_meta("land"):
 		return
+	if ci.has_meta(GrownFoot.MARK) and (rig == null or view.has_point(ci.global_position)):
+		if GrownFoot.light(ci, light_at(ci.global_position + Vector2(0, SORT_BIAS)) if LandLight.on else Color.WHITE):
+			return
 	for g in SKIP_GROUPS:
 		if ci.is_in_group(g):
 			ci.self_modulate = Color(1, 1, 1, ci.self_modulate.a)

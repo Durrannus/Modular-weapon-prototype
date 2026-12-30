@@ -3,6 +3,7 @@ extends Node2D
 ## standing in the world by their feet and grown into the ground, what stops you, and entries to use.
 ## Each place sets `book`, `sheet`, `game`, `map`, `world` and `players` before anything here is asked for.
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
@@ -128,15 +129,7 @@ func _grow_in(n: Piece, name: String, foot: Vector2) -> Sprite2D:
 	img = img.get_region(Rect2i(b[0], b[1], b[2], b[3]))
 	img.convert(Image.FORMAT_RGBA8)
 	var f := PaintedLand.feet_for(img, Vector2i(o[0], o[1]), (int(foot.x) * 7 + int(foot.y) * 13) & 0xffff, false, map, foot / PX)
-	if f.is_empty():
-		return null
-	var s := Sprite2D.new()
-	s.texture = ImageTexture.create_from_image(f["img"])
-	s.centered = false
-	s.scale = Vector2(PX, PX)
-	s.position = Vector2(-float(f["fx"]), -float(f["fy"])) * PX + Vector2(0, SORT_BIAS)
-	n.add_child(s)
-	return s
+	return GrownFoot.over(n, f, Vector2(0, SORT_BIAS), PX)
 
 
 ## The living player nearest to a place in the world, and how far (INF: none).

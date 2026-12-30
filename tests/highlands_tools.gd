@@ -1485,9 +1485,54 @@ func _held_tools(g, p, tools) -> void:
 	tools.hold_weapon(0)
 	await _frames(3)
 	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "with the weapon picked again no tool shows")
+	_no_loose_hand()
 	p.global_position = start
 	p.reset_physics_interpolation()
 	await _shovel_digs(p, tools)
+
+
+## No loose hand beside anybody (Darren, 30 December 2026: "that little hand dot is still there randomly on some fix
+## it"): the bodies have their own two, so the game draws no fist of its own, whatever is in the hand; and the walking
+## legs under a swing are the ones without what was left of a hand by the hip.
+func _no_loose_hand() -> void:
+	var fists: Array = []
+	for f in ["res://scripts/player.gd", "res://scripts/highlands/tools.gd"]:
+		for word in ["new_fist", "body/hand.png"]:
+			if FileAccess.get_file_as_string(f).contains(word):
+				fists.append("%s: %s" % [f.get_file(), word])
+	_check(fists.is_empty(), "no loose fist is drawn beside a body (%s)" % ", ".join(fists))
+	var was := Art.texture("body/hand/man_legs.png").get_image()
+	var now := Art.texture("body/hand/man_legs_clean.png").get_image()
+	var out := 0
+	var wrong := 0
+	for y in was.get_height():
+		for x in was.get_width():
+			var a := was.get_pixel(x, y)
+			var b := now.get_pixel(x, y)
+			if a.a > 0.0 and b.a == 0.0:
+				out += 1
+				wrong += 0 if y < 62 and x % 96 < 46 else 1
+			elif a.a != b.a or (a.a > 0.0 and a != b):
+				wrong += 1
+	var books: Array = ["body/tools/stride.json", "body/hand/stride.json"].map(func(f): return str(Art.json(f)["bodies"]["man"]["legs"]["file"]).get_file())
+	_check(out == 17 and wrong == 0 and books == ["man_legs_clean.png", "man_legs_clean.png"], "the walking legs are without the %d loose pixels by the hip, and no other pixel changed (%d)" % [out, wrong])
+	# Walking down with a tool, the far arm is behind the body on these steps: no scrap of its hand by the hip. (A handle
+	# may lie across that spot, so it is his own skin's colours that are looked for.)
+	var steps := {"man": [2, 3, 6], "woman": [2, 6]}
+	var skin := {"man": ["b98767", "8c6750", "785745"], "woman": ["d8a078", "b07850", "7f5a46"]}
+	var scraps: Array = []
+	var sheets := 0
+	for who in steps:
+		for tool in Art.json("body/tools/carry.json")["tools"]:
+			var img := Art.texture("body/tools/%s_%s_carry.png" % [who, tool]).get_image()
+			sheets += 1
+			for step in steps[who]:
+				for k in 5 * 11:
+					var px := img.get_pixel(step * 128 + 71 + k % 5, 3 * 122 + 73 + k / 5)
+					if px.a > 0.0 and px.to_html(false) in skin[who]:
+						scraps.append("%s %s step %d" % [who, tool, step])
+						break
+	_check(sheets == 20 and scraps.is_empty(), "walking down with a tool, no scrap of a hand beside the hip on any step (%d sheets; %s)" % [sheets, ", ".join(scraps)])
 
 
 ## Which of a sheet's columns are shown in so many ticks with the stick this way, all of them in this row.
@@ -1726,7 +1771,7 @@ func _approved_moves() -> void:
 	await _frames(14)
 	var wb: Dictionary = p._body_now()
 	var layers: Array = wb.get("layers", [])
-	_check(str(wb.get("anim", "")) == "tool" and layers.size() == 2 and p.get_real_velocity().length() > 30.0 and layers[0][0] == Art.texture("body/hand/man_legs.png") and layers[1][0] == Art.texture("body/tools/man_basic_mallet_up.png")
+	_check(str(wb.get("anim", "")) == "tool" and layers.size() == 2 and p.get_real_velocity().length() > 30.0 and layers[0][0] == Art.texture("body/hand/man_legs_clean.png") and layers[1][0] == Art.texture("body/tools/man_basic_mallet_up.png")
 		and (layers[0][1] as Rect2).size == Vector2(96, 96) and layers[1][1] == wb["src"],
 		"walking while it swings, the frame without its legs is drawn on the walking legs (%d layers at %.0f units a second)" % [layers.size(), p.get_real_velocity().length()])
 	var steps := {}

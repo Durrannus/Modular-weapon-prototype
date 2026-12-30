@@ -61,7 +61,7 @@ static func take(m: LandMap) -> Array:
 
 func setup(list: Array) -> void:
 	for b in list:
-		beasts.append({"kind": str(b["kind"]), "home": b["at"], "flip": bool(b["flip"]), "node": null})
+		beasts.append({"kind": str(b["kind"]), "home": b["at"], "flip": bool(b["flip"]), "node": null, "perch": float(b.get("perch", 0.0)), "stays": b.get("stays", Callable())})
 
 
 func tick(delta: float) -> void:
@@ -88,6 +88,8 @@ func _make(b: Dictionary) -> Beast:
 	n.kind = b["kind"]
 	n.home = b["home"]
 	n.left = bool(b["flip"])
+	n.perch = float(b["perch"])
+	n.stays = b["stays"]
 	world.add_child(n)
 	n.start()
 	return n
@@ -128,6 +130,8 @@ class Beast extends Node2D:
 	var step_t := 0.0
 	var run_t := 0.0
 	var lift := 0.0                # how high a crow is
+	var perch := 0.0               # a crow up on a cairn or a stone: how high that is (critters.gd lists them)
+	var stays := Callable()        # and whether it still stands (asks the map)
 	var _look := 0.0
 	var _turn := 0.0
 	var _turn_t := 0.0
@@ -137,6 +141,10 @@ class Beast extends Node2D:
 
 	func start() -> void:
 		feet = home
+		lift = perch
+		if perch > 0.0 and not stays.call():
+			mode = "gone"
+			visible = false
 		position = feet - Vector2(0, SORT_BIAS)
 		dice.seed = int(home.x) * 7919 + int(home.y)
 		var info: Dictionary = Painter.things[kind]
@@ -250,12 +258,12 @@ class Beast extends Node2D:
 				_live(delta)
 				if look:
 					var a := _alarm(herd.CROW_SEES)
-					if a != Vector2.INF:
-						scare(a)
+					if a != Vector2.INF or perch > 0.0 and not stays.call():
+						scare(a if a != Vector2.INF else feet)
 			"fly":
 				run_t += delta
 				var k := clampf(1.0 - mode_t / CLIMB, 0.0, 1.0)
-				lift = RISE * k * (0.5 + 0.5 * k)
+				lift = perch + RISE * k * (0.5 + 0.5 * k)
 				feet += _dir * herd.CROW_FLY * delta
 				modulate.a = clampf(mode_t / 0.4, 0.0, 1.0)
 				if mode_t <= 0.0:
@@ -268,6 +276,8 @@ class Beast extends Node2D:
 					for p in herd.players:
 						if is_instance_valid(p) and home.distance_to(p.global_position) < herd.CROW_SEES * 2.0:
 							mode_t = maxf(mode_t, herd.CROW_BACK)
+				if perch > 0.0 and not stays.call():
+					return                        # (what it sat on is gone, and so is it)
 				if mode_t <= 0.0:
 					mode = "land"
 					mode_t = CLIMB
@@ -275,13 +285,13 @@ class Beast extends Node2D:
 			"land":
 				run_t += delta
 				var k := clampf(mode_t / CLIMB, 0.0, 1.0)
-				lift = RISE * k * k
+				lift = perch + RISE * k * k
 				feet = home - Vector2(-1.0 if left else 1.0, 0.0) * 130.0 * k
 				modulate.a = clampf((CLIMB - mode_t) / 0.4, 0.0, 1.0)
 				if mode_t <= 0.0:
 					mode = "calm"
 					feet = home
-					lift = 0.0
+					lift = perch
 					modulate.a = 1.0
 
 	func _frame() -> int:
@@ -304,7 +314,8 @@ class Beast extends Node2D:
 		var wide := 34.0 if kind == "cow" else 9.0
 		var small := 1.0 - 0.6 * clampf(lift / RISE, 0.0, 1.0)
 		draw_set_transform(Vector2(0.0, SORT_BIAS - 2.0), 0.0, Vector2(1.0, 0.34) * small)
-		draw_circle(Vector2.ZERO, wide, Color(0.05, 0.06, 0.09, 0.30))
+		if perch <= 0.0 or mode != "calm":
+			draw_circle(Vector2.ZERO, wide, Color(0.05, 0.06, 0.09, 0.30))
 		var up := lift
 		var legs := Vector2.ZERO
 		if kind == "cow" and mode == "run":

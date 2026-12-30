@@ -19,18 +19,12 @@ var clock := 0.0
 var foes
 var _things: Array = []
 var _its: Array = []
-var _strikes: Array = []
 var _keys: Array = []
 
 
 ## Can it happen at tile `t`? `g`: scenes.gd.
 static func fits(_g, _t: Vector2i) -> bool:
 	return true
-
-
-## The nearest place to tile `t` where it could be; `t` itself where any open ground does.
-static func by(_g, t: Vector2i) -> Vector2i:
-	return t
 
 
 func start() -> void:
@@ -108,8 +102,6 @@ func _exit_tree() -> void:
 			n.queue_free()
 	for it in _its:
 		game.interactables.erase(it)
-	for s in _strikes:
-		game.tools.extras.erase(s)
 	for k in _keys:
 		if foes.packs.has(k):
 			for e in foes.packs[k].members:

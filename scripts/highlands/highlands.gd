@@ -70,6 +70,7 @@ const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Herd := preload("res://scripts/highlands/herd.gd")
+const Critters := preload("res://scripts/highlands/critters.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Build := preload("res://scripts/highlands/build.gd")
@@ -149,6 +150,7 @@ var snowfall                    # the snow falling round the Hound Den, and wher
 var tools                       # the tool belts and the materials bags (tools.gd)
 var foes                        # the land's enemies (foes.gd)
 var herd                        # the cows and the crows (herd.gd, version 142)
+var critters                    # beetles, butterflies and the like, only to look at (critters.gd)
 var herd_plan: Array = []       # what of them the land was made with: [{kind, at, flip}]
 var with_foes := true           # false: the land is empty of enemies (the tests of other things)
 var loot                        # chests, drops, coins and Memory (loot.gd)
@@ -799,7 +801,8 @@ func _ready() -> void:
 	herd.world = world
 	herd.players = players
 	add_child(herd)
-	herd.setup(herd_plan)
+	herd.setup(herd_plan + Critters.perched(map))
+	critters = Critters.of(self)
 	if crown_plan.get("ok", false):
 		# Who lives in the Scrapyard's rooms joins the land's groups. They wake only while somebody is inside its walls.
 		for g in crown_plan["groups"]:

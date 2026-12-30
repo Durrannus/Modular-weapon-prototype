@@ -25,6 +25,9 @@ sys.dont_write_bytecode = True
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from clean_carry import clean      # (the scrap of a hand by the hip, taken out of the game's own carry sheets)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = f"{ROOT}/art/body/look"
 BODIES = ["man", "woman"]
@@ -85,6 +88,7 @@ def body_lists(body, region_of):
             continue
         px = rgba(f"{ROOT}/art/{sheet}")
         assert r.shape == px.shape[:2], f"{sheet}: regions {r.shape}, sheet {px.shape[:2]}"
+        clean(sheet, px, r)
         at = np.flatnonzero((r > 0) & (px[..., 3] > 0))
         out[sheet] = (at, px.reshape(-1, 4)[at], r.reshape(-1)[at], (px.shape[1], px.shape[0]))
     return out
@@ -100,6 +104,8 @@ def cut_lists(body, region_of, sheet_of, own_region):
             continue
         was = rgba(f"{ROOT}/art/{sheet}")
         r, r0 = region_of(sheet), own_region(sheet)
+        if r is not None and clean(sheet, now, r)[2]:
+            print("not as expected, left as it is:", sheet)
         now[now[..., 3] == 0] = 0
         differs = np.any(now != np.where(was[..., 3:] == 0, 0, was), axis=2) | ((r != r0) & (now[..., 3] > 0))
         at = np.flatnonzero(differs)
@@ -117,6 +123,8 @@ class Zip:
 
     def find(self, sheet, under=""):
         tails = [sheet, sheet[len("body/"):]]
+        if sheet.endswith("_clean.png"):      # (cut_stride.py's: the same sheet with loose pixels taken out)
+            tails += [t.replace("_clean.png", ".png") for t in tails]
         for t in tails:
             got = [n for n in self.names if (n == t or n.endswith("/" + t)) and (under == "" or f"/{under}/" in "/" + n)]
             got = [n for n in got if under != "" or "/regions/" not in "/" + n or len(got) == 1]

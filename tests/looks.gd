@@ -14,6 +14,7 @@ const NameTag := preload("res://scripts/ui/name_tag.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const HandArt := preload("res://scripts/weapon/hand_art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const C := Save.CHARACTERS
 
@@ -165,7 +166,7 @@ func _sheets() -> void:
 			var bare := strips.filter(func(w): return not its.has("body/%s_walk_%s.png" % [body, w]))
 			var made := Look.texture(rel, {"body": body, "cut": cut})
 			var plain := _body_sheets(body).filter(func(s): return not its.has(s))
-			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png", "body/tools/%s_keg_over.png" % body]
+			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/hand/%s_legs_clean.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png", "body/tools/%s_keg_over.png" % body]
 			_check(plain.all(func(s): return s in meant), "%s: no sheet of the haircut \"%s\" is missing but those without hair (%s)" % [body, Look.cuts(body)[k]["name"], ", ".join(plain)])
 			_check(bare.is_empty() and made != Art.texture(rel) and made.get_size() == Art.texture(rel).get_size(), "%s: the haircut \"%s\" is on the walk, on a sheet of the same size (%d sheets)" % [body, Look.cuts(body)[k]["name"], its.size()])
 		# The hands over the keg hold no hair, so they need no sheet of their own for a haircut.
@@ -581,7 +582,7 @@ func _game() -> void:
 	g.set_hands_empty(0, true)
 	g.look_ahead.waiting.clear()
 	g.ahead_all(0)
-	var taken_off: String = "body/hand/%s_%s_under.png" % [p.character, g.builds[0].compute()["weapon"]]
+	var taken_off: String = HandArt.DIR + HandArt.under_sheet("%s_%s" % [p.character, g.builds[0].compute()["weapon"]])
 	_check(p.weapon.is_empty() and g.look_ahead.waiting.any(func(w): return w[0] == taken_off), "with the hands empty, the weapon that was taken off is made ready too (%s)" % taken_off)
 	g.set_hands_empty(0, false)
 	while g.look_ahead.busy():
@@ -601,7 +602,7 @@ func _game() -> void:
 	p.input.move = Vector2.ZERO
 	_check(swings > 30 and Look.baked - n <= 6, "every blow's sheets were coloured before the fight (%d more in %d frames of blows)" % [Look.baked - n, swings])
 	var held: Dictionary = p._held()
-	_check(not held.is_empty() and held["hand"]["under"] == Look.texture("body/hand/man_%s_under.png" % held["kind"], p.look), "and the weapon is held by a coloured hand")
+	_check(not held.is_empty() and held["hand"]["under"] == Look.texture(HandArt.DIR + HandArt.under_sheet("man_%s" % held["kind"]), p.look), "and the weapon is held by a coloured hand")
 	# The names.
 	var tags: Array = g.fx_layer.get_children().filter(func(x): return x.get_script() == NameTag)
 	_check(tags.size() == 2 and tags.all(func(x): return x.visible and x.shown == x.player.called), "with two on one screen, both have their name over their head")

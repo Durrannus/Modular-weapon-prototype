@@ -76,8 +76,7 @@ func tick(p, delta: float, keg: Array, off := Vector2.ZERO) -> void:
 func _clear(p) -> void:
 	shown = false
 	p.tool_dir = Vector2.ZERO
-	p.tool_move = 1.0
-	p.tool_look = {}
+	p.tool_move = 1.0      # (`tool_look` stays what tools.gd has just said: emptied here, a tool in the hand blinked out for a tick)
 
 
 static func _lifted(at: float) -> int:

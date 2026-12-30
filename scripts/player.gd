@@ -6665,7 +6665,6 @@ func _attack_pose() -> Array:
 # never moves you.
 
 const HAMMER_CHEST := Vector2(0, -11)   # where the lower fist holds it, from the player's centre
-const HAMMER_HANDS := 5.0              # art pixels from the lower fist to the upper one, along the haft
 const HAMMER_BACK := 2.2               # a swing is hauled this far round from the aim, in radians...
 const HAMMER_THROUGH := 1.1            # ...and swung through this far past it
 const HAMMER_LINGER := 0.22            # after a blow the head stays down this long before it is lifted
@@ -6820,12 +6819,6 @@ func _bow_rock() -> float:
 	if strip[3]:
 		dx = -dx
 	return -NEW_BOW_ROCK * dx
-
-
-## A place put on the new body's own pixels (version 116).
-func _on_pixels_new(p: Vector2) -> Vector2:
-	var u := _body_px()
-	return FEET + ((p - FEET) / u).round() * u
 
 
 ## Where the bow is held shooting, aiming `dir`, from the player's centre: at arm's length at shoulder height (version 116).
@@ -7099,17 +7092,10 @@ func _draw_weapon() -> void:
 ## The weapon in your hand, drawn on `layer` and moved by `off` (a Spectre's is
 ## yours again, beside you). glow: how lit each slot is.
 func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
-	if not _held().is_empty():
-		return      # (the new look's held frames have the weapon in the hands: version 117)
-	if stowed and bool(tool_look.get("rest", false)):
-		return      # (carried in the hands: the frame has both of them, version 142)
-	if not weapon.has("blade") or stowed:
-		# Empty-handed (or the weapon is on the bar and a tool is picked, not swinging): just the fist at the side.
-		var bare := _fist_tex()
-		if bare != null:
-			layer.draw_set_transform(off + _hand_point(), 0.0, Vector2(_fist_px(), _fist_px()))
-			layer.draw_texture(bare, -(bare.get_size() * 0.5).floor())
-			layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# NO LOOSE HAND, EVER (Darren, 30 December 2026: "that little hand dot is still there randomly on some fix it"): the
+	# bodies are drawn with their own two hands, empty or not, so nothing but a weapon is drawn here, and that only for
+	# one whose parts have no pictures in the hand (every part has them: version 117, tests/hand_parts.gd).
+	if not weapon.has("blade") or stowed or not _held().is_empty():
 		return
 	if _is_bow():
 		_draw_bow_on(layer, off, glow)
@@ -7136,25 +7122,7 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 		SwordArt.draw(layer, blade, grip, [], hs, glow, -SwordArt.pivot(blade, grip, hs), _spirit_tint(layer),
 			str(weapon.get("pommel", "plain_pommel")), bool(look[1]) if hs != "hand" else (SwordArt.one_edged(blade) and _edge_flipped(angle)),
 			str(weapon.get("arrows", "")) if _is_staff() else "")
-	# The fist sits on the grip but is drawn upright, never spun with the sword.
-	var fist := _fist_tex()
-	if fist != null:
-		layer.draw_set_transform(hand, 0.0, Vector2(_fist_px(), _fist_px()))
-		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
-		if _is_hammer():
-			# A hammer is held in both hands: the other fist, further up the haft.
-			layer.draw_set_transform(hand + Vector2.RIGHT.rotated(angle) * HAMMER_HANDS * Art.PIXEL, 0.0, Vector2(_fist_px(), _fist_px()))
-			layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-## The fist closed over a weapon's grip, and world units to its pixel (before SIZE): the new look's small one (version 115).
-func _fist_tex() -> Texture2D:
-	return dressed("body/new_fist.png")
-
-
-func _fist_px() -> float:
-	return Art.NEW_PX / maxf(SIZE, 0.05)
 
 
 ## The hand that holds the weapon, from the player's centre: where the forge
@@ -7205,27 +7173,13 @@ func _bow_point(local: Vector2) -> Vector2:
 	return pose_hand + (local * BowArt.hand_px(str(weapon.get("blade", "")), SIZE)).rotated(pose_angle)
 
 
-## The bow in the hand: stave, string and arrow turned to the aim, then the fist
-## on the grip, upright as always. (A second fist on the string hid the face
-## whenever you aimed down, so the string is drawn back without one.)
+## The bow in the hand: stave, string and arrow turned to the aim.
 func _draw_bow_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	var limbs: String = weapon["blade"]
 	var bp := BowArt.hand_px(limbs, SIZE)
 	layer.draw_set_transform(off + pose_hand, pose_angle, Vector2(bp, -bp if _bow_flipped() else bp))
 	BowArt.draw_hand(layer, limbs, str(weapon["grip"]), str(weapon.get("pommel", "plain_string")), str(weapon.get("arrows", "")),
 		[], glow, bow_draw, bow_nocked, _spirit_tint(layer), true)
-	# A fist round the upright grip, its thumb on the arrow's side, and a hand hooked on the string at the nock while it
-	# is drawn (version 116: no arms yet, a stand-in).
-	var u := Art.NEW_PX / maxf(SIZE, 0.05)
-	var side := -1.0 if cos(pose_angle) < 0.0 else 1.0
-	var grip := dressed("body/new_fist_grip.png")
-	if grip != null:
-		layer.draw_set_transform(off + _on_pixels_new(pose_hand), 0.0, Vector2(u * side, u))
-		layer.draw_texture(grip, -Vector2(2, 3))
-	var hook := dressed("body/new_fist_draw.png")
-	if hook != null and (bow_nocked or bow_draw > 0.02):
-		layer.draw_set_transform(off + _on_pixels_new(_bow_point(BowArt.nock(limbs, bow_draw))), 0.0, Vector2(u, u))
-		layer.draw_texture(hook, -Vector2(1, 1))
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

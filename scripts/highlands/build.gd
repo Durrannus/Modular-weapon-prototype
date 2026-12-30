@@ -1864,6 +1864,8 @@ func _draw_ghost(ci: CanvasItem) -> void:
 			continue
 		var tile: Vector2i = a["tile"]
 		var id := Lights.as_placed(self, str(a["id"]), tile)
+		if game.quarry != null and game.quarry.lights_here(i, tile):
+			continue                     # (a torch by a keg is for its fuse: no red square over the keg)
 		var ok := str(a["why"]) == ""
 		var col := INK if ok else BAD
 		# Every tile it would take (Darren, 29 December), each with its own line round it; the ones in the way are red.
