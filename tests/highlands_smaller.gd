@@ -12,6 +12,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
@@ -403,13 +404,20 @@ func _older() -> void:
 	var kinds := m.kinds.duplicate()
 	for t: Vector2i in g.den_plan["maze"]["tiles"]:       # (the Den's maze, version 167, is cut into every older world)
 		kinds[t.y * LandMap.SIZE + t.x] = LandMap.ROCK
+	# (The room behind the Old Quarry's rockfall is hidden till it breaks, since version 172: the same room, its stone and its lantern, and a chest.)
+	var room: Dictionary = m.veils[int(g.quarry_plan["veil"])]
+	_check(room["tiles"].size() == 22 and Array(room["tiles"]).all(func(i): return kinds[i] == LandMap.ROCK), "the keg room's %d tiles are hidden in it now" % room["tiles"].size())
+	for k in room["tiles"].size():
+		kinds[room["tiles"][k]] = room["kinds"][k]
 	hash.update(kinds)
 	_check(m.form == WorldGen.FIRST and g.relaid == false and hash.finish().hex_encode().left(16) == str(was["kinds"]), "a world version 166 saved has the land it had, tile for tile, its digging with it")
 	_check(m.dug.size() == int(was["dug"]) and str(m.mouth) == str(was["mouth"]) and str(m.region) == str(was["region"]), "its %d dug tiles, its edge and its cave" % int(was["dug"]))
-	_check(m.things.size() == int(was["n_things"]) and not m.things.any(func(t): return t.has("to")), "everything that stood on it, and no carved stones")
+	_check(m.things.size() + room["things"].size() == int(was["n_things"]) and not m.things.any(func(t): return t.has("to")), "everything that stood on it, and no carved stones")
 	_check(str(JSON.parse_string(JSON.stringify(g.homes.data()))) == str(was["built"]), "what was built in it")
 	var chests: Array = []
 	for c in g.loot.chests:
+		if int(c["plan"]["id"]) == QuarryPlan.CHEST_ID:
+			continue
 		chests.append([str(c["plan"]["tile"]), str(mini(int(c["state"]), 1)), str(c.get("slots")), c.get("store") == true])
 	_check(str(JSON.parse_string(JSON.stringify(chests))) == str(was["chests"]), "and its %d chests, opened or not" % chests.size())
 	await _end(g)
