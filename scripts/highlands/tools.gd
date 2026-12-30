@@ -161,7 +161,7 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
 ## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as three: two blows of it (Claude's).
-static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4, "stump": 4, "oak": 12, "thin": 2}
+static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4, "stump": 4, "oak": 12, "thin": 2, "iron": 4, "coal": 3}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
 ## 2026: "too mucn copper and tin come from veins, just one per mined part is fine").
@@ -1289,7 +1289,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			game.delver.mined(i, tile, int(t["kind"]))
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
-		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
+		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}.get(what, "rock"), at):
 			_dust(at)
 		_burst(at, 6, _cols(what))
 		p.shake = maxf(p.shake, 2.0)
@@ -1351,6 +1351,8 @@ func won(i: int, item: String, n: int, at: Vector2, after := 0.0) -> int:
 	if got < n and game != null and "loot" in game and game.loot != null and game.loot.drops != null:
 		game.loot.drops.pile(item, n - got, at, after)
 		full(i, "Your inventory is full: it stays on the ground")
+	elif got < n:
+		full(i)
 	return got
 
 
@@ -1547,6 +1549,8 @@ func _tip(p, h: Hand, t: Dictionary) -> Vector2:
 
 ## What a thing is made of, for its chips and its sound: "stone", "tin_ore", "copper_ore" or "wood".
 func _stuff(t: Dictionary) -> String:
+	if t.has("gives") and t.has("tile"):
+		return str(t["gives"][0])
 	if t.has("thing"):
 		return "wood" if THING_TOOL.get(str(t["class"]), "") == "axe" else "stone"
 	if t.get("granite", false):
@@ -2061,6 +2065,8 @@ func _tell_granite() -> void:
 
 ## What a tile or a thing gives: [item, how many].
 static func gives_of(t: Dictionary) -> Array:
+	if t.has("gives"):
+		return t["gives"]             # (Hollowoak Forest's iron, coal and oak: scripts/forest/forest_tools.gd)
 	if t.get("granite", false) and int(t["kind"]) == LandMap.ROCK:
 		return ["granite", 1]
 	return TILE_GIVES[int(t["kind"])] if t.has("tile") else THING_GIVES[str(t["class"])]
@@ -2071,6 +2077,7 @@ func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
 	if t.get("granite", false):
 		name = "granite"
+	name = str(t.get("as", name))
 	var share: float = game.delver.SHARE if t.has("tile") and _cracked(t["tile"]) else 1.0
 	return maxf(float(NEED.get(name, 1)) * share, 1.0)      # (ore a Vein Breaker has cracked: delver.gd)
 

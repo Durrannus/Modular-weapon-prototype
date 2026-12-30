@@ -1001,6 +1001,28 @@ The mushroom says nothing over your head (Darren's rule of 30 December, less hel
 
 **How it is built.** `forest_roots.gd`, `forest_sites.gd` and `forest_trees.gd` lay them (dice of their own, so a forest's shape stays as it was walked), `forest_finds.gd` is what can be done, `forest_tools.gd` the felling, `forest_cover.gd` fills the woods. Checks: `tests/forest.gd`, `tests/forest_finds.gd`, `tests/highlands_tools.gd`. Numbers: Lab > Players > "Hollowoak Forest: roots, honey, mushrooms" and "Tools".
 
+## Hollowoak Forest, its ore, its wood and its plants (the places builder, 30 December)
+
+The forest's next piece after Darren's "let's get going with it". Still a test world of its own (Pause > Lab > Hollowoak Forest), still never saved, still nobody to fight.
+
+**The hills can be dug.** The Bible: "iron near, coal deep". Iron lies in the rock on the near side of the iron hills and coal in the part round the great bear's cave. Both are dug like the Highlands' ore: four quick blows of a plain pickaxe for iron, three for coal, one piece from each. What you dig is open floor at once, on the ground and on the map.
+
+**A way you dig grows dark.** Two or three tiles in it is dim; eight tiles in it is as dark as the deepest shade under the trees. Another way out lets the light back in. It fades all the way, nothing is cut off. A torch does not light the forest yet: the Highlands' lights are the Highlands' own, and come over when the two lands are joined.
+
+**What cannot be dug:** the walls of the bear's cave and of the other places in the hills (three tiles of rock round each), the rock round what lies behind ancient roots, and the forest's outer rim. So nobody digs round the roots. A check digs away every tile that can be dug and looks.
+
+**Three rooms shut in the rock** hold a Forge Spark each, as before, but now they look like rock until a wall is broken, and then they stand open whole.
+
+**Oak wood.** The forest's trees give oak wood, not the Highlands' wood: five from an oak, one from a thin tree or a stump.
+
+**Six plants**, one to each part of the forest: wood sorrel in the old woods, fiddleheads (young ferns) among the ferns, bog myrtle in the bog, sloes in the thorns, foxglove at the forest's edge, coltsfoot in the hills. They stand in small patches wherever the first walk had a peg for "something to gather", and one or two at the edges of other glades. One blow of any tool gathers one; its cut stems stay, and it is back after a day and a night, like the Highlands' flowers.
+
+Nothing uses the new ore, wood or plants yet: iron and steel come with the forge's next step, the plants with the herbalist. With a full inventory, what you gather in the forest is lost and the screen says why, because nothing can lie on the ground there until the lands are joined.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): which six plants, their names and their words (the Bible says only that the herbalist sells the forest's plants); how many there are and where; how much iron and coal there is (about 750 and 400 tiles a forest, a little over half of it near enough to open ground to be seen); that coal is quicker to dig than iron; how fast a dug way darkens; what cannot be dug; that oak wood is a thing of its own; every number. ALL the new pictures are STAND-INS (the plants, and the icons for iron ore, coal and oak wood); the iron and coal in the rock are the art thread's.
+
+**How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
+
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
 A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
@@ -4905,6 +4927,8 @@ These are Claude's, and Darren can overturn any of them.
 **Hollowoak Forest, a first walk (version 170).** Darren's: that there is a forest to walk, always something round the corner, no biome in pieces, what its places are, stones with symbols and no arrows. Claude's: how many of each thing and where, which places lie near which and how much ground each has, the ruin's nine halls, the pegs with their colours and words, that nothing hurts you there, what goes thin over somebody's head, how dark the shade is.
 
 **Hollowoak Forest's roots, trees and small sites (30 December).** Darren's: no false gaps; thick woods never cut; ancient roots that need iron, never in the way of the story, with short ways, chests and secrets behind them; any axe for the trees in the open; a stump grows back or comes out for good after a couple more hits, in the Highlands too; the four sites and what each is. Claude's: every number, how many of each and where, what is in the chests, three swings for the roots, the words at them, that a stump gives one wood, that the button is let go before a stump is struck, that thin trees never come back.
+
+**Hollowoak Forest's ore, wood and plants (30 December).** The Bible's: iron near and coal deep in the iron hills, the forest's own wood, plants the herbalist will want. Claude's: which six plants, their names and words; how much of everything and where; four blows for iron and three for coal; how fast a dug way darkens; the walls that cannot be dug; oak wood as a thing of its own, five from an oak and one from a thin tree or a stump; a gathered plant back after a day and a night; what does not fit in a full inventory being lost, until the lands are joined.
 
 **A blank map on day one (version 170).** Darren's: that the map starts blank, that places are marked once found or once somebody marks them, and Pip's smoke once you have been told of it; the smith's words are approved. Claude's: that it is the smith who tells, by himself as you first come out; no goal until then; the line that says it is marked.
 

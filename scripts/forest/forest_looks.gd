@@ -6,6 +6,8 @@ extends RefCounted
 ## Where a thing stands goes by the tile and the world's number, never by dice, so a chunk taken down and stood again is the
 ## same chunk. Pictures: art/forest/ (the art thread's stand-ins, cut by tools/new_art/cut_forest.py).
 
+static var UNDER_DARK := 1.0          # how dark it gets there: 1 is as dark as the deepest shade under trees
+
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Cover := preload("res://scripts/forest/forest_cover.gd")
 const Art := preload("res://scripts/art.gd")
@@ -17,6 +19,10 @@ const MOST_DEEP := 4.0                 # tiles into rock or wood past which it i
 const WOOD_DARK := 0.7                 # how much of the deep shade lies on the ground inside close trees
 const SHADE_EDGE := 6.0                # tiles over which a patch of deep shade fades out
 const SHORE := 0.42                    # how far a shore wanders, as a share of a tile
+const REACHES := 4                     # tiles round a dug one that look different for it
+const UNDER_MOST := 8.0                # tiles into a dug way at which it is as dark as it gets
+const WORN := 0.17                     # how uneven the sides of a dug way are (under the shader's EDGE)
+const FOUR := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const WOOD_TINT := Color(0.60, 0.64, 0.67)
 
 ## Which tall trees grow on each ground. (What grows low between them: forest_cover.gd.)
@@ -32,6 +38,7 @@ var _deep := PackedFloat32Array()      # how many tiles into rock or close wood 
 var _in_rock := PackedFloat32Array()   # the same for rock alone: how far each tile is from what is not rock
 var _tall := PackedByteArray()         # may a tall tree stand on the tile: 0 not asked yet, 1 no, 2 yes
 var _shade := PackedFloat32Array()     # 0 to 1, how deep the shade on each tile is
+var _under := {}                       # dug tile -> how many tiles it is in from the open
 var _shadows := {}                     # how wide a thing is -> its shadow on the ground
 var _crowns: Image
 var _cover: Cover
@@ -101,6 +108,73 @@ func _make_fields() -> void:
 	fields["stone"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
 
 
+## Rock has been dug out: these tiles are open floor, the rock round them has light on it again, and a way dug under the hill
+## grows darker the farther it goes in. Returns which of the shader's pictures are others now.
+func dug(tiles: Array) -> Array:
+	var at := map.region.position
+	var seen := {}                                # the tiles that look different now
+	for t: Vector2i in tiles:
+		_uneven(t)
+		fields["stone"].set_pixelv(t - at, Color(0, 0, 0, 0))
+		_under[t] = UNDER_MOST
+		for y in range(-REACHES, REACHES + 1):
+			for x in range(-REACHES, REACHES + 1):
+				var o := t + Vector2i(x, y)
+				if map.region.has_point(o):
+					_in_rock[_at(o.x, o.y)] = minf(_in_rock[_at(o.x, o.y)], maxi(absi(x), absi(y)) + 0.4 * mini(absi(x), absi(y)))
+					seen[o] = true
+	_let_light_in(tiles.duplicate(), seen)
+	for o: Vector2i in seen:
+		if map.is_rock(o.x, o.y):
+			_shade[_at(o.x, o.y)] = _beside(o)
+	for o: Vector2i in seen:
+		var p: Color = fields["soft_b"].get_pixelv(o - at)
+		p.b = _shade[_at(o.x, o.y)]
+		p.a = _in_rock[_at(o.x, o.y)] / MOST_DEEP
+		fields["soft_b"].set_pixelv(o - at, p)
+	return ["sharp", "stone", "soft_b"]
+
+
+## The picture of a dug tile and the rock round it: not quite all or nothing, so that a dug way has no ruled sides.
+func _uneven(t: Vector2i) -> void:
+	for v in range(-1, 2):
+		for u in range(-1, 2):
+			var o := t + Vector2i(u, v)
+			var p: Color = fields["sharp"].get_pixelv(o - map.region.position)
+			if map.is_rock(o.x, o.y):
+				p.a = 1.0 - WORN * chance(o.x, o.y, 31)
+			elif u == 0 and v == 0:
+				p = Color(0, 0, 1, WORN * chance(o.x, o.y, 32))
+			fields["sharp"].set_pixelv(o - map.region.position, p)
+
+
+## How many tiles in from the open each dug tile is, by the shortest way, and how dark it is there.
+func _let_light_in(line: Array, seen: Dictionary) -> void:
+	while not line.is_empty():
+		var t: Vector2i = line.pop_back()
+		var near := UNDER_MOST
+		for d: Vector2i in FOUR:
+			if not map.is_rock(t.x + d.x, t.y + d.y):
+				near = minf(near, _under.get(t + d, 0.0) + 1.0)
+		_shade[_at(t.x, t.y)] = UNDER_DARK * smoothstep(0.0, UNDER_MOST, minf(near, _under[t]))
+		if near < _under[t]:
+			_under[t] = near
+			for v in range(-1, 2):
+				for u in range(-1, 2):
+					seen[t + Vector2i(u, v)] = true
+			line.append_array(FOUR.map(func(d): return t + d).filter(func(o): return _under.has(o)))
+
+
+## The light on rock is that of the brightest ground beside it.
+func _beside(o: Vector2i) -> float:
+	var least := 2.0
+	for v in range(-1, 2):
+		for u in range(-1, 2):
+			if not map.is_rock(o.x + u, o.y + v):
+				least = minf(least, _shade[_at(o.x + u, o.y + v)] if _under.has(o + Vector2i(u, v)) else 0.0)
+	return least if least < 2.0 else 0.0
+
+
 ## How much of a tile is water, 0 to 255: all or nothing but at an edge, where it wanders, so that no shore runs straight.
 func _water(x: int, y: int, k: int) -> int:
 	var wet := k == ForestMap.WATER
@@ -160,7 +234,8 @@ func _shades() -> PackedFloat32Array:
 		for y in range(maxi(int(mid.y - r), 0), mini(int(mid.y + r) + 1, map.region.size.y)):
 			for x in range(maxi(int(mid.x - r), 0), mini(int(mid.x + r) + 1, w)):
 				var f := smoothstep(0.0, 1.0, (r - Vector2(x, y).distance_to(mid)) / SHADE_EDGE)
-				out[y * w + x] = maxf(out[y * w + x], f)
+				if _in_rock[y * w + x] <= 0.0:
+					out[y * w + x] = maxf(out[y * w + x], f)
 	return out
 
 

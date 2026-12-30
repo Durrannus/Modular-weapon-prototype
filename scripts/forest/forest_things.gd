@@ -1,7 +1,8 @@
 extends RefCounted
 ## What people and beasts have left in Hollowoak Forest: a stand-in for everything the named places will hold, so that each
 ## can be seen where it will be and at its size; the carved stones; the ancient trees; and a peg with a strip of cloth
-## wherever a fight, a trap, a find or something to gather will be. Looks only: what stops you is the map's (forest_places.gd).
+## wherever a fight, a trap or a find will be. Looks only: what stops you is the map's (forest_places.gd). The plants that can be
+## gathered are the map's `herbs` (forest_plants.gd).
 ##
 ## All stand-ins: the big pieces are the art thread's first go, the small ones borrowed from the Highlands.
 
@@ -45,6 +46,9 @@ func _init(map_: ForestMap, looks_: Looks) -> void:
 	for t in map.stood:
 		t["book"] = "#"                      # (the map's own entry: when its piece changes, forest_view.gd stands it anew)
 		_put(t["at"], t)
+	for h in map.herbs:
+		h["book"] = "#"
+		_put(h["at"], h)
 	for s in map.spots:
 		_spot(s)
 
@@ -77,14 +81,20 @@ func _spot(s: Dictionary) -> void:
 	match str(s["kind"]):
 		"stone":
 			_put(at, {"stone": s["what"]})
-		"ancient", "site", "roots":
+		"ancient", "site", "roots", "gather":
 			pass                             # (they stand there themselves)
 		"chest":
 			s["stands"] = {"book": "sites/sites", "piece": "chest", "flip": false}
 			_put(at, s["stands"])
 		_:
 			if s["where"] != "pocket":
-				_put(at, {"peg": PEGS.find(s["kind"]), "says": s["kind"]})
+				peg(s)
+
+
+func peg(s: Dictionary) -> Dictionary:
+	var it := {"peg": PEGS.find(s["kind"]), "says": s["kind"]}
+	_put(Vector2(s["at"]) + Vector2(0.5, 0.8), it)
+	return it
 
 
 # --- Each as something to draw --------------------------------------------------------------------------------------------

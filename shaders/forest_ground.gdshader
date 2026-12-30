@@ -87,7 +87,10 @@ void fragment() {
 		c = of(TRACK, p);
 		if (texture(sharp, at - vec2(0.0, 1.0) / size).r + rough(p - vec2(0.0, 1.0)) * 0.15 <= 0.42) { c *= 0.86; }
 	}
-	if (s.b + n * 0.05 > 0.5) { c = of(FLOOR_, p); }
+	if (s.b + n * 0.16 > 0.5) {
+		c = of(FLOOR_, p) * vec3(1.10, 1.03, 0.92);  // (warmer than the Highlands', as the hills' stone is)
+		c *= 1.0 - 0.42 * smoothstep(0.06, 0.5, s.a);  // (and dim along its walls)
+	}
 	if (s.g > 0.05) {
 		float w = water_at(p);
 		if (w > 0.5) {
@@ -139,6 +142,6 @@ void fragment() {
 	float f = clamp(b.b + grain(p + 40.0).r * 0.07 * step(0.05, b.b) + grain(p + 80.0).g * 0.04 * step(0.05, b.b), 0.0, 1.0);
 	float sun = clamp(grain(floor(p * 1.3) + 200.0).g - 1.55, 0.0, 0.8) * 0.55 * step(0.2, f);
 	f = floor(clamp(f - sun, 0.0, 1.0) * 10.0 + (grain(p).a * 40.0 + 128.0) / 255.0 * 0.95) / 10.0;
-	if (!is_rock) { c *= 1.0 - clamp(f, 0.0, 1.0) * vec3(0.56, 0.50, 0.46); }
+	c *= 1.0 - clamp(f, 0.0, 1.0) * vec3(0.56, 0.50, 0.46);
 	COLOR = vec4(c, 1.0);
 }

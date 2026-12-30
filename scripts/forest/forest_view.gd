@@ -38,6 +38,7 @@ var ground: Polygon2D
 var _known := {}                                # chunk -> what grows there (forest_looks.gd `things_in`), once it is worked out
 var _asked := {}                                # the chunks the thread is at, and ...
 var _task := -1                                 # ... its number (-1: none)
+var _fields := {}                               # the ground's small pictures as the shader has them, by their names there
 var chunks := {}                                # chunk -> {node, tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
 
 
@@ -69,8 +70,9 @@ func _material() -> ShaderMaterial:
 	m.shader = load("res://shaders/forest_ground.gdshader")
 	m.set_shader_parameter("tiles", Vector2(map.region.size))
 	for name: String in looks.fields:
-		m.set_shader_parameter(name, ImageTexture.create_from_image(looks.fields[name]))
-	m.set_shader_parameter("ores", ImageTexture.create_from_image(looks.fields["stone"]))       # (read softly, for the veins)
+		_fields[name] = ImageTexture.create_from_image(looks.fields[name])
+		m.set_shader_parameter(name, _fields[name])
+	m.set_shader_parameter("ores", _fields["stone"])       # (read softly, for the veins)
 	m.set_shader_parameter("ground", _array(GROUNDS))
 	m.set_shader_parameter("face", _array(FACES))
 	m.set_shader_parameter("noise", Art.texture("forest/ground/noise.png"))
@@ -254,6 +256,23 @@ func changed(tile: Vector2i, _soon := false) -> void:
 		for x in [-1, 1]:
 			var c := (Vector2(tile + Vector2i(x, y)) / CHUNK).floor()
 			solid.changed(ForestMap.chunk_key(int(c.x), int(c.y)))
+
+
+## Rock has been dug out here: the ground shows it in the same frame.
+func dug_now(tile: Vector2i) -> void:
+	dug([tile])
+
+
+func dug(tiles: Array) -> void:
+	for name in looks.dug(tiles):
+		(_fields[name] as ImageTexture).update(looks.fields[name])
+
+
+## Something stands where nothing did (a peg in a room that was shut in the rock).
+func stand_new(entry: Dictionary) -> void:
+	var c := _chunk_of(entry["at"] * TILE)
+	if not c.is_empty():
+		_add(c, _thing(entry))
 
 
 ## What stands over somebody behind it goes thin.

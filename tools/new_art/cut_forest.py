@@ -10,6 +10,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 
+PLANTS = '/mnt/project-files/art/hollowoak-plants-v1/pieces'   # what can be gathered (make_forest_plants.py)
 MORE = '/mnt/project-files/art/hollowoak-sites-v1/pieces'      # the roots and the four small sites (make_forest_more.py)
 FROM = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/art/hollowoak-land-v2'
 OUT = 'art/forest'
@@ -148,10 +149,13 @@ def main():
     for n, info in json.load(open(f'{FROM}/4-places/places.json')).items():
         book[n], where[n] = info, '4-places'
     more = json.load(open(f'{MORE}/more.json'))
+    plants = json.load(open(f'{PLANTS}/plants.json'))
     where.update({n: MORE for n in more})
+    where.update({n: PLANTS for n in plants})
+    every = [*sorted(book.items()), *sorted(more.items()), *sorted(plants.items())]
     pics, feet, told = [], [], {}
     # (What came later goes behind what was there, whose feet are drawn from their places in the order.)
-    for k, (n, info) in enumerate(sorted(book.items()) + sorted(more.items())):
+    for k, (n, info) in enumerate(every):
         parts = [f'{n}_wood', f'{n}_leaves'] if layered(n, info) else [n]
         layers = [np.array(Image.open(os.path.join(FROM, where[n], f'{p}.png')).convert('RGBA')) for p in parts]
         whole = np.maximum(*[l[..., 3] for l in layers]) if len(layers) > 1 else layers[0][..., 3]
@@ -177,7 +181,7 @@ def main():
     Image.fromarray(sheet).save(f'{OUT}/trees.png')
     Image.fromarray(low).save(f'{OUT}/feet.png')
     out = {}
-    for n, info in sorted(book.items()) + sorted(more.items()):
+    for n, info in every:
         its = {'foot': info['foot'], 'feet': {g: [*feet_at[f'{n}:{g}'], top] for g, top in told.get(n, {}).items()}}
         if layered(n, info):
             its.update(rect=at[f'{n}_wood'], leaves=at[f'{n}_leaves'])

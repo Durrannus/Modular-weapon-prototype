@@ -44,6 +44,20 @@ func _ready() -> void:
 		m.set_shader_parameter("snow", ImageTexture.create_from_image(Image.create_from_data(ForestMap.SIZE, ForestMap.SIZE, false, Image.FORMAT_R8, shut)))
 
 
+## Only what has been dug since is drawn anew (the Highlands' map would draw it all, in its own colours).
+func _refresh() -> void:
+	if map.dug.size() != _dug or map.opened.size() != _found:
+		_dug = map.dug.size()
+		_found = map.opened.size()
+		var now: Array = map.dug.keys()
+		for v: int in map.opened:
+			now.append_array(Array(map.veils[v]["tiles"]))
+		for i: int in now:
+			kinds_img.set_pixel(i % ForestMap.SIZE, i / ForestMap.SIZE, Color8(_code(i), 0, 0))
+		kinds_tex.update(kinds_img)
+	super()
+
+
 func _code(i: int) -> int:
 	var k: int = map.kinds[i]
 	if map.thick[i] in [ForestMap.WALL, ForestMap.TRUNK]:

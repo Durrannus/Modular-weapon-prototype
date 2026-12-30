@@ -142,7 +142,7 @@ func _by(t: Dictionary) -> void:
 
 func _trees() -> void:
 	var t := _tree("wood_oak")
-	var wood := func() -> int: return tools.bag_of(0).count("wood")
+	var wood := func() -> int: return tools.bag_of(0).count("oak_wood")
 	await _by(t)
 	var had: int = wood.call()
 	tools.hands[0].belt["axe"] = "basic"
@@ -189,10 +189,10 @@ func _trees() -> void:
 func _thin() -> void:
 	var t := _tree("wood_sap")
 	await _by(t)
-	var had: int = tools.bag_of(0).count("wood")
+	var had: int = tools.bag_of(0).count("oak_wood")
 	await _swing(1, Vector2.LEFT)
 	await _frames(60)
-	check("a thin tree falls for one wood and leaves no stump (%s)" % [_at(t)], _at(t).is_empty() and tools.bag_of(0).count("wood") == had + 1)
+	check("a thin tree falls for one wood and leaves no stump (%s)" % [_at(t)], _at(t).is_empty() and tools.bag_of(0).count("oak_wood") == had + 1)
 
 
 func _site(kind: String) -> Dictionary:

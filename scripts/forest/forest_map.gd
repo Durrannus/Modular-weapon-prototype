@@ -6,6 +6,8 @@ extends "res://scripts/highlands/land_map.gd"
 ## moss and fern there) and is shut by `thick`; rock and water shut as they do everywhere.
 
 const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the map's 768 x 768 tiles
+const RIM := 3                                 # this near the edge of the forest's ground rock is never dug
+const ORES := ["", "iron_ore", "coal"]         # what a tile's ore gives, by `ores`
 
 ## What a tile's ground belongs to.
 enum { OLD_WOODS, BOG, THORNS, HILLS, FERNS, EDGE, MOOR }
@@ -25,6 +27,7 @@ var spots: Array = []                 # what is on the land: [{kind, at, where: 
 var entries: Array = []               # the three ways in: [{at, name}]
 var stood: Array = []                 # the places' pieces and the ancient trees: [{piece (art/forest/trees.json), at: its foot in tiles, flip}]
 var roots: Array = []                 # ancient roots over a way: [{at, tiles they shut, stands: their entry in `stood`, cut, secret: the glade behind them or (-1, -1), holds}] (forest_roots.gd)
+var herbs: Array = []                 # what can be gathered: [{herb, piece, at, flip, x, y (its foot in the map's pixels), of: its pieces, item}] (forest_plants.gd)
 var small: Array = []                 # the small sites: [{kind, at, stands: the entry in `stood` that changes, or {}}] (forest_sites.gd)
 var shades: Array = []                # deep shade: [{at, r}]
 var scorched := ""                    # the side that looks to the Ashen Fields: "left", "right" or "top"
@@ -61,9 +64,21 @@ func ground(x: int, y: int) -> int:
 	return grounds[y * SIZE + x] if inside(x, y) else OLD_WOODS
 
 
-## (Nothing of the forest's rock can be dug yet: iron and coal come with the next batch.)
-func fixed(_x: int, _y: int) -> bool:
-	return true
+## The iron hills are dug like the Highlands' rock. What is fixed: the moor's rock at the forest's foot, the edge of the land,
+## and the rock round the hills' places and the glades behind ancient roots (`keeps`: forest_ores.gd).
+func fixed(x: int, y: int) -> bool:
+	return ground(x, y) != HILLS or not region.grow(-RIM).has_point(Vector2i(x, y)) or keeps.any(func(k): return k.has_point(Vector2i(x, y)))
+
+
+func ore_at(x: int, y: int) -> String:
+	return ORES[ores[y * SIZE + x]] if inside(x, y) and is_rock(x, y) else ""
+
+
+func dig(x: int, y: int) -> int:
+	var was := super(x, y)
+	if was >= 0:
+		ores[y * SIZE + x] = 0
+	return was
 
 
 ## An axe has gone through roots `k`: the way is open from now on, and what is left of them stands at its sides.

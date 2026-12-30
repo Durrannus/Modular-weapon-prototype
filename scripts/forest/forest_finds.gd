@@ -55,6 +55,7 @@ var hits := {}                        # which roots -> the blows they have taken
 var good: Array = []                  # each player's seconds of quick feet left ...
 var ill: Array = []                   # ... and of poison
 var _hard := 0.0
+var _words := ""                       # ... and what they are
 
 
 func setup() -> void:
@@ -87,7 +88,7 @@ func _offer(at: Vector2, text: String, lift: float, can: Callable, use: Callable
 
 func tick(delta: float, busy: bool) -> void:
 	_hard = maxf(_hard - delta, 0.0)
-	ui.hint = HARD if _hard > 0.0 else ""
+	ui.hint = _words if _hard > 0.0 else ""
 	_grow_back()
 	for i in players.size():
 		_feel(i, delta)
@@ -98,6 +99,12 @@ func tick(delta: float, busy: bool) -> void:
 
 
 # --- Ancient roots ----------------------------------------------------------------------------------------------------------
+
+## A line at the top of the screen for a few seconds.
+func say(words: String) -> void:
+	_words = words
+	_hard = HARD_FOR
+
 
 func _roots(k: int) -> void:
 	var r: Dictionary = map.roots[k]
@@ -117,7 +124,7 @@ func _strike(i: int, where: Vector2, worth: float, k: int) -> void:
 	var power := float(Tools.POWER.get(tools.make_of(i, "axe"), 1.0))
 	var n: Node2D = land.node_of(r["stands"])
 	if power < ROOT_AXE:
-		_hard = HARD_FOR
+		say(HARD)
 		Sfx.play(game, "click", -6.0, 0.5)
 		Sfx.play(game, "anvil", -20.0, 2.0)
 		return

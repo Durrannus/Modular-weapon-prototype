@@ -1,17 +1,73 @@
 extends "res://scripts/highlands/tools.gd"
-## The Highlands' tools in Hollowoak Forest: an axe fells the trees of its glades (forest_trees.gd) and takes their stumps
-## out by the rules of the Highlands' pines. Only what is seen is the forest's own: its trees are made of nodes
-## (forest_looks.gd `stand`), so they lean and fall as nodes, turned about their feet in steps. Rock cannot be dug yet
-## and nothing is gathered by hand yet: iron, coal and the forest's plants come later.
+## The Highlands' tools in Hollowoak Forest, by the Highlands' rules: an axe fells the trees of its glades (forest_trees.gd) and
+## takes their stumps out, a pickaxe digs the iron hills (forest_ores.gd), and its plants are gathered by hand
+## (forest_plants.gd). Here is only what is the forest's own: what its rock, trees and plants give, their colours, and how
+## they are seen: trees are made of nodes (forest_looks.gd `stand`), so they lean and fall as nodes, turned about their feet
+## in steps.
+##
+## Claude's: a tile of iron takes 4 blows of a shoddy pickaxe and coal 3 (tools.gd NEED, in the lab; tin and copper take 3), any
+## pickaxe digs both, one piece from a tile, and the forest's trees give oak wood, a thing of its own.
 
+const ORE_COLS := {"iron_ore": ["4a3428", "6e4a34", "8a5a3c", "62666f", "868c9a", "c4c8d4"], "coal": ["141216", "1e1c20", "2a272c", "3c3a42", "5a5862", "46494e"]}
+## The bits that fly off a plant as it is gathered.
+const HERB_COLS := {"wood_sorrel": ["4a7a4a", "6c9a58", "e8e6da", "f4f2ea"], "fiddlehead": ["35503f", "5a7a3c", "7f9c50", "8a5a34"], "bog_myrtle": ["4c6440", "6c7844", "8a6a3c", "b08a4c"],
+	"sloe": ["2a2a48", "3c3f6a", "6a70a0", "4c4438"], "foxglove": ["8a3c74", "b8609c", "d890b8", "4c6440"], "coltsfoot": ["d8a024", "f0c848", "f8e08c", "6c7844"]}
+const OAK := "oak_wood"
 const LEAN := 0.05                          # how far a struck tree's top leans (skew)
 const TOPPLE := [[0.10, 0.05], [0.10, 0.14], [0.09, 0.32], [0.07, 0.62], [0.06, 0.98], [0.06, 1.30]]      # [seconds, turned this far (radians)]
 const GONE := 0.7                           # a fallen tree fades over this long (seconds)
 const LIES := 0.62                          # how far along its height the middle of its crown is
 
 
-func plants_near(_from: Vector2) -> Array:
-	return []
+func find(p, h: Hand, dir: Vector2) -> Dictionary:
+	var t := super(p, h, dir)
+	if t.has("tile"):
+		var ore := map.ore_at(t["tile"].x, t["tile"].y) as String
+		if ore != "":
+			t["gives"] = [ore, 1]
+			t["as"] = ore.trim_suffix("_ore")
+	elif t.has("thing") and str(THING_GIVES[t["class"]][0]) == "wood":
+		t["gives"] = [OAK, THING_GIVES[t["class"]][1]]
+	return t
+
+
+func plants_near(from: Vector2) -> Array:
+	var out: Array = []
+	for g in map.herbs:
+		if (g["at"] * TILE).distance_to(from) < REACH + 40.0 and not map.is_picked(g["x"], g["y"]):
+			var r: Array = land.looks.book[g["piece"]]["rect"]
+			out.append({"n": g["piece"], "x": g["x"], "y": g["y"], "class": "wild", "item": g["item"], "size": Vector2(r[2], r[3]) * 0.4, "of": g})
+	return out
+
+
+func _gather(i: int, t: Dictionary) -> void:
+	super(i, t)
+	t["plant"]["of"]["piece"] = t["plant"]["of"]["cut"]
+	land.restand(t["plant"]["of"])
+
+
+func grow_back() -> void:
+	super()
+	for g in map.herbs:
+		if g["piece"] == g["cut"] and not map.is_picked(g["x"], g["y"]):
+			g["piece"] = g["grown"]
+			land.restand(g)
+
+
+## (Nothing can lie on the ground in this first forest: what there is no room for is lost, and the screen says why.)
+func full(i: int, words := "Your inventory is full") -> void:
+	if clock - float(hands[i].full_at) >= FULL_AGAIN:
+		hands[i].full_at = clock
+		game.finds.say(words)
+
+
+func _cols(what: String) -> Array:
+	var own: Array = ORE_COLS.get(what, HERB_COLS.get(what, []))
+	return own.map(func(c): return Color(c)) if not own.is_empty() else super(what)
+
+
+func _sound(what: String) -> void:
+	super("copper_ore" if what == "iron_ore" else "stone" if what == "coal" else what)
 
 
 func look_for_ore() -> int:

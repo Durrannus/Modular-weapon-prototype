@@ -14,6 +14,8 @@ const Signs := preload("res://scripts/forest/forest_signs.gd")
 const Roots := preload("res://scripts/forest/forest_roots.gd")
 const Sites := preload("res://scripts/forest/forest_sites.gd")
 const Trees := preload("res://scripts/forest/forest_trees.gd")
+const Ores := preload("res://scripts/forest/forest_ores.gd")
+const Plants := preload("res://scripts/forest/forest_plants.gd")
 const W := Plan.W
 const H := Plan.H
 const O := ForestMap.AREA.position
@@ -23,7 +25,6 @@ const WAY := [1.6, 1.8, 1.55, 2.0, 1.7, 2.4, 2.6]      # half the width of a way
 const ROUGH := [2.0, 1.8, 1.7, 2.2, 2.2, 3.0, 2.8]     # how ragged the trees stand beside it
 const CORE := 1.45                                      # this near a way's middle it is always open: three tiles wide or near it, so that it is seen to be a way with the bushes hanging over its sides
 const FAR := 24                                         # tiles' walk: nowhere is farther than this from something
-const SPARK_POCKETS := 3                                # Forge Sparks shut in the hills' rock; two more are inside old trees
 
 var map: ForestMap
 var plan: Plan
@@ -62,12 +63,13 @@ func lay(seed_value: int) -> ForestMap:
 	map.spawn = in1 + Vector2(O) + Vector2(0.5, 0.5)
 	_shut_pockets()
 	roots.shut()
-	_ores()
+	Ores.lay(self)
 	_tell()
 	_no_long_walks()
 	roots.tell()
 	sites.tell()
 	Trees.lay(self)
+	Plants.lay(self)
 	map.index()
 	return map
 
@@ -366,70 +368,6 @@ func _shut_pockets() -> void:
 			var t := Vector2i(x, y) + O
 			if map.walkable(t.x, t.y) and seen[y * W + x] == 0 and not Places.meant_shut(self, Vector2(x, y)):
 				_shut(t.y * SIZE + t.x, map.ground(t.x, t.y), x, y, -2.0)
-
-
-# ---------------------------------------------------------------------------------------------- iron, coal and the sparks
-
-func _ores() -> void:
-	var deep := _depth()
-	var room: Array = []
-	for y in range(4, H - Plan.STRIP - 6):
-		for x in range(4, W - 4):
-			var i := (y + O.y) * SIZE + x + O.x
-			if map.grounds[i] != ForestMap.HILLS or map.kinds[i] != ForestMap.ROCK:
-				continue
-			var d := deep[y * W + x]
-			if d <= 4 and noise(x, y, 6.0, 11) > 0.42:
-				map.ores[i] = 1
-			elif d >= 4 and noise(x, y, 7.0, 12) > 0.40:
-				map.ores[i] = 2
-			if d >= 3 and d <= 7:
-				room.append(Vector2(x, y))
-	plan._shuffle(room)
-	var dug: Array = []
-	for apart in [30.0, 18.0, 8.0]:
-		for at: Vector2 in room:
-			if dug.size() < SPARK_POCKETS and dug.all(func(o): return o.distance_to(at) > apart) and _all_rock(at):
-				dug.append(at)
-				_pocket(at)
-
-
-## A spark's pocket: nine tiles of floor shut in the rock.
-func _pocket(at: Vector2) -> void:
-	for y in range(-1, 2):
-		for x in range(-1, 2):
-			map.set_kind(int(at.x) + x + O.x, int(at.y) + y + O.y, ForestMap.FLOOR)
-	_spot("spark", at, "pocket")
-
-
-func _all_rock(at: Vector2) -> bool:
-	for y in range(-2, 3):
-		for x in range(-2, 3):
-			if not map.is_rock(int(at.x) + x + O.x, int(at.y) + y + O.y):
-				return false
-	return true
-
-
-## How many tiles each tile of the forest is from open ground.
-func _depth() -> PackedInt32Array:
-	var out := PackedInt32Array()
-	out.resize(W * H)
-	out.fill(-1)
-	var line := PackedInt32Array()
-	for y in H:
-		for x in W:
-			if map.walkable(x + O.x, y + O.y):
-				out[y * W + x] = 0
-				line.append(y * W + x)
-	var n := 0
-	while n < line.size():
-		var at := line[n]
-		n += 1
-		for j: int in _round(at):
-			if out[j] < 0:
-				out[j] = out[at] + 1
-				line.append(j)
-	return out
 
 
 # ---------------------------------------------------------------------------------------------- what the map is told

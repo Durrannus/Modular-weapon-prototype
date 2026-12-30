@@ -2,8 +2,8 @@ extends "res://scripts/game_base.gd"
 ## HOLLOWOAK FOREST, A FIRST LOOK (Darren, 28 December 2026: "Can we start building the hollow oak area so we can see where
 ## things are placed"): the second biome's land and places, to walk round in. Opened from the lab as a test world by its
 ## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No enemies or quests yet: pegs with a
-## strip of cloth stand where they will be (forest_things.gd). Since 30 December its trees can be felled (forest_tools.gd), and
-## its ancient roots, small sites and chests do something (forest_finds.gd).
+## strip of cloth stand where they will be (forest_things.gd). Since 30 December its trees are felled, its iron hills dug and its
+## plants gathered (forest_tools.gd), and its ancient roots, small sites and chests do something (forest_finds.gd).
 ##
 ## The land is forest_gen.gd's, laid by `lay_land` on a thread while the loading screen shows; forest_view.gd draws it and
 ## the Highlands' land_solid.gd stops you. Always day. The players are as in the Highlands: their size, pace and bars.
@@ -204,7 +204,7 @@ func _physics_process(delta: float) -> void:
 	tools.tick(delta, busy)
 	finds.tick(delta, busy)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
-		tools.regrow_trees()
+		tools.grow_back()
 	charts.allowed = not build_menu.is_open
 	if charts.is_open or build_menu.is_open:
 		return
@@ -233,8 +233,21 @@ func _say_what_is_near() -> void:
 				words.position = n.global_position + Vector2(-150, -64)
 
 
+## A tile has been dug (tools.gd): was it the wall of a room shut in the rock? Then the whole of it is open.
+func dug_at(tile: Vector2i) -> void:
+	var v := map.veil_at(tile.x, tile.y)
+	if v < 0:
+		return
+	map.unveil(v)
+	var tiles := Array(map.veils[v]["tiles"]).map(func(i): return Vector2i(i % ForestMap.SIZE, i / ForestMap.SIZE))
+	for t: Vector2i in tiles:
+		land.changed(t)
+	land.dug(tiles)
+	land.stand_new(land.things.peg(map.spots[map.veils[v]["spot"]]))
+
+
 func net_state() -> Array:
-	return super() + finds.net_state() + [map.things.size(), map.age]
+	return super() + finds.net_state() + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
 
 
 ## A tap of a controller's right stick: that player's other weapon.

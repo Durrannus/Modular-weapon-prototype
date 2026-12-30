@@ -45,7 +45,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -616,6 +616,7 @@ static func _build_rows() -> void:
 	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
 	g = "Hollowoak Forest: roots, honey, mushrooms"
+	_add(p, g, "Dark at the end of a way dug into its hills", "forest_looks:UNDER_DARK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Ancient roots need an axe blow worth", "forest_finds:ROOT_AXE", "", 0.5, 1.0, 10.0)
 	_add(p, g, "Blows of a shoddy axe they would take", "forest_finds:ROOT_BLOWS", "n", 1.0, 1.0, 200.0)
 	_add(p, g, "An iron axe to try them with (0 = your own)", "forest_finds:LAB_AXE", "n", 1.0, 0.0, 1.0)
@@ -641,6 +642,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Its stump", "tools:NEED/stump", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "An oak of Hollowoak Forest", "tools:NEED/oak", "n", 1.0, 1.0, 60.0)
 	_add(p, g, "A thin young tree of it", "tools:NEED/thin", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Iron in its hills", "tools:NEED/iron", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Coal in its hills", "tools:NEED/coal", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "One blow of a shoddy tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
