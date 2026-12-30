@@ -379,7 +379,7 @@ godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- players
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- players=2 wipe down
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- hammer           # with a hammer, or "staff"; "players=2 hammer staff": one of each ("hammers", "staffs": two the same; "swap=staff": takes the sword, swaps it for the staff). The bots must use their first rune's button on the guardian, whatever the weapon (Whirlwind, Volley, Quake, Lance)
 godot --headless --path . --fixed-fps 60 -s tests/cave_words.gd                # the cave's words for each of the four weapons and every pair of them: cards, hints, the smith's lines; each names the right weapon and rune and fits its plate ("-- show" prints them all)
-xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd    # version 138, NEEDS A WINDOW (so it is not in tests/run.sh): no light is cut off in a straight line, and the dark under the hill shows no band's edge, at seven places through the real shader ("-- out=/some/folder/" keeps the pictures)
+xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd    # version 138, NEEDS A WINDOW (so it is not in tests/run.sh): no light is cut off in a straight line, and the dark under the hill shows no band's edge, at every kind of light through the real shader ("-- out=/some/folder/" keeps the pictures; "-- all" looks at every lantern post, beacon and grotto of a world, about ten minutes)
 godot --path . -s tests/smoke_forge.gd                                         # opens the forge, fires every rune; every word fits its plate; BACK leaves; the bow, the hammer and the staff on the anvil
 godot --headless --path . --fixed-fps 60 -s tests/title_screen.gd              # the intro screen: its picture, its buttons, joining and choosing
 godot --headless --path . --fixed-fps 60 -s tests/arena_switches.gd            # the arena's two switches: Invincible, and Pause enemies
@@ -605,6 +605,25 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Beacons, grottos and little scenes on the long walks (the places builder, 30 December, for version 173)
+
+Darren, 29 December, of the smaller Highlands: *"felt much better but give me ideas too"*, and of the list of ideas that followed: *"Do your picks etc"*. Three of the picks are here. All of them lie where the walk from one thing worth remembering to the next was longest, on every world, old and new: an older world gets them the next time it is opened, clear of every place in it and of whatever anybody has dug or built there. The land itself is made exactly as before.
+
+**How far you walk now** to the nearest thing worth remembering (a named place, a small site, a waterfall, a stash, a waystone, and now a beacon or a grotto), over 40 new worlds: 32 tiles on average (it was 52), and a third of the ground is more than 40 tiles from any (it was over half).
+
+- **The keepers' beacons**, six a world: a stone drum with an iron basket of old ash. Feed it 10 wood in one press and it burns for good. The map shows the land 25 tiles round it, everybody playing gets 25 Memory, it lights the ground at night with a glow that fades out softly, and the night's attacks look for nobody who stands within 12 tiles of it.
+- **Cracks in the rock**, fourteen a world: a split in a rock face near a path. A soft warm light comes out of it, or something in it glints, or a cold breath with motes in it. Dig in after it with any pickaxe: the split goes on in front of you through three to five tiles of plain rock, and then a small grotto lies open. There are four kinds, and outside the snow no two next to each other are the same:
+  - *Crystals*: smoky crystals that light the place, and a little tin (or copper, where the land has copper) in its walls.
+  - *Bats*: four to six hang asleep on the wall and drop off it one after another as you break in. Somebody lost a pack there: 12 coins and a potion.
+  - *A keepers' cache*: an old chest with crates and jars round it, and 15 Memory for everybody. It never holds a Blank stone or one of the four uniques.
+  - *Ice*, only in the snow: something is frozen into a hump of it. Five blows of a pickaxe chip out five tin ore, two potions or three copper ore.
+- **Little scenes**, by day on the open moor, one at a time and at least two minutes apart: goblins and hounds at each other's throats (come near and they go for you as well; what they do to each other leaves nothing behind); a goat lying dead with crows at it and a traveller's pack beside it; a goat shut in against the rock by fallen stones (three blows let it out); a goblin running for his camp with a sack (catch him and it is yours). Each starts out of everybody's sight, never while anybody is in a fight, down, under the hill or at a boss, never the same twice running and none more than twice a day.
+- **On the big map** a beacon, a burning beacon and an opened grotto have small marks of their own. Nib, the pup, smells out a crack as he smells out a hidden room.
+
+**What is Claude's here:** every number and word above but for the 25 tiles the map shows (Claude's too, but the Overseer's, so that the map stays blank until it is walked); a grotto has its mark on the map only once somebody has dug into it; no crack is ever beside granite; the rewards are kept small, and coins the least of them. **Every picture is a stand-in** (`art/fill/`): the split and what shows in it, the crystals, ice, crates, jars, mushrooms, sleeping bats, packs, the sack, the dead goat, crows, loose stones, the beacon and the three map marks. The stuck goat has no voice yet: its stones rattle instead.
+
+The numbers are in the lab, on the page "Pip and waystone": The keepers' beacons, Cracks in the rock, Little scenes on the long paths. Checks: `tests/highlands_fill.gd` (`worlds=40` for the long one), `tests/online_scenes.gd` (two computers: `TEST=online_scenes tests/online_highlands.sh <godot> minutes=9`).
+
 ## Rock in front of a wall (the base building thread, 30 December, for version 173)
 
 Darren, 30 December, with a picture of a stone wall on a dug cave's edge: *"the rock below the wall is just cut off. If there's rock below a wall it has to look like the rock is in front of the wall not other way round. So have the rock below it come half way up the wall and you can see the top but not the bottom of the wall"*.
@@ -629,6 +648,20 @@ Darren, 22 December: *"we don't want it to be cut off like the lantern was. We w
 **How it is built.** `shaders/highlands_light.gdshader` (`stops`, `WALL_FREE`, `WALL_FADE`, `past_rock`) and `land_light.gd` (the same two numbers, `past_rock`) for what stands on the land. Checks: `tests/light_cuts.gd` (a lit house at night) and `tests/highlands_build.gd` (light).
 
 **What is Claude's here:** where in the wall the light ends.
+
+## Light goes softly round a corner of rock (30 December, for version 173)
+
+The same rule of Darren's: *"we don't want it to be cut off like the lantern was. We want to keep that for all lighting"*. Where a corner of rock had one side lit and its other side in shadow, the light on the ground and up the rock face still stopped in a straight line, 24 to 33 pixels long (a tile is 40). The places builder found it round their new beacons and grottos; it had been so since version 138. Of the 58 lantern posts, 6 beacons and 14 grottos in one world, 9 showed it. Now none does: at such a corner the light goes over from the bright side to the dark one little by little. Everything else is lit as it was, no light reaches further than before, and drawing it takes as long as it did (timed at four lantern posts, one way and the other in turn).
+
+**How it is built.** `shaders/highlands_light.gdshader`: `soak`, `soaked`, `reaches`, `at_foot`. Checks: `tests/light_cuts.gd` `_corners` (six lantern posts that showed it, a beacon and a grotto that did); with `-- all` every post, beacon and grotto of that world.
+
+**What is Claude's here:** how the two sides are mixed (the nearer a side, the more it counts).
+
+## The keg in both arms, and new tongs (the art thread and the places builder, 30 December, for version 173)
+
+Darren, 29 December: *"no pick up animation for keg and tongs need new art."* The first new pictures looked stuck on, so they were drawn again, and he gave them a thumbs up on 30 December. In the Old Quarry you now bend, lift the big keg and carry it on both arms, held from underneath, and put it down the same way; the keepers' tongs on their stone and in the bag are bigger and lie on the stone. They are stand-ins like everything drawn here, until the proper art is made.
+
+**How it is built.** The pictures and `keg.json` are in `art/body/tools/`, the keg and the tongs in `art/quarry/` and `art/sites/` (`tools/new_art/make_quarry.py`, `make_sites.py`: laid in from the art thread's pieces). `scripts/highlands/carry_look.gd` was in 172 already and waited for them.
 
 ## The time of day is kept when you leave (30 December, for version 173)
 
@@ -2770,7 +2803,6 @@ What Darren found in the places on 29 December, in Darren's words, and what was 
 
 ### Not in yet
 
-- *"no pick up animation for keg and tongs need new art."*: the first new pictures looked stuck on, so they are being drawn again. The keg is held before you as it was. The game is ready for them (`scripts/highlands/carry_look.gd`): with the pictures in `art/body/tools/` (`keg.json`) you bend, lift the keg and walk with it on both arms.
 - *"cant really see symbol on bell"*: the first new stones were turned down (*"Nah bell stones not good"*), so Echo Gorge has its old ones until Darren has picked.
 
 **What is Claude's here:** every number; the islet's chest and what the larder holds; that no weapon or dodge works in the icy water; how far she is heard before she comes; the size of the pools; the counts, shares and limits of the burning rocks; the smith's stone and the lines of words.

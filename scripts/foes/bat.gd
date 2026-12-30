@@ -28,6 +28,7 @@ const DIVE_PAST := 70.0              # a swoop carries on this far past where yo
 
 var shaman = null
 var wild := false                    # one of the night's own (night_bats.gd): no shaman called it
+var roost := false                   # one of those asleep in a grotto (grottos.gd): no shaman called it, and it does as a shaman's does
 var leaving := false
 var side := 1.0
 var rest := 1.0
@@ -72,13 +73,13 @@ func _rest() -> float:
 
 ## A shaman's bats go for the back line (threat.gd); the night's own for whoever is nearest.
 func back_line() -> float:
-	return 0.0 if wild or Threat.BATS_BACK < 1 else Threat.BACK_FAR
+	return 0.0 if wild or roost or Threat.BATS_BACK < 1 else Threat.BACK_FAR
 
 
 func _think(delta: float) -> Vector2:
 	mode_t -= delta
 	flutter += delta
-	if not fighting() or not wild and (not is_instance_valid(shaman) or shaman.dead):
+	if not fighting() or not wild and not roost and (not is_instance_valid(shaman) or shaman.dead):
 		scatter()
 		return Vector2.ZERO
 	if target == null:

@@ -342,8 +342,7 @@ func _stand(c: Dictionary) -> void:
 	world.add_child(s)
 	_in_earth(s, foot, f)
 	# A hidden room's chest (version 72) is under the room's veil until somebody digs into it: not there to see or use.
-	var tile: Vector2i = c.get("tile", Vector2i(-1, -1))
-	var veiled := map != null and map.veil_at(tile.x, tile.y) >= 0
+	var veiled := _unseen(c)
 	s.visible = not veiled
 	var solid: Array = _chest_book().get("solid", [16, 5])
 	var size := Vector2(float(solid[0]), float(solid[1])) * UNIT
@@ -403,8 +402,7 @@ func uncover() -> int:
 	for ch in chests:
 		if not bool(ch["veiled"]):
 			continue
-		var tile: Vector2i = ch["plan"]["tile"]
-		if map.veil_at(tile.x, tile.y) >= 0:
+		if _unseen(ch["plan"]):
 			continue
 		ch["veiled"] = false
 		(ch["sprite"] as Sprite2D).visible = true
@@ -413,6 +411,12 @@ func uncover() -> int:
 	if n > 0:
 		under.queue_redraw()
 	return n
+
+
+## Is a chest under a veil, or in the rock of a grotto nobody has dug into ("buried": cracks.gd)?
+func _unseen(c: Dictionary) -> bool:
+	var t: Vector2i = c.get("tile", Vector2i(-1, -1))
+	return map != null and (map.veil_at(t.x, t.y) >= 0 or bool(c.get("buried", false)) and LandMap.rocky(map.kind(t.x, t.y)))
 
 
 ## Is chest k under a veil still (in a hidden room nobody has found)?

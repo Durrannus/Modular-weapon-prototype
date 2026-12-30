@@ -401,10 +401,9 @@ func smell_wall() -> bool:
 		return false
 	var best := float(SMELL) * TILE
 	_wall = -1
-	for v in map.veils.size():
-		var veil: Dictionary = map.veils[v]
-		var t: Vector2i = veil.get("wall", Vector2i(-1, -1))
-		if not bool(veil.get("hidden", false)) or veil.has("hut") or veil.has("cellar") or t.x < 0 or float(_walls.get(v, -1.0)) > clock or map.opened.has(v):
+	for v in map.veils.size() + _cracks().size():
+		var t := _wall_tile(v)
+		if t.x < 0 or float(_walls.get(v, -1.0)) > clock:
 			continue
 		var d := at.distance_to((Vector2(t) + Vector2(0.5, 0.5)) * TILE)
 		if d >= best:
@@ -419,8 +418,24 @@ func smell_wall() -> bool:
 	return _wall >= 0
 
 
+## The cracks in the rock with a grotto behind them (cracks.gd): numbered on from the hidden rooms.
+func _cracks() -> Array:
+	return game.cracks.spots if game != null and "cracks" in game and game.cracks != null else []
+
+
+## The rock to dig at for hidden room or crack `v`; (-1, -1) where there is nothing left to find.
+func _wall_tile(v: int) -> Vector2i:
+	if v >= map.veils.size():
+		var s = _cracks()[v - map.veils.size()]
+		return Vector2i(-1, -1) if s.open else s.way[0]
+	var veil: Dictionary = map.veils[v]
+	if not bool(veil.get("hidden", false)) or veil.has("hut") or veil.has("cellar") or map.opened.has(v):
+		return Vector2i(-1, -1)
+	return veil.get("wall", Vector2i(-1, -1))
+
+
 func _at_wall(delta: float) -> void:
-	if _wall < 0 or _player(owner_i) == null or map.opened.has(_wall):
+	if _wall < 0 or _player(owner_i) == null or _wall_tile(_wall).x < 0:
 		_be("follow")
 		return
 	if mode == "wall":
@@ -428,7 +443,7 @@ func _at_wall(delta: float) -> void:
 		if _step(_wall_at, DASH, 10.0, delta):
 			_be("wall_bark")
 			_bark = 0.0
-			facing = ((Vector2(map.veils[_wall]["wall"]) + Vector2(0.5, 0.5)) * TILE - at).normalized()
+			facing = ((Vector2(_wall_tile(_wall)) + Vector2(0.5, 0.5)) * TILE - at).normalized()
 			den.tell(SAYS["wall"])
 		elif _behind > 9.0:
 			_walls[_wall] = clock + WALL_AGAIN      # (something is in his way)

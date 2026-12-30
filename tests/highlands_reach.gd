@@ -82,6 +82,17 @@ func _land(seed_value: int) -> void:
 	# The hidden rooms count as found, and a bothy's roof fades over whoever is inside.
 	for v in g.map.veils.size():
 		g.map.unveil(v)
+	var shut: Array = g.loot.chests.filter(func(c): return bool(c["veiled"]) and not c["plan"].has("buried"))
+	for s in g.cracks.spots:
+		for t: Vector2i in s.way:                 # (and somebody has dug into every grotto)
+			g.map.dig(t.x, t.y)
+			g.land.changed(t)
+			g.foes.nav.tile_changed(t)
+			g.dug_at(t)
+	await physics_frame
+	await physics_frame
+	for c in shut:                                # (a hidden room's chest is looked at as before: some lie at its front wall and are opened from behind)
+		c["shape"].disabled = true
 	var roofs := {}
 	for b in g.sites.sites:
 		if b.kind == "bothy":
