@@ -24,6 +24,7 @@ uniform bool sorted = false;            // many lights: each two tiles square of
 uniform ivec4 near[64];                 // LandLight.near_lists: at most 16 lights a square, the brightest there first, a byte each (255 none)
 uniform int player_n = 0;
 uniform vec4 players[4];                // where everybody carries their small light: x, y (art pixels on the map)
+uniform vec4 faint = vec4(0.0);          // the glow a whole room's lanterns leave on its floor together (land_dark.gd `round_glow`): x, y (on the map), reach, strength
 uniform float night = 0.0;              // 0 day, 1 night
 uniform vec3 deep_col = vec3(0.30, 0.30, 0.44);
 uniform vec3 night_col = vec3(0.46, 0.46, 0.72);
@@ -45,6 +46,7 @@ const vec3 COOLTINT = vec3(0.62, 0.66, 1.0);
 const vec3 COPPER = vec3(1.2, 0.95, 0.75);
 const vec3 TIN = vec3(1.0, 1.06, 1.1);
 const vec3 FUNGI = vec3(1.3, 1.1, 0.7);
+const float FAINT_EDGE = 0.15;          // the last of its reach, over which `faint` dies away (LandLight.FAINT_FULL)
 const float FACE_FULL = 25.0;           // a painted face takes its foot's light whole this far up (our pixels) ...
 const float FACE_FADE = 35.0;           // ... and less and less over this much more (as version 137's faces did)
 const float PLAYER_FULL = 0.12;         // ...and what little is made out round everybody in the dark, fading from their feet
@@ -227,7 +229,7 @@ void fragment() {
 					continue;
 				}
 				float c = ring_soft > 0.0 ? pool_share(dd, LAMP_FULL) : float(ring_of(dd, w)) / 3.0;
-				if (carried_n > 0 && l.w < 2.0) {
+				if ((carried_n > 0 || faint.w > 0.0) && l.w < 2.0) {
 					in_paint = max(in_paint, in_steps(c, t));
 				}
 				if (c * s <= L) {
@@ -264,8 +266,20 @@ void fragment() {
 		}
 		// The torches and lanterns in people's hands. A lamp that stands somewhere has its warmth painted into the floor about it:
 		// what is carried lays the same on here, beyond what a lamp's paint has given already, so nothing jumps as it is put down.
-		if (painted && carried_n > 0) {
+		if (painted && (carried_n > 0 || faint.w > 0.0)) {
 			float lv = by_hand(origin, p, foot, climb, jit, t, min(L, in_paint));
+			if (lv > L) {
+				L = lv;
+				warm = lamp_warm;
+			}
+			// (It adds to every pool, so none has a dark rim where it ends; into the rock it goes as far as any light.)
+			float much = faint.w > 0.0 ? faint.w * smoothstep(0.0, 1.0, clamp((1.0 - distance(wm, faint.xy) / faint.z) / FAINT_EDGE, 0.0, 1.0)) : 0.0;
+			if (much > 0.0) {
+				much *= max(reaches(vec2(0.0), p, vec2(0.0), false), climb);
+				lv = max(lv, in_paint);
+				lv += (1.0 - lv) * much;
+				L += (1.0 - L) * much;
+			}
 			if (lv > in_paint) {
 				float share = 1.0;
 				if (top) {
@@ -282,10 +296,6 @@ void fragment() {
 				laid(lv, top || face, mul, add);
 				laid(in_paint, top || face, mul0, add0);
 				B = min(mix(B, (B - add0) / mul0 * mul + add, share), vec3(1.0));
-			}
-			if (lv > L) {
-				L = lv;
-				warm = lamp_warm;
 			}
 		}
 		// (Snow on the rocks and at their foot under the hill takes the flame's own colour: white, it glared out of the deeper dark of version 173.)

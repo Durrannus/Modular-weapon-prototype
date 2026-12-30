@@ -2,15 +2,17 @@ extends SceneTree
 ## Checks for the Deep Quarry (deep_quarry_plan.gd, deep_quarry.gd): where the shaft, the way and the round are put on a
 ## land, that only a bronze pickaxe gets in, that its light reaches the whole round, the Wyrm's waking, that it keeps to
 ## its round however wide the walls are dug, that nothing is built there, that it goes back under when everybody has
-## left or is down, that nothing chases or hits what is under the floor, two players, the hoard, Pip's word, the lab's
+## left or is down, the light in its round (LIGHTS: dimmer toward the middle, never dark, shadows that turn), that nothing chases or hits what is under the floor, two players, the hoard, Pip's word, the lab's
 ## Bosses page and what the save keeps.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_deep.gd [-- only=plans|open|fight|hurts|left|under|two|saved|older|lab]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_deep.gd [-- only=plans|open|lights|fight|hurts|left|under|two|saved|older|lab]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Plan := preload("res://scripts/highlands/deep_quarry_plan.gd")
+const LandDark := preload("res://scripts/highlands/land_dark.gd")
+const LiveLight := preload("res://scripts/highlands/live_light.gd")
 const Deep := preload("res://scripts/highlands/deep_quarry.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
@@ -100,7 +102,7 @@ func _wake(g) -> void:
 
 func _run() -> void:
 	await _frames(2)
-	for part in ["plans", "open", "fight", "hurts", "left", "under", "two", "saved", "older", "lab"]:
+	for part in ["plans", "open", "lights", "fight", "hurts", "left", "under", "two", "saved", "older", "lab"]:
 		if only in ["", part]:
 			await call("_" + part)
 	LandLight.fixed = -1.0
@@ -174,6 +176,10 @@ func _plans() -> void:
 		n["shut"] += 1 if not tin.keys().any(func(t): return round_.has(t) or t in plan["way"]) else 0
 		n["opens"] += 1 if bronze.has(mid) else 0
 		n["hoard"] += 1 if not bronze.keys().any(func(t): return room.has_point(t)) else 0
+		# Its light: a pool from each of its own lanterns and from nothing nobody sees, and shut, no glow of theirs.
+		var at_wall: Array = plan["lamps"]
+		var its: Array = (m.veils[int(plan["veil"])]["lamps"] as Array).filter(func(l): return round_.has(Vector2i(int(l["x"]) / 16, int(l["y"]) / 16)) or Vector2i(int(l["x"]) / 16, int(l["y"]) / 16) in at_wall)
+		var lit := its.size() == at_wall.size() and its.all(func(l): return int(l["r"]) == LandDark.ROUND_REACH) and LandDark.round_glow(m).w == 0.0 and LandDark.round_dark(m, mid.x, mid.y) == 1.0
 		m.unveil(int(plan["veil"]))
 		for t: Vector2i in plan["plug"]:
 			m.kinds[t.y * LandMap.SIZE + t.x] = LandMap.FLOOR
@@ -186,13 +192,13 @@ func _plans() -> void:
 					walk[t + d] = true
 					todo.append(t + d)
 		n["way"] += 1 if round_.keys().all(func(t): return walk.has(t) and m.walkable(t.x, t.y)) else 0
-		# Every place in the round has light on it: some lamp within its reach, most of it well within.
-		var dark := 0
+		# Open, there is light on every tile of it, away from the lanterns too, and it ends with the round.
+		var glow := LandDark.round_glow(m)
 		for t: Vector2i in round_:
-			var at := Vector2(t.x * 16 + 8, t.y * 16 + 8)
-			if not (m.veils[int(plan["veil"])]["lamps"] as Array).any(func(l): return Vector2(l["x"], l["y"]).distance_to(at) < float(l["r"]) * 0.8):
-				dark += 1
-		n["light"] += 1 if dark == 0 else 0
+			var out_at := Vector2(t.x * 16 + 8, t.y * 16 + 8).distance_to(Vector2(glow.x, glow.y)) / glow.z
+			lit = lit and out_at < 1.0 and LandDark.round_dark(m, t.x, t.y) < 0.5
+		lit = lit and glow.w > 0.2 and LandDark.round_dark(m, mid.x + 13, mid.y) == 1.0
+		n["light"] += 1 if lit else 0
 		g.free()
 	var all := SEEDS.size()
 	_check(n["ok"] == all, "every land has its Deep Quarry%s" % words)
@@ -202,7 +208,7 @@ func _plans() -> void:
 	_check(n["opens"] == all, "a bronze one does")
 	_check(n["hoard"] == all, "but nobody digs to its hoard")
 	_check(n["way"] == all, "inside, the way and the whole round can be walked (%d of %d)" % [n["way"], all])
-	_check(n["light"] == all, "every tile of the round is well within a light (%d of %d)" % [n["light"], all])
+	_check(n["light"] == all, "the round is lit by its own lanterns, and no tile of it is dark (%d of %d)" % [n["light"], all])
 	_check(n["veil"] == all, "its two veils take the numbers after every other (but the Quarry's keg room, last of all)")
 	_check(n["clear"] == all, "it takes nothing of any other place")
 	_check(n["chest"] == all, "one chest, in the hoard, a place for a unique")
@@ -250,6 +256,97 @@ func _open() -> void:
 	await _frames(int(Deep.STIRS * 60.0) + 4)
 	_check(d.stage == "fight" and is_instance_valid(d.wyrm) and g.ui.boss == d.wyrm and not d.wyrm.show_bar, "then it comes, its health on the bar at the top of the screen and none over its head")
 	_check(g.tunes == null or g.tunes._where() == "wyrm", "with music of its own")
+	await _end(g)
+
+
+func _grey(c: Color) -> float:
+	return c.get_luminance()
+
+
+# --- Its light ----------------------------------------------------------------------------------------------
+
+## Warm by the wall, dimmer in the middle and never dark (version 173); the Wyrm's head and rings take that light as
+## everybody does; a shadow falls away from the nearest light, longer further off, and turns softly.
+func _lights() -> void:
+	var g = _game()
+	await _frames(8)
+	var d = g.deep
+	g.players[0].unhurt = true
+	await _dig_in(g)
+	await _wake(g)
+	_stand(g.players[0], d.home + Vector2(0, 4.0 * 32.0))
+	g.rig.snap()
+	g.land.prime()
+	g.land.settle()
+	await _frames(60)
+	var lantern := (Vector2(d.plan["lamps"][0]) + Vector2(0.5, 0.5)) * 32.0
+	var in_ := (d.home - lantern as Vector2).normalized()
+	var by: Color = g.land.light_at(lantern + in_ * 40.0)
+	var mid: Color = g.land.light_at(d.home)
+	_check(_grey(mid) / _grey(by) > 0.45 and _grey(mid) / _grey(by) < 0.85, "its middle has %.0f in a hundred of the light beside a lantern" % (_grey(mid) / _grey(by) * 100.0))
+	_check(by.r - by.b > mid.r - mid.b, "and it is warmer beside the lantern")
+	var all: Array = [d.wyrm] + d.wyrm.parts
+	await _frames(120)
+	_check(not d.wyrm.is_in_group("unlit") and all.filter(func(q): return q.shown).all(func(q): return q.self_modulate.r >= LandLight.ACTOR_MIN - 0.001), "the Wyrm's head and rings are lit by it, and never too dark to see")
+	# (A strip of a granite wall's foot, hung over a floor's tile, kept grey rock's paint and its grass, cut off along the tile.)
+	var grass := 0
+	var rock := 0
+	for t: Vector2i in d.plan["round"]:
+		if not g.map.is_granite(t.x, t.y - 1):
+			continue
+		var c: Dictionary = g.land.chunks.get(LandMap.chunk_key(t.x >> 4, t.y >> 4), {})
+		if c.is_empty() or c["sprite"] == null:
+			continue
+		var img: Image = c["sprite"].texture.get_image()
+		for k in 1600:
+			var px := img.get_pixel((t.x & 15) * 40 + k % 40, (t.y & 15) * 40 + k / 40)
+			if px.a8 > 0 and px.a8 < 200:
+				rock += 1
+				grass += int(px.g > px.b + 0.12 and px.g >= px.r - 0.02)
+	_check(rock > 300 and grass == 0, "a granite wall is granite down to its foot (%d of %d with grass on them)" % [grass, rock])
+	# The lab makes it dimmer, there and then.
+	LandDark.ROUND_LIGHT = 0.5
+	LandDark.ROUND_GLOW = 0.35
+	g.lab_changed()
+	g.land.settle()
+	await _frames(30)
+	g.land.settle()
+	await _frames(5)
+	var dimmer: Color = g.land.light_at(d.home)
+	_check(_grey(dimmer) < _grey(mid) - 0.03, "the lab's two numbers make it dimmer while you stand in it (%.2f to %.2f)" % [_grey(mid), _grey(dimmer)])
+	LandDark.ROUND_LIGHT = 0.6
+	LandDark.ROUND_GLOW = 0.5
+	g.lab_changed()
+	g.land.settle()
+	await _frames(30)
+	# Shadows, walked through the round between two lanterns.
+	var near: Vector3 = LiveLight.falls(g.land, (lantern + in_ * 34.0) / 2.0)
+	var far: Vector3 = LiveLight.falls(g.land, (lantern + in_ * 100.0) / 2.0)
+	_check(near.z > 0.3 and Vector2(near.x, near.y).normalized().dot(in_) > 0.8 and Vector2(far.x, far.y).normalized().dot(in_) > 0.8, "a shadow falls away from the nearest lantern")
+	_check(Vector2(far.x, far.y).length() > Vector2(near.x, near.y).length() + 4.0 and Vector2(far.x, far.y).length() <= LiveLight.LONG, "longer further off, and never long enough to hide the floor (%.0f, %.0f)" % [Vector2(near.x, near.y).length(), Vector2(far.x, far.y).length()])
+	var was := Vector3.ZERO
+	var jump := 0.0
+	for k in 240:
+		var at: Vector2 = d.home + Vector2.from_angle(TAU * k / 240.0) * 6.5 * 32.0
+		var now: Vector3 = LiveLight.falls(g.land, at / 2.0)
+		if k > 0:
+			jump = maxf(jump, Vector2(now.x * now.z - was.x * was.z, now.y * now.z - was.y * was.z).length())
+		was = now
+	_check(jump < 9.0, "it turns softly all the way round (%.1f at most from one step to the next)" % jump)
+	# Flames.
+	var least := 1.0
+	var apart := 0.0
+	for k in 60:
+		var one := LiveLight.flicker(Vector2(100, 100))
+		least = minf(least, one)
+		apart = maxf(apart, absf(one - LiveLight.flicker(Vector2(160, 100))))
+		OS.delay_msec(10)
+	_check(least >= 1.0 - LiveLight.FLICKER - 0.001 and apart > 0.01, "each flame flickers on its own time, by a few in a hundred at most")
+	var t0 := Time.get_ticks_usec()
+	for k in 100:
+		g.land.get_node("LiveLight")._process(1.0 / 60.0)
+	var ms := (Time.get_ticks_usec() - t0) / 100000.0
+	print("(all its shadows: %.2f ms a frame)" % ms)
 	await _end(g)
 
 

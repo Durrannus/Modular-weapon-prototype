@@ -23,6 +23,7 @@ extends RefCounted
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
+const LandDark := preload("res://scripts/highlands/land_dark.gd")
 
 const T := 16                       # a tile, in the map's own pixels (the light works in those)
 const CH := LandMap.CHUNK
@@ -48,6 +49,7 @@ const NEAR := 16                    # lights a two tiles square of a chunk may h
 const NEAR_FROM := 6                # ... which only a chunk with more than this many asks for
 const RIM := 1.05                   # where a smooth pool's light runs out (a share of its reach; the hard rings ended at 1)
 const FADE := 0.85                  # (it fades a touch under a straight line, so it reaches about as far as the rings did)
+const FAINT_FULL := 0.85            # (how far out the glow of a whole room's lanterns is even: land_dark.gd `round_glow`)
 const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]   # the 4 x 4 ordered dither
 const BLOCK_FREE := 3.0             # a light goes through this much rock (map pixels) on its way untouched ...
@@ -243,8 +245,7 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 			# (Until version 173 a straight line down to the full dark, four tiles in. The deep is a tenth of the light now, and
 			# there the end of that line showed as an edge: the last of the daylight runs out softly instead.)
 			var dk := 1.0 - pow(1.0 - clampf((far[(j + SEE) * n + i + SEE] - 1.0) / DARK_IN, 0.0, 1.0), 2.0)
-			if yard.size.x > 0 and yard.has_point(Vector2i(x, y)):
-				dk = minf(dk, YARD_DIM)
+			dk = minf(dk, YARD_DIM if yard.size.x > 0 and yard.has_point(Vector2i(x, y)) else LandDark.round_dark(m, x, y))
 			var kind := m.kind(x, y)
 			var r := 0
 			if LandMap.rocky(kind):
@@ -297,7 +298,7 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 			_halo(lv, px, py, roundi(PLANT_IN * UP), 170, 255)
 		glow = Image.create_from_data(ART_PX, ART_PX, false, Image.FORMAT_RG8, lv)
 	return {"at": Vector2i(cx, cy), "origin": Vector2(cx * PX, cy * PX), "tiles": img, "dark": dark, "snow": snow,
-			"rock": rock, "lamps": lamps, "glow": glow}
+			"rock": rock, "lamps": lamps, "glow": glow, "faint": LandDark.round_glow(m)}
 
 
 ## One step of a halo: every pixel within `r` of (x, y) (the chunk's own pixels) glows at least `level`.
@@ -450,6 +451,9 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, hands := true) -> 
 		if lv > L:
 			L = lv
 			warm = wc
+	var all: Vector4 = d.get("faint", Vector4.ZERO)
+	if all.w > 0.0:
+		L += (1.0 - L) * all.w * smoothstep(1.0, FAINT_FULL, at.distance_to(Vector2(all.x, all.y)) / all.z)
 	for l in carried if hands else PackedVector4Array():
 		var lv := _share_of(d, Vector2(l.x, l.y) - o, l.z, p) * l.w
 		if lv > L:
@@ -475,6 +479,12 @@ static func _share_of(d: Dictionary, from: Vector2, reach: float, p: Vector2) ->
 	if dd >= RIM:
 		return 0.0
 	return pool(dd, LAMP_FULL, 0, 0, false) * past_rock(d["rock"], _out_of_rock(d["rock"], from), _out_of_rock(d["rock"], p), d.get("stops", PackedByteArray()))
+
+
+## How dark it is at a point of chunk data `d` (the map's pixels) without a lamp: 0 by day in the open, 1 deep under the hill.
+static func dimness(d: Dictionary, at: Vector2) -> float:
+	var dk := _bilinear(d["dark"], (at - (d["origin"] as Vector2)) / float(T) - Vector2(0.5, 0.5) + Vector2(PADT, PADT))
+	return clampf(maxf(dk * 1.5, night * 0.8), 0.0, 1.0)
 
 
 ## The tint for somebody standing in light `c`: they keep some of their own colour, and never go darker than

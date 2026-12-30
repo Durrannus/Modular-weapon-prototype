@@ -1843,6 +1843,7 @@ func lab_changed() -> void:
 		if is_instance_valid(p):
 			p.resized()
 	super.lab_changed()
+	LandDark.changed(land)
 	if gear != null:
 		for i in players.size():
 			gear.settle(i)

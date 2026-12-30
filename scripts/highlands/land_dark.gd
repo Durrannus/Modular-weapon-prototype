@@ -8,8 +8,8 @@ extends RefCounted
 ## changed, no save holds anything of it, and an old world is as dark as a new one. What players put down is never
 ## touched: it comes later, and is base building's.
 ##
-## STILL LIT: the Fault's crystals, the Scrapyard's fires, the Deep Quarry's round (a boss fight must be seen; the way in
-## is dark), and all that is not a lamp of the land's (Forge Sparks, glowing plants, waystones, the altar, the Roost, the
+## STILL LIT: the Fault's crystals, the Scrapyard's fires, the Deep Quarry's round by its own lanterns (the way in is dark;
+## the round is never darker than `ROUND_LIGHT`, or the fight could not be read: `round_dark`), and all that is not a lamp of the land's (Forge Sparks, glowing plants, waystones, the altar, the Roost, the
 ## cave mouth). In the Hound Den: the grotto's glowing caps, the daylight that falls into the first hall, and the dead
 ## adventurer's last embers (`den_lamps`). Static; no state of its own. What stays and what goes is Claude's reading.
 
@@ -17,7 +17,16 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 
 const LANTERN := "lantern"
 const DAY_REACH := 46                # the daylight under the hole in the Den's first hall (was 74: the whole hall)
+const ROUND := 9.5                   # tiles from the middle of the Shale Wyrm's round to its wall (deep_quarry_plan.gd)
+const ROUND_OUT := Vector2(0.5, 3.5) # and how far past that its own faint light is all there, and gone
 const EMBERS_REACH := 26             # the embers in the den (the map's pixels, 16 to a tile)
+
+## How much light there is in the Shale Wyrm's round away from its lanterns (Darren, 30 December: "keep lit but darken it a
+## bit as it looked fully sunlit"): of daylight, before what the lanterns add.
+static var ROUND_LIGHT := 0.6
+static var ROUND_GLOW := 0.5         # what all its lanterns together leave on the floor in the middle: this much of a lamp's own warm light
+static var _shown := Vector2(0.6, 0.5)  # (the two above as the land was last painted)
+static var ROUND_REACH := 92         # and how far each lantern's own pool goes (the map's pixels)
 
 
 ## Takes every lantern and every lamp off the land and out of what still lies hidden in it, but those whose fire or
@@ -27,7 +36,10 @@ static func put_out(map: LandMap, fault: Dictionary, deep: Dictionary, crown: Di
 	for l in fault.get("lamps", []):
 		stay[_key(l)] = true
 	var yard: Rect2i = crown.get("yard", Rect2i()) if crown.get("yard") is Rect2i else Rect2i()
-	var round_: Dictionary = deep.get("round", {}) if bool(deep.get("ok", false)) else {}
+	# (Of the round's lamps only the lanterns: the ones nobody could see, in its middle and between, lit it like the open moor.)
+	var round_: Array = deep.get("lamps", []) if bool(deep.get("ok", false)) else []
+	if bool(deep.get("ok", false)):
+		map.round_at = deep["middle"]
 	var keeps := func(l: Dictionary) -> bool:
 		var t := Vector2i(int(l["x"]) / LandMap.TILE_PX, int(l["y"]) / LandMap.TILE_PX)
 		return stay.has(_key(l)) or yard.grow(8).has_point(t) or round_.has(t)
@@ -38,10 +50,42 @@ static func put_out(map: LandMap, fault: Dictionary, deep: Dictionary, crown: Di
 	for th in posts:
 		map.things.erase(th)
 		LandMap._take_out(map._things_by_chunk, _chunk(th), th)
+	for l in map.lamps + (map.veils[int(deep["veil"])]["lamps"] if deep.has("veil") else []):
+		if round_.has(Vector2i(int(l["x"]) / LandMap.TILE_PX, int(l["y"]) / LandMap.TILE_PX)):
+			l["r"] = ROUND_REACH
 	for veil: Dictionary in map.veils:
 		veil["lamps"] = (veil["lamps"] as Array).filter(keeps)
 		veil["things"] = (veil["things"] as Array).filter(func(th): return str(th["n"]) != LANTERN or keeps.call(th))
 	return posts
+
+
+## How dark this tile may be at most, by the round's own faint light: 1 anywhere else, and as long as nobody has broken through
+## to it. (LandLight.make, on the painting threads.)
+static func round_dark(m: LandMap, x: int, y: int) -> float:
+	var at: Vector2i = m.round_at
+	if at.x < 0 or absi(x - at.x) > 14 or absi(y - at.y) > 14 or m.veil_of.has(at.y * LandMap.SIZE + at.x):
+		return 1.0
+	var share := 1.0 - smoothstep(ROUND + ROUND_OUT.x, ROUND + ROUND_OUT.y, Vector2(x - at.x, y - at.y).length())
+	return 1.0 - share * clampf((ROUND_LIGHT - 0.1) / 0.9, 0.0, 1.0)
+
+
+## The glow of all the round's lanterns together, over its whole floor: x, y (its middle, the map's pixels), reach, strength (0
+## while it is shut). No light of its own: the far ends of nine pools, which add up. (Drawn by highlands_light.gdshader.)
+static func round_glow(m: LandMap) -> Vector4:
+	var at: Vector2i = m.round_at
+	if at.x < 0 or m.veil_of.has(at.y * LandMap.SIZE + at.x):
+		return Vector4.ZERO
+	return Vector4(at.x * 16.0 + 8.0, at.y * 16.0 + 8.0, (ROUND + 1.6) * 16.0, ROUND_GLOW)
+
+
+## The lab changed how much light the round has: the land round it is lit afresh.
+static func changed(land) -> void:
+	if _shown == Vector2(ROUND_LIGHT, ROUND_GLOW) or land == null or land.map == null or land.map.round_at.x < 0:
+		return
+	_shown = Vector2(ROUND_LIGHT, ROUND_GLOW)
+	for y in range(-16, 17, 8):
+		for x in range(-16, 17, 8):
+			land.changed(land.map.round_at + Vector2i(x, y), true)
 
 
 static func _key(l: Dictionary) -> int:

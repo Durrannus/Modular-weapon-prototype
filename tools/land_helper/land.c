@@ -1147,7 +1147,7 @@ static int64_t granite(const void *job) {
 			for (int j = -1; j < 4; j++)
 				for (int i = -1; i < 2; i++)
 					near |= G[c + j * GW + i];
-			if (!near || (!R[c] && !R[c + GW]))
+			if (!near || (!R[c] && !R[c + GW] && !R[c - GW])) /* (the last: a foot that hangs in from the rock over it) */
 				continue;
 			for (int u = 0; u < T; u++) {
 				int64_t x = tx * T + u, rx = x + PL, bottom = (ty + 1) * T + PL, foot = -1, last = mini(bottom + ORE_UP, RH);

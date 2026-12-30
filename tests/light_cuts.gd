@@ -164,6 +164,8 @@ func _look(g, name: String, stand: Vector2, lit := true) -> void:
 ## A lit house at night (30 December): the lantern beside its wall lights the floor right up to it, nothing at all on the
 ## grass outside, and through a gap in the wall it spills out as softly as any other light.
 func _house(g) -> void:
+	if only != "" and not only in "a house":
+		return
 	var s := Vector2i(-1, -1)
 	for ty in range(20, LandMap.SIZE - 20):
 		for tx in range(20, LandMap.SIZE - 20):
@@ -283,6 +285,28 @@ func _round_player(g) -> Image:
 	img = img.get_region(Rect2i(mid - Vector2i(180, 150), Vector2i(360, 300)).intersection(Rect2i(Vector2i.ZERO, img.get_size())))
 	img.convert(Image.FORMAT_L8)
 	return img
+
+
+## The Shale Wyrm's round (version 173: its lanterns' pools over their own faint glow): from its middle, by its wall and on
+## the way in, and then the wall and the way again with a torch in the hand.
+func _wyrms_round(g) -> void:
+	if not g.deep.ok() or (only != "" and not only in "the Wyrm's round"):
+		return
+	g.find_room(int(g.deep.plan["veil"]))
+	var way: Array = g.deep.plan["way"]
+	var in_way := (Vector2(way[way.size() / 2]) + Vector2(0.5, 0.5)) * 32.0
+	var spot := func(deg: float) -> Vector2: return g.deep.home + Vector2.from_angle(deg_to_rad(deg)) * 7.0 * 32.0
+	await _look(g, "the Wyrm's round, its middle", g.deep.home)
+	for deg in [-60.0, 40.0, 160.0]:
+		await _look(g, "the Wyrm's round, by its wall at %d" % int(deg), spot.call(deg))
+	await _look(g, "the Wyrm's round, the way in", in_way)
+	g.tools.bag_of(0).add("wall_torch", 1)
+	g.tools.put_on(0, "wall_torch")
+	g.tools._choose(0, g.tools.hotbar_slot(0, "wall_torch"))
+	await _look(g, "the Wyrm's round, by its wall with a torch in the hand", spot.call(-125.0))
+	await _look(g, "the Wyrm's round, the way in with a torch in the hand", in_way)
+	g.tools.hold_weapon(0)
+	await _frames(20)
 
 
 ## A torch hung on the rock in a dug tunnel, and many torches close together.
@@ -444,6 +468,7 @@ func _run() -> void:
 		_check(most <= 1, "standing on the open moor %s, no light goes with you (the brightest round you %d of 255)" % ["by night" if held > 0.0 else "by day", most])
 		_only_land(g, false)
 	LandLight.fixed = 1.0
+	await _wyrms_round(g)
 	await _house(g)
 	await _carried(g, spot, lamps)
 	print("\n%d checks, %d failed" % [checks, fails])

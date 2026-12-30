@@ -12,6 +12,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const LiveLight := preload("res://scripts/highlands/live_light.gd")
 const LIGHT_SHADER := preload("res://shaders/highlands_light.gdshader")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
@@ -110,6 +111,9 @@ func _ready() -> void:
 	ground.name = "Ground"
 	ground.z_index = -10
 	add_child(ground)
+	var live := LiveLight.new()
+	live.land = self
+	add_child(live)
 	_no_glow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RG8))
 
 
@@ -946,10 +950,29 @@ func _lamps_of(c: Dictionary) -> void:
 	c["lamps"] = lamps
 	if c["sprite"] != null and c["sprite"].material != null:
 		var mat: ShaderMaterial = c["sprite"].material
-		mat.set_shader_parameter("lamps", lamps)
 		var n := LandLight.lamp_count(lamps)
+		c["lit"] = n
+		mat.set_shader_parameter("faint", c["light"].get("faint", Vector4.ZERO))
+		_flicker(c, mat)
 		mat.set_shader_parameter("lamp_n", n)
 		_near_of(c, mat, lamps, n)
+
+
+## Tells chunk c's shader how bright each of its lights burns now: a flame's own soft flicker (live_light.gd). Only the light
+## on the ground: `c["lamps"]`, which everybody's tint goes by, stays steady.
+func _flicker(c: Dictionary, mat: ShaderMaterial) -> void:
+	var now: PackedVector4Array = c["lamps"].duplicate()
+	for k in int(c["lit"]):
+		var l := now[k]
+		var s := l.w - 2.0 if l.w >= 2.0 else l.w
+		now[k].w += s * (LiveLight.flicker(Vector2(l.x, l.y) + c["light"]["origin"]) - 1.0)
+	mat.set_shader_parameter("lamps", now)
+
+
+## The chunk a point (the map's pixels) is in, if its light is there, or {}.
+func chunk_at(art: Vector2) -> Dictionary:
+	var c: Dictionary = chunks.get(LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX)), {})
+	return c if c.has("light") and c.has("lamps") else {}
 
 
 ## The lists of which light reaches where (LandLight.near_lists), worked out afresh only when a light came, went or moved:
@@ -1123,6 +1146,8 @@ func _light(delta: float) -> void:
 			continue
 		if night_moved:
 			_lamps_of(c)
+		elif int(c.get("lit", 0)) > 0 and _frame % LiveLight.EVERY == 0 and _wanted().has_point(c["at"]):
+			_flicker(c, c["sprite"].material)
 		_shared(c)
 		if redo < 2 and absf(float(c.get("night", 0.0)) - LandLight.night) > 0.001:
 			_tint_things(c)
