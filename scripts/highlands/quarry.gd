@@ -27,7 +27,7 @@ extends Node2D
 ##   - five lie about, three break the rockfall and one opens the hut. Should there ever be fewer whole ones left than
 ##     are still needed, a spent one lies where it started again (out of sight of everybody).
 ##   - looking at the rockfall or at the doorway says what they want.
-##   - the fuse burns FUSE seconds with the red danger ring on the ground; the blast hurts and throws back whoever is
+##   - the fuse burns FUSE seconds; the blast hurts and throws back whoever is
 ##     in the ring, players and enemies.
 ##   - goblins: a keg that lies about, away from the camp, with nobody near for GRAB_AFTER seconds is fetched by one of the
 ##     Quarry's own goblins that is not fighting (never the elite), who walks to it and drags it to the camp. A fight
@@ -69,7 +69,7 @@ const CAMP_NEAR := 4.5               # tiles: a keg this near the camp's middle 
 
 static var KEG_PACE := 0.55          # carrying a keg you walk at this share of your speed
 static var FUSE := 3.0               # seconds a lit fuse burns
-static var BLAST := 92.0             # world units: what a blast reaches (the danger ring drawn at its own size)
+static var BLAST := 92.0             # world units: what a blast reaches
 static var BLAST_HURT := 22.0        # what a blast does to a player in it
 static var BLAST_FOE := 60.0         # and to an enemy
 static var BLAST_STUN := 1.2         # seconds an enemy caught in it is stunned
@@ -115,7 +115,7 @@ class Keg extends RefCounted:
 	var alone := 0.0                 # seconds with nobody near
 	var far := 0.0                   # seconds off screen
 	var node: Piece
-	var ring: Piece                  # the red danger ring on the ground while its fuse burns
+	var ring: Piece                  # the danger ring's node while its fuse burns (nothing is drawn since version 172: fx/warn.gd)
 	var it := {}                     # its entry in the game's interactables
 	var earth := {}                  # the way's earth over its foot where it stands now ({} none), ...
 	var earth_at := Vector2.INF      # ... worked out for this place
