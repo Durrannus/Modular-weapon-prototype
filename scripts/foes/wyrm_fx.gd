@@ -187,6 +187,7 @@ class Blob extends Node2D:
 ## Acid lying on the floor: it hurts a little for as long as you stand in it.
 class Pool extends Node2D:
 	const FADES := 0.8
+	static var shine := 1.6            # drawn this much brighter than its picture: its round's floor went dark in version 173
 	const HALF := Vector2(29, 19)      # how far it reaches, each way (a middling one)
 	var by = null
 	var life := 6.0
@@ -239,7 +240,7 @@ class Pool extends Node2D:
 		var out := clampf((t - (life - FADES)) / FADES, 0.0, 1.0)
 		var size := minf(0.45 + t * 5.0, 1.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(-wide.x if flip else wide.x, wide.y))
-		WyrmArt.bit(self, "pool_%d" % ((int(t * 5.0) + ahead) % 4), Vector2.ZERO, Color(1, 1, 1, 1.0 - out), size)
+		WyrmArt.bit(self, "pool_%d" % ((int(t * 5.0) + ahead) % 4), Vector2.ZERO, Color(shine, shine, shine, 1.0 - out), size)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

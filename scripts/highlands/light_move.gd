@@ -72,7 +72,8 @@ func tick(p, delta: float) -> void:
 		p.move_and_collide((to - p.global_position) * minf(delta / left, 1.0))
 	p.tool_dir = dir
 	p.tool_move = 0.0
-	p.tool_look = {"tex": sheet(p, what), "col": frame(t - step), "rest": false, "cell": CELL, "feet": FEET}
+	p.tool_look = {"tex": sheet(p, what), "col": frame(t - step), "rest": false, "cell": CELL, "feet": FEET,
+		"fire": Art.texture("body/tools/%s_%s_light_fire.png" % [str(p.character), what])}      # (the flame alone, at full brightness: build_lights.gd `fire`)
 
 
 static func frame(at: float) -> int:

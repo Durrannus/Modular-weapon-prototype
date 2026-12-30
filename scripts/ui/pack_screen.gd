@@ -97,6 +97,7 @@ const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const BuildLights := preload("res://scripts/highlands/build_lights.gd")
 
 const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
@@ -168,6 +169,7 @@ const SAT_NAME_Y := 131.0                      # ... its name under it, and so o
 const SAT_LEFT := 39.0                         # the tag's words run from here ...
 const SAT_RIGHT := 151.0                       # ... to here
 const SAT_BELT_TOP := 322.0             # where the belt's leather starts at the screen's right (its picture's row 8)
+const SAT_WORDS_END := 630.0            # where the buttons' words end at the latest (the screen is 640 wide)
 const SAT_PROMPT_H := 15.0              # how tall a button's picture is
 const SAT_NOTE_FOOT := 294.0                   # a note on what was just done ends here, at the tag's foot
 # The buttons' words, shorter for the column at the right (it is 84 dots wide). A pair: [not yet, already].
@@ -865,7 +867,7 @@ func _keep_in(i: int) -> void:
 
 const NET_NAME := "packs"
 const NET_ACTS := ["net_press"]
-const PRESSES := ["press", "turn", "quick", "drop", "to_slot"]
+const PRESSES := ["press", "turn", "quick", "drop", "to_slot", "make"]
 const SHOWN := ["side", "slot", "cell", "held", "chest", "cslot", "page", "eq", "bar"]     # what a press depends on
 
 
@@ -912,6 +914,7 @@ func _play_press(i: int, what: String, arg: int) -> void:
 		"quick": _quick(i)
 		"drop": _drop(i)
 		"to_slot": _to_slot(i, arg)
+		"make": _make(i)
 
 
 # --- What the buttons do -------------------------------------------------------------------
@@ -1087,6 +1090,34 @@ func _press(i: int) -> void:
 		Sfx.play(self, "click", -9.0, 0.9)
 	v.held = {}
 	_keep_in(i)
+
+
+## MAKING TORCHES (version 173, build_lights.gd): T, a click on the words, or X on a controller while X has nothing to
+## turn. Shown, and pressed, while player i carries wood and holds nothing.
+func may_make(i: int) -> bool:
+	var v: View = views[i]
+	if v.chest >= 0 or v.page != 0 or not v.held.is_empty() or not BuildLights.can_make(tools, i):
+		return false
+	var u := under_cursor(i)
+	return not (players[i].input.on_pad() and bool(u.get("worn", false)) and Accessories.turns(str(u.get("id", ""))))
+
+
+func make_torches(i: int) -> void:
+	if is_open(i) and may_make(i):
+		_ask(i, "make")
+
+
+## X on a controller: it turns what is in hand, or else makes torches.
+func pad_x(i: int) -> void:
+	_ask(i, "make" if is_open(i) and may_make(i) else "turn")
+
+
+func _make(i: int) -> void:
+	if not is_open(i) or not views[i].held.is_empty():
+		return
+	var did: Array = BuildLights.make(tools, i)
+	say(i, did[0])
+	Sfx.play(self, "pickup" if did[1] else "click", -9.0 if did[1] else -14.0, 1.1 if did[1] else 0.7)
 
 
 ## A thing for the bar is picked up: from its slot of the bar (the cursor is on it), or out of the inventory, where
@@ -1508,16 +1539,7 @@ func _input(event: InputEvent) -> void:
 		_point(i, root.get_local_mouse_position())
 		return
 	if event is InputEventJoypadMotion:
-		var jm := event as InputEventJoypadMotion
-		if jm.axis != JOY_AXIS_LEFT_X and jm.axis != JOY_AXIS_LEFT_Y:
-			return
-		var key := "%d:%d" % [jm.device, jm.axis]
-		if absf(jm.axis_value) < 0.3:
-			stick_ready[key] = true
-		elif absf(jm.axis_value) > 0.6 and stick_ready.get(key, true):
-			stick_ready[key] = false
-			var step := 1 if jm.axis_value > 0.0 else -1
-			move(i, Vector2i(step, 0) if jm.axis == JOY_AXIS_LEFT_X else Vector2i(0, step))
+		_stick(i, event as InputEventJoypadMotion)
 		return
 	# Start closes it, also straight after it was opened (the wait below is for the button that opened it, which Start
 	# never is: a quick Start did nothing until 23 December).
@@ -1546,6 +1568,7 @@ func _input(event: InputEvent) -> void:
 			KEY_Q: quick(i)
 			KEY_C: flip(i)
 			KEY_G: drop(i)
+			KEY_T: make_torches(i)
 			KEY_ESCAPE, KEY_BACKSPACE: back(i)
 	elif event is InputEventJoypadButton:
 		match (event as InputEventJoypadButton).button_index:
@@ -1554,13 +1577,26 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_UP: move(i, Vector2i(0, -1))
 			JOY_BUTTON_DPAD_DOWN: move(i, Vector2i(0, 1))
 			JOY_BUTTON_A: press(i)
-			JOY_BUTTON_X: turn(i)
+			JOY_BUTTON_X: pad_x(i)
 			JOY_BUTTON_Y: quick(i)
 			JOY_BUTTON_B: back(i)
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: flip(i)
 			JOY_BUTTON_BACK: drop(i)
 	elif event is InputEventMouseButton:
 		_click(i, (event as InputEventMouseButton).button_index, root.get_local_mouse_position())
+
+
+## The left stick moves the cursor a step at a time: it has to come back to the middle before the next.
+func _stick(i: int, jm: InputEventJoypadMotion) -> void:
+	if jm.axis != JOY_AXIS_LEFT_X and jm.axis != JOY_AXIS_LEFT_Y:
+		return
+	var key := "%d:%d" % [jm.device, jm.axis]
+	if absf(jm.axis_value) < 0.3:
+		stick_ready[key] = true
+	elif absf(jm.axis_value) > 0.6 and stick_ready.get(key, true):
+		stick_ready[key] = false
+		var step := 1 if jm.axis_value > 0.0 else -1
+		move(i, Vector2i(step, 0) if jm.axis == JOY_AXIS_LEFT_X else Vector2i(0, step))
 
 
 ## A mouse button on player i's screen: a tab, the chest's "take all" plate, one of the buttons' words, else what is in
@@ -1616,7 +1652,9 @@ func _let_go(i: int, event: InputEvent) -> bool:
 func _foot_press(i: int, word: Array) -> void:
 	match str(word[1]) if str(word[1]) != "" else str(word[2]).get_slice(":", 0):
 		"e", "pad_a": press(i)
-		"r", "pad_x": turn(i)
+		"r": turn(i)
+		"pad_x": pad_x(i)
+		"key:T": make_torches(i)
 		"q", "pad_y": quick(i)
 		"c", "pad_lb", "pad_rb": flip(i)
 		"key:G", "pad_select": drop(i)
@@ -2032,9 +2070,19 @@ func _draw_sat_prompts(i: int) -> Vector2:
 	var col: Array = sat_book().get("prompts_column", [556, 235, 17])
 	var rows := sat_prompts(i)
 	var top := sat_prompts_top(rows.size())
+	var left := sat_prompts_left(rows)
 	for n in rows.size():
-		foot += Plain.foot(root, Vector2(float(col[0]), top + float(col[2]) * float(n)), rows[n])
-	return Vector2(float(col[0]), top + float(col[2]) * float(rows.size()))
+		foot += Plain.foot(root, Vector2(left, top + float(col[2]) * float(n)), rows[n])
+	return Vector2(left, top + float(col[2]) * float(rows.size()))
+
+
+## How far to the right the column of buttons starts: the kit's place, or a little to the left of it for long words
+## ("make torches"), so that they end clear of the screen's edge.
+static func sat_prompts_left(rows: Array) -> float:
+	var left := float((sat_book().get("prompts_column", [556, 235, 17]) as Array)[0])
+	for row in rows:
+		left = minf(left, SAT_WORDS_END - Plain.prompts_width(row))
+	return left
 
 
 ## Where a column of so many buttons starts: the kit's place, or higher when there are so many that the last would
@@ -2198,7 +2246,7 @@ func card_of(i: int) -> Dictionary:
 ## A line of the buttons' words ("A: pick up     X: turn") as the row's buttons and words.
 func _prompt_items(line: String, pad: bool) -> Array:
 	var keys := {"A": "pad_a", "B": "pad_b", "X": "pad_x", "Y": "pad_y", "LB": "pad_lb", "RB": "pad_rb", "Select": "pad_select",
-		"E": "e", "Q": "q", "R": "r", "C": "c", "F": "f", "Tab": "tab", "Esc": "esc", "G": "", "Start": "pad_start"}
+		"E": "e", "Q": "q", "R": "r", "C": "c", "F": "f", "Tab": "tab", "Esc": "esc", "G": "", "T": "", "Start": "pad_start"}
 	var out: Array = []
 	for part in line.split("     ", false):
 		var bits := str(part).split(": ", true, 1)
@@ -2723,7 +2771,8 @@ func hints_of(i: int) -> Array:
 			does = "take off"
 		var first := (("Y: %s     " if pad else "Q: %s     ") % does) if does != "" else ""
 		return ["", "%s%s     %s" % [first, back_to, shut]]
-	var other := "LB, RB: character" if pad else "C: character"
+	var other := ("X: make torches     " if pad else "T: make torches     ") if may_make(i) else ""
+	other += "LB, RB: character" if pad else "C: character"
 	if not v.held.is_empty():
 		var put := "A: put down" if pad else "E: put down"
 		if not _holds_use(v):

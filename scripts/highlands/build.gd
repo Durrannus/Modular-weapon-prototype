@@ -39,6 +39,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rocks := preload("res://scripts/highlands/build_rocks.gd")
 const Front := preload("res://scripts/highlands/build_front.gd")
+const Lights := preload("res://scripts/highlands/build_lights.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
 const BuildArt := preload("res://scripts/highlands/build_art.gd")
@@ -68,7 +69,7 @@ const BAD := Color("#e0503a")
 static var REACH := 3.5           # how many tiles away the Builder's Tool takes a piece down
 static var RESTED_HEAL := 0.004   # the share of full health that comes back each second while Rested
 static var TORCH_REACH := 46.0    # a wall torch's light (the map's pixels, 16 to a tile)
-static var LANTERN_REACH := 40.0  # a tin lantern's
+static var LANTERN_REACH := 46.0  # a tin lantern's (the same as the old lantern posts': version 173, 40 before)
 static var LAB_KIT := 0           # the lab: 1 gives everybody the building kit (some of every piece), topped up
 static var TEST_STATIONS := 1     # the lab: 0 opens a world without the three test stations by the cave mouth
 
@@ -141,6 +142,7 @@ var hooks: Array = []             # a player -> their entry in the game's intera
 var last_put: Array = []          # a player -> the tile they last built on with the button held
 var _wait := 0.0                  # seconds until what is being built now is seen: the player bends to put it down (put_move.gd)
 var _reach := 0.0                 # and how far toward the player it starts
+var put_kind := ""                # the kind of piece somebody put down last (tools.gd: whether they bend for it)
 var clock := 0.0
 var lost := 0                     # pieces of a save that no longer fit the land (it was laid out again) ...
 var back := {}                    # ... as items: item -> how many (give_back)
@@ -268,23 +270,24 @@ func _somebody_in(t: Vector2i) -> bool:
 
 
 ## Why nothing may be built on this tile at all ("" if it may): the cave's door, rock locked for good, the Scrapyard.
-func _zone(t: Vector2i) -> String:
+## `light`: a torch or a lantern, which may stand in the places kept clear of walls (build_lights.gd).
+func _zone(t: Vector2i, light := false) -> String:
 	if absi(t.x - map.mouth.x) <= 1 and t.y >= map.mouth.y and t.y - map.mouth.y <= 2:
 		return "Not by the door"
 	# (Before the ground kept by places: the Scrapyard's is kept too, so inside it only said "Not here" until 162.)
 	var plan: Dictionary = game.crown_plan if game != null and "crown_plan" in game else {}
 	if plan.get("yard") is Rect2i and (plan["yard"] as Rect2i).grow(2).has_point(t):
 		return "Not in the Scrapyard"
-	for r in map.keeps:
+	for r in map.keeps if not light else []:
 		if (r as Rect2i).grow(1).has_point(t):
 			return "Not here"
-	return "Not here" if _of_places(t) else ""
+	return "Not here" if _of_places(t, light) else ""
 
 
 ## The ground the named places need: the Hound Den's mouth (den.gd), a buried cache nobody has dug yet (nib.gd), the step
 ## in front of the Watchpost's cellar door (watchpost.gd), Echo Gorge's bells and the ground before its alcove (gorge.gd),
 ## a waystone (waystones.gd), and what the later places say themselves (`holds`).
-func _of_places(t: Vector2i) -> bool:
+func _of_places(t: Vector2i, light := false) -> bool:
 	var den = game.den if game != null and "den" in game else null
 	if den != null and den.plan.get("mouth") is Vector2i:
 		var m: Vector2i = den.plan["mouth"]
@@ -315,7 +318,7 @@ func _of_places(t: Vector2i) -> bool:
 				return true
 	# (Each of these knows its own ground: Cairn Field's grid and stones, the Fault's way and altar, a keeper's page, a Forge Spark's pocket, the Wyrm's round.)
 	for name in ["cairns", "fault", "pages", "stashes", "sparks", "deep", "sites", "streams", "errands", "beacons", "cracks"]:
-		var place = game.get(name) if game != null else null
+		var place = game.get(name) if game != null and not (light and name in Lights.OPEN) else null
 		if place != null and place.holds(t):
 			return true
 	return false
@@ -441,7 +444,8 @@ func why_not(id: String, tile: Vector2i, from := Vector2i(-1, -1)) -> String:
 		return "That cannot be built"
 	if not map.inside(tile.x, tile.y):
 		return "Not here"
-	var zone := _zone(tile)
+	id = Lights.as_placed(self, id, tile)
+	var zone := Lights.why_here(self, tile) if Lights.is_light(id) else _zone(tile)
 	if zone != "":
 		return zone
 	var info: Dictionary = Pieces.PIECES[id]
@@ -477,7 +481,7 @@ func why_not(id: String, tile: Vector2i, from := Vector2i(-1, -1)) -> String:
 				var why := _free(t, bool(info.get("block", false)))
 				if why != "":
 					return why
-				if _zone(t) != "":
+				if t != tile and _zone(t) != "":
 					return _zone(t)
 			if bool(info.get("floor", false)) and not floored(tile):
 				return "Needs a floor"
@@ -523,7 +527,8 @@ func place(i: int, id: String) -> String:
 		v = 1 if tile.y > here.y else 0          # (below you it shows its back, as you see it from behind)
 	elif Pieces.kind_of(id) == "wall":
 		v = turn_of(i)
-	_wait = PutMove.seen_after(players[i]) if Pieces.kind_of(id) in PutMove.KINDS else 0.0
+	put_kind = Pieces.kind_of(Lights.as_placed(self, id, tile))
+	_wait = PutMove.seen_after(players[i]) if put_kind in PutMove.KINDS else 0.0
 	_reach = PutMove.toward(players[i], (Vector2(tile) + Vector2(0.5, 0.5)) * TILE) if _wait > 0.0 else 0.0
 	var why := put(id, tile, here, v, i)
 	_wait = 0.0
@@ -572,6 +577,7 @@ func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1,
 	var why := why_not(id, tile, from)
 	if why != "":
 		return why
+	id = Lights.as_placed(self, id, tile)
 	var info: Dictionary = Pieces.PIECES[id]
 	var k := key(tile)
 	match str(info["kind"]):
@@ -733,6 +739,7 @@ static func _with(d: Dictionary, k: int, v: int) -> Dictionary:
 
 ## Gives a piece back: into player `by`'s inventory, or onto the ground at `tile` when there is no room (or nobody).
 func _give(by: int, item: String, tile: Vector2i) -> void:
+	item = Lights.item_of(item)
 	if (Pieces.PIECES.get(item, {}) as Dictionary).has("gift"):
 		return                       # (the Delver's Field Anvil: no item)
 	if by >= 0 and tools != null and by < players.size():
@@ -1789,12 +1796,7 @@ func _process(delta: float) -> void:
 			_make(keys[n])
 	if _frame % 6 == 0:
 		_light_walls()
-	# The torches' flames.
-	var f := int(Time.get_ticks_msec() / FLAME_MS)
-	for tk in torches:
-		var s: Sprite2D = torches[tk]["node"]
-		if s != null:
-			s.texture = BuildArt.pic("wall_torch_%d" % ((f + int(tk)) % 4))
+	Lights.keep(self, _frame)
 
 
 ## Every wall in view takes the light at its tile's four corners (the corners of neighbouring tiles are the same
@@ -1837,10 +1839,10 @@ func _unseen(pic) -> bool:
 func _draw_shade(ci: CanvasItem) -> void:
 	for k in things:
 		var info: Dictionary = Pieces.PIECES[str(things[k]["id"])]
-		if _unseen(things[k]["node"]) or not info.has("solid") or bool(info.get("flat", false)) or str(things[k]["id"]) == "bed":
+		if _unseen(things[k]["node"]) or not (info.has("solid") or info.has("shade")) or bool(info.get("flat", false)) or str(things[k]["id"]) == "bed":
 			continue
 		var foot := Vector2(tile_at(k)) * TILE + Vector2(float(info["foot"][0]), float(info["foot"][1])) * PXU
-		var rx := float(info["solid"][0]) * PXU * 0.56
+		var rx := float(info["solid"][0] if info.has("solid") else info["shade"]) * PXU * 0.56
 		var pts := PackedVector2Array()
 		for a in 16:
 			var ang := TAU * float(a) / 16.0
@@ -1860,8 +1862,8 @@ func _draw_ghost(ci: CanvasItem) -> void:
 		if a.has("box"):
 			_frame_rect(ci, a["box"], Color(INK, 0.85))
 			continue
-		var id := str(a["id"])
 		var tile: Vector2i = a["tile"]
+		var id := Lights.as_placed(self, str(a["id"]), tile)
 		if game.quarry != null and game.quarry.lights_here(i, tile):
 			continue                     # (a torch by a keg is for its fuse: no red square over the keg)
 		var ok := str(a["why"]) == ""
@@ -2016,7 +2018,7 @@ func set_data(d) -> void:
 			var t := Vector2i(int(r[1]), int(r[2]))
 			var fits := true
 			for o in _thing_tiles(str(r[0]), t):
-				if not _still(o) or walls.has(key(o)) or doors.has(key(o)) or taken.has(key(o)):
+				if not _still(o, true, Lights.is_light(str(r[0]))) or walls.has(key(o)) or doors.has(key(o)) or taken.has(key(o)):
 					fits = false
 			if fits:
 				things[key(t)] = {"id": str(r[0]), "v": int(r[3]), "node": null, "shapes": []}
@@ -2107,16 +2109,17 @@ func _old_corners() -> void:
 
 ## Is this tile of a save's still one to build on? On a land laid out again it may also be by the cave's door or the
 ## Scrapyard now, or have a tree or a boulder on it (`solid`: that matters to what stands there, not to a floor).
-func _still(t: Vector2i, solid := true) -> bool:
+func _still(t: Vector2i, solid := true, light := false) -> bool:
 	if not open(t):
 		return false
 	if game == null or not ("relaid" in game) or not bool(game.relaid):
 		return true
-	return _zone(t) == "" and not (solid and _stands_on(t))
+	return _zone(t, light) == "" and not (solid and _stands_on(t))
 
 
 func _lose(item: String) -> void:
 	lost += 1
+	item = Lights.item_of(item)
 	if Pieces.has(item) and not (Pieces.PIECES[item] as Dictionary).has("gift"):
 		back[item] = int(back.get(item, 0)) + 1
 

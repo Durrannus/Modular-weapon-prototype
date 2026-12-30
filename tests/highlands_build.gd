@@ -76,7 +76,7 @@ func _run() -> void:
 # --- The table -------------------------------------------------------------------------------
 
 func _table() -> void:
-	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() - 2 and Pieces.ITEMS.size() == 17 and not "field_anvil" in Pieces.ITEMS and not "stone" in Pieces.ITEMS, "seventeen pieces, each listed once; the Delver's Field Anvil and raw stone are no items of their own (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
+	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() - 3 and not "ground_torch" in Pieces.ITEMS and Pieces.ITEMS.size() == 17 and not "field_anvil" in Pieces.ITEMS and not "stone" in Pieces.ITEMS, "seventeen pieces, each listed once; the Delver's Field Anvil, raw stone and the torch as it stands in the ground are no items of their own (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
 	for id in Pieces.ITEMS:
 		_check(Pieces.PIECES.has(id), "%s: a piece" % id)
 		_check(Bag.NAMES.has(id) and Bag.TEXTS.has(id) and str(Bag.TEXTS[id]).length() > 10, "%s: its name and its words in the inventory" % id)
@@ -534,14 +534,14 @@ func _placing() -> void:
 	_check(not _build(g, "floor_plank", f0), "not the same floor twice")
 	_check(_build(g, "floor_stone", f0) and int(g.map.laid[Build.key(f0)]) == Pieces.STONE and bag.count("floor_plank") == 4, "a stone floor laid over it gives the planks back")
 	_check(_build(g, "floor_plank", s + Vector2i(4, 6)), "a floor can be laid under your own feet")
-	# The lantern wants a floor; furniture.
-	bag.add("tin_lantern", 1)
+	# The lantern (anywhere since version 173: tests/highlands_dark.gd); furniture.
+	bag.add("tin_lantern", 2)
 	bag.add("table", 1)
 	bag.add("chair", 2)
 	bag.add("bed", 1)
 	bag.add("bedroll", 1)
-	_check(not _build(g, "tin_lantern", s + Vector2i(1, 5)) and b.why_not("tin_lantern", s + Vector2i(1, 5)) == "Needs a floor", "a tin lantern does not stand on bare grass")
-	_check(_build(g, "tin_lantern", f0) and b.things.has(Build.key(f0)), "it stands on a floor")
+	_check(_build(g, "tin_lantern", s + Vector2i(1, 5)) and b.things.has(Build.key(s + Vector2i(1, 5))), "a tin lantern stands on bare grass")
+	_check(_build(g, "tin_lantern", f0) and b.things.has(Build.key(f0)), "and on a floor")
 	var t0 := s + Vector2i(1, 1)
 	_check(_build(g, "table", t0) and b.taken.get(Build.key(t0 + Vector2i(1, 0))) == Build.key(t0), "a table takes two tiles")
 	_check(not _build(g, "chair", t0 + Vector2i(1, 0)), "nothing else goes where it stands")

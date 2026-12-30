@@ -270,6 +270,8 @@ Game code must follow these rules, or the two games drift apart:
 | At the anvil and the smith's: turn the pages (version 103) | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim at any of the eight tiles round you |
 | The Highlands, base building (version 172): turn the wall in your hand (joins by itself, across, up and down) | Right click or R | RB or B |
+| In your inventory, with wood in it (version 173): make three torches from a piece | T, or a click on "make torches" | X (with nothing in hand) |
+| A torch or a lantern in your hand (version 173): put it down on the ground, or hang the torch on a wall or rock; take it up with any tool | Left click | X or right trigger |
 | In your inventory (version 172): pull a thing onto the equipment bar | Hold the left button, pull, let go (or click it, then click the slot) | A on it, A on the slot |
 | The Highlands (version 172): dig with the shovel, picked on the equipment bar | Left click | X or right trigger |
 | Any list longer than its page (version 172): move it a line | Mouse wheel over it (pointing only picks) | Stick or d-pad past the last one shown |
@@ -621,6 +623,50 @@ It is a look only. What you can walk through, dig, build or save is as it was, a
 - A shut door with rock below it is covered the same way. Nobody can use that door until the rock is dug out.
 - A torch on such a wall hangs in front of the rock, so it stays easy to see.
 - When a wall turns see-through because somebody stands behind it, the rock before it stays solid: that person stands above it.
+
+## Torches and lanterns anywhere, and dark caves (the base building thread, 30 December, for version 173)
+
+Darren, 30 December: *"Also I want torches and lanterns to be placeable, as a lot of places in the game are just lit by lanterns placed. I want the player to have to light up caves etc so make it dark I. Those areas and torches easy made on the go"*.
+
+- **A torch goes anywhere.** Aim it at a wall or at rock and it hangs there, as before. Aim it at open ground and it is stuck in it: grass, trodden earth, snow, a dug floor or a laid one, each with its own foot. **A tin lantern** stands on any open ground, or on a table. Neither is in anybody's way, yours or an enemy's.
+- **They go where nothing may be built**, the deep caves and the named places. Not in the cave's doorway, in the Scrapyard, or on a chest, a bell, a waystone, an altar or anything else that can be used or struck.
+- **One blow of any tool takes one up**, into your bag. (The pickaxe breaks the rock a torch hangs on, and the torch falls.)
+- **Torches are made on the go.** With wood in your bag the inventory has a button, "make torches": T, X on a controller, or a click on the words. One piece of wood makes three, at once, and they go onto the equipment bar by themselves if none are there and a slot is free. The workbench makes three from one as well.
+- **Under the hill it is dark.** There is light only from something you can see burning or glowing. The land's own lantern posts are gone, and so is every light nobody could see the source of. **Still lit:** the Fault's crystals, the crystals in a grotto, the Den's glowing caps, the daylight in its first hall and the last embers of a dead adventurer's fire, Forge Sparks, plants that glow, waystones, the altar's fire, beacons, the Roost, the cave mouth, the Scrapyard, and the Shale Wyrm's round with its lanterns (the way in is dark). It holds in every world, old ones too, and nothing a player put down is touched.
+- **How dark.** The deepest dark is a tenth of daylight, where it was three tenths. You make out a little round your feet, the walls right beside you, and everybody who moves; a chest or a heap of bones goes darker with its cave. A torch or a lantern looks exactly as strong as one of the old posts did, fades as softly and is stopped by rock and walls the same. Night Eye and the Forge Spark's sight are as they were.
+- **A torch or a tin lantern in the hand is lit** (Darren, 30 December: *"The torch in hand needs to be lit as a portable light source"*). Pick it on the equipment bar and it burns: standing, walking, dodging, held out to a keg's fuse. It lights as far and as bright as one put down, so nothing changes as it goes from the hand to the ground; it fades as softly, and rock and walls stop it the same. The ground, whoever stands in it, enemies, animals and things all take its light, in the caves and on the moor at night. It is never used up. What it costs is that you hold it instead of your weapon. With a keg in your arms it is put away.
+- **Many lights at once.** Up to 64 lights reach one chunk of land (16 tiles square; it was 24). With more than that, those that stand closest to another go first, so no line shows between two chunks.
+
+**How it is built.** `scripts/highlands/build_lights.gd`: where a light may go (`why_here`), its foot (`keep`), what a tool finds (`find`), the carried sheets, `make`. A torch in the ground is a piece of its own, `ground_torch`, saved among the built things; in the bag it is a `wall_torch` like any other. `scripts/highlands/land_dark.gd` takes the land's lights off in one place, after every stamp, veil and saved change (`put_out`), so land is made as before and no save knows of it. `land_light.gd`: `DEEP` 0.9, `thing_tint`, `_thinned`, and `near_lists`, which tells each two tiles square of a chunk which lights reach it; the shader then asks after those few and not all 64. 60 lanterns on one screen at night take the same time a frame as in version 172, though a chunk now shows all of its 47 and showed 24: 83 thousandths of a second against 57 with none, on the slow machine without a graphics card, where the shader does all its work on the processor. Where daylight ends in a tunnel the light runs out softly (`DARK_IN`, and the shader's `dark_steps` with steps that grow finer toward the dark); `tests/cut_finder.gd` `faint` finds a line there by its share of the light about it. The Den's own floors take a torch's warm light too (`den_floor.gd`). The button is `pack_screen.gd` `may_make`, `make_torches`. **In the hand:** `build_lights.gd` `reach_in_hand` says each frame how far each player's lights (`LandLight.in_hand`), from the hand alone, so nothing is sent or saved; `land_view.gd` `_burn` puts it at their feet (`LandLight.carried`) and tells every chunk's shader, which draws it as any lamp and lays a lamp's painted warmth into the floor itself, so no chunk is painted again. The rules every light goes by are in `shaders/light_ways.gdshaderinc`, shared by the land and the Den's floors. The flame is a sheet of its own drawn over the body at full brightness (`player.gd` `_draw_rim`). A light in the hand costs a frame what one standing there costs (on the slow machine without a graphics card, about 12 thousandths of a second for the first in sight and 5 more for the next three). Checks: `tests/highlands_dark.gd`; `tests/light_cuts.gd` puts torches and lanterns where the posts stood; the test bot lights its own way (`tests/bot/torches.gd`).
+
+### Choices made here that nobody has confirmed
+
+- Which of the land's lights stay and which go, and a tenth of daylight as the deepest dark.
+- Three torches from a piece of wood; that they go onto the bar by themselves; T and X as the buttons (X still turns what you hold, or the accessory under the cursor).
+- That any tool takes a light up in one blow, and that the ground of the Scrapyard takes none.
+- That a torch in the hand lights as far as one put down, is never used up, takes a sixth of a second to brighten, and is put away while you carry a keg. (A further light in the hand is what the Hollowoak Forest's iron lantern will bring.)
+- That the attack button lights a keg's fuse too when a torch or a lantern is aimed at it (it is not stuck in the ground there), and that a tool swung at a keg leaves the torch behind it alone.
+- The pictures are the art thread's stand-ins.
+
+## The Shale Wyrm's round, dimmer, and light that lives (the base building thread, 30 December, for version 173)
+
+Darren, 30 December: *"The shale wyrm area keep lit but darken it a bit as it looked fully sunlit make it dynamic light with the torches and characters"*.
+
+- **The round is lit by its own nine lanterns** and by nothing you cannot see. Warm pools lie along the wall, and toward the middle it grows dimmer: well below the light beside a lantern, never black. Of two strengths Darren was shown he picked the darker, 30 December: *"Darker of two for shale wyrm"*. The Wyrm, its holes, its acid, falling rock and every sign of a blow to come can be read anywhere.
+- **A flame flickers.** Every torch and lantern in the caves, on the moor at night and in the round burns a little brighter and weaker on its own time, slowly and by a few in a hundred.
+- **Whoever moves casts a shadow away from the light**: short beside it, longer further off, turning as they pass from one light to the next. Soft, and never long enough to hide what lies on the floor. A torch in your own hand makes your shadow paler. By daylight there are none.
+- **The Wyrm's head takes the light as its rings do.** (It was the one thing in there that stayed the same everywhere.) Nobody is ever drawn too dark to see.
+- To look at only: no rule asks after any of it, nothing is sent or saved. The fight is as hard as it was.
+- **Its acid pools are a brighter green** (`wyrm_fx.gd` `Pool.shine`): of everything it does they alone were hard to make out on the darker floor. Its holes, the cracks, the dust and the shadow under a falling gob show as well as before.
+- **It can be made darker or brighter**: the lab's Shale Wyrm page has both numbers, "Light in its round" (50%; the brighter of the two was 60%) and "The lanterns' glow in its middle" (35%; 50%), and the land changes as you close the lab.
+- **Mended beside it:** where a granite wall runs down at a slant, a strip of its foot was painted as ordinary rock with grass on it, cut off straight along a tile. It is granite down to the ground now, everywhere (`granite_paint.gd` and the land helper's `land.c`).
+
+**How it is built.** `land_dark.gd`: `put_out` leaves only the round's lanterns, each with a pool of its own (`ROUND_REACH`); `round_dark` is how dark a tile of it may be at most (`ROUND_LIGHT`), and `round_glow` what the far ends of all nine leave on the whole floor (`ROUND_GLOW`), drawn by the land's shader (`faint`) and counted by `LandLight.sample`. Both are nothing until somebody has broken through to it. `scripts/highlands/live_light.gd`: `flicker`, asked by `land_view.gd` `_flicker` for the light on the ground (its strength only: with its reach the pools' fine steps would crawl), and the shadows (`falls`: every light in reach pushes it its own way, the brighter the harder), drawn through `shaders/cast_shadow.gdshader`. All the shadows in the fight take about a tenth of a thousandth of a second a frame. Checks: `tests/highlands_deep.gd` `lights`, `tests/light_cuts.gd` "the Wyrm's round".
+
+### Choices made here that nobody has confirmed
+
+- The acid pools' brighter green, and every number but the round's darkness: how far each lantern's pool goes, the flicker (9 in a hundred at most), the shadows' length and darkness.
+- The flicker and the shadows for every flame underground and at night, not only in the round.
 
 ## Blasting kegs: put down anywhere, lit with a torch or lantern (the places builder, 30 December, for version 173)
 
@@ -2403,7 +2449,7 @@ Darren, 22 December: *"how are we doing with the actual mechanical building in t
 - **Plank floor, stone floor.** Laid over any open ground, grass or dug. Only the look.
 - **Wooden door.** Stands in a gap with wall or rock on both sides (left and right, or above and below: then you see it end on). The use button opens and shuts it; shut it stops everybody, and the enemies never open one. It will not shut on somebody standing in it.
 - **Wall torch.** Hangs on a built wall, on covered rock or on bare rock, on the side you put it up from, and lights that open tile. **It lights a cave or a tunnel you dug.** If the rock or wall behind it goes, it drops as a thing to pick up.
-- **Tin lantern.** Stands on any floor, dug or laid.
+- **Tin lantern.** Stands on any open ground or a table (until version 173 only on a floor, dug or laid).
 - **Table** (two tiles), **chair** (its back to you when you place it below you), **bed** (two tiles, head to foot), **hare-hide bedroll** (two tiles, lies on the ground).
 - **Workbench, smelter, anvil.** Your own stations, stood from the bar like any piece.
 - **Chest.** The storage chest of version 97, now made at the workbench too. It stands in the base's hills as before, and on any floor you have laid, however far out.

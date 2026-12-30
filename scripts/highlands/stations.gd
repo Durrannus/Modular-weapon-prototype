@@ -133,7 +133,7 @@ const RECIPES := {
 		{"key": "floor_plank", "gives": "item", "id": "floor_plank", "n": 4},
 		{"key": "floor_stone", "gives": "item", "id": "floor_stone", "n": 4},
 		{"key": "door_wood", "gives": "item", "id": "door_wood", "n": 1},
-		{"key": "wall_torch", "gives": "item", "id": "wall_torch", "n": 2},
+		{"key": "wall_torch", "gives": "item", "id": "wall_torch", "n": 3},
 		{"key": "tin_lantern", "gives": "item", "id": "tin_lantern", "n": 1},
 		{"key": "table", "gives": "item", "id": "table", "n": 1},
 		{"key": "chair", "gives": "item", "id": "chair", "n": 1},

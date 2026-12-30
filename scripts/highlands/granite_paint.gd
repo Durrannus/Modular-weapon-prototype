@@ -104,7 +104,9 @@ static func _stone(ox: int, oy: int, G: PackedByteArray, R: PackedByteArray, out
 				for i in range(-1, 2):
 					if G[c + j * W + i] == 1:
 						near = true
-			if not near or R[c] == 0 and R[c + W] == 0:
+			# (Version 173: or whose foot hangs into this tile of open ground from the rock over it. Passed by until then, that
+			# strip kept grey rock's paint, cut off along the tile's edge.)
+			if not near or R[c] == 0 and R[c + W] == 0 and R[c - W] == 0:
 				continue
 			for u in T:
 				var x := tx * T + u

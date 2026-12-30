@@ -61,6 +61,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
+const BuildLights := preload("res://scripts/highlands/build_lights.gd")
 const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
 const NewOnBar := preload("res://scripts/highlands/new_on_bar.gd")
@@ -746,13 +747,21 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 	return ""
 
 
+## What player i carries in their hand now, as `_carried` says it.
+func in_hand(i: int) -> Array:
+	return _carried(hands[i])
+
+
 ## What is carried in this hand: [the tool, its make], or [] (the weapon's slot, a thing that is used, an empty one).
 func _carried(h: Hand) -> Array:
 	if h.tool >= 0:
 		var make := str(h.belt.get(TOOLS[h.tool], ""))
 		return [TOOLS[h.tool], make] if make != "" else []
 	var k := h.slot - FIRST_ITEM
-	return [Shovel.ID, "basic"] if k >= 0 and k < h.items.size() and str(h.items[k]) == Shovel.ID and h.bag.count(Shovel.ID) > 0 else []
+	var id := str(h.items[k]) if k >= 0 and k < h.items.size() else ""
+	if id == "" or h.bag.count(id) <= 0:
+		return []
+	return [Shovel.ID, "basic"] if id == Shovel.ID else BuildLights.carried(id)
 
 
 ## A TOOL CARRIED, NOT SWUNG (version 172, Darren of the raised one with a loose hand: art/body/tools/carry.json, the art
@@ -762,11 +771,11 @@ func carry_look(p, tool: String, make: String) -> Dictionary:
 	var book: Dictionary = Art.json(CARRY)
 	if book.is_empty() or not str(p.character) in moves().get("bodies", []):
 		return {}
-	for m in [make, "basic"]:
-		if not "%s_%s" % [m, tool] in book["tools"]:
+	for m in [make, "basic"] if make != "" else [""]:
+		if m != "" and not "%s_%s" % [m, tool] in book["tools"]:
 			continue
-		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool])
-		return {"tex": tex, "col": 0, "rest": true, "carry": float(book["stand_ms"]) / 1000.0, "cell": Vector2(book["cell"][0], book["cell"][1]),
+		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool] if m != "" else BuildLights.sheet(str(p.character), tool))      # (no make: a torch, a lantern)
+		return {"tex": tex, "fire": BuildLights.fire(str(p.character), tool) if m == "" else null, "col": 0, "rest": true, "carry": float(book["stand_ms"]) / 1000.0, "cell": Vector2(book["cell"][0], book["cell"][1]),
 			"feet": Vector2(book["feet"][0], book["feet"][1])} if tex != null else {}
 	return {}
 
@@ -785,6 +794,9 @@ func belt_sheets(i: int) -> Array:
 				if FileAccess.file_exists(Art.ART_DIR + name + "_carry.png"):
 					out.append(name + "_carry.png")
 				break
+	for id in [BuildLights.TORCH, BuildLights.LANTERN] if who in moves().get("bodies", []) and hands[i].bag.count(BuildLights.WOOD) + hands[i].bag.count(BuildLights.LANTERN) + hands[i].bag.count(BuildLights.TORCH) > 0 else []:
+		out.append(BuildLights.sheet(who, BuildLights.carried(id)[0]))
+		out.append("body/tools/%s_%s_light.png" % [who, BuildLights.carried(id)[0]])
 	return out
 
 
@@ -906,6 +918,8 @@ func use(i: int) -> bool:
 			# One of base building's pieces: built on the tile you aim at (build.gd).
 			if not BuildPieces.has(id) or game == null or not ("homes" in game) or game.homes == null:
 				return false
+			if BuildLights.is_light(id) and BuildLights.for_fuse(game, i):
+				return false
 			var why: String = game.homes.place(i, id)
 			if why != "":
 				_tell(p, h, why)
@@ -914,7 +928,7 @@ func use(i: int) -> bool:
 			h.bag.take(id, 1)
 			h.gained[id] = clock
 			game.homes.built_by(i)
-			if BuildPieces.kind_of(id) in PutMove.KINDS:
+			if str(game.homes.put_kind) in PutMove.KINDS:
 				h.put.start(p, (Vector2(game.homes.aim_tile(i)) + Vector2(0.5, 0.5)) * TILE - p.global_position)
 			return true
 	return false
@@ -1012,6 +1026,9 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 				best_d = d
 				break
 			d += 3.0
+	if game != null and "homes" in game and game.homes != null:
+		var light: Dictionary = BuildLights.find(game.homes, from, dir, tool, best_d)      # (a torch or a lantern somebody put down: any tool takes it up)
+		best = light if not light.is_empty() else best
 	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
 	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
 	# of digging it, nor a thistle of breaking Pip's cage).
