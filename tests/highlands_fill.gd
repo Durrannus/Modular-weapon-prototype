@@ -118,7 +118,7 @@ func _use_at(g, i: int, at: Vector2) -> String:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["plans", _plans], ["beacon", _beacon], ["grotto", _grotto], ["scenes", _scenes], ["when", _when], ["two", _two], ["saved", _saved], ["older", _older]]:
+	for part in [["plans", _plans], ["beacon", _beacon], ["grotto", _grotto], ["scenes", _scenes], ["chase", _chases], ["gone", _gone], ["when", _when], ["two", _two], ["saved", _saved], ["older", _older]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -389,7 +389,12 @@ func _scenes() -> void:
 		now._strike(now.heaps[2], 1.0)
 	await _frames(20)
 	_check(now.free and g.loot.drops.lying.any(func(d): return d["item"] == "goat_horn"), "a stuck goat: three blows on the stones let it out, and a horn lies there")
-	_check(await _wait(func(): return g.scenes.now == null or g.scenes.now.over, 320) > 0 and (g.scenes.now == null or now.goat.modulate.a < 0.1), "and it is off over the moor and gone")
+	var rock := 0
+	for k in 480:
+		await physics_frame
+		var gt := Vector2i((now.goat.position / TILE).floor())
+		rock += 1 if k > 60 and not g.map.walkable(gt.x, gt.y) else 0
+	_check(now.over and now.step == now.road.size() and p.global_position.distance_to(now.goat.position) > Scenes.UNSEEN and rock == 0, "and it is off over the moor, round the rocks, %d away" % int(p.global_position.distance_to(now.goat.position)))
 	g.scenes.end()
 	await _frames(3)
 	await _rivals(g)
@@ -460,7 +465,7 @@ func _thief(g) -> void:
 	var goal: Vector2 = now.goal
 	var from: float = g.foes.nav.steps(goblin.global_position, goal)
 	for k in 420:
-		_stand(p, goblin.global_position + (goblin.global_position - goal).normalized() * 200.0)
+		_stand(p, goblin.global_position + (goblin.global_position - goal).normalized() * 100.0)
 		p.hp = p.max_hp
 		await physics_frame
 		if not is_instance_valid(goblin) or now.over:
@@ -477,6 +482,171 @@ func _thief(g) -> void:
 	await _frames(3)
 
 
+## Player p walks (as fast as anybody walks, round the rocks) toward `to` for this tick.
+func _toward(g, p, to: Vector2) -> void:
+	var way: PackedVector2Array = g.foes.nav.path(p.global_position, to)
+	var next := to
+	for k in range(1, way.size()):
+		if p.global_position.distance_to(way[k]) > 14.0:
+			next = way[k]
+			break
+	p.input.move = (next - p.global_position).normalized()
+
+
+## A thief with a long way home, and somebody on the far side of him whom he has yet to see.
+func _thief_far(g) -> bool:
+	var s = g.scenes
+	var p = g.players[0]
+	for from in range(0, 400, 7):
+		var t := _spot(g, "thief", from)
+		if t.x < 0:
+			return false
+		var goal: Vector2 = s.camp_for(t)
+		var at := Nav.middle_of(t)
+		if g.foes.nav.steps(at, goal) < 66:
+			continue
+		var free: Vector2i = g.foes.nav.nearest_free(Nav.tile_of(at + (at - goal).normalized() * 420.0), 4)
+		var by := Nav.middle_of(free)
+		if free.x < 0 or by.distance_to(at) < 350.0 or not g.foes.nav.clear(by, at) \
+				or g.foes.nav.steps(by, goal) < g.foes.nav.steps(at, goal) + 9:       # (his way leads away from them, not past them)
+			continue
+		s.begin("thief", t)
+		_stand(p, by)
+		return true
+	return false
+
+
+## The whole of a chase on foot: from first sight until he is caught (`keep` 0), or home with somebody `keep` behind him.
+## {ran: how far he went, back: the most he ever turned back, slow: ticks he had calmed down, ticks, walked}.
+func _chase(g, keep: float) -> Dictionary:
+	var p = g.players[0]
+	var now = g.scenes.now
+	var goblin = now.goblin
+	var last: Vector2 = goblin.global_position
+	var least := INF
+	var out := {"ran": 0.0, "back": 0.0, "ticks": 0, "kept": true, "seen": false, "walked": 0.0, "slow": 0}
+	for k in 4000:
+		var off: float = p.global_position.distance_to(goblin.global_position)
+		if off > keep:
+			_toward(g, p, goblin.global_position)
+		else:
+			p.input.move = Vector2.ZERO
+		p.hp = p.max_hp
+		var was: Vector2 = p.global_position
+		await physics_frame
+		if g.scenes.now != now or not is_instance_valid(goblin):
+			out["kept"] = false
+			break
+		out["seen"] = out["seen"] or now.pack.alert
+		if not out["seen"]:
+			continue
+		out["ticks"] += 1
+		out["walked"] += p.global_position.distance_to(was)
+		out["slow"] += 1 if not now.pack.alert else 0             # (his group has lost interest: he would walk back)
+		out["ran"] += goblin.global_position.distance_to(last)
+		last = goblin.global_position
+		var to_go: float = g.foes.nav.steps(last, now.goal)
+		least = minf(least, to_go)
+		out["back"] = maxf(out["back"], to_go - least)
+		if now.over or (keep <= 0.0 and off < 46.0):
+			break
+	p.input.move = Vector2.ZERO
+	return out
+
+
+## Darren's own way of meeting one: on foot, all the way.
+func _chases() -> void:
+	var g = _game(WORLD, 1, {}, true)
+	await _frames(4)
+	g.scenes.on = false
+	var p = g.players[0]
+	_check(_thief_far(g), "somewhere for a thief with a long way home")
+	var now = g.scenes.now
+	var c := await _chase(g, 0.0)
+	_check(c["seen"] and c["kept"] and not now.over and c["ran"] > 1400.0 and c["back"] <= 3.0 and c["slow"] == 0, "chased at a plain walk (%d) he never turns round: caught after %.0f s and %d of his way (%.0f tiles back at most)" % [int(c["walked"] / c["ticks"] * 60.0), c["ticks"] / 60.0, int(c["ran"]), c["back"]])
+	var goblin = now.goblin
+	goblin.Threat.dealer = p
+	goblin.last_hit_by = p
+	goblin.take_hit(9999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	goblin.Threat.dealer = null
+	await _frames(3)
+	_check(not is_instance_valid(now) or now.over, "and he drops the sack")
+	g.scenes.end()
+	await _frames(3)
+	# And one who gets home, with somebody behind him all the way.
+	_check(_thief_far(g), "another")
+	now = g.scenes.now
+	c = await _chase(g, 230.0)
+	goblin = now.goblin
+	_check(c["kept"] and now.over and c["back"] <= 3.0 and c["slow"] == 0 and goblin.global_position.distance_to(now.goal) < 80.0, "with somebody 230 behind him all the way he gets home (%.0f s)" % (c["ticks"] / 60.0))
+	await _frames(240)
+	_check(g.scenes.now == now and is_instance_valid(goblin) and not goblin.dead and goblin.modulate.a > 0.99 and goblin.global_position.distance_to(now.goal) < 100.0, "and stands there with it: he does not vanish before anybody's eyes")
+	await _taken_unseen(g, "a thief who is home")
+	await _end(g)
+
+
+## The scene that is on is over: it stays while any of it could be on a screen, and goes once none could.
+func _taken_unseen(g, what: String) -> void:
+	var now = g.scenes.now
+	var at: Vector2 = now.at
+	var kept := true
+	for off in [Vector2(505, 0), Vector2(-505, 270), Vector2(0, 285), Vector2(700, 0)]:
+		_stand(g.players[0], at + off)
+		await _frames(3)
+		kept = kept and g.scenes.now == now
+	for off in range(900, 2000, 100):
+		_stand(g.players[0], at + Vector2(off, 0))
+		await _frames(2)
+		if g.scenes.now == null:
+			break
+	_check(kept and g.scenes.now == null, "%s: nothing of it goes while it could be on the screen, all of it once it could not" % what)
+
+
+## Every kind, over, with somebody still near; and none by what anybody has built.
+func _gone() -> void:
+	var g = _game(WORLD, 1, {}, true)
+	await _frames(4)
+	g.scenes.on = false
+	var p = g.players[0]
+	p.unhurt = true
+	for kind in ["kill", "goat", "thief", "rivals"]:
+		var t := _spot(g, kind)
+		g.scenes.begin(kind, t)
+		var now = g.scenes.now
+		_stand(p, now.at + Vector2(0, 260))
+		if kind == "goat":
+			for k in 3:
+				now._strike(now.heaps[2], 1.0)
+			await _wait(func(): return now.step == now.road.size(), 900)
+		elif kind == "kill":
+			now._search(0)
+		else:
+			for pack in g.foes.packs.values().filter(func(q): return q.id <= -200000 and q.id > -210000):
+				for e in pack.members.duplicate():
+					e.take_hit(9999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		await _frames(3)
+		if not now.over:
+			_check(false, "%s is over" % kind)
+		await _taken_unseen(g, kind)
+	# The base.
+	for id in ["wall_wood", "floor_plank", "door_wood", "chair", "workbench"]:
+		var t := _spot(g, "kill", 30)
+		for from in range(30, 300, 10):          # (somewhere it can be built)
+			t = _spot(g, "kill", from)
+			if range(-2, 3).all(func(x): return range(-1, 2).all(func(y): return g.homes.open(t + Vector2i(9 + x, y)))):
+				break
+		if id == "door_wood":
+			g.homes.put("wall_wood", t + Vector2i(8, 0), t, 0, -1, true)
+			g.homes.put("wall_wood", t + Vector2i(10, 0), t, 0, -1, true)
+		var said: String = g.homes.put(id, t + Vector2i(9, 0), t, 0, -1, true)
+		var near := 0
+		for y in range(-10, 11):
+			for x in range(-10, 30):
+				near += 1 if g.scenes.lonely(t + Vector2i(x, y)) else 0
+		_check(said == "" and near == 0, "none by a %s somebody has built, nor for a good way round it%s" % [id, " (%s)" % said if said != "" else ""])
+	await _end(g)
+
+
 # --- When one may start -----------------------------------------------------------------------------------------------
 
 func _when() -> void:
@@ -491,19 +661,24 @@ func _when() -> void:
 	await _frames(900)
 	_check(s.now == null, "none while everybody is at home")
 	# On the moor: they come, out of sight, never the same twice running, no more than twice each a day.
-	var out := _spot(g, "kill", PLACE)
+	var outs := [0, 150, 300, 450].map(func(n): return _spot(g, "kill", PLACE + n))        # (not always from the one place)
+	var out: Vector2i = outs[0]
 	var came: Array = []
 	var waits: Array = []
 	var seen := 0
 	var close := 0
+	var none := 0
 	for k in 60:
 		s.wait = 0.0
 		s._look = 0.0
-		_stand(p, Nav.middle_of(out))
+		_stand(p, Nav.middle_of(outs[k % outs.size()]))
 		p.hp = p.max_hp
-		var n := await _wait(func(): return s.now != null, 3600)
-		if n < 0:
-			break
+		var n := await _wait(func(): return s.now != null, 1800)
+		if n < 0:                                # (no room for the one that would suit, from here)
+			none += 1
+			if none > 7 or came.size() >= 8:
+				break
+			continue
 		waits.append(n / 60.0)
 		came.append(s.what)
 		if p.global_position.distance_to(s.now.at) < Scenes.UNSEEN:

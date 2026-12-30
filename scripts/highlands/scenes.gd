@@ -36,6 +36,7 @@ const UNSEEN := 760.0                # nobody is nearer than this as it starts (
 const FROM_HOME := 40.0              # tiles from the cave
 const OF_PLACE := 18.0               # tiles from a named place's middle
 const OF_CAMP := 15.0                # and from where goblins or hounds live
+const OF_BASE := 24.0                # and from anything somebody has built (build.gd)
 const LONELY := 14                   # the walk to the nearest thing worth remembering is at least this far (steps)
 const LEFT := 1500.0                 # everybody farther off than this has left it behind
 const WAITS := 150.0                 # seconds one that nobody has come to waits
@@ -66,13 +67,10 @@ func tick(delta: float) -> void:
 	_follow(delta)
 	if now != null:
 		now.tick(delta)
-		var near := INF
-		for p in players:
-			if is_instance_valid(p):
-				near = minf(near, p.global_position.distance_to(now.at))
-		if now.over or near > LEFT or (not now.met and now.clock > WAITS and near > UNSEEN):
-			if near > UNSEEN or now.over and near > LEFT * 0.3 and what != "rivals":
-				end()
+		# (Nothing of it goes while any of it could be on somebody's screen, whatever else is so.)
+		var near: float = now.nearest()
+		if near > UNSEEN and (now.over or near > LEFT or (not now.met and now.clock > WAITS)):
+			end()
 		return
 	wait -= delta
 	if wait > 0.0 or not on:
@@ -172,11 +170,26 @@ func lonely(t: Vector2i) -> bool:
 	for f in game.foe_groups:
 		if str(f["what"]) in ["goblins", "hounds"] and (f["home"] as Vector2).distance_to(c) < OF_CAMP:
 			return false
-	for name in ["stashes", "sparks", "sites", "streams", "beacons", "cracks", "build"]:
+	for name in ["stashes", "sparks", "sites", "streams", "beacons", "cracks", "pages", "errands"]:
 		var o = game.get(name)
 		if o != null and o.has_method("holds") and o.holds(t):
 			return false
-	return true
+	return not by_a_base(c)
+
+
+## Is anything somebody has built near tile `c`: a wall, a floor, a torch, a station, a thing put down?
+func by_a_base(c: Vector2) -> bool:
+	var homes = game.get("homes")
+	if homes == null:
+		return false
+	for built: Dictionary in [homes.walls, homes.clads, homes.doors, homes.things, homes.benches, homes.tops, map.laid]:
+		for k in built:
+			if c.distance_to(Vector2(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)) < OF_BASE:
+				return true
+	for k in homes.torches:                  # (a torch's number is its wall's times four, and its side)
+		if c.distance_to(Vector2((int(k) / 4) % LandMap.SIZE, (int(k) / 4) / LandMap.SIZE)) < OF_BASE:
+			return true
+	return false
 
 
 ## Open ground `r` tiles each way.

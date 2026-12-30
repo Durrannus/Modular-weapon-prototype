@@ -20,6 +20,11 @@ func _setup() -> void:
 	foot = Art.json(Fill)["pieces"]["sack"]["foot"]
 
 
+## Till he sees somebody he stands and gets his breath back, with his eyes open: no sitting down, no going about.
+func _doings() -> Dictionary:
+	return {}
+
+
 func _fight(delta: float) -> Vector2:
 	if goal == Vector2.INF:
 		return Vector2.ZERO

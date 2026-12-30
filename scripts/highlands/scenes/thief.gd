@@ -1,6 +1,7 @@
 extends "res://scripts/highlands/scenes/scene.gd"
 ## A THIEF: a goblin with a small sack over his shoulder, on his way home to his camp with it. He sees you and runs.
-## Catch him before he is home and he drops the sack; if he gets there, he and it are gone.
+## Catch him and he drops the sack. Once he has seen anybody he does not stop before he is home; there he stands among his
+## own with it, and once nobody could see him any more he and it are gone.
 
 const Thief := preload("res://scripts/foes/thief.gd")
 
@@ -26,10 +27,18 @@ func start() -> void:
 
 func tick(delta: float) -> void:
 	super.tick(delta)
-	if over or not is_instance_valid(goblin):
+	if over or not is_instance_valid(goblin) or goblin.dead:
 		return
-	if goblin.global_position.distance_to(goal) < HOME:
+	# (It all goes with him: his group's home, or he would turn round and walk back to where he was first seen; and the
+	# scene's place, or it would be left behind in the middle of a chase.)
+	at = goblin.global_position
+	pack.home = at
+	goblin.home = at
+	pack.feud = pack.alert
+	if at.distance_to(goal) < HOME:
 		over = true
+		pack.feud = false
+		goblin.goal = at
 
 
 func _fell(e) -> void:

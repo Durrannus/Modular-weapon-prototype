@@ -3,13 +3,17 @@ extends "res://scripts/highlands/scenes/scene.gd"
 ## and they rattle. Break them with a pickaxe and it is off over the moor; a horn it has knocked off lies where it stood.
 
 const BLOWS := 3
+const PACE := 190.0                  # how fast it runs once it is out (world units a second)
+const AWAY := 1000.0                 # and how far
 const HOLDS := 9.0                   # seconds between its butts at the stones, about
 
 var goat: Piece
 var heaps: Array = []                # [{at, node, shape, hits}]
 var free := false
 var out := 0.0                       # seconds since it got out
-var way := Vector2.DOWN
+var way := Vector2.DOWN              # which way it goes
+var road := PackedVector2Array()     # where it runs, round the rocks
+var step := 0
 var butt := 2.0
 var shook := -9.0
 
@@ -34,7 +38,7 @@ func start() -> void:
 	for d: Vector2 in [Vector2(-31, 6), Vector2(31, 6), Vector2(-3, 23)]:
 		var h := {"at": at + d, "hits": 0.0, "node": null, "shape": null}
 		h["node"] = _own(_stand(h["at"], func(n: Piece) -> void:
-			var jolt := sin((clock - shook) * 60.0) * 1.6 * clampf(1.0 - (clock - shook) * 5.0, 0.0, 1.0) if float(h["hits"]) > 0.0 else 0.0
+			var jolt := sin((clock - shook) * 60.0) * 1.6 * clampf(1.0 - (clock - shook) * 5.0, 0.0, 1.0)
 			_oval(n, Vector2(0, SORT_BIAS - 2.0), Vector2(17, 5))
 			_put(n, "stones_%d" % heaps.find(h), Vector2(jolt, SORT_BIAS))))
 		_own(_grow_in(h["node"], "stones_%d" % heaps.size(), h["at"]))
@@ -57,6 +61,7 @@ func _strike(h: Dictionary, worth: float) -> void:
 	h["node"].visible = false
 	h["shape"].disabled = true
 	way = ((h["at"] as Vector2) - at).normalized()
+	road = _road_away(h["at"] + way * 20.0)
 	game.loot.drops.drop("goat_horn", 1, at + Vector2(0, 10))
 	Sfx.play(game, "rumble", -16.0, 1.6)
 
@@ -65,11 +70,8 @@ func tick(delta: float) -> void:
 	super.tick(delta)
 	if free:
 		out += delta
-		var on := way if out < 0.35 else (way + Vector2(signf(way.x) if absf(way.x) > 0.3 else 1.0, 0.6)).normalized()
-		if out < 4.0:
-			goat.position += on * 150.0 * delta
-			goat.modulate.a = clampf((4.0 - out) / 0.8, 0.0, 1.0)
 		over = out >= 4.0
+		_run(delta)
 		goat.queue_redraw()
 		return
 	butt -= delta
@@ -86,10 +88,45 @@ func tick(delta: float) -> void:
 				h["node"].queue_redraw()
 
 
+## The way it takes from `from`: round the rocks to open ground well past the edge of anybody's screen, as far from
+## everybody as there is.
+func _road_away(from: Vector2) -> PackedVector2Array:
+	var best := PackedVector2Array([from])
+	var best_d := 0.0
+	for k in 16:
+		var to: Vector2 = from + Vector2.from_angle(TAU * float(k) / 16.0) * AWAY
+		var t: Vector2i = foes.nav.nearest_free(Nav.tile_of(to), 4)
+		if t.x < 0:
+			continue
+		var there := Nav.middle_of(t)
+		var steps: int = foes.nav.steps(from, there)
+		var d := _nearest(there) - maxf(float(steps) * TILE - AWAY * 1.6, 0.0)      # (not by a long way round)
+		if steps > 0 and d > best_d:
+			best_d = d
+			best = foes.nav.path(from, there)
+			best[0] = from
+	return best
+
+
+## Along its way; at the end of it, it stands and grazes until nobody could see it any more.
+func _run(delta: float) -> void:
+	var left := PACE * delta
+	while step < road.size() and left > 0.0:
+		var to := road[step] - goat.position
+		if to.length() <= left:
+			goat.position = road[step]
+			left -= to.length()
+			step += 1
+		else:
+			way = to.normalized()
+			goat.position += way * left
+			left = 0.0
+
+
 ## The goat itself: it stands, lowers its head to the stones now and then, and runs once it is out.
 func _draw_goat(n: Piece) -> void:
 	var info: Dictionary = Art.json("foes/painted_wild.json")["actors"]["goat"]
-	var name := "move" if free else ("graze" if fmod(clock, 5.0) > 3.6 else "idle")
+	var name := "move" if free and step < road.size() else ("graze" if fmod(clock, 5.0) > 3.6 else "idle")
 	var strip: Dictionary = info["strips"][name]
 	var b: Array = strip["box"]
 	var w := float(info["frame"][0])

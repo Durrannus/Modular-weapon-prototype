@@ -42,6 +42,20 @@ func tick(delta: float) -> void:
 	met = met or _nearest(at) < MET
 
 
+## How near anybody is to any of it: where it happens, what it has put there and whoever of it is up, wherever they have got to.
+func nearest() -> float:
+	var near := _nearest(at)
+	for n in _things:
+		if is_instance_valid(n) and n is Node2D:
+			near = minf(near, _nearest(n.global_position))
+	for k in _keys:
+		if foes.packs.has(k):
+			for e in foes.packs[k].members:
+				if is_instance_valid(e):
+					near = minf(near, _nearest(e.global_position))
+	return near
+
+
 ## Something of the scene's own, taken away with it.
 func _own(n: Node) -> Node:
 	_things.append(n)
