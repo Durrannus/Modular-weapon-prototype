@@ -51,6 +51,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Drops := preload("res://scripts/highlands/drops.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 
@@ -384,7 +385,8 @@ func _make_keg(k: int) -> void:
 		if not Warn.circle(n, float(BLAST), burnt):
 			n.draw_arc(Vector2.ZERO, float(BLAST), 0.0, TAU, 48, Color(Warn.HOT, 0.8), 2.0)
 	add_child(keg.ring)
-	keg.it = {"at": Vector2.ZERO, "radius": REACH, "lift": 46.0, "text": "Pick up the blasting keg",
+	keg.it = {"at": Vector2.ZERO, "radius": REACH, "text": "Pick up the blasting keg",
+		"lift_for": func(i): return Drops.clear_of(_world(keg.at), float(book["keg"]["foot"][1]) * PX + 14.0, players[i]),
 		"words": func(_i): return "Light the fuse" if keg.state == "set" else "Pick up the blasting keg",
 		"can": func(i): return keg.state in ["ground", "set"] and carried_by(i) == null,
 		"use": func(i): _use_keg(keg, i)}
