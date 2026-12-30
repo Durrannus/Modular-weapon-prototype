@@ -1,7 +1,7 @@
 extends "res://tests/online_highlands.gd"
 ## Two copies of the game at what fills the Highlands' long empty stretches: one feeds a beacon, they dig into a grotto
 ## with bats in it and one with ice, and each of the little scenes is played with both at it and with only one there;
-## then one comes by itself. Run as the other online Highlands tests are:
+## then one comes by itself. And before all that a blasting keg each, put down by one and lit by the other. Run as the other online Highlands tests are:
 ##   TEST=online_scenes OUT=/tmp/online_scenes tests/online_highlands.sh /path/to/godot minutes=9 host:seed=424242
 
 const Scenes := preload("res://scripts/highlands/scenes.gd")
@@ -16,7 +16,10 @@ func _life() -> void:
 	await _rest(60)
 	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
 	Net.command(["test_give", "wood", 12])
+	Net.command(["test_give", "wall_torch", 2])
 	await _rest(30)
+	await _keg(0)
+	await _keg(1)
 	await _feed()
 	await _grotto("bats")
 	await _grotto("frozen")
@@ -46,6 +49,47 @@ func _life() -> void:
 		print("FAIL: not everything was done: %s" % str(bad))
 	over = true
 	_report(bad.is_empty())
+
+
+## Keg n: player n carries it to the Quarry's boulders and puts it down there, the other lights it with a torch in hand.
+func _keg(n: int) -> void:
+	var q = g.quarry
+	var keg = q.kegs[2 + n]
+	var front: Vector2 = q.plan["front"] * 2.0
+	var dir := Vector2(q.plan["dir"])
+	var press := func(want: Callable) -> void:
+		for k in 240:
+			await _step()
+			if over or want.call():
+				return
+			session.local.interact_pressed = k % 20 == 10
+	if me == n:
+		await _weapon()
+		await _go(q._world(keg.at) + Vector2(-26, -14))
+		await press.call(func(): return keg.state == "carried")
+		await _go(front - dir * 60.0 - Vector2(0, 14))
+		await press.call(func(): return keg.state != "carried")
+		await _rest(20)
+		await _go(front - dir * 220.0)
+	else:
+		for k in 1200:
+			await _step()
+			if over or keg.state == "ground" and q.reaches(keg.at)["fall"]:
+				break
+		await _go(q._world(keg.at) - dir * 22.0 - Vector2(0, 14))
+		for k in 12:
+			await _step()
+			if q.lighter(me):
+				break
+			session.local.slot_pick = g.tools.hotbar_slot(me, "wall_torch")
+			await _rest(8)
+		await press.call(func(): return keg.state == "lit")
+		await _go(front - dir * 220.0)
+	for k in 60 * 12:
+		await _step()
+		if over or q.stage > n:
+			break
+	_count("a keg blown at the boulders" if q.stage > n and keg.state == "spent" else "a keg not done")
 
 
 func _feed() -> void:

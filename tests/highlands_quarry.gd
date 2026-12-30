@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks for the Old Quarry's jobs (quarry_plan.gd, quarry.gd): where the shrine, its rockfall, the blasting kegs and
-## the foreman's hut are put on a land, the kegs (picked up, carried, put down, set, lit, the blast), the rockfall
+## the foreman's hut are put on a land, the kegs (picked up, carried, put down anywhere, lit with a torch or lantern, the blast), the rockfall
 ## breaking open on the third blast, the goblins fetching a keg left behind, the hut blown open and the cellar key,
 ## two players, and what the world's save keeps.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_quarry.gd [-- only=plans|job|left|hut|two|saved|light]
@@ -247,19 +247,90 @@ func _plans() -> void:
 
 # --- The blasting job ----------------------------------------------------------------------------------------
 
-## Carries keg k to the rockfall, sets it, lights it and waits for the blast, the player standing `away` from it.
-func _blast_one(g, k: int, away: float) -> void:
+## A wall torch (or `what`) in player i's hand, picked on the hotbar; `what` "" is the weapon again.
+func _hold(g, i: int, what := "wall_torch") -> void:
+	if what == "":
+		g.tools.hold_weapon(i)
+		return
+	if g.tools.bag_of(i).count(what) < 1:
+		g.tools.bag_of(i).add(what, 2)
+	var k: int = g.tools.hotbar_slot(i, what)
+	if k < 0:
+		k = g.tools.put_on(i, what)
+	g.tools._choose(i, k)
+
+
+## Player i puts keg k down with their feet here.
+func _put(g, k: int, feet: Vector2, i := 0) -> void:
+	_hold(g, i, "")
+	g.quarry._use_keg(g.quarry.kegs[k], i)
+	_stand(g.players[i], feet)
+	await _frames(2)
+	g.quarry.put_down(i)
+
+
+## The flame held out to the fuse: seen, caught, and never stuck half way whatever becomes of the player meanwhile.
+func _held_out(g) -> void:
 	var q = g.quarry
 	var p = g.players[0]
-	var front: Vector2 = q.plan["front"] * 2.0
-	var dir := Vector2(q.plan["dir"])
-	q._use_keg(q.kegs[k], 0)
-	_stand(p, front - dir * 20.0)
-	await _frames(2)
-	q.put_down(0)
-	q._use_keg(q.kegs[k], 0)
-	_stand(p, front - dir * away)
-	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	var keg = q.kegs[3]
+	var home: Vector2 = q._world(keg.home)
+	var seen := 0
+	var caught := 0
+	var let_go := 0
+	var where := []
+	for what: String in ["wall_torch", "tin_lantern"]:
+		for off: Vector2 in [Vector2(-34, 0), Vector2(34, 0), Vector2(0, -30), Vector2(0, 26)]:
+			keg.state = "ground"
+			_hold(g, 0, what)
+			_stand(p, home + off)
+			await _frames(3)
+			q._use_keg(keg, 0)
+			var look := false
+			for k in 45:
+				await _frames(1)
+				look = look or (not p.tool_look.is_empty() and p.tool_look["tex"] != null and p.tool_look["col"] == 1)
+			seen += int(look)
+			caught += int(q._burns(keg))
+			let_go += int(p.tool_look.is_empty() and p.tool_dir == Vector2.ZERO)
+			where.append((q._feet_of(p) - home).round())
+	_check(seen == 8 and caught == 8 and let_go == 8, "from all four sides, torch and lantern, the flame is held out, the fuse catches and the player is free again (%d, %d, %d; feet %s)" % [seen, caught, let_go, where])
+	# Shoved, dodging, struck down or sent away before the flame is there: it is lit all the same, once.
+	var well := 0
+	for how: String in ["shoved", "dodge", "down", "away"]:
+		keg.state = "ground"
+		_hold(g, 0)
+		_stand(p, home + Vector2(-34, 0))
+		await _frames(3)
+		q._use_keg(keg, 0)
+		await _frames(2)
+		match how:
+			"shoved": p.global_position += Vector2(-40, 30)
+			"dodge": p.dodge_timer = 0.2
+			"down": p.is_down = true
+			"away": _stand(p, home + Vector2(-400, 0))
+		await _frames(45)
+		p.is_down = false
+		var ok: bool = q._burns(keg) and p.tool_look.is_empty() and p.tool_dir == Vector2.ZERO
+		well += int(ok)
+		if not ok:
+			print("  ", how, " ", keg.state, " ", keg.fuse, " ", p.tool_look.is_empty())
+	_check(well == 4, "shoved, dodging, down or gone before it touches, the fuse still catches and nobody is stuck (%d of 4)" % well)
+	keg.state = "ground"
+	_hold(g, 0, "")
+	await _frames(3)
+
+
+## Puts keg k down before the rockfall, lights it and waits for the blast, the player standing `away` from it.
+func _blast_one(g, k: int, away: float) -> void:
+	var front: Vector2 = g.quarry.plan["front"] * 2.0
+	var dir := Vector2(g.quarry.plan["dir"])
+	await _put(g, k, front - dir * 20.0)
+	_hold(g, 0)
+	g.quarry._use_keg(g.quarry.kegs[k], 0)
+	_stand(g.players[0], front - dir * away)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
+	_hold(g, 0, "")
 
 
 func _job() -> void:
@@ -272,6 +343,7 @@ func _job() -> void:
 	var front: Vector2 = q.plan["front"] * 2.0
 	var dir := Vector2(q.plan["dir"])
 	var slab: Vector2i = q.plan["slab"]
+	await _held_out(g)
 	# The rockfall stops you.
 	_stand(p, front - dir * 30.0)
 	p.input.move = dir
@@ -302,7 +374,7 @@ func _job() -> void:
 	var said := str(keg.it["words"].call(0))
 	await _press(p, "interact_pressed")
 	await _frames(2)
-	_check(said == "Pick up the blasting keg" and q.carried_by(0) == keg and keg.state == "carried", "by a keg the use button says \"%s\" and picks it up" % said)
+	_check(said == "Pick up the keg (a torch or lantern lights it)" and q.carried_by(0) == keg and keg.state == "carried", "by a keg the use button says \"%s\" and picks it up" % said)
 	await _frames(4)
 	var arms: Dictionary = p.tool_look
 	_check(not q.CarryLook.has(p) or arms.has("layers") and (arms["layers"] as Array).size() == 3 and arms["layers"].all(func(l): return l[0] != null) and int(arms["col"]) < 5, "you bend and lift it: body, keg and hands are one picture (column %d)" % int(arms.get("col", -1)))
@@ -347,7 +419,6 @@ func _job() -> void:
 	var fast: float = p.velocity.length()
 	p.input.move = Vector2.ZERO
 	_check(fast > 10.0 and absf(slow / fast - float(Quarry.KEG_PACE)) < 0.06, "carrying, you walked at %.2f of your free pace" % (slow / maxf(fast, 0.01)))
-	_check(str(keg.it["words"].call(0)) == "Pick up the blasting keg" and keg.state == "ground", "a keg on the ground away from the rockfall cannot be lit: it can only be picked up")
 	# A dodge lets go of it.
 	_stand(p, keg.at * 2.0 + Vector2(-26, 0))
 	await _frames(3)
@@ -362,47 +433,79 @@ func _job() -> void:
 	# Hitting it does nothing.
 	var before: int = q.stage
 	_check(keg.state == "ground" and before == 0, "a keg is not set off by anything but its fuse")
-	# Set against the rocks, lit, the blast. Anywhere in sight of them will do.
+	await _job_blasts(g, chest)
+
+
+## Kegs before the boulders: where they stand, what lights them, what the blast does.
+func _job_blasts(g, chest: int) -> void:
+	var q = g.quarry
+	var p = g.players[0]
+	var m: LandMap = g.map
+	var keg = q.kegs[0]
+	var drop = q.drops[0]
+	var front: Vector2 = q.plan["front"] * 2.0
+	var dir := Vector2(q.plan["dir"])
+	var slab: Vector2i = q.plan["slab"]
+	# Put down, it stands where it was put. The prompt says from how far a blast will do.
 	q._use_keg(keg, 0)
-	var good := 0
-	var asked := 0
+	var tried := 0
+	var stays := 0
+	var right := 0
+	var in_reach := 0
 	for x in range(-9, 10):
 		for y in range(-9, 10):
 			var spot := front + Vector2(x, y) * 24.0
-			var t := Vector2i(floori(spot.x / 32.0), floori(spot.y / 32.0))
-			if m.walkable(t.x, t.y) and spot.distance_to(front) < 150.0 and (front - spot).normalized().dot(dir) > 0.5 and q._in_sight(spot, q.spots[0] * 2.0) and q._in_sight(spot, q.spots[1] * 2.0):
-				_stand(p, spot)
-				asked += 1
-				good += 1 if q._set_spot_for(0) in [0, 1] else 0
-	_check(asked >= 12 and good == asked, "a keg can be set from anywhere before the boulders within four or five tiles (%d of %d places tried)" % [good, asked])
-	await _frames(2)
-	_check(q.ghosts.size() == 3 and q.ghosts[0].visible and q.ghosts[1].visible, "and while you carry one a faint keg shows where it goes")
-	_stand(p, front - dir * 110.0)
+			if not m.walkable(floori(spot.x / 32.0), floori(spot.y / 32.0)) or not q._in_sight(spot, front - dir * 3.0) or (front - spot).dot(dir) < 10.0:
+				continue
+			_stand(p, spot)
+			var there: Vector2 = q._lands(0) * 2.0
+			var gap := maxf(absf((there - Vector2(0, 8) - front).dot(Vector2(dir.y, dir.x))) - 30.0, 0.0)
+			var near := Vector2(gap, (front - there + Vector2(0, 8)).dot(dir)).length() <= float(Quarry.BLAST)
+			tried += 1
+			stays += 1 if there.distance_to(spot) < 19.0 else 0
+			right += 1 if near == (str(drop["words"].call(0)) == "Put the keg down (boulders in reach)") else 0
+			in_reach += 1 if near else 0
+	_check(tried >= 20 and stays == tried, "nothing pulls a keg into place: it goes down a step before you at most (%d places tried)" % tried)
+	_check(right == tried and in_reach >= 8 and in_reach < tried, "and the prompt says \"boulders in reach\" just where the blast will reach them (%d of %d places)" % [in_reach, tried])
+	_stand(p, front - dir * 60.0)
 	await _frames(3)
-	var set_words := str(drop["words"].call(0))
 	await _press(p, "interact_pressed")
-	await _frames(2)
-	_check(set_words == "Set the keg against the rocks" and keg.state == "set" and keg.spot >= 0, "at the rockfall the use button says \"%s\" and sets it there" % set_words)
-	await _frames(30)
-	_check(not q.ghosts[0].visible and q.kegs[0].roll == 0.0 and q.kegs[0].node.position.distance_to(q.spots[keg.spot] * 2.0 - Vector2(0, 14)) < 1.0, "it rolls up to them by itself")
-	_stand(p, keg.at * 2.0 - dir * 24.0)
+	await _frames(40)
+	var stood: Vector2 = keg.at * 2.0
+	_check(keg.state == "ground" and stood.distance_to(front - dir * 60.0) < 19.0 and keg.node.position.distance_to(stood - Vector2(0, 14)) < 1.0, "put down a tile or two off the boulders, it stands there")
+	_stand(p, stood - dir * 24.0)
 	await _frames(3)
+	var near_words := str(keg.it["words"].call(0))
+	_check(near_words == "Pick up the keg (boulders in reach: a torch or lantern lights it)", "with no light in hand its prompt says what lights it (\"%s\")" % near_words)
+	# A tin lantern lights it, or a wall torch; nothing else.
+	var other := 0
+	for what in ["", "potion", "wall_wood"]:
+		_hold(g, 0, what)
+		other += 1 if q.lighter(0) else 0
+	_hold(g, 0, "tin_lantern")
+	_check(other == 0 and q.lighter(0), "the weapon, a potion or a wall in hand light nothing, a tin lantern does")
+	_hold(g, 0)
+	var torches: int = g.tools.bag_of(0).count("wall_torch")
+	await _frames(2)
 	var light_words := str(keg.it["words"].call(0))
 	await _press(p, "interact_pressed")
 	await _frames(2)
-	_check(light_words == "Light the fuse" and keg.state == "lit" and keg.ring.visible, "a set keg's prompt is \"Light the fuse\"; lit, the red danger ring is on the ground round it")
+	_check(light_words == "Light the fuse (boulders in reach)" and keg.state == "lit", "with a wall torch picked on the hotbar the use button says \"%s\", and lights it" % light_words)
+	_check(torches == g.tools.bag_of(0).count("wall_torch") and q.lighter(0), "the torch is not used up")
+	_hold(g, 0, "")
 	var health: float = p.hp
 	_stand(p, front - dir * (float(Quarry.BLAST) + 60.0))
 	await _frames(int(Quarry.FUSE * 60.0) - 30)
 	_check(keg.state == "lit" and q.stage == 0, "the fuse burns %.0f seconds" % Quarry.FUSE)
 	await _frames(40)
-	_check(keg.state == "spent" and not keg.node.visible and not keg.ring.visible and q.stage == 1, "then it blows: the keg is gone and the boulders are cracked once")
-	_check(is_equal_approx(float(p.hp), health), "outside the ring the blast does not touch you")
-	_check(not q.is_open() and held < 8.0, "one blast does not open it")
-	# In the ring it hurts.
+	_check(keg.state == "spent" and not keg.node.visible and not keg.ring.visible and q.stage == 1, "then it blows, off the boulders as it stands: the keg is gone and they are cracked once")
+	_check(is_equal_approx(float(p.hp), health), "out of its reach the blast does not touch you")
+	_check(not q.is_open(), "one blast does not open it")
+	await _wasted(g)
+	# In its reach it hurts.
 	health = p.hp
 	await _blast_one(g, 1, 40.0)
-	_check(q.stage == 2 and float(p.hp) < health and float(p.hp) >= health - float(Quarry.BLAST_HURT) - 0.5, "standing in the ring a blast costs you (%.0f health); the boulders are cracked through" % (health - float(p.hp)))
+	_check(q.stage == 2 and float(p.hp) < health and float(p.hp) >= health - float(Quarry.BLAST_HURT) - 0.5, "standing in reach a blast costs you (%.0f health); the boulders are cracked through" % (health - float(p.hp)))
 	p.hp = p.max_hp
 	await _frames(60)
 	await _blast_one(g, 3, float(Quarry.BLAST) + 60.0)
@@ -423,12 +526,36 @@ func _job() -> void:
 			split_at = f["tile"]
 	_check(bool(g.deep_plan["ok"]) and split_at == DeepPlan.split_spot(g.deep_plan) and (g.deep_plan["hoard"]["room"] as Rect2i).has_point(split_at) and m.veil_at(split_at.x, split_at.y) == int(g.deep_plan["hoard"]["veil"]),
 		"the Split thread is not here any more: it lies in the Shale Wyrm's hoard, shut until the Wyrm falls")
-	_check(q._set_spot_for(0) == -1, "nothing more can be set against a rockfall that is open")
+	_stand(p, front - dir * 30.0)
+	_check(not q.reaches(q._lands(0))["fall"], "nothing says \"in reach\" of a rockfall that is open")
 	var left := 0
 	for k in q.kegs:
 		left += 1 if k.state == "ground" else 0
-	_check(left == 2, "two kegs were to spare")
+	_check(left == 1, "one keg was to spare, after the one blown up for nothing")
 	await _end(g)
+
+
+## A keg lit out on the moor: it goes up all the same, opens nothing, and leaves what is built and other kegs alone.
+func _wasted(g) -> void:
+	var q = g.quarry
+	var p = g.players[0]
+	var at: Vector2 = q.kegs[4].home * 2.0
+	await _put(g, 2, at + Vector2(0, 6))
+	var next: float = q.kegs[2].at.distance_to(q.kegs[4].at) * 2.0
+	var t := Vector2i(-1, -1)
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+		if t.x < 0 and g.homes.put("wall_wood", Vector2i((at / 32.0).floor()) + d) == "":
+			t = Vector2i((at / 32.0).floor()) + d
+	_hold(g, 0)
+	_stand(p, q.kegs[2].at * 2.0 + Vector2(-20, 0))
+	await _frames(3)
+	var words := str(q.kegs[2].it["words"].call(0))
+	q._use_keg(q.kegs[2], 0)
+	_hold(g, 0, "")
+	_stand(p, at + Vector2(0, 2000))
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
+	_check(words == "Light the fuse" and q.kegs[2].state == "spent" and q.stage == 1 and not q.hut_open, "any keg can be lit, anywhere: out on the moor it blows for nothing")
+	_check(next < 40.0 and q.kegs[4].state == "ground" and t.x >= 0 and g.homes.walls.has(g.homes.key(t)), "a keg right by it is not set off, and a wooden wall beside it still stands")
 
 
 # --- Kegs left behind -----------------------------------------------------------------------------------------
@@ -460,14 +587,13 @@ func _left_behind() -> void:
 	_check(keg.at.distance_to(home) == moved, "left off screen it is still there for a while")
 	await _frames(120)
 	_check(keg.at == home and keg.state == "ground", "and after %.0f seconds with nobody near it is back where it started" % Quarry.HOME_AFTER)
-	# Set against the boulders it stays, however long nobody is there. And there are always enough of them.
-	keg.state = "set"
-	keg.spot = 0
-	keg.at = q.spots[0]
+	# Near enough to the boulders it stays, however long nobody is there. And there are always enough of them.
+	keg.at = (q.plan["front"] as Vector2) - Vector2(q.plan["dir"]) * 24.0
+	var there: Vector2 = keg.at
 	q._place(keg)
 	_stand(p, keg.at * 2.0 + Vector2(0, (Quarry.OFF_SCREEN + 40.0) * 32.0))
 	await _frames(int(Quarry.HOME_AFTER * 60.0) + 60)
-	_check(keg.state == "set" and keg.at == q.spots[0], "a keg set against the boulders stays there")
+	_check(keg.state == "ground" and keg.at == there and keg.alone == 0.0, "a keg whose blast would reach the boulders stays there, and no goblin wants it")
 	for k in 3:
 		q.kegs[k].state = "spent"
 		q._place(q.kegs[k])
@@ -571,10 +697,11 @@ func _hut() -> void:
 			can_before = can_before or bool(it["can"].call(0))
 	_check(not can_before and not Bag.is_boss("x") and g.tools.bag_of(0).count(Quarry.KEY) == 0, "shut, there is no key to take")
 	_check(g.map.fixed(wall.x, wall.y) and q.door_job(), "no pickaxe opens its doorway")
-	var door: Vector2 = q.spots[2] * 2.0
+	var door: Vector2 = h["front"] * 2.0
 	_stand(p, door + Vector2(0, 20))
 	await _frames(3)
 	_check(g._nearest_use(0) == "Look at the doorway" if g.has_method("_nearest_use") else true, "looking at it says a keg would")
+	_check(str(Quarry.SAYS["look_door"]).contains("torch or lantern") and str(Quarry.SAYS["look"]).contains("torch or lantern"), "and that a torch or lantern lights one, as the boulders do")
 	q._use_keg(q.kegs[4], 0)
 	await _frames(2)
 	_stand(p, door + Vector2(0, 60))
@@ -582,11 +709,13 @@ func _hut() -> void:
 	var words := str(q.drops[0]["words"].call(0))
 	await _press(p, "interact_pressed")
 	await _frames(30)
-	_check(words == "Set the keg at the doorway" and q.kegs[4].state == "set" and q.kegs[4].spot == 2 and q.kegs[4].at.distance_to(q.spots[2]) < 1.0, "a keg put down near it is set at the doorway, in plain sight")
+	_check(words == "Put the keg down (doorway in reach)" and q.kegs[4].state == "ground" and q.kegs[4].at.distance_to(h["front"]) > 15.0, "put down two tiles off it, a keg stands there (\"%s\")" % words)
 	var saved: Dictionary = g._world_now().duplicate(true)
+	_hold(g, 0)
 	q._use_keg(q.kegs[4], 0)
+	_hold(g, 0, "")
 	_stand(p, door + Vector2(0, float(Quarry.BLAST) + 60.0))
-	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_check(q.stage == 0, "that blast is the hut's, not the boulders'")
 	_check(q.hut_open and q.hook.visible and g.map.kind(hook.x, hook.y) == LandMap.FLOOR and g.map.veil_at(hook.x, hook.y) < 0, "one blast opens a hidden room, the key on its hook")
 	_stand(p, Vector2(hook.x * 32 + 16, hook.y * 32 + 24))
@@ -603,12 +732,12 @@ func _hut() -> void:
 	q._use_keg(q.kegs[3], 0)
 	q.put_down(0)
 	var inside: Vector2i = Vector2i((q.kegs[3].at / 16.0).floor())
-	_check(not q._open_at(Vector2(wall) * 16.0 + Vector2(8, 8)) and q._set_spot_for(0) != 2, "with the doorway clear no keg is set there, or put down in it (%s)" % str(inside))
+	_check(not q._open_at(Vector2(wall) * 16.0 + Vector2(8, 8)) and not q.reaches(q.kegs[3].at)["hut"], "with the doorway clear no keg is put down in it (%s)" % str(inside))
 	await _end(g)
 	# Saved with a keg set there, and saved with it open.
 	g = _game(WORLD, 1, false, saved)
 	await _frames(8)
-	_check(g.quarry.kegs[4].state == "set" and g.quarry.kegs[4].spot == 2 and not g.quarry.hut_open, "saved with a keg set at the doorway, it is there still")
+	_check(g.quarry.kegs[4].state == "ground" and g.quarry.reaches(g.quarry.kegs[4].at)["hut"] and not g.quarry.hut_open, "saved with a keg by the doorway, it is there still")
 	await _end(g)
 	g = _game(WORLD, 1, false, data)
 	await _frames(8)
@@ -643,18 +772,19 @@ func _two() -> void:
 	q.put_down(0)
 	q.put_down(1)
 	await _frames(1)
-	_check(q.kegs[0].state == "set" and q.kegs[1].state == "set" and q.kegs[0].spot != q.kegs[1].spot, "both set their kegs against the rockfall, side by side")
-	q._use_keg(q.kegs[2], 0)
-	_stand(a, front - dir * 20.0)
-	await _frames(2)
-	_check(q._set_spot_for(0) == -1, "with both places taken a third keg cannot be set until one has blown")
-	q.put_down(0)
+	_check([0, 1].all(func(k): return q.kegs[k].state == "ground" and q.reaches(q.kegs[k].at)["fall"]), "both put their kegs down before the rockfall")
+	await _put(g, 2, front - dir * 40.0)
+	_check(q.kegs[2].state == "ground" and q.reaches(q.kegs[2].at)["fall"], "and there is room for a third")
+	_hold(g, 0)
+	_hold(g, 1, "tin_lantern")
+	_check(str(q.kegs[2].it["words"].call(0)).begins_with("Light") and str(q.kegs[2].it["words"].call(1)).begins_with("Light"), "one has a torch in hand, the other a lantern")
 	_stand(a, front - dir * 200.0)
 	_stand(b, front - dir * 200.0)
 	q._use_keg(q.kegs[0], 0)
 	q._use_keg(q.kegs[1], 1)
-	await _frames(int(Quarry.FUSE * 60.0) + 10)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_check(q.stage == 2 and q.kegs[0].state == "spent" and q.kegs[1].state == "spent", "two lit together count as two blasts")
+	_check(q.kegs[2].state == "ground", "and the third beside them stands, not lit by them")
 	await _end(g)
 
 
@@ -667,7 +797,7 @@ func _saved() -> void:
 	var p = g.players[0]
 	_check(not g._world_now().has("quarry") or (g._world_now()["quarry"] as Dictionary).get("stage", 0) == 0, "a new world's save holds a whole rockfall")
 	await _blast_one(g, 0, 200.0)
-	# keg 1 put down somewhere else, keg 2 set against the rocks and not lit
+	# keg 1 put down somewhere else, keg 2 before the rocks and not lit
 	q._use_keg(q.kegs[1], 0)
 	_stand(p, q.kegs[4].at * 2.0 + Vector2(40, 0))
 	await _frames(2)
@@ -688,8 +818,24 @@ func _saved() -> void:
 	q = g.quarry
 	_check(q.stage == 1 and q.kegs[0].state == "spent" and not q.kegs[0].node.visible, "opened again: cracked once, the spent keg gone")
 	_check(q.kegs[1].at.distance_to(lying) < 0.2 and q.kegs[1].state == "ground", "the keg that was moved lies where it was left")
-	_check(q.kegs[2].state == "set" and q.kegs[2].spot >= 0 and str(q.kegs[2].it["words"].call(0)) == "Light the fuse", "the keg set against the rocks is still set, ready to light")
+	_check(q.kegs[2].state == "ground" and q.reaches(q.kegs[2].at)["fall"], "the keg before the rocks is still there")
 	_check(q.kegs[3].at == q.kegs[3].home and not q.key_taken and not q.hut_open, "the rest is as it was")
+	var plan: Dictionary = q.plan
+	await _end(g)
+	# A world of version 172 or before: a keg "set" against the rocks and one at the hut's doorway, where they used to snap to.
+	var set_at: Vector2 = (Vector2(plan["mouth"]) + Vector2(0.5, 0.5) + Vector2(plan["dir"]) * 0.12) * 16.0 + Vector2(0, 3)
+	var by_door: Vector2 = plan["hut"]["front"]
+	data["quarry"] = {"stage": 1, "spent": [0], "kegs": [[1, set_at.x, set_at.y], [4, by_door.x, by_door.y]], "key": false}
+	g = _game(WORLD, 1, false, data)
+	await _frames(8)
+	q = g.quarry
+	_hold(g, 0)
+	_check(q.kegs[1].at.distance_to(set_at) < 0.2 and q.kegs[1].state == "ground" and str(q.kegs[1].it["words"].call(0)) == "Light the fuse (boulders in reach)" \
+			and q.kegs[4].at.distance_to(by_door) < 0.2 and str(q.kegs[4].it["words"].call(0)) == "Light the fuse (doorway in reach)", "kegs an older world had set stand where they were, ordinary ones now")
+	q._use_keg(q.kegs[4], 0)
+	q._use_keg(q.kegs[1], 0)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
+	_check(q.stage == 2 and q.hut_open, "and do what they were set for")
 	await _end(g)
 	# Open and the key taken.
 	var done := {"seed": WORLD, "land": WorldGen.GEN, "quarry": {"stage": 3, "spent": [0, 1, 3], "kegs": [], "key": true}}

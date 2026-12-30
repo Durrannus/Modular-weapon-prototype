@@ -127,7 +127,7 @@ func _make_stone(k: int) -> void:
 	s.home = (Vector2(row["tile"]) + Vector2(0.5, 0.7)) * TILE
 	s.at = s.home
 	# (bare earth where it always lay, and none of the grass that grows round the field's own stones)
-	_lay(s.home, func(n: Piece) -> void: _put(n, "bare", Vector2(0, -3)))
+	GrownFoot.ground(_lay(s.home, func(n: Piece) -> void: _put(n, "bare", Vector2(0, -3))))
 	s.node = _stand(s.at, func(n: Piece) -> void: _draw_stone(n, s))
 	s.it = _use(s.at, REACH, 50.0, "Pick up the stone", func(i): return s.who < 0 and carried_by(i) == null and open_t < 0.0 and not is_open() and not bool(players[i].hands_full), func(i): pick_up(s, i))
 	s.it["lift_for"] = func(_j): return _clear_of_grid(s.it["at"], 50.0)

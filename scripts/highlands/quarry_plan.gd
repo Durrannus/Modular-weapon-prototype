@@ -22,7 +22,7 @@ extends RefCounted
 ##
 ## THE FOREMAN'S HUT (Claude's layout): a room of three tiles by two inside the rock of the Quarry's north side, behind
 ## one tile of rock that faces you (so its broken timbers show). The room and that tile are VEILED like the land's
-## hidden rooms (LandMap.veils): they are rock until a blasting keg set at the doorway opens it (Darren, 29 December:
+## hidden rooms (LandMap.veils): they are rock until a blasting keg blown up near the doorway opens it (Darren, 29 December:
 ## "i think that needs top be a keg job"; a pickaxe did until then, and still does on a land with no kegs).
 ## Its veil is added after the land's own, so the numbers a save keeps for those stay right.
 ##
@@ -53,8 +53,8 @@ const HUT_FAR := 8             # the hut is looked for this many tiles past the 
 ## The plan for this land: {ok (the shrine and its rockfall fit), cut, dir (Vector2i: the way out of the cut), way
 ## (its tiles), fall (the rockfall's tiles), room (Rect2i), slab (the tile the Split thread lies on), stone (the
 ## standing stone's tile), lamp (a lantern's tile), keeps ([Rect2i]), front (map pixels: the middle of the rockfall's
-## face on the cut's side), set ([map pixels]: where a keg set against it stands), kegs ([{tile, foot (map pixels),
-## where}]), hut ({ok, wall, room (Rect2i), hook (tile), mark (map pixels: where its timbers stand)}), camp (tiles)}.
+## face on the cut's side), kegs ([{tile, foot (map pixels),
+## where}]), hut ({ok, wall, room (Rect2i), hook (tile), mark (map pixels: where its timbers stand), front (map pixels: the ground before it)}), camp (tiles)}.
 ## {} if the land has no Quarry.
 static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {}) -> Dictionary:
 	if not map.sites.has("quarry") or not (map.sites["quarry"] as Dictionary).has("cut"):
@@ -185,20 +185,17 @@ static func _shrine(map: LandMap, first: Vector2i, dir: Vector2i) -> Dictionary:
 		slab = first + dir * (deep - 2)
 		stone = first + dir * WAY_LONG - side                # (the room's top row, beside where the way comes in)
 		lamp = first + dir * WAY_LONG + side * 2
-	# The rockfall's face on the cut's side, and where a keg set against it stands: in the cut, before the way.
+	# The rockfall's face on the cut's side.
 	var mouth := first - dir
 	var front := (Vector2(mouth) + Vector2(side) * 0.5 + Vector2(0.5, 0.5) + Vector2(dir) * 0.5) * 16.0
-	var set: Array = []
-	for s in 2:
-		set.append((Vector2(mouth + side * s) + Vector2(0.5, 0.5) + Vector2(dir) * 0.12) * 16.0 + Vector2(0, 3))
 	# A lantern beside the rockfall on the cut's side, so the job is seen from across the Quarry (the cut is dark by
-	# day): the open tile next to where the kegs are set, either side. (-1, -1) where neither is open.
+	# day): the open tile next to where the kegs are put, either side. (-1, -1) where neither is open.
 	var by := Vector2i(-1, -1)
 	for t: Vector2i in [mouth + side * 2, mouth - side]:
 		if by.x < 0 and map.walkable(t.x, t.y) and map.veil_at(t.x, t.y) < 0:
 			by = t
 	return {"dir": dir, "way": way, "fall": fall, "room": room, "slab": slab, "stone": stone, "lamp": lamp,
-		"keeps": keeps, "front": front, "set": set, "mouth": mouth, "by": by}
+		"keeps": keeps, "front": front, "mouth": mouth, "by": by}
 
 
 ## The foreman's hut: a wall of rock that faces you on the Quarry's own ground (`own`), with plain rock behind it for
@@ -252,7 +249,7 @@ static func _hut(map: LandMap, plan: Dictionary, own: Dictionary, avoid: Array) 
 	var wall: Vector2i = pick[0]
 	var room: Rect2i = pick[1]
 	return {"ok": true, "wall": wall, "room": room, "hook": Vector2i(wall.x, room.position.y),
-		"mark": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 2), "set": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 11)}
+		"mark": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 2), "front": Vector2(wall.x * 16 + 8, (wall.y + 1) * 16 + 11)}
 
 
 ## The open ground that can be walked to from tile c without going more than `far` tiles from it: {tile: true}.
@@ -428,7 +425,7 @@ static func chests(map: LandMap, plan: Dictionary) -> Array:
 
 
 ## The land's own barrel and rubble in the cut come off it: the barrel would be taken for a blasting keg, and the
-## rubble lies where the kegs are set and carried through. Nothing random is drawn and no save knows of it (they were
+## rubble lies where the kegs are put and carried through. Nothing random is drawn and no save knows of it (they were
 ## scenery nobody could take), so the land is otherwise the same.
 static func _clear_cut(map: LandMap, cut: Rect2i) -> void:
 	var box := Rect2i(cut.position * 16, cut.size * 16)
