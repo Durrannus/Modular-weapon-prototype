@@ -569,7 +569,7 @@ func _refresh_spawn() -> void:
 ## Hollowoak Forest as a test world (scripts/forest/): a new one, or one by its number. Nothing of it is ever saved.
 func _make_forest_page() -> void:
 	_list.add_child(_heading("Walk Hollowoak Forest", false))
-	var about := _words("Opens a test world with your character in it. No enemies, quests or loot yet: coloured pegs show where they will be. "
+	var about := _words("Opens a test world with your character in it. You carry an iron axe there, for the ancient roots. No enemies or quests yet: coloured pegs show where they will be. "
 		+ "It is never saved. The game you are in is saved first, as with Back to title.", DIM)
 	about.custom_minimum_size = Vector2(LIST_W, 0)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

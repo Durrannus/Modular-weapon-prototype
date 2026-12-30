@@ -14,7 +14,7 @@ const FULL := 0.5                      # how much of a half tile must be drawn o
 const SHIFTS := [0, -1, 1, -2, 2]      # half tiles either way that a piece may stand from the tile it is for
 const OVER := 4.0                      # how much worse a half tile of open ground covered is than one of shut ground is good
 const LEFT := 9.0                      # and how much worse one of this tile's own left bare
-const TALL := {"ancient": 80, "elf_post": 80}      # one that stands alone hides nothing past its lowest rows (picture pixels)
+const TALL := {"ancient": 80, "elf_post": 80, "honey_tree": 60, "owl_tree": 80}    # one that stands alone hides nothing past its lowest rows (picture pixels)
 const TWIN := 5.0                      # and how much worse the same thing again right beside itself: no wood is a hedge
 const ANY := 2.5                       # how far chance may turn the choice
 
@@ -55,19 +55,25 @@ func things_in(chunk: Vector2i) -> Array:
 			for t in _first_in(chunk + Vector2i(cx, cy)):
 				_lay(covered, from, t["name"], t["flip"], Vector2i((t["at"] / 16.0).round()))
 	for t in map.stood:
-		if Rect2(chunk * CHUNK, Vector2(CHUNK, CHUNK)).grow(REACH + 8).has_point(t["at"]) and not looks.book[t["piece"]].get("flat", false):
-			_lay(covered, from, t["piece"], t["flip"], Vector2i((t["at"] * 2.0).round()))
+		var its := cut_look(t["piece"])
+		if Rect2(chunk * CHUNK, Vector2(CHUNK, CHUNK)).grow(REACH + 8).has_point(t["at"]) and not looks.book[its].get("flat", false):
+			_lay(covered, from, its, t["flip"], Vector2i((t["at"] * 2.0).round()))
 	var open := _open(from)
 	var out: Array = _first_in(chunk).duplicate()
 	for y in range(chunk.y * CHUNK + CHUNK - 1, chunk.y * CHUNK - 1, -1):
 		for x in range(chunk.x * CHUNK, (chunk.x + 1) * CHUNK):
-			if map.region.has_point(Vector2i(x, y)) and looks._thick(x, y) in [ForestMap.TREES, ForestMap.BRAMBLES, ForestMap.BURNT]:
-				for again in 3:
-					var t := _fill(covered, open, from, x, y, again, out)
-					if t.is_empty():
-						break
-					out.append(t)
+			var thick: bool = map.region.has_point(Vector2i(x, y)) and looks._thick(x, y) in [ForestMap.TREES, ForestMap.BRAMBLES, ForestMap.BURNT]
+			for again in 3 if thick else 0:
+				var t := _fill(covered, open, from, x, y, again, out)
+				if t.is_empty():
+					break
+				out.append(t)
 	return out
+
+
+## Ancient roots are looked at as they are once they are cut: the way through them is a way, whatever lies over it now.
+static func cut_look(piece: String) -> String:
+	return piece + "_cut" if piece.begins_with("roots_") and not piece.ends_with("_cut") else piece
 
 
 func _first_in(chunk: Vector2i) -> Array:
@@ -83,7 +89,7 @@ func _open(from: Vector2i) -> PackedByteArray:
 	for y in range(0, SIDE, 2):
 		for x in range(0, SIDE, 2):
 			var t := (from + Vector2i(x, y)) / 2
-			if map.region.has_point(t) and map.thick[t.y * ForestMap.SIZE + t.x] == ForestMap.CLEAR and not ForestMap.rocky(map.kind(t.x, t.y)):
+			if map.region.has_point(t) and map.thick[t.y * ForestMap.SIZE + t.x] in [ForestMap.CLEAR, ForestMap.ROOTS] and not ForestMap.rocky(map.kind(t.x, t.y)):
 				var i := y * SIDE + x
 				out[i] = 1
 				out[i + 1] = 1
@@ -109,17 +115,21 @@ func _mask(name: String, flip: bool) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for cy in range(-ceili(foot.y / 20.0), ceili((r[3] - foot.y) / 20.0)):
 		for cx in range(-ceili(foot.x / 20.0), ceili((r[2] - foot.x) / 20.0)):
-			var n := 0
-			for py in range(1, 20, 3):
-				for px in range(1, 20, 3):
-					var q := foot + Vector2i(cx * 20 + px, cy * 20 + py)
-					if q.x >= 0 and q.y >= 0 and q.x < int(r[2]) and q.y < int(r[3]) and img.get_pixel(q.x, q.y).a > 0.5:
-						n += 1
-			if n >= 49.0 * FULL:
+			if _solid_in(img, foot + Vector2i(cx, cy) * 20) >= 49.0 * FULL:
 				out.append(cx)
 				out.append(cy)
 	_masks[key] = out
 	return out
+
+
+## How many of 49 pixels, spread over the 20 x 20 from here, are drawn on.
+static func _solid_in(img: Image, from: Vector2i) -> int:
+	var n := 0
+	for k in 49:
+		var q := from + Vector2i(1 + k % 7 * 3, 1 + k / 7 * 3)
+		if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height() and img.get_pixelv(q).a > 0.5:
+			n += 1
+	return n
 
 
 func _lay(covered: PackedByteArray, from: Vector2i, name: String, flip: bool, foot: Vector2i) -> void:
@@ -140,10 +150,8 @@ func _fill(covered: PackedByteArray, open: PackedByteArray, from: Vector2i, x: i
 	var bare := 4 - covered[i] - covered[i + 1] - covered[i + SIDE] - covered[i + SIDE + 1]
 	if bare == 0:
 		return {}
-	var best := -INF
-	var what := ""
+	var best: Array = [-INF, "", Vector2i.ZERO]
 	var flip: bool = looks.chance(x, y, 7) < 0.5
-	var stands := Vector2i.ZERO
 	var n := 0
 	var twins := {}
 	for k in range(stood.size() - 1, maxi(stood.size() - 40, -1), -1):
@@ -155,28 +163,33 @@ func _fill(covered: PackedByteArray, open: PackedByteArray, from: Vector2i, x: i
 		n += 1
 		for by: int in SHIFTS:
 			var at := own + Vector2i(1 + by, 2)
-			var worth: float = looks.chance(x * 5 + by, y, 40 + n + again * 20) * ANY - twins.get(name, 0.0)
-			var mine := 0
-			for k in range(0, m.size(), 2):
-				var cx := at.x + m[k]
-				var cy := at.y + m[k + 1]
-				if cx < 0 or cy < 0 or cx >= SIDE or cy >= SIDE:
-					continue
-				var c := cy * SIDE + cx
-				if open[c] == 1:
-					worth -= OVER
-				elif covered[c] == 0:
-					worth += 0.5
-					if cx >> 1 == own.x >> 1 and cy >> 1 == own.y >> 1:
-						mine += 1
-			worth -= (bare - mine) * LEFT
-			if worth > best:
-				best = worth
-				what = name
-				stands = at + from
-	_lay(covered, from, what, flip, stands)
+			var worth: float = looks.chance(x * 5 + by, y, 40 + n + again * 20) * ANY - twins.get(name, 0.0) + _worth(covered, open, m, at, own, bare)
+			if worth > best[0]:
+				best = [worth, name, at + from]
+	var stands: Vector2i = best[2]
+	_lay(covered, from, best[1], flip, stands)
 	# (Well inside a wood nobody sees its shadow or its foot.)
-	return {"name": what, "at": Vector2(stands) * 16.0, "flip": flip, "inside": looks._deep_at(stands.x >> 1, (stands.y - 1) >> 1) >= 2.4}
+	return {"name": best[1], "at": Vector2(stands) * 16.0, "flip": flip, "inside": looks._deep_at(stands.x >> 1, (stands.y - 1) >> 1) >= 2.4}
+
+
+## What a piece is worth with its foot at `at`: what it covers that is bare, less what it hangs over open ground and what it
+## leaves bare of the tile it is for (`own`).
+static func _worth(covered: PackedByteArray, open: PackedByteArray, m: PackedInt32Array, at: Vector2i, own: Vector2i, bare: int) -> float:
+	var worth := 0.0
+	var mine := 0
+	for k in range(0, m.size(), 2):
+		var cx := at.x + m[k]
+		var cy := at.y + m[k + 1]
+		if cx < 0 or cy < 0 or cx >= SIDE or cy >= SIDE:
+			continue
+		var c := cy * SIDE + cx
+		if open[c] == 1:
+			worth -= OVER
+		elif covered[c] == 0:
+			worth += 0.5
+			if cx >> 1 == own.x >> 1 and cy >> 1 == own.y >> 1:
+				mine += 1
+	return worth - (bare - mine) * LEFT
 
 
 func _names(x: int, y: int) -> Array:

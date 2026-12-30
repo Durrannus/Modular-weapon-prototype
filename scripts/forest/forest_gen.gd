@@ -11,6 +11,9 @@ const Plan := preload("res://scripts/forest/forest_plan.gd")
 const Fill := preload("res://scripts/forest/forest_fill.gd")
 const Places := preload("res://scripts/forest/forest_places.gd")
 const Signs := preload("res://scripts/forest/forest_signs.gd")
+const Roots := preload("res://scripts/forest/forest_roots.gd")
+const Sites := preload("res://scripts/forest/forest_sites.gd")
+const Trees := preload("res://scripts/forest/forest_trees.gd")
 const W := Plan.W
 const H := Plan.H
 const O := ForestMap.AREA.position
@@ -25,6 +28,8 @@ const SPARK_POCKETS := 3                                # Forge Sparks shut in t
 var map: ForestMap
 var plan: Plan
 var fill: Fill
+var roots: Roots
+var sites: Sites
 var dice: RandomNumberGenerator
 var open := PackedFloat32Array()      # W x H: how far inside a way or a glade a tile is (over 0: open)
 var _noise := {}
@@ -40,21 +45,29 @@ func lay(seed_value: int) -> ForestMap:
 	plan = Plan.new(seed_value)
 	fill = Fill.new(plan)
 	dice = plan.dice
+	sites = Sites.new(self)
+	roots = Roots.new(self)
 	map.scorched = plan.scorched
 	map.scrap = Rect2i(plan.scrap.position + O, plan.scrap.size)
 	map.oak_keep = Rect2i(plan.keep.position + O, plan.keep.size)
 	_lay_grounds()
 	_open_up()
+	roots.open()
 	_close_in()
+	roots.pinch()
 	_tidy()
 	Places.lay(self)
 	_wear_ways()
 	var in1: Vector2 = plan.nodes[plan.node_of("in1")]["at"]
 	map.spawn = in1 + Vector2(O) + Vector2(0.5, 0.5)
 	_shut_pockets()
+	roots.shut()
 	_ores()
 	_tell()
 	_no_long_walks()
+	roots.tell()
+	sites.tell()
+	Trees.lay(self)
 	map.index()
 	return map
 
@@ -200,7 +213,12 @@ func _open_up() -> void:
 			stamp(at, WAY[g] + (0.35 if l["main"] else 0.0), CORE)
 	for i in plan.nodes.size():
 		var old: bool = fill.holds[i] == "ancient"                  # (its roots leave room to go round them)
-		stamp(plan.nodes[i]["at"], maxf(plan.nodes[i]["r"], 6.0 if old else 0.0), 5.2 if old else 2.0)
+		stamp(plan.nodes[i]["at"], width_of(i), 5.2 if old else sites.core(i))
+
+
+## Half the width glade `n` is opened to, tiles: an ancient tree and the bigger small sites take more room.
+func width_of(n: int) -> float:
+	return maxf(plan.nodes[n]["r"], 6.0 if fill.holds[n] == "ancient" else sites.room(n))
 
 
 ## Opens a round patch: over 0 inside `r` tiles, a sure 9 inside `core`.
@@ -288,17 +306,42 @@ func _soil(g: int, x: int, y: int) -> int:
 
 
 func _shut(i: int, g: int, x: int, y: int, v: float) -> void:
+	var what := _with(i, g, x, y, v)
+	if what == ForestMap.WALL:
+		map.kinds[i] = ForestMap.ROCK
+	elif what == ForestMap.CLEAR:
+		map.kinds[i] = ForestMap.WATER
+	else:
+		map.thick[i] = what
+
+
+## What shuts a tile there: a kind of wood, or rock (WALL) or water (CLEAR).
+func _with(i: int, g: int, x: int, y: int, v: float) -> int:
 	var n := noise(x, y, 13.0, 9)
 	if g == ForestMap.MOOR or (g == ForestMap.HILLS and n > -0.35):
-		map.kinds[i] = ForestMap.ROCK
-	elif g == ForestMap.BOG and n > -0.3 and v < -0.6:
-		map.kinds[i] = ForestMap.WATER
-	elif map.burn[i] > 120:
-		map.thick[i] = ForestMap.BURNT
-	elif g == ForestMap.THORNS and n > -0.25:
-		map.thick[i] = ForestMap.BRAMBLES
-	else:
-		map.thick[i] = ForestMap.TREES
+		return ForestMap.WALL
+	if g == ForestMap.BOG and n > -0.3 and v < -0.6:
+		return ForestMap.CLEAR
+	if map.burn[i] > 120:
+		return ForestMap.BURNT
+	return ForestMap.BRAMBLES if g == ForestMap.THORNS and n > -0.25 else ForestMap.TREES
+
+
+func closes(x: int, y: int) -> int:
+	var i := (y + O.y) * SIZE + x + O.x
+	return _with(i, map.grounds[i], x, y, -3.0)
+
+
+## A tile that wood stands on whatever `_close_in` made of it.
+func close(x: int, y: int) -> void:
+	var i := (y + O.y) * SIZE + x + O.x
+	if closes(x, y) in [ForestMap.TREES, ForestMap.BRAMBLES, ForestMap.BURNT]:
+		open[y * W + x] = -1.0
+		_shut(i, map.grounds[i], x, y, -3.0)
+
+
+func stand_piece(piece: String, foot: Vector2, flip := false) -> void:
+	Places.stand(self, piece, foot, flip)
 
 
 ## The main ways are trodden bare down the middle, a mere track here and there.
@@ -409,7 +452,7 @@ func _tell() -> void:
 			map.entries.append({"at": Vector2i(n["at"]) + O, "name": "A way in"})
 		elif n["place"] == "" and fill.holds[i] != "stone":
 			var inside: String = hollow.pop_back() if fill.holds[i] == "ancient" and not hollow.is_empty() else ""
-			_spot(fill.holds[i], n["at"], "glade", inside)
+			_spot(fill.holds[i], n["at"], "glade", inside if fill.holds[i] != "site" else sites.kinds[i])
 			if fill.holds[i] == "ancient":
 				Places.old_tree(self, n["at"])
 	for e: Vector2i in plan.links:
@@ -445,12 +488,30 @@ func _no_long_walks() -> void:
 					best = w
 		var ends := [Fill.CLASS.get(map.glades[best["a"]]["holds"], ""), Fill.CLASS.get(map.glades[best["b"]]["holds"], "")] if not best.is_empty() else []
 		var kinds := ["gather", "find", "fight", "site"].filter(func(k): return not k in ends)
+		var what: String = kinds[dice.randi() % kinds.size()]
+		if what == "site":                                        # (a small site takes a glade)
+			what = kinds.filter(func(k): return k != "site")[0]
 		if best.is_empty() or near > 9.0:
-			_spot(kinds[dice.randi() % kinds.size()], at, "nook")
+			_spot(what, _roomy_by(at), "nook")
 			continue
-		best["holds"] = kinds[dice.randi() % kinds.size()]
+		best["holds"] = what
 		var line: Array = best["line"]
 		_spot(best["holds"], Vector2(line[line.size() / 2] - O), "way")
+
+
+## The nearest tile on foot with open ground all round it, and off any roots, so that a find is not in a corner.
+func _roomy_by(at: Vector2) -> Vector2:
+	var line := [Vector2i(at) + O]
+	var n := 0
+	while n < line.size() and n < 160:                 # (the steps somebody would take from here, nearest first)
+		var t: Vector2i = line[n]
+		n += 1
+		if range(9).all(func(k): return map.walkable(t.x + k % 3 - 1, t.y + k / 3 - 1)) and map.roots.all(func(r): return Vector2(r["at"] - t).length() > 3.5):
+			return Vector2(t - O)
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+			if map.walkable(t.x + d.x, t.y + d.y) and not line.has(t + d):
+				line.append(t + d)
+	return at
 
 
 ## Deep shade under the closest trees: in the old woods most, in the ferns and the thorns now and then.

@@ -12,7 +12,7 @@ enum { OLD_WOODS, BOG, THORNS, HILLS, FERNS, EDGE, MOOR }
 const GROUNDS := ["The old woods", "The bog", "The thorns", "The iron hills", "The ferns", "The open woods", "The Highlands"]
 
 ## What shuts a tile besides rock and water.
-enum { CLEAR, TREES, BRAMBLES, BURNT, WALL, TRUNK }
+enum { CLEAR, TREES, BRAMBLES, BURNT, WALL, TRUNK, ROOTS }
 
 var grounds := PackedByteArray()      # SIZE x SIZE: which of the six grounds (and the moor's edge) a tile is
 var thick := PackedByteArray()        # SIZE x SIZE: CLEAR, or what stands on it so close that nobody gets through
@@ -24,6 +24,8 @@ var ways: Array = []                  # [{a, b, line: tiles down its middle, mai
 var spots: Array = []                 # what is on the land: [{kind, at, where: "glade", "way" or "place", what}]
 var entries: Array = []               # the three ways in: [{at, name}]
 var stood: Array = []                 # the places' pieces and the ancient trees: [{piece (art/forest/trees.json), at: its foot in tiles, flip}]
+var roots: Array = []                 # ancient roots over a way: [{at, tiles they shut, stands: their entry in `stood`, cut, secret: the glade behind them or (-1, -1), holds}] (forest_roots.gd)
+var small: Array = []                 # the small sites: [{kind, at, stands: the entry in `stood` that changes, or {}}] (forest_sites.gd)
 var shades: Array = []                # deep shade: [{at, r}]
 var scorched := ""                    # the side that looks to the Ashen Fields: "left", "right" or "top"
 var scrap := Rect2i()                 # the Scrapyard's back, in the strip of the moor
@@ -57,6 +59,22 @@ func walkable(x: int, y: int) -> bool:
 
 func ground(x: int, y: int) -> int:
 	return grounds[y * SIZE + x] if inside(x, y) else OLD_WOODS
+
+
+## (Nothing of the forest's rock can be dug yet: iron and coal come with the next batch.)
+func fixed(_x: int, _y: int) -> bool:
+	return true
+
+
+## An axe has gone through roots `k`: the way is open from now on, and what is left of them stands at its sides.
+func cut_roots(k: int) -> void:
+	var r: Dictionary = roots[k]
+	if r["cut"]:
+		return
+	r["cut"] = true
+	for t: Vector2i in r["tiles"]:
+		thick[t.y * SIZE + t.x] = CLEAR
+	r["stands"]["piece"] = str(r["stands"]["piece"]) + "_cut"
 
 
 ## Every tile somebody could walk to from `from`, as LandMap's, with the trees in the way, too.

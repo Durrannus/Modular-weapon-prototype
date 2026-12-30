@@ -45,7 +45,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -615,6 +615,19 @@ static func _build_rows() -> void:
 	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
+	g = "Hollowoak Forest: roots, honey, mushrooms"
+	_add(p, g, "Ancient roots need an axe blow worth", "forest_finds:ROOT_AXE", "", 0.5, 1.0, 10.0)
+	_add(p, g, "Blows of a shoddy axe they would take", "forest_finds:ROOT_BLOWS", "n", 1.0, 1.0, 200.0)
+	_add(p, g, "An iron axe to try them with (0 = your own)", "forest_finds:LAB_AXE", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Honey heals", "forest_finds:HONEY_HEALS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... and is back after", "forest_finds:HONEY_BACK", "s", 30.0, 1.0, 9000.0)
+	_add(p, g, "The great mushroom does good", "forest_finds:MUSH_GOOD", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its good lasts", "forest_finds:MUSH_LASTS", "s", 15.0, 1.0, 1800.0)
+	_add(p, g, "... walking faster by", "forest_finds:MUSH_PACE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "... and mending each second", "forest_finds:MUSH_MENDS", "%", 0.001, 0.0, 0.1)
+	_add(p, g, "Its poison takes", "forest_finds:MUSH_POISON", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "... over", "forest_finds:MUSH_ILL", "s", 1.0, 1.0, 120.0)
+	_add(p, g, "Another has grown after", "forest_finds:MUSH_BACK", "s", 30.0, 1.0, 9000.0)
 	g = "The snow round the Hound Den"
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)
@@ -626,10 +639,13 @@ static func _build_rows() -> void:
 	_add(p, g, "A boulder", "tools:NEED/boulder", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A pine", "tools:NEED/pine", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Its stump", "tools:NEED/stump", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "An oak of Hollowoak Forest", "tools:NEED/oak", "n", 1.0, 1.0, 60.0)
+	_add(p, g, "A thin young tree of it", "tools:NEED/thin", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "One blow of a shoddy tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of an iron tool counts as", "tools:POWER/iron", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)

@@ -8,8 +8,10 @@ extends Node2D
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Looks := preload("res://scripts/forest/forest_looks.gd")
 const Things := preload("res://scripts/forest/forest_things.gd")
+const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Art := preload("res://scripts/art.gd")
 
+const UNIT := Art.NEW_PX                         # world units to a picture's pixel
 const TILE := 32.0
 const CHUNK := ForestMap.CHUNK
 const AHEAD := Rect2(-330, -260, 660, 760)     # how much farther than the screen things are stood (a tall tree's foot is far below its crown)
@@ -19,6 +21,7 @@ const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", 
 const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]
 const THIN := 0.24                              # the leaves over somebody behind them ...
 const THIN_WOOD := 0.5                          # ... and a trunk or a wall over them
+const THIN_LOG := 0.14                          # ... and the great log over whoever is inside it: its floor and far side show
 const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
@@ -26,6 +29,7 @@ const DARK := 0.16                              # how much darker people are in 
 
 var map: ForestMap
 var world: Node2D
+var solid                                       # what stops you (the Highlands' land_solid.gd): told when the land changes
 var rig
 var players: Array = []
 var looks: Looks
@@ -112,15 +116,96 @@ func jumped() -> void:
 func _stand(c: Vector2i) -> Dictionary:
 	var node := Node2D.new()
 	node.y_sort_enabled = true
-	var tall: Array = []
-	for s: Node2D in looks.things_in(c).map(looks.stand) + things.chunks.get(c, []).map(things.stand):
-		node.add_child(s)
-		if s.has_node("Leaves"):
-			tall.append([s.get_node("Leaves"), "leaves", s])
-		if s.has_node("Body") and looks.book[s.get_meta("piece")]["rect"][3] > TALL:
-			tall.append([s.get_node("Body"), "rect", s])
+	var out := {"node": node, "tall": []}
+	for t in looks.things_in(c):
+		_add(out, looks.stand(t))
+	for t in things.chunks.get(c, []):
+		_add(out, _thing(t))
+	for t in map.things_in(c.x, c.y):
+		_add(out, stand_thing(t))
 	world.add_child(node)
-	return {"node": node, "tall": tall}
+	return out
+
+
+func _add(to: Dictionary, s: Node2D) -> void:
+	to["node"].add_child(s)
+	if s.has_node("Leaves"):
+		to["tall"].append([s.get_node("Leaves"), "leaves", s])
+	if s.has_node("Body") and looks.book[s.get_meta("piece")]["rect"][3] > TALL and not looks.book[s.get_meta("piece")].get("flat", false):
+		to["tall"].append([s.get_node("Body"), "rect", s])
+
+
+func _drop(from: Dictionary, s: Node2D) -> void:
+	from["tall"] = from["tall"].filter(func(p): return p[2] != s)
+	s.queue_free()
+
+
+## Something of the map's own `stood`, or a chest: it knows its entry, by which it is found again.
+func _thing(t: Dictionary) -> Node2D:
+	var n := things.stand(t)
+	n.set_meta("of", t)
+	return n
+
+
+## A tree an axe can fell, or its stump (forest_trees.gd): one of the map's `things`.
+func stand_thing(t: Dictionary) -> Node2D:
+	var n := looks.stand({"name": Trees.PIECES[t["n"]], "at": Vector2(t["x"], t["y"]) * Art.PIXEL, "flip": t["f"]})
+	n.set_meta("of", t)
+	return n
+
+
+# --- What changes while it is walked in (tools.gd and forest_finds.gd say so) --------------------------------------------
+
+func _chunk_of(at: Vector2) -> Dictionary:
+	return chunks.get(Vector2i((at / (TILE * CHUNK)).floor()), {})
+
+
+## The node of one of the map's things or entries (null: that ground is not on the screen).
+func _node_in(c: Dictionary, of: Dictionary) -> Node2D:
+	for n: Node2D in c["node"].get_children() if not c.is_empty() else []:
+		if n.has_meta("of") and is_same(n.get_meta("of"), of) and not n.is_queued_for_deletion():
+			return n
+	return null
+
+
+func sprite_of(t: Dictionary) -> Node2D:
+	return _node_in(_chunk_of(Vector2(t["x"], t["y"]) * Art.PIXEL), t)
+
+
+func node_of(entry: Dictionary) -> Node2D:
+	return _node_in(_chunk_of(entry["at"] * TILE), entry)
+
+
+## An entry looks different now: another piece stands where it stood.
+func restand(entry: Dictionary) -> void:
+	var c := _chunk_of(entry["at"] * TILE)
+	var was := _node_in(c, entry)
+	if was != null:
+		_drop(c, was)
+		_add(c, _thing(entry))
+
+
+## Trees of the map's have come or gone round this foot (the map's pixels): only they are stood or taken down.
+func things_changed(foot: Vector2) -> void:
+	var at := Vector2i((foot * Art.PIXEL / (TILE * CHUNK)).floor())
+	solid.changed(ForestMap.chunk_key(at.x, at.y))
+	if not chunks.has(at):
+		return
+	var now: Array = map.things_in(at.x, at.y)
+	for n: Node2D in chunks[at]["node"].get_children():
+		if n.has_meta("of") and n.get_meta("of").has("n") and not now.any(func(t): return is_same(t, n.get_meta("of"))):
+			_drop(chunks[at], n)
+	for t in now:
+		if _node_in(chunks[at], t) == null:
+			_add(chunks[at], stand_thing(t))
+
+
+## A tile lets people through, or stops them, as it did not before.
+func changed(tile: Vector2i, _soon := false) -> void:
+	for y in [-1, 1]:
+		for x in [-1, 1]:
+			var c := (Vector2(tile + Vector2i(x, y)) / CHUNK).floor()
+			solid.changed(ForestMap.chunk_key(int(c.x), int(c.y)))
 
 
 ## What stands over somebody behind it goes thin.
@@ -132,5 +217,5 @@ func _thin_crowns(delta: float) -> void:
 			var to := 1.0
 			for p in players:
 				if is_instance_valid(p) and p.global_position.y < foot.y and looks.hides(part[2], part[1], p.global_position + Vector2(0, -22)):
-					to = THIN if part[1] == "leaves" else THIN_WOOD
+					to = THIN if part[1] == "leaves" else THIN_LOG if part[2].get_meta("piece") == "log_great" else THIN_WOOD
 			over.modulate.a = move_toward(over.modulate.a, to, delta * (1.0 - THIN) / (THIN_IN if to < 1.0 else THIN_OUT))

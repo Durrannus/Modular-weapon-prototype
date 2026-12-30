@@ -10,7 +10,7 @@ const Looks := preload("res://scripts/forest/forest_looks.gd")
 const Art := preload("res://scripts/art.gd")
 const Q := 8                                   # cells to a tile (5 picture pixels each)
 const BODY := Vector2i(5, 3)                   # what somebody's feet and legs take, cells: 0.6 of a tile wide
-const TALL := ["ancient", "elf_post"]      # each stands alone and is plainly a trunk: only its lowest 2 tiles count
+const TALL := ["ancient", "elf_post", "honey_tree", "owl_tree"]      # each stands alone and is plainly a trunk: only its lowest 2 tiles count
 const DEEP := 8                                # cells in: this far is a gap somebody would try
 
 var map: ForestMap
@@ -47,7 +47,11 @@ func _init(map_: ForestMap) -> void:
 
 func _lay(name: String, at: Vector2, flip: bool) -> void:
 	var p: Dictionary = looks.book[name]
-	if p.get("flat", false) or name.begins_with("mush") or name in ["fern_a", "fern_b"]:      # (low: stepped over)
+	if name == "log_great":                          # (walked through from end to end: its two sides)
+		for b: Array in p["solid"]:
+			drawn.fill_rect(Rect2i(Vector2i(((at - Vector2(map.region.position)) * Q + Vector2(b[0], b[1]) * Q / 40.0).round()), Vector2i((Vector2(b[2] - b[0], b[3] - b[1]) * Q / 40.0).round())), Color.WHITE)
+		return
+	if p.get("flat", false) or name.begins_with("mush") or name.begins_with("owl_hoard") or name in ["fern_a", "fern_b"]:      # (low: stepped over)
 		return
 	var m := _mask(name, flip)
 	var foot := Vector2(p["foot"][0], p["foot"][1])

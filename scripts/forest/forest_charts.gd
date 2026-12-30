@@ -13,7 +13,7 @@ const SHUT := ["2f4632", "35503f", "3f3a34", "2f4632", "3f5d3f", "48663f", "4866
 enum { WAY = 7, POOL, STONES, IRON, COAL, THORN, SCORCH, WALLS }
 const REST := {WAY: "dcc888", POOL: "35565a", STONES: "6b4f36", IRON: "b8764a", COAL: "24201f", THORN: "6e4a3e", SCORCH: "6b625c", WALLS: "d8cdb4"}
 const KEY_AT := Vector2(34, 60)
-const KEY := ["fight", "trap", "find", "site", "gather", "stag", "spark", "stone"]
+const KEY := ["fight", "trap", "find", "site", "roots", "gather", "stag", "spark", "stone"]
 
 
 func _ready() -> void:
@@ -89,7 +89,7 @@ func pins() -> Array:
 
 static func _words_for(s: Dictionary) -> String:
 	var inside := {"spark": ", a Forge Spark in it", "chest": ", a chest in it"}.get(s["what"], "") as String if s["kind"] == "ancient" else ""
-	return Things.KINDS[s["kind"]][0] + inside
+	return Things.KINDS[s["what"] if s["kind"] == "site" else s["kind"]][0] + inside
 
 
 func _draw_icon(ci: CanvasItem, id: String, c: Vector2) -> void:

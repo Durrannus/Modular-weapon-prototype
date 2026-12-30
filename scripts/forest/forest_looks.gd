@@ -235,7 +235,7 @@ func _over_way(x: int, y: int, tall: int, near: int) -> bool:
 	for v in range(1, tall + 1):
 		for u in [-2, 0, 2]:
 			var k := map.kind(x + u, y - v)
-			if _thick(x + u, y - v) == ForestMap.CLEAR and not ForestMap.rocky(k) and (v <= near or k == ForestMap.PATH):
+			if _thick(x + u, y - v) in [ForestMap.CLEAR, ForestMap.ROOTS] and not ForestMap.rocky(k) and (v <= near or k == ForestMap.PATH):
 				return true
 	return false
 
@@ -349,7 +349,9 @@ func stand(t: Dictionary) -> Node2D:
 	n.add_child(body)
 	var feet: Array = (p["feet"] as Dictionary).get(_soil_under(at), [])
 	if not feet.is_empty() and not t.get("inside", false):
-		n.add_child(_cut("forest/feet.png", feet, Vector2(-foot.x, feet[4] - foot.y), Color.WHITE.lerp(Color(0.44, 0.50, 0.54), f)))
+		var grown := _cut("forest/feet.png", feet, Vector2(-foot.x, feet[4] - foot.y), Color.WHITE.lerp(Color(0.44, 0.50, 0.54), f))
+		grown.set_meta("feet", true)
+		n.add_child(grown)
 	if p.has("leaves"):
 		var l := _cut("forest/trees.png", p["leaves"], -foot, Color.WHITE)
 		l.name = "Leaves"

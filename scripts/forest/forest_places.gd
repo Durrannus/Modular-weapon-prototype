@@ -307,7 +307,7 @@ static func spots(gen) -> void:
 		if id in ["shrine", "oak"]:
 			gen.map.stood.append({"piece": "hoofprints", "at": at + Vector2(O) + Vector2(0.5, 1.3), "flip": id == "shrine"})
 	gen._spot("chest", p["bear"]["at"] + Vector2(-8, -3), "place", "bear")
-	gen._spot("chest", p["shrine"]["at"] + Vector2(-9, -8), "place", "shrine")
+	gen._spot("chest", p["shrine"]["at"] + Vector2(-5, -2), "place", "shrine")      # (on the ground round it, to the side)
 	gen._spot("ancient", family_tree(p["family"]), "place", "family")
 
 

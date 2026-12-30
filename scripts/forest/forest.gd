@@ -1,8 +1,9 @@
 extends "res://scripts/game_base.gd"
 ## HOLLOWOAK FOREST, A FIRST LOOK (Darren, 28 December 2026: "Can we start building the hollow oak area so we can see where
 ## things are placed"): the second biome's land and places, to walk round in. Opened from the lab as a test world by its
-## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No enemies, quests or loot yet: pegs
-## with a strip of cloth stand where they will be (forest_things.gd).
+## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No enemies or quests yet: pegs with a
+## strip of cloth stand where they will be (forest_things.gd). Since 30 December its trees can be felled (forest_tools.gd), and
+## its ancient roots, small sites and chests do something (forest_finds.gd).
 ##
 ## The land is forest_gen.gd's, laid by `lay_land` on a thread while the loading screen shows; forest_view.gd draws it and
 ## the Highlands' land_solid.gd stops you. Always day. The players are as in the Highlands: their size, pace and bars.
@@ -12,6 +13,10 @@ const ForestGen := preload("res://scripts/forest/forest_gen.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const ForestView := preload("res://scripts/forest/forest_view.gd")
 const ForestCharts := preload("res://scripts/forest/forest_charts.gd")
+const ForestTools := preload("res://scripts/forest/forest_tools.gd")
+const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
+const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
+const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const LandSolid := preload("res://scripts/highlands/land_solid.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 
@@ -23,8 +28,10 @@ var map: ForestMap
 var land: ForestView
 var solid
 var charts
-var ui = null                        # (the Highlands' speech box: charts.gd asks)
-var brought: Array = []              # what each player came with: {look, name, weapon, stowed}, or {}
+var ui: CaveUi                       # prompts, and the line at the top (charts.gd asks it, too)
+var tools: ForestTools
+var finds: ForestFinds
+var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack}, or {}
 var ash: CPUParticles2D
 var words: Label
 
@@ -34,7 +41,8 @@ func bring(from) -> void:
 	for i in from.players.size():
 		var who: Dictionary = from.looks_of(i)
 		given_looks.append(who)
-		brought.append({"weapon": from.builds[i].get_data(), "stowed": (from.builds[i].stowed as Dictionary).duplicate(true)})
+		brought.append({"weapon": from.builds[i].get_data(), "stowed": (from.builds[i].stowed as Dictionary).duplicate(true),
+			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {}})
 
 
 func look_of(i: int) -> Dictionary:
@@ -54,6 +62,7 @@ func _ready() -> void:
 	PlayerScript.PACE = Highlands.PLAYER_PACE
 	if map == null:
 		lay_land()
+	ForestTrees.know()
 	_make_world()
 	_add_players(map.spawn * TILE)
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
@@ -65,6 +74,7 @@ func _ready() -> void:
 	land.players = players
 	add_child(land)
 	solid = LandSolid.new()
+	land.solid = solid
 	add_child(solid)
 	solid.setup(map, players, world.get_world_2d().space)
 	solid.settle()
@@ -77,6 +87,7 @@ func _ready() -> void:
 	_make_ui()
 	hud.mode = "highlands"                    # (its look; there is nothing of the Highlands' here to show)
 	build_menu.hotkey = false
+	_make_tools()
 	_make_map()
 	_make_ash()
 	_make_words()
@@ -92,6 +103,42 @@ func _arm(i: int) -> void:
 		builds[i].set_data(its["weapon"])
 		builds[i].changed.emit()
 	ahead_all.call_deferred(i)
+
+
+## What each player has on their belt and in their pack came with them; what they do with it here is not kept.
+func _make_tools() -> void:
+	ui = CaveUi.new()
+	add_child(ui)
+	ui.cam = rig.camera
+	ui.covered = func(): return build_menu.is_open or charts.is_open or pause_menu.is_open()
+	tools = ForestTools.new()
+	tools.game = self
+	tools.map = map
+	tools.land = land
+	tools.players = players
+	add_child(tools)
+	for i in players.size():
+		players[i].input.tools = true
+		if i < brought.size() and not (brought[i].get("hand", {}) as Dictionary).is_empty():
+			tools.set_hand_data(i, brought[i]["hand"])
+		if ForestFinds.LAB_AXE > 0:
+			tools.hands[i].belt["axe"] = "iron"
+	finds = ForestFinds.new()
+	finds.game = self
+	finds.map = map
+	finds.land = land
+	finds.tools = tools
+	finds.ui = ui
+	finds.players = players
+	add_child(finds)
+	finds.setup()
+
+
+## The weapon swapped to is in the hand (as in the Highlands).
+func swap_weapon(i: int, to := "") -> void:
+	super(i, to)
+	if tools != null and to == "":
+		tools.hold_weapon(i)
 
 
 func _make_map() -> void:
@@ -143,11 +190,21 @@ func _exit_tree() -> void:
 	Art.solid_backings = false
 	PlayerScript.SIZE = 1.0
 	PlayerScript.PACE = 1.0
+	for p in players:
+		if is_instance_valid(p):
+			p.input.tools = false
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	solid.tick()
+	ui.advance(false, delta)
 	_tick_players()
+	var busy: bool = charts.is_open or build_menu.is_open
+	map.age += delta
+	tools.tick(delta, busy)
+	finds.tick(delta, busy)
+	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
+		tools.regrow_trees()
 	charts.allowed = not build_menu.is_open
 	if charts.is_open or build_menu.is_open:
 		return
@@ -174,6 +231,10 @@ func _say_what_is_near() -> void:
 				best = far
 				words.text = n.get_meta("says")
 				words.position = n.global_position + Vector2(-150, -64)
+
+
+func net_state() -> Array:
+	return super() + finds.net_state() + [map.things.size(), map.age]
 
 
 ## A tap of a controller's right stick: that player's other weapon.

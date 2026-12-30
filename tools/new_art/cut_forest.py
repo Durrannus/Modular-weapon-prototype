@@ -1,7 +1,7 @@
 """Hollowoak Forest's stand-in land art into the game (28 December 2026). ALL STAND-INS, drawn by code; none of it approved.
 
 Reads the art thread's hand-off (read only): /mnt/project-files/art/hollowoak-land-v2/ (its HANDOFF.md says what is what).
-Writes art/forest/:
+And make_forest_more.py's pieces (the ancient roots, the four small sites). Writes art/forest/:
   ground/*.png    the grounds and the rock's tops, 512 x 512, and its faces, 512 x 64, wrapping, as they are, and noise.png (R slow, G middle, B fine, A an even grain)
   trees.png/json  every piece on one sheet: its box, its foot, for the big trees the wood and the leaves apart
   feet.png        what grows over each piece's foot, for each ground (its boxes in trees.json)
@@ -10,6 +10,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 
+MORE = '/mnt/project-files/art/hollowoak-sites-v1/pieces'      # the roots and the four small sites (make_forest_more.py)
 FROM = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/art/hollowoak-land-v2'
 OUT = 'art/forest'
 hexs = lambda s: [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in s.split()]
@@ -146,10 +147,13 @@ def main():
         book[n], where[n] = {'foot': info['foot']}, '3-rock-thorns'
     for n, info in json.load(open(f'{FROM}/4-places/places.json')).items():
         book[n], where[n] = info, '4-places'
+    more = json.load(open(f'{MORE}/more.json'))
+    where.update({n: MORE for n in more})
     pics, feet, told = [], [], {}
-    for k, (n, info) in enumerate(sorted(book.items())):
+    # (What came later goes behind what was there, whose feet are drawn from their places in the order.)
+    for k, (n, info) in enumerate(sorted(book.items()) + sorted(more.items())):
         parts = [f'{n}_wood', f'{n}_leaves'] if layered(n, info) else [n]
-        layers = [np.array(Image.open(f'{FROM}/{where[n]}/{p}.png').convert('RGBA')) for p in parts]
+        layers = [np.array(Image.open(os.path.join(FROM, where[n], f'{p}.png')).convert('RGBA')) for p in parts]
         whole = np.maximum(*[l[..., 3] for l in layers]) if len(layers) > 1 else layers[0][..., 3]
         bot, cols = lowest(np.dstack([layers[0][..., :3], whole]), info['foot'])
         h, w = whole.shape
@@ -172,7 +176,7 @@ def main():
     Image.fromarray(sheet).save(f'{OUT}/trees.png')
     Image.fromarray(low).save(f'{OUT}/feet.png')
     out = {}
-    for n, info in sorted(book.items()):
+    for n, info in sorted(book.items()) + sorted(more.items()):
         its = {'foot': info['foot'], 'feet': {g: [*feet_at[f'{n}:{g}'], top] for g, top in told.get(n, {}).items()}}
         if layered(n, info):
             its.update(rect=at[f'{n}_wood'], leaves=at[f'{n}_leaves'])
