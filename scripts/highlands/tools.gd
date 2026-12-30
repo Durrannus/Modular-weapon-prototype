@@ -571,8 +571,8 @@ func tick(delta: float, busy: bool) -> void:
 			_stop(p, h)
 			continue
 		var work: bool = inp.attack_held and not p.need_release
-		if not inp.attack_held:
-			h.just_felled = -1
+		if not inp.attack_held and h.swing < 0.0:
+			h.just_felled = -1      # (not in the swing still going on when the button comes up: it would strike the stump)
 		if h.swing < 0.0 and work:
 			_begin(p, h)
 		if h.swing < 0.0:

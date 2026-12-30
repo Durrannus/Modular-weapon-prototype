@@ -1264,7 +1264,11 @@ func _felling() -> void:
 	_check(int(Tools.NEED["pine"]) == 5 and chops == 3, "a pine took five quick blows: it takes three swings now (%d)" % chops)
 	await _blows(g, p, chops - 1)
 	_check(m.things.has(pine), "a pine stands until the last blow")
-	await _blows(g, p, 1)
+	p.input.attack_held = true
+	for i in 90:
+		if m.things.has(pine):
+			await _frames(1)
+	await _frames(100)                  # (and the button held on, a swing or two more)
 	_check(not m.things.has(pine), "%d swings of the axe fell a pine" % chops)
 	_check(tools.bag_of(0).count("wood") == 3, "and three wood go in the bag (%d)" % tools.bag_of(0).count("wood"))
 	var stump := {}
@@ -1277,11 +1281,13 @@ func _felling() -> void:
 	_check(not stump.is_empty() and str(stump["n"]) == own and bool(stump.get("f", false)) == bool(pine.get("f", false)), "and it is that tree's own stump, turned the way the tree stood (%s for %s)" % [str(stump.get("n", "")), str(pine["n"])])
 	_check(m.gone.has(LandMap.thing_key(pine)) and m.added.has(stump), "the map remembers the pine went and the stump came, for the world save")
 	_check(Painter.things.has(own) and not stump.is_empty() and g.land.sprite_of(stump) != null, "the stump is drawn")
-	p.input.attack_held = true
-	await _frames(60)
-	_check(m.things.has(stump) and tools.bag_of(0).count("wood") == 3, "whoever goes on holding the button does not dig its stump out")
+	_check(tools.hands[0].swing >= 0.0 and tools.wear.is_empty(), "whoever goes on holding the button does not strike its stump")
+	for i in 60:                        # (let go as a swing begins, its blow still to come)
+		if tools.hands[0].swing > 0.1:
+			await _frames(1)
 	p.input.attack_held = false
-	await _frames(20)
+	await _frames(60)
+	_check(tools.hands[0].swing < 0.0 and tools.wear.is_empty() and m.things.has(stump), "nor does the swing still going on when they let go")
 	# A boulder breaks up under the pickaxe.
 	var rock := _thing(m, "boulder_")
 	_check(not rock.is_empty(), "there is a boulder with room to stand beside it")

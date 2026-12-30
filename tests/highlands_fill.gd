@@ -659,13 +659,13 @@ func _when() -> void:
 			continue
 		waits.append(n / 60.0)
 		came.append(s.what)
-		if p.global_position.distance_to(s.now.at) < Scenes.UNSEEN:
+		if p.global_position.distance_to(s.now.at) < Scenes.UNSEEN - 4.0:      # (it is asked of the tile's middle; a scene stands a hair lower)
 			seen += 1
 		if not s.lonely(Vector2i((s.now.at / TILE).floor())):
 			close += 1
 		s.end()
 	var twice := range(1, came.size()).filter(func(k): return came[k] == came[k - 1])
-	_check(came.size() >= 3 and came.size() <= 8 and seen == 0 and close == 0, "out on the moor %d come in a day, all out of sight and away from everything: %s (%.0f s to find a place on average)" % [came.size(), ", ".join(came), waits.reduce(func(a, b): return a + b, 0.0) / maxf(waits.size(), 1.0)])
+	_check(came.size() >= 3 and came.size() <= 8 and seen == 0 and close == 0, "out on the moor %d come in a day, all out of sight (but %d) and away from everything (but %d): %s (%.0f s to find a place on average)" % [came.size(), seen, close, ", ".join(came), waits.reduce(func(a, b): return a + b, 0.0) / maxf(waits.size(), 1.0)])
 	_check(twice.is_empty() and Scenes.KINDS.keys().all(func(k): return came.count(k) in range(1, Scenes.A_DAY + 1)), "never the same twice running, all three kinds, none more than twice a day")
 	s.today.clear()
 	# Not at night, in a fight, with somebody down, under the hill, at a boss.
