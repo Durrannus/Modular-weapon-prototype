@@ -327,6 +327,22 @@ func _night() -> void:
 	LandLight.extra = LandLight.extra.filter(func(x): return not x.has("check"))
 	await _frames(90)
 	_check(not is_instance_valid(moth) or moth.state != "round" or moth.feet.distance_to(foot) > 30.0, "the light out, it leaves it")
+	# One somebody has put down is in two lists (the base's and the map's lamps), and is one light.
+	var here: Vector2 = g.homes.torch_light(0) if g.homes.lights().is_empty() else Vector2.ZERO
+	g.homes.torches[0] = {"node": null}
+	g.map.stamp_lamp({"x": roundi(here.x), "y": roundi(here.y), "r": 40})
+	c._view = Rect2(here * 2.0 - Vector2(500, 300), Vector2(1000, 600))
+	c._look_about()
+	_check(c.lights.filter(func(x): return x["at"].distance_to(here * 2.0) < 20.0).size() == 1, "a torch put down is one light to a moth, not two")
+	g.homes.torches.erase(0)
+	# In the dark under the hill they are as dark as the floor they stand on.
+	var dark := _find(g, "woodlouse", func(s): return s["on"] == "ground" and g.map.lamps.all(func(q): return (Vector2(q["x"], q["y"]) * 2.0).distance_to(s["at"]) > 400.0))
+	if not dark.is_empty():
+		var w = await _put(g, "woodlouse", dark, Vector2(200, 40))
+		g.land.settle()
+		w.take_light()
+		var floor_light: Color = g.land.light_at(w.feet)
+		_check(w.self_modulate.is_equal_approx(floor_light) and floor_light.v < 0.6, "a woodlouse in an unlit cave is as dark as the floor (%.2f)" % floor_light.v)
 	await _end(g)
 
 

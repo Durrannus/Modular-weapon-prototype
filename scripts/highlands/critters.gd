@@ -211,8 +211,9 @@ func _look_about() -> void:
 				_add_light(Vector2(l["x"], l["y"]) * 2.0, 28.0, area)
 
 
+## (A torch or a lantern somebody has put down is in the base's list and among the map's lamps: it is one light.)
 func _add_light(at: Vector2, lift: float, area: Rect2) -> void:
-	if area.has_point(at):
+	if area.has_point(at) and not lights.any(func(l): return l["at"].distance_to(at) < 12.0):
 		var t := tile_of(at)
 		lights.append({"at": at, "lift": lift, "under": map.kind(t.x, t.y) == LandMap.FLOOR})
 
