@@ -48,7 +48,11 @@ float eased(vec2 p, float cell) {
 const float WANDER = 8.5;
 
 float wander(vec2 p, float dug) {
-	return dug <= 0.0 || dug >= 1.0 ? 0.0 : eased(p, 19.0) * WANDER / T * 4.0 * dug * (1.0 - dug);
+	if (dug <= 0.0 || dug >= 1.0) { return 0.0; }
+	// (A slow bulge, and small bumps that come and go with it: evenly spaced bumps look scalloped.)
+	float slow = eased(p + 230.0, 52.0);
+	float w = slow * 0.55 + eased(p, 19.0) * (0.25 + 0.2 * slow);
+	return w * WANDER / T * 4.0 * dug * (1.0 - dug);
 }
 
 // Is a pixel rock (over 0.5)? The tiles' corners are rounded off, and the edge frayed; the noise is drawn out down the
