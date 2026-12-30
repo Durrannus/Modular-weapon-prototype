@@ -535,7 +535,7 @@ func _clear_marks() -> void:
 		c.close()
 		await _leave(g)
 	Charts.LAB_MAP = 0
-	_check(forms.get(1, 0) == 5 and forms.get(2, 0) == 15, "(five of them are lands from before version 168: %s)" % str(forms))
+	_check(forms.get(1, 0) == 5 and forms.get(preload("res://scripts/highlands/world_gen.gd").NEWEST, 0) == 15, "(five of them are lands from before version 168: %s)" % str(forms))
 	_check(over == 0 and all > 20 * 12, "on 20 worlds no small mark lies over another mark (%d of %d)" % [over, all])
 	_check(out * 20 <= all, "and hardly one is left out for want of room (%d)" % out)
 	_check(slow < 4000, "asked for again they come at once (%.2f ms at worst)" % (slow / 1000.0))

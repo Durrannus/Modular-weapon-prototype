@@ -604,11 +604,31 @@ static func _put_lake(g: Ground, rng: RandomNumberGenerator, half: Vector2, spot
 		var mid: Vector2i = spots[rng.randi() % spots.size()]
 		if not _lake_fits(g, shape, mid):
 			continue
-		g.add("lake", shape.map(func(t): return t + mid).filter(func(t): return g.free[g.at(t)] == 1))
+		g.add("lake", _in_one(shape.map(func(t): return t + mid).filter(func(t): return g.free[g.at(t)] == 1)))
 		if _join(g, "lake", NEVER, "to_lake"):
 			return true
 		_take_back(g, "lake")
 	return false
+
+
+## The biggest piece of these tiles that hangs together (a vein can cut a corner of the lake off: it stays rock).
+static func _in_one(tiles: Array) -> Array:
+	var left := {}
+	for t: Vector2i in tiles:
+		left[t] = true
+	var best: Array = []
+	while left.size() > best.size():
+		var piece: Array = [left.keys()[0]]
+		left.erase(piece[0])
+		var k := 0
+		while k < piece.size():
+			for d: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+				if left.erase(piece[k] + d):
+					piece.append(piece[k] + d)
+			k += 1
+		if piece.size() > best.size():
+			best = piece
+	return best
 
 
 static func _take_back(g: Ground, name: String) -> void:
@@ -616,6 +636,8 @@ static func _take_back(g: Ground, name: String) -> void:
 	for i in g.near.size():
 		g.near[i] &= ~p.bit
 		g.part[i] &= ~p.bit
+	if p.bit == 1 << (g.bits - 1):
+		g.bits -= 1                     # (there are 31 of them: a lake that is tried and tried again used them all up)
 	g.parts.erase(name)
 	g.joins.erase(name)
 
