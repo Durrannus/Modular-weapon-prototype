@@ -43,17 +43,27 @@ func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
 	await _rules()
+	if OS.get_cmdline_user_args().has("marks"):       # (these alone: -- marks)
+		await _small_marks()
+		await _clear_marks()
+		_hills()
+		print("%d checks, %d failed" % [checks, fails])
+		quit(1 if fails > 0 else 0)
+		return
 	await _map()
 	await _whole_map()
 	await _saved()
 	await _lab_map()
 	await _icons()
+	await _small_marks()
+	await _clear_marks()
+	_hills()
 	_trees()
 	print("%s  the Highlands' map, Darren's version 55 notes and the lab's map switch: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
-func _game(seed_value: int, players := 1, save := {}):
+func _game(seed_value: int, players := 1, save := {}, foes := false):
 	var g = Highlands.new()
 	var inputs: Array = []
 	for i in players:
@@ -61,7 +71,7 @@ func _game(seed_value: int, players := 1, save := {}):
 	g.inputs = inputs
 	g.world_seed = seed_value
 	g.world_save = save
-	g.with_foes = false
+	g.with_foes = foes
 	g.welcome = false
 	g.with_events = false
 	root.add_child(g)
@@ -70,7 +80,7 @@ func _game(seed_value: int, players := 1, save := {}):
 
 func _leave(g) -> void:
 	g.queue_free()
-	await _frames(3)
+	await _frames(30)
 	paused = false
 
 
@@ -244,7 +254,7 @@ func _whole_map() -> void:
 	await _frames(6)                    # (a tenth of a second)
 	_check(not c.is_open and taps.is_empty() and g.builds[0].weapon() == held, "the right stick pressed: nothing yet")
 	Input.parse_input_event(_stick(false))
-	await _frames(3)
+	await _frames(30)
 	_check(taps == [0] and not c.is_open and g.builds[0].weapon() != held, "let go at once: the weapon is swapped (%s to %s) and the map stays shut" % [held, g.builds[0].weapon()])
 	await _frames(int(Charts.MAP_HOLD * 60.0) + 6)
 	_check(not c.is_open, "and the map does not open afterwards")
@@ -255,21 +265,21 @@ func _whole_map() -> void:
 	await _frames(8)
 	_check(c.is_open and paused, "held for %.2f s: the whole map opens" % Charts.MAP_HOLD)
 	Input.parse_input_event(_stick(false))
-	await _frames(3)
+	await _frames(30)
 	_check(c.is_open and taps.size() == 1 and g.builds[0].weapon() == held, "letting go after a hold neither shuts the map nor swaps the weapon")
 	c.clock += 1.0
 	Input.parse_input_event(_stick(true))
 	await _frames(2)
 	_check(not c.is_open and not paused, "a click of the stick shuts the open map")
 	Input.parse_input_event(_stick(false))
-	await _frames(3)
+	await _frames(30)
 	_check(taps.size() == 1 and g.builds[0].weapon() == held, "and letting go of that click swaps nothing")
 	# With a screen up the tap swaps nothing (as B never did), and a hold cannot open the map over it.
 	g.packs.open(0)
 	Input.parse_input_event(_stick(true))
 	await _frames(int(Charts.MAP_HOLD * 60.0) + 6)
 	Input.parse_input_event(_stick(false))
-	await _frames(3)
+	await _frames(30)
 	_check(not c.is_open, "held with the inventory open: no map")
 	g.packs.close(0)
 	await _frames(2)
@@ -426,6 +436,141 @@ func _lab_map() -> void:
 	_check(ta == spot and tb != ta and g2.map.walkable(tb.x, tb.y) and g2.foes.nav.is_free(tb), "with two players both go, the second on the free ground beside the first")
 	Charts.LAB_MAP = 0
 	await _leave(g2)
+
+
+# --- The small marks and the hills (map_marks.gd, map_hills.gd) -------------------------------------
+
+func _small_marks() -> void:
+	var g = _game(2, 1, {}, true)
+	await _frames(12)
+	var c = g.charts
+	var marks = c.marks
+	var small := func() -> Array: return c.pins().filter(func(p): return p.has("small"))
+	c.open()
+	_check(small.call().all(func(p): return c.shows(int(_tile_of(c, p).x), int(_tile_of(c, p).y))) and small.call().size() < 4, "a new world's map has hardly a small mark (%d)" % small.call().size())
+	Charts.LAB_MAP = 1
+	var kinds := {}
+	for p in small.call():
+		kinds[p["id"]] = int(kinds.get(p["id"], 0)) + 1
+	_check(["bothy", "shelter", "cart", "hide", "fall", "tarn", "camp"].all(func(k): return kinds.has(k)) and not kinds.has("stash") and not kinds.has("cleared"), "all of it shown: every kind of small mark, no stash and no camp crossed out (%s)" % str(kinds))
+	Charts.LAB_MAP = 0
+	# One is marked from the moment its ground is seen, and named when it is pointed at.
+	var cart: Array = marks._still.filter(func(s): return s[0] == "cart" and not c.shows(int(s[1].x), int(s[1].y)))[0]
+	var before: int = small.call().filter(func(p): return p["id"] == "cart").size()
+	c.reveal((cart[1] as Vector2) * TILE)
+	var carts: Array = small.call().filter(func(p): return p["id"] == "cart")
+	_check(before == 0 and carts.size() == 1 and carts[0]["text"] == "Broken cart", "a broken cart is marked once its ground is seen (%d, then %d)" % [before, carts.size()])
+	_check(str(c.pointed(c.pins(), carts[0]["at"]).get("text", "")) == "Broken cart", "pointed at, it says what it is")
+	# A stash only once it is open; a camp is crossed out when all its bands are down, and stays so in the save.
+	var stash: Vector2i = g.stashes.plan[0]["tile"]
+	c.reveal((Vector2(stash) + Vector2(0.5, 0.5)) * TILE)
+	_check(marks.known().all(func(o): return o[0] != "stash"), "a stash that has been seen but not opened is not given away")
+	g.stashes.undone[stash] = true
+	_check(marks.known().filter(func(o): return o[0] == "stash").size() == 1, "once it is open it is marked")
+	c.close()
+	var camp: Array = marks._camps.filter(func(k): return (k[0] as Array).size() > 1)[0]
+	c.reveal((camp[1] as Vector2) * TILE)
+	var is_down := func() -> bool: return marks.known().any(func(o): return o[0] == "cleared" and o[1] == camp[1])
+	for n in (camp[0] as Array).size():
+		_check(not is_down.call(), "a camp of %d bands is not beaten with %d down" % [(camp[0] as Array).size(), n])
+		var i: int = camp[0][n]
+		for k in (g.foes.plan[i]["members"] as Array).size():
+			if not g.foes.fallen.has(i):
+				g.foes.fallen[i] = {}
+			g.foes.fallen[i][k] = 100.0
+		await _frames(30)
+	_check(is_down.call() and c.net_state() == [Vector2i(camp[1])], "with every band down it is crossed out, on both computers of an online game")
+	g.foes.fallen.clear()
+	await _frames(30)
+	_check(is_down.call(), "and stays so when goblins live there again")
+	var world: Dictionary = g._world_now().duplicate(true)
+	world = JSON.parse_string(JSON.stringify(world))
+	await _leave(g)
+	var g2 = _game(2, 1, world, true)
+	await _frames(12)
+	_check(g2.charts.marks.known().any(func(o): return o[0] == "cleared" and o[1] == camp[1]) and g2.charts.marks.known().any(func(o): return o[0] == "stash"), "the camp and the stash are marked so when the world is opened again")
+	g2.charts.set_world_data({"camps": "rubbish"})
+	_check(g2.charts.marks.cleared.is_empty(), "a save without camps, or one that does not read, has none crossed out")
+	await _leave(g2)
+
+
+func _tile_of(c, pin: Dictionary) -> Vector2:
+	var best := Vector2.ZERO
+	for o in c.marks.known():
+		var l: Array = c.layout()
+		var at: Vector2 = (l[0] as Rect2).position + ((o[1] as Vector2) - (l[1] as Rect2).position) * float(l[2])
+		if o[0] == pin["id"] and at.distance_to(pin["at"]) <= 12.0:
+			best = o[1]
+	return best
+
+
+## On many worlds, of both forms, no small mark lies over a place's icon, a waystone's or another small one, and few are left
+## out for want of room.
+func _clear_marks() -> void:
+	Charts.LAB_MAP = 1
+	var over := 0
+	var out := 0
+	var all := 0
+	var slow := 0
+	var forms := {}
+	for n in 20:
+		var g = _game(9000 + n, 1, {"seed": 9000 + n, "land": preload("res://scripts/highlands/world_gen.gd").GEN, "form": 1} if n % 4 == 0 else {}, true)
+		await _frames(2)
+		forms[g.map.form] = int(forms.get(g.map.form, 0)) + 1
+		var c = g.charts
+		c.open()
+		var t := Time.get_ticks_usec()
+		var pins: Array = c.pins()
+		t = Time.get_ticks_usec() - t
+		var again := Time.get_ticks_usec()
+		c.pins()
+		slow = maxi(slow, Time.get_ticks_usec() - again)
+		var small: Array = pins.filter(func(p): return p.has("small"))
+		all += small.size()
+		out += c.marks.known().size() - small.size()
+		for p in small:
+			for q in pins:
+				if not is_same(p, q) and (p["at"] as Vector2).distance_to(q["at"]) < (12.0 if q["icon"] else 9.0):
+					over += 1
+		c.close()
+		await _leave(g)
+	Charts.LAB_MAP = 0
+	_check(forms.get(1, 0) == 5 and forms.get(2, 0) == 15, "(five of them are lands from before version 168: %s)" % str(forms))
+	_check(over == 0 and all > 20 * 12, "on 20 worlds no small mark lies over another mark (%d of %d)" % [over, all])
+	_check(out * 20 <= all, "and hardly one is left out for want of room (%d)" % out)
+	_check(slow < 4000, "asked for again they come at once (%.2f ms at worst)" % (slow / 1000.0))
+
+
+func _hills() -> void:
+	var size := LandMap.SIZE
+	var kinds := PackedByteArray()
+	kinds.resize(size * size)
+	kinds.fill(LandMap.ROCK)
+	var region := Rect2i(100, 100, 200, 200)
+	for y in range(100, 300):
+		for x in range(100, 300):
+			if x < 160 or x > 180:
+				kinds[y * size + x] = LandMap.GRASS
+	var pic := Charts.MapHills.work(kinds, region)
+	var at := func(x: int, y: int) -> int: return pic[(y * size + x) * 2]
+	var ink := func(x: int, y: int) -> int: return pic[(y * size + x) * 2 + 1]
+	_check(at.call(163, 200) > 150 and at.call(177, 200) < 106, "a ridge between two plains is lit on its left side and dark on its right (%d, %d)" % [at.call(163, 200), at.call(177, 200)])
+	_check(ink.call(170, 200) == 255 and ink.call(165, 200) == 0 and at.call(130, 200) == 128, "its top is inked, its sides and the plain are not")
+	var hills = Charts.MapHills.new()
+	var m = LandMap.new()
+	m.region = region
+	m.kinds = kinds
+	hills.ask(m)
+	hills.settle()
+	_check(hills._out[0] == pic, "the picture shown is that one")
+	hills.ask(m)
+	_check(hills._job < 0, "and it is not worked out again while the land is the same")
+	kinds = kinds.duplicate()
+	kinds[200 * size + 170] = LandMap.FLOOR
+	m.kinds = kinds
+	hills.ask(m)
+	_check(hills._job >= 0, "but it is after rock was dug")
+	hills.settle()
 
 
 # --- The places' icons, and what is pointed at (26 December 2026) -----------------------------------
