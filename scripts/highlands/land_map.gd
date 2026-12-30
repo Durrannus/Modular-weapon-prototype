@@ -138,7 +138,7 @@ var _taken := {}
 var seen_ore := {}
 ## BASE BUILDING (version 143; build.gd owns these and saves them as the world's "built"): what a paint
 ## job needs of what the players built. `laid`: tile number -> a floor's material; `clad`: a rock tile's number -> the
-## material of the wall piece covering it (the tile stays rock); `walled`: tile number -> a wall or a door standing on it
+## material of the wall standing on it (the tile stays rock); `walled`: tile number -> a wall or a door standing on it
 ## (build_pieces.gd says what the numbers mean). Each is only ever swapped for a new dictionary, never changed in place.
 var laid := {}
 var clad := {}

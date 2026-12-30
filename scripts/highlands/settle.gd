@@ -57,7 +57,7 @@ static func down(pic: Node2D, puffs: Array, tools_, noise := "thud", share := 1.
 	n._look()
 
 
-## Only the dust and the sound (a floor, a covering: part of the land's own picture).
+## Only the dust and the sound (a floor, raw stone put down as rock: part of the land's own picture).
 static func puff(tools_, at: Vector2, noise: String) -> void:
 	if tools_ == null:
 		return

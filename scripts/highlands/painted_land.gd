@@ -30,7 +30,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Art := preload("res://scripts/art.gd")
-const BuildPaint := preload("res://scripts/highlands/build_paint.gd")   # (base building: floors and coverings on rock)
+const BuildPaint := preload("res://scripts/highlands/build_paint.gd")   # (base building: floors, and the ground round the walls)
 const GranitePaint := preload("res://scripts/highlands/granite_paint.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
 
@@ -667,7 +667,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			_near(out, O, pn, fx, fy, flip, ox, oy, FL)
 		_piece(out, pn, fx, fy, flip)
 		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5), FL)
-	BuildPaint.lay(m, cx, cy, out, O)        # (base building: laid floors, built walls' shade, coverings on rock)
+	BuildPaint.lay(m, cx, cy, out, O)        # (base building: laid floors, built walls' shade)
 	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
 
 
@@ -676,7 +676,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 ## open pixels, "foot": how far below a wall's foot each is}. THE SAME SUMS STAND IN C in tools/land_helper/land.c,
 ## which paints instead of this wherever its file is found (about twenty times as fast): change both or neither, and
 ## tests/highlands_helper.gd holds them to the same bytes.
-## `SQ`: the boxes made open or rock whatever the noise says (base building's coverings: build_paint.gd `squares`).
+## `SQ`: the boxes made open or rock whatever the noise says (base building's walls on rock: build_paint.gd `squares`).
 static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array, glow = null, SQ := PackedInt64Array()) -> Dictionary:
 	var ox := x0 * T
 	var oy := y0 * T

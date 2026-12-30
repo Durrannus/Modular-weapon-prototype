@@ -190,7 +190,7 @@ func _same() -> void:
 	f.clad = clad
 	f.laid = laid
 	f.walled = {(c4.y * CH + 6) * LandMap.SIZE + c4.x * CH + 7: Pieces.WOOD}
-	_check(clad.size() >= 10 and laid.size() >= 5, "(a dug room with coverings, floors and a wall in it: %d and %d)" % [clad.size(), laid.size()])
+	_check(clad.size() >= 10 and laid.size() >= 5, "(a dug room with walls on its rock, floors and a wall in it: %d and %d)" % [clad.size(), laid.size()])
 	for d in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(-1, 0)]:
 		_check(_pair(f, c4 + d), "and with that tunnel built out, by its chunk %s" % str(d))
 

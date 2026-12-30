@@ -5,11 +5,11 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_build.gd
 ##
 ## The pieces' table (each has its name, words, icon, picture and recipe; the painter's own numbers agree); the thin
-## wall's rule; that the land's painter changes nothing while nothing is built, and paints floors and coverings when
-## something is; then in a game: every piece is built from the bar and taken down with the Builder's Tool, a covering
-## leaves the rock rock, a door wants a wall each side and opens and shuts, a torch hangs on a wall, on covered and
+## wall's rule; that the land's painter changes nothing while nothing is built, and paints floors and the ground round walls when
+## something is; then in a game: every piece is built from the bar and taken down with the Builder's Tool, a wall on
+## standing rock leaves the rock rock, a door wants a wall each side and opens and shuts, a torch hangs on a wall, on a wall on rock and
 ## on bare rock and lights the tile it was put up from (a dug tunnel), the lantern wants a floor, digging the rock
-## behind a covering and a torch drops them, the room check and sleeping, the stations the player makes, a
+## behind a wall and a torch drops them, the room check and sleeping, the stations the player makes, a
 ## controller's aim, and all of it in the world's save (and a world saved before base building still opens).
 
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -610,7 +610,7 @@ func _placing() -> void:
 	await _leave(g)
 
 
-# --- Rock: coverings, torches, a dug tunnel ----------------------------------------------------
+# --- Rock: walls on it, torches, a dug tunnel ----------------------------------------------------
 
 ## How many of a thing player one has, in the inventory and lying on the ground.
 func _have(g, id: String) -> int:
@@ -640,21 +640,21 @@ func _rock_and_light() -> void:
 	bag.add("wall_torch", 6)
 	_put(g, r + Vector2i(0, 1))
 	await _frames(3)
-	# A covering on standing rock.
+	# A wall on standing rock.
 	var dug0: int = g.map.dug.size()
 	_check(_build(g, "wall_wood", r) and int(g.map.clad[Build.key(r)]) == Pieces.WOOD and bag.count("wall_wood") == 3, "a wall is built on standing rock too")
 	_check(g.map.is_rock(r.x, r.y) and not g.map.walkable(r.x, r.y) and g.map.dug.size() == dug0 and not b.walls.has(Build.key(r)), "the rock is still rock: no room is made, nothing is dug, no wall stands")
 	_check(not _build(g, "wall_wood", r) and b.why_not("wall_wood", r) == "Something is here", "not the same wall twice")
 	_check(_build(g, "wall_stone", r) and int(g.map.clad[Build.key(r)]) == Pieces.STONE and bag.count("wall_wood") == 4, "stone over wood gives the wood back")
-	_check(b.why_not("wall_wood", r + Vector2i(0, -2)) == "No open side", "rock with rock all round it cannot be covered (nobody would see it)")
+	_check(b.why_not("wall_wood", r + Vector2i(0, -2)) == "No open side", "no wall goes on rock with rock all round it (nobody would see it)")
 	var keep_ok := true
 	for k in g.map.keeps:
 		var kr: Rect2i = k
 		var kt := kr.position + kr.size / 2
 		if g.map.is_rock(kt.x, kt.y):
 			keep_ok = keep_ok and b.why_not("wall_wood", kt) != ""
-	_check(keep_ok, "rock that is kept for good takes no covering")
-	_check(_strike(g, r) and not g.map.clad.has(Build.key(r)) and bag.count("wall_stone") == 2 and g.map.is_rock(r.x, r.y), "the Builder's Tool takes the covering off and gives it back; the rock stands")
+	_check(keep_ok, "rock that is kept for good takes no wall")
+	_check(_strike(g, r) and not g.map.clad.has(Build.key(r)) and bag.count("wall_stone") == 2 and g.map.is_rock(r.x, r.y), "the Builder's Tool takes the wall off and gives it back; the rock stands")
 	# A torch on bare rock: it lights the open tile it was put up from.
 	LandLight.fixed = 1.0
 	g.land.lights_changed()
@@ -681,13 +681,13 @@ func _rock_and_light() -> void:
 		last = v
 	_check(step < 0.12 and last <= lit, "and the light falls away softly, never cut off (the biggest step in 4 world units: %.3f; far off %.2f)" % [step, far])
 	_check(not _build(g, "wall_torch", r), "not a second torch on the same side")
-	# Digging the rock behind it drops the torch (and a covering) as things on the ground.
-	_check(_build(g, "wall_wood", r) and g.map.clad.has(Build.key(r)), "(covered again, the torch still on it)")
+	# Digging the rock behind it drops the torch (and a wall) as things on the ground.
+	_check(_build(g, "wall_wood", r) and g.map.clad.has(Build.key(r)), "(a wall on it again, the torch still there)")
 	g.map.dig(r.x, r.y)
 	g.land.changed(r)
 	g.dug_at(r)
 	await _frames(3)
-	_check(not g.map.clad.has(Build.key(r)) and b.torches.is_empty() and b.lamps_put.is_empty() and g.map.lamps.size() == lamps0, "the rock dug out from behind them, the covering and the torch are gone from the wall, and its light with them")
+	_check(not g.map.clad.has(Build.key(r)) and b.torches.is_empty() and b.lamps_put.is_empty() and g.map.lamps.size() == lamps0, "the rock dug out from behind them, the wall and the torch are gone from it, and its light with them")
 	_check(_have(g, "wall_torch") == 6 and _have(g, "wall_wood") == 4 and _have(g, "wall_stone") == 2, "and both lie on the ground to pick up, or are picked up already: nothing is lost (%d torches, %d wooden walls)" % [_have(g, "wall_torch"), _have(g, "wall_wood")])
 	# A tunnel dug into the hill, lit by a torch on its bare wall.
 	for n in [1, 2]:
@@ -1268,7 +1268,7 @@ func _tree_corner(g, not_near: Vector2i) -> Array:
 	return [Vector2i(-1, -1), Vector2i(-1, -1)]
 
 
-## The Overseer, 29 December: the coverings in an old world become real walls; no closed room may open, nobody may stand in
+## The Overseer, 29 December: the coverings of an old world (walls painted flat on rock, until 171) become real walls; no closed room may open, nobody may stand in
 ## a wall, nothing may be lost, and rock may not be got through by putting a wall up and taking it down.
 func _older_world() -> void:
 	var g = _game(77)

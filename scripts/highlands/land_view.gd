@@ -824,7 +824,7 @@ func dug_now(tile: Vector2i) -> void:
 	(_patches[own] as Array).append([s, due - 1 if due > 0 else _asks])
 
 
-## A picture laid over tile `tile` until the land under it is next painted (base building: a floor or a covering shows
+## A picture laid over tile `tile` until the land under it is next painted (base building: a floor shows
 ## the moment it is built, as a dug floor does). `s` is placed by whoever made it; it goes with the first picture of
 ## its chunk asked for from now on.
 func patch(tile: Vector2i, s: Node2D) -> void:

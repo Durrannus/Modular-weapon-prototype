@@ -14,7 +14,7 @@ extends Node2D
 ##   floors     lie on open ground, under everything (painted into the land: build_paint.gd).
 ##   the door   in a gap with wall or rock on both sides, left and right (seen from the front) or above and below
 ##              (seen end on). Use it to open or shut it. Shut, it stops everybody; the enemies never open one.
-##   wall torch on a built wall, a covering or bare rock, lighting the open tile on the side it was put up from.
+##   wall torch on a built wall or bare rock, lighting the open tile on the side it was put up from.
 ##   lantern    stands on any floor, dug or laid. Both are lamps of the land like its lantern posts (`_relight`): they fade as every
 ##              light does (Darren, 22 December: no light is ever cut off), and light a cave the players dug.
 ##   raw stone  a stone from the bag becomes a rock again (LandMap.fill: saved, painted and mined as rock that slid).
@@ -30,7 +30,7 @@ extends Node2D
 ##
 ## CLAUDE'S CHOICES (nobody has confirmed them; the README lists them): what each piece costs, how far you can reach,
 ## the door's two ways, where a torch hangs on bare rock, what Rested does, that a piece comes back to whoever took
-## it down, and that built walls do not stop light.
+## it down, and where in a wall the light ends.
 ## ALL PICTURES ARE STAND-INS (tools/new_art/cut_build.py).
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -918,7 +918,7 @@ func torch_place(tk: int) -> Vector2:
 	var host := tile_at(tk / 4)
 	var s := tk % 4
 	if s == 2:
-		return Vector2(16, -4)            # on the face (a wall's, a covering's or the rock's own)
+		return Vector2(16, -4)            # on the face (a wall's or the rock's own)
 	if walls.has(key(host)) or clads.has(key(host)):
 		# No face shows on this side: it stands on the wall's thin top.
 		return Vector2(16, -50) if Pieces.arms(map.walled, host.x, host.y) & (Pieces.N | Pieces.S) else Vector2(16, -44)
@@ -1044,7 +1044,7 @@ func _patch_floor(t: Vector2i) -> void:
 # --- Taking down -------------------------------------------------------------------------------
 
 ## What the Builder's Tool in player i's hand would take down on the tile they aim at: {} or {what, k, tile, box}.
-## A torch first, then what stands on the tile, then a covering, then the floor.
+## A torch first, then what stands on the tile, then a wall on standing rock (its "what" is "cover"), then the floor.
 func target(i: int) -> Dictionary:
 	if i < 0 or i >= players.size() or map == null:
 		return {}
@@ -1265,7 +1265,7 @@ func opened(tiles: Array) -> void:
 			dug(t)
 
 
-## A rock tile was dug out (highlands.gd `dug_at`): a covering on it, and the torches that hung on it, drop as items.
+## A rock tile was dug out (highlands.gd `dug_at`): a wall that stood on it, and the torches that hung on it, drop as items.
 func dug(tile: Vector2i) -> void:
 	touched += 1
 	var k := key(tile)

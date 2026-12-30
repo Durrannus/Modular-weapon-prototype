@@ -158,7 +158,7 @@ static func _floor_px(laid: Dictionary, walled: Dictionary, cache: Dictionary, w
 	return mat
 
 
-## Floors, the built walls' contact shade and the coverings, painted into chunk (cx, cy)'s picture `out` (PX x PX RGBA).
+## Floors and the built walls' contact shade, painted into chunk (cx, cy)'s picture `out` (PX x PX RGBA).
 static func lay(m, cx: int, cy: int, out: PackedByteArray, O: PackedByteArray) -> void:
 	var laid: Dictionary = m.laid
 	var walled: Dictionary = m.walled

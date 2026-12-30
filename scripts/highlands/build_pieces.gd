@@ -1,7 +1,7 @@
 extends RefCounted
 ## BASE BUILDING'S PIECES (version 143): what can be built, as plain data, and the thin wall's rule.
 ## Nothing here knows the game: build.gd (placing, taking down, saving), build_art.gd (a wall tile's picture),
-## build_paint.gd (floors and rock coverings painted into the land, on the painting threads), tools.gd (the bar) and
+## build_paint.gd (floors, and the ground round the walls, painted into the land on the painting threads), tools.gd (the bar) and
 ## stations.gd (the recipes) all read it.
 ##
 ## The Bible (Items doc, "Building and homes"): there is no build mode. Walls, floors, doors, torches and furniture are
@@ -23,7 +23,7 @@ const WOOD := 1                   # a wooden wall
 const STONE := 2                  # a stone wall
 const DOOR := 3                   # the wooden door in a wall running left to right (its tile keeps the wall's top as a lintel)
 const SIDE_DOOR := 4              # the wooden door in a wall running up the screen (seen end on)
-# What a tile's entry in `laid` (floors) and `clad` (coverings on rock) says: WOOD or STONE.
+# What a tile's entry in `laid` (floors) and `clad` (walls on standing rock) says: WOOD or STONE.
 
 ## Every piece: the item's id -> what it is. "kind": wall (on open ground, or on standing rock beside it), floor,
 ## door, torch, thing (furniture and lights that stand on a tile), station. "size": the tiles a thing takes, from the
@@ -69,7 +69,7 @@ static func kind_of(id: String) -> String:
 	return str((PIECES.get(id, {}) as Dictionary).get("kind", ""))
 
 
-## The item a wall, a covering or a floor of this material gives back.
+## The item a wall (on open ground or on rock) or a floor of this material gives back.
 static func wall_item(mat: int) -> String:
 	return "wall_stone" if mat == STONE else "wall_wood"
 
