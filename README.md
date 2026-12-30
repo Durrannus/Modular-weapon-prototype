@@ -605,6 +605,14 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## No light outside a wall (the base building thread, 30 December, for version 173)
+
+Darren, 22 December: *"we don't want it to be cut off like the lantern was. We want to keep that for all lighting"*. A lantern beside a wall still lit a thin strip of the grass outside. Now a built wall (or a shut door) takes a light across its own width: the floor is lit up to it, fading over the last few pixels, and nothing shows outside. Through a gap or an open door it spills out as softly as before. Rock is as it was.
+
+**How it is built.** `shaders/highlands_light.gdshader` (`stops`, `WALL_FREE`, `WALL_FADE`, `past_rock`) and `land_light.gd` (the same two numbers, `past_rock`) for what stands on the land. Checks: `tests/light_cuts.gd` (a lit house at night) and `tests/highlands_build.gd` (light).
+
+**What is Claude's here:** where in the wall the light ends.
+
 ## Hammers, walking, tools in the hand, the bag, every list, the Mender's shield and accessories (29 and 30 December, for version 172)
 
 Darren's test of version 170, his points 8, 15, 16, 25, 27, 29, 33, 34, 37, 44, 45, 46, 47 and 48. Every new picture is a stand-in.
@@ -720,7 +728,6 @@ From Darren's test of 170 (29 December, points 12, 38, 39, 41 and 43) and the th
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how each attack warns instead (shadow, grit, cracks, scuff, dust) and that they are drawn in code; 1.2 for the enemies; the way runes are measured, the 20 to 30 aim and each new number; the seat numbers; rares and epics 0 to +10%; which runes leave an old weapon first; at most 3 stones from chests at 4%; the Wyrm's stone on its first win; breaking a stone down only when everybody has every rune, for 250; Whirlwind's 0.5 a turn, its 7 seconds and Twice giving it 10 turns rather than 12, judged against 170 in a pack of eight that follows you. A passive picked at one world's forge stays with that world, as an active one does: in another world it comes out of its seat. The Shale Wyrm's warnings shortening by half as much as it speeds up, its head at 0.535, and what the simulator's bot sees.
 - **The Shale Wyrm as the simulator now finds it (30 December).** The Wyrm of 29 December (every part of it hurts, the head the most; quicker as it weakens; acid up and down on each player) won all 36 fair fights of the boss simulator, in bronze too, where 170's lost 15. Most of that was the simulator: it did not see the gobs or the moving rings. It does now (`tests/bot/wyrm_duel.gd`: it steps off a gob's shadow and out of the way of a ring that is up and moving, after the same `SLOW_TO` as for everything else, and counts gob, pool, head, ring, tail and breach apart; `why=1` tells what the Wyrm was doing when its head hit). Then its head ended nearly every fight, almost always as it wove faster near its end. Two numbers of the Wyrm's changed: its warnings (the crack, rearing up to spit, a gob's shadow) shorten by only half as much as it speeds up (`warned()`, `WARN_QUICKER` 0.5, the lab's "Its warnings shorten by this share of that"), so it moves quicker but there is still time to get out; and its head takes 0.535 of your health before armour (was 0.52), because at 0.52 three bites in whole tin left you on exactly 1 health. The rest is as it was (`QUICKER` 0.5, acid 4 gobs of 8). Sabre and Maul, 12 fair fights each a metal: tin 6 and 0 wins, copper 9 and 4, bronze 9 and 5. Shortbow and Crook win none, as in 170 (Shortbow 2 of 9 there). Tables: `/mnt/project-files/design/test-fixes-dec29/boss-thread/172-boss-sim.md`.
-
 
 ## Joining a friend through Steam (version 171, 28 December)
 

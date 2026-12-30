@@ -51,6 +51,8 @@ const float RIM = 1.05;                 // where a soft pool's light runs out (a
 const float FADE = 0.85;                // (a touch under a straight line, so the pool reaches about as far as the rings did)
 const float BLOCK_FADE = 14.0;           // version 137: map pixels a painted pool fades over past a rock's top in its way
                                         // (version 138: over this much ROCK on the way from the light, see rock_between)
+const float WALL_FREE = 5.0;            // a built wall's bar stands in the middle of its tile: a light comes to it whole ...
+const float WALL_FADE = 5.5;            // ... and dies away across it (LandLight has both; the grass outside stays dark)
 const float BLOCK_FREE = 3.0;           // ... after this much of it
 const float BLOCK_OUT = 8.0;            // a point this far inside a tile of rock is taken as the open tile's beside it
 const float SHADOW_SOFT = 6.0;          // a shadow's edge is dithered over this far each side (map pixels), never a hard line
@@ -79,22 +81,22 @@ bool rock_tile(ivec2 t) {
 	return texelFetch(tiles, clamp(t + ivec2(8), ivec2(0), ivec2(31)), 0).g > 0.25;
 }
 
-// Does this tile stop light: rock, or a wall or a shut door somebody built (its alpha is 0: build.gd `_stops_in`)?
-bool stops(ivec2 t) {
+// What in this tile stops light: x rock, y a wall or a shut door somebody built (its alpha is 0: build.gd `_stops_in`).
+vec2 stops(ivec2 t) {
 	vec4 v = texelFetch(tiles, clamp(t + ivec2(8), ivec2(0), ivec2(31)), 0);
-	return v.g > 0.25 || v.a < 0.5;
+	return vec2(v.g > 0.25 ? 1.0 : 0.0, v.a < 0.5 ? 1.0 : 0.0);
 }
 
-// How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels): the way is walked tile
+// How much rock (x) and built wall (y; map pixels) lies on the straight way from a to b (the chunk's own pixels): the way is walked tile
 // by tile, so it is exact and changes smoothly as either end moves. Version 138 (Darren: "we don't want it to be cut
 // off like the lantern was. We want to keep that for all lighting"): a light is no longer blocked or not, with a hard
 // line where the answer changes; it is let through less the more rock is in its way, so the shadow of a corner has
 // a soft edge and a light dies away into a wall.
-float rock_between(vec2 a, vec2 b) {
+vec2 rock_between(vec2 a, vec2 b) {
 	vec2 d = b - a;
 	float len = length(d);
 	if (len < 0.01) {
-		return 0.0;
+		return vec2(0.0);
 	}
 	vec2 dir = d / len;
 	ivec2 t = ivec2(floor(a / 16.0));
@@ -104,12 +106,10 @@ float rock_between(vec2 a, vec2 b) {
 			dir.y >= 0.0 ? (float(t.y) + 1.0) * 16.0 - a.y : a.y - float(t.y) * 16.0);
 	vec2 nxt = edge / 16.0 * per;       // how far along the way the next line of tiles is, each way
 	float at = 0.0;
-	float rock = 0.0;
+	vec2 rock = vec2(0.0);
 	for (int n = 0; n < 28; n++) {
 		float to = min(min(nxt.x, nxt.y), len);
-		if (stops(t)) {
-			rock += to - at;
-		}
+		rock += (to - at) * stops(t);
 		if (to >= len) {
 			break;
 		}
@@ -155,9 +155,15 @@ vec2 out_of_rock(vec2 q) {
 	return r;
 }
 
-// How much of a light gets past the rock on its way from `from` to `to` (1 all of it, 0 none).
-float past_rock(vec2 from, vec2 to) {
-	return clamp(1.0 - max(rock_between(from, to) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0);
+// How much of a light gets past the rock and the walls on its way from `from` to `at` (1 all of it, 0 none). `jit` moves
+// where the way is measured to, for the dither (see `reaches`); it never carries light out past a built wall (the second
+// walk, to the point itself, is only made for the points in a wall's own shadow edge).
+float past_rock(vec2 from, vec2 at, vec2 jit) {
+	vec2 by = rock_between(from, out_of_rock(at + jit));
+	if (by.y > 0.0 && by.y < WALL_FREE + WALL_FADE) {
+		by.y = max(by.y, rock_between(from, at).y);
+	}
+	return clamp(1.0 - max(by.x - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0) * clamp(1.0 - (by.y - WALL_FREE) / WALL_FADE, 0.0, 1.0);
 }
 
 // THE PAINTED LOOK'S RULE FOR EVERY LIGHT (version 138; Darren: "we don't want it to be cut off like the lantern
@@ -172,7 +178,7 @@ float past_rock(vec2 from, vec2 to) {
 float reaches(vec2 from, vec2 p, vec2 jit, bool ways) {
 	ivec2 t = ivec2(floor(p / 16.0));
 	if (!rock_tile(t)) {
-		return ways ? past_rock(from, out_of_rock(p + jit)) : 1.0;
+		return ways ? past_rock(from, p, jit) : 1.0;
 	}
 	vec2 o = vec2(t) * 16.0;
 	vec2 f = p - o;
@@ -184,49 +190,49 @@ float reaches(vec2 from, vec2 p, vec2 jit, bool ways) {
 	float k;
 	if (!s) {
 		k = 1.0 - (16.0 - f.y) / SOAK;
-		best = k * (ways ? past_rock(from, out_of_rock(vec2(p.x, o.y + 17.0) + jit)) : 1.0);
+		best = k * (ways ? past_rock(from, vec2(p.x, o.y + 17.0), jit) : 1.0);
 	}
 	if (!n) {
 		k = 1.0 - f.y / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(vec2(p.x, o.y - 1.0) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, vec2(p.x, o.y - 1.0), jit) : 1.0));
 		}
 	}
 	if (!w) {
 		k = 1.0 - f.x / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(vec2(o.x - 1.0, p.y) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, vec2(o.x - 1.0, p.y), jit) : 1.0));
 		}
 	}
 	if (!e) {
 		k = 1.0 - (16.0 - f.x) / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(vec2(o.x + 17.0, p.y) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, vec2(o.x + 17.0, p.y), jit) : 1.0));
 		}
 	}
 	// A corner: the open tile cornerwise, where both tiles beside it are rock.
 	if (n && e && !rock_tile(t + ivec2(1, -1))) {
 		k = 1.0 - length(vec2(16.0 - f.x, f.y)) / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(17.0, -1.0) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, o + vec2(17.0, -1.0), jit) : 1.0));
 		}
 	}
 	if (n && w && !rock_tile(t + ivec2(-1, -1))) {
 		k = 1.0 - length(f) / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(-1.0, -1.0) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, o + vec2(-1.0, -1.0), jit) : 1.0));
 		}
 	}
 	if (s && e && !rock_tile(t + ivec2(1, 1))) {
 		k = 1.0 - length(vec2(16.0 - f.x, 16.0 - f.y)) / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(17.0, 17.0) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, o + vec2(17.0, 17.0), jit) : 1.0));
 		}
 	}
 	if (s && w && !rock_tile(t + ivec2(-1, 1))) {
 		k = 1.0 - length(vec2(f.x, 16.0 - f.y)) / SOAK;
 		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(-1.0, 17.0) + jit)) : 1.0));
+			best = max(best, k * (ways ? past_rock(from, o + vec2(-1.0, 17.0), jit) : 1.0));
 		}
 	}
 	return best;
@@ -360,7 +366,7 @@ void fragment() {
 				vec2 from = out_of_rock(l.xy);
 				float r = reaches(from, p, jit, true);
 				if (climb > r) {
-					r = max(r, climb * past_rock(from, foot));
+					r = max(r, climb * past_rock(from, foot, vec2(0.0)));
 				}
 				c *= r;
 				float lv = (ring_soft > 0.0 ? in_steps(c, w) : c) * s;
