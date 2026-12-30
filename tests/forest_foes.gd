@@ -133,6 +133,7 @@ func _group(members: Array, home: Vector2, at: Vector2) -> Array:
 	p.hp = p.max_hp
 	p.invuln = 0.0
 	p.hurt_vel = Vector2.ZERO
+	p.dodge_charges = p.dodge_most()      # (the check before may have spent it)
 	p.input.move = Vector2.ZERO
 	p.input.attack_held = false
 	p.set_meta("grabs_due", 0.0)
@@ -282,6 +283,8 @@ func _grabbers() -> void:
 	check("... and not again for four, however many cling", again < 0)
 	await _swing_clears(ills)
 	await _dodge_clears(at)
+	await _hold_ends(at, "a dodge")
+	await _hold_ends(at, "a wide swing")
 
 
 func _swing_clears(ills) -> void:
@@ -307,6 +310,29 @@ func _dodge_clears(at: Vector2) -> void:
 	var off: int = await _until(func(): return ills.clinging.is_empty(), 20)
 	p.input.move = Vector2.ZERO
 	check("a dodge tears you out of them (%d were on)" % on, on >= 2 and off >= 0)
+
+
+## Held still, and then out of them: the hold ends with the roots, not with its second.
+func _hold_ends(at: Vector2, how: String) -> void:
+	var foes: Array = await _group(["root_grabber", "root_grabber", "root_grabber", "root_grabber"], at, (at + Vector2(0, 2)) * TILE)
+	_stand(foes[0], 1.0)
+	var ills = Ills.of(p)
+	var held: int = await _until(func(): return ills.held > 0.0, 900)
+	if how == "a dodge":
+		p.input.move = Vector2.DOWN
+		p.input.dash_pressed = true
+	else:
+		_look(Vector2.DOWN)
+		p.input.attack_held = true
+	await physics_frame
+	p.input.dash_pressed = false
+	var off: int = await _until(func(): return ills.clinging.is_empty(), 50)
+	p.input.attack_held = false
+	p.input.move = Vector2.ZERO
+	var back: int = await _until(func(): return is_equal_approx(ills.pace(), 1.0), 60)
+	check("held, then %s: the pace is whole again %d ticks after the last lets go (%d ticks into the hold, burden %.2f)" % [how, back, off + 1, p.burden],
+		held >= 0 and off >= 0 and off < 50 and back >= 0 and back <= 2 and ills.held <= 0.0)
+	check("... and nothing holds them again for four seconds from then", ills.free > 3.9)
 
 
 # --- The wood elf ---------------------------------------------------------------------------------------------------------

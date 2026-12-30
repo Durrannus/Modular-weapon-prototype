@@ -1029,7 +1029,7 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 
 **The walking stump** (110 health) is an ordinary stump until you are two or three tiles from it. It walks round you until you stand between it and thorns or bog, leans back for 0.6 s and shoves: 8, and up to four tiles. Thorns take 6 more; the bog holds you to the knees, at half pace, for 2 s. After a shove it is off balance for a second. With neither near it raises a root and smacks down for 14. A blow does not stop it.
 
-**Root grabbers** (14 each, in packs of three to five) lie as roots across the ground, run up, crouch and leap for your feet: 3 a leap, and it clings. Each takes a quarter of your pace; three hold you still for a second, and then nothing holds you again for 4 s. One wide swing, or a dodge, throws them all off.
+**Root grabbers** (14 each, in packs of three to five) lie as roots across the ground, run up, crouch and leap for your feet: 3 a leap, and it clings. Each takes a quarter of your pace; three hold you still for a second, or until fewer than three are left on you, and then nothing holds you again for 4 s. One wide swing, or a dodge, throws them all off, and you can move again at once.
 
 **The wood elf** (45) goes round behind you as a heap of leaves, rises, raises both knives for 0.5 s and stabs: 16 from behind, 9 if you have turned to it, and poison (2 a second for 4 s; another stab starts it again, never adds to it). Look at it from near for half a second, or hit it, and it is found out: two quick cuts of 6. Then it slips off and hides. A hit as it raises its knives stops the stab and keeps it from hiding for 4 s. Elves take turns.
 

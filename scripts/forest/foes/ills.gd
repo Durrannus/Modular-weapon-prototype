@@ -3,7 +3,7 @@ extends RefCounted
 ## forest enemy attacks"). One of these belongs to each player (`of`), and forest_foes.gd ticks it.
 ##   poison     2 a second for 4 seconds; another hit starts it again, never adds to it
 ##   slowed     each root grabber on their feet takes a quarter of their pace
-##   held       three grabbers at once: a second on the spot. NEVER HELD TWICE RUNNING: once free, nothing holds them again
+##   held       three grabbers at once: a second on the spot, or until fewer than three are left on them. NEVER HELD TWICE RUNNING: once free, nothing holds them again
 ##              for 4 seconds
 ##   shoved     thrown at the bog or the thorns: bog mires them, thorns hurt ("Bog slows you, thorns hurt")
 ##
@@ -106,7 +106,7 @@ func tick(p, map, delta: float) -> void:
 		clear()
 	if held > 0.0:
 		held -= delta
-		if held <= 0.0:
+		if held <= 0.0 or clinging.size() < int(HOLD_AT):      # (swept off or torn out of, they hold nobody any longer)
 			held = 0.0
 			free = float(HOLD_AGAIN)
 	else:
