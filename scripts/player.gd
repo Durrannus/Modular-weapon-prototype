@@ -4147,7 +4147,7 @@ const HOOK_AIM := 300.0              # picking its enemy: being a radian off the
 const HOOK_STOP := 31.0              # the dragged enemy stops with its edge about this far from your middle
 const HOOK_KEEP := 34.0              # a tug never brings you nearer than this to the boss's edge
 const HOOK_TUG_TIME := 0.15          # how long a tug takes
-static var WHIRLWIND_DAMAGE := 1.0   # for each turn (Darren's lab, version 57; was 0.9) (point 39: 0.5 by dummies that stood still, 30 Dec 2026; then 1.0, measured in a pack from all sides, `tools/rune_measure.gd -- pack`: 28 against 0.5's -43; with Twice see SwingBuild.WHIRL_TWICE)
+static var WHIRLWIND_DAMAGE := 0.5   # for each turn (Darren's lab, version 57; was 0.9; 0.6 until version 172). Point 39, Darren: "whirlwind is way too much": judged against 170 in a pack (`tools/rune_measure.gd -- pack`), not the 20 to 30 band; with a 7 s recharge (6 before) and 10 turns with Twice (SwingBuild.WHIRL_TWICE), clearly below 170 alone and with Twice
 
 
 func _fire_rune(q: Dictionary) -> void:
