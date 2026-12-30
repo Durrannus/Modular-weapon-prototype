@@ -169,4 +169,6 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/mites.gd`, `scripts/foes/ore_mite.gd` | THE ORE MITES. `make` is static, from the land before a save's digging; each nest is a group in `foes.plan` ("mites", neutral). |
 | `scripts/highlands/pips_wares.gd` | What Pip sells besides: the sewn pack and satchel (`TAKES`), Wanderer's Boots, bottles. |
 | `scripts/highlands/build.gd`, `build_pieces.gd`, `build_paint.gd`, `build_art.gd` | BASE BUILDING. `build_pieces.gd` (`Pieces`, pure data, no other script): `PIECES` (id to {kind: wall, floor, door, torch, thing, station; mat; size; foot; solid; block; light; sleep; floor}), `ITEMS`; more in the notes. |
+| `scripts/fx/warn.gd`, `scripts/foes/foe_harm.gd` | How an attack warns on the floor (shadow, grit, cracks, dust; the old red marks only with the lab's `MARKS`); how much harder ordinary enemies hit (`HARDER`). |
+| `tools/rune_measure.gd`, `tools/warn_shots.gd` | Every rune measured the same way in plain hits a minute (point 39); pictures of every warning, new and old. |
 | `tests/bot/` | THE TEST BOT. `play.gd` plays from the real title screen on a pretend controller (`pad.gd`: `Input.parse_input_event`, device 0, so menus and the player read it as a Steam Deck's): a new character and world (`seed=`); more in the notes. |

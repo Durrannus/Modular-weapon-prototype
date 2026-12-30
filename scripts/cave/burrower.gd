@@ -172,6 +172,10 @@ func _draw_ground(ci: CanvasItem) -> void:
 	if mode != "warn":
 		return
 	var locked := mode_t <= LOCK_TIME
+	if not Warn.marks():   # no red lane (Darren, 29 December 2026): the floor heaves and cracks the way it will come
+		Warn.cracks(ci, Vector2.ZERO, lunge_dir, LUNGE_DIST * 0.35, radius * 2.0, 1.0 - mode_t / maxf(WARN_TIME, 0.01), anim_time, get_instance_id() % 997)
+		Warn.puff(ci, Vector2.ZERO, radius, 1.0 - mode_t / maxf(WARN_TIME, 0.01), anim_time)
+		return
 	if Warn.lane(ci, "thin", locked, Vector2.ZERO, lunge_dir, LUNGE_DIST, anim_time):
 		return
 	var n := lunge_dir.orthogonal() * (radius + 6.0)

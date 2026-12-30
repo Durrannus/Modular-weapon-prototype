@@ -181,9 +181,9 @@ func _hand_in(g, line: String) -> void:
 	g.ui.card_title = ""
 	p.global_position = g.folk.smith_home() + Vector2(0, 12)
 	await _frames(4)
-	var stones: int = g.tools.bag_of(0).count("passive_blank")
+	var stones: int = g.tools.bag_of(0).count("blank_stone")
 	_check(g.watchpost.give_journal(0) and not lv.trees_wait.shut(), "the smith has his journal: they are open")
-	_check(g.tools.bag_of(0).count("passive_blank") == stones + 1, "and his stone is given as ever")
+	_check(g.tools.bag_of(0).count("blank_stone") == stones + 1, "and his stone is given as ever")
 	await _frames(10)
 	_check(g.ui.talking() and str(g.ui.lines).contains("my hand") and g.loot.said != line, "he says his own words first")
 	for k in 900:

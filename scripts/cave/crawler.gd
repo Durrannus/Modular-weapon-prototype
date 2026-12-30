@@ -124,6 +124,9 @@ func _draw_over(ci: CanvasItem) -> void:
 	if mode != "rear":
 		return
 	var k := 1.0 - mode_t / REAR_TIME
+	if not Warn.marks():   # no red ring (Darren, 29 December 2026): it rears and scrabbles up dust
+		Warn.puff(ci, _feet(), radius, k, anim_time, get_instance_id() % 997)
+		return
 	if int(k * k * 9.0) % 2 != 0:
 		return
 	if not Art.draw_piece(ci, "warn_ring", 1 if k > 0.6 else 0, Vector2(0, -2)):

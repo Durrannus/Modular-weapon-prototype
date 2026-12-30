@@ -172,12 +172,21 @@ static var ENEMY_PART := 0.03
 ## animals, not enemies, and leave none (Claude's reading of the plan's "enemy").
 const PART_KINDS := ["hound", "scrap_hound", "slinger", "goblin", "scrap_brute", "shaman"]
 static var GIFT_COINS := 7         # what you get in place of an accessory you already have (20 until version 93)
-static var BLANK_CAP := 12         # the passive blanks a world's chests give at most, played solo ...
-static var BLANK_CAP_MORE := 4     # ... and how many more for each extra player
-static var BLANK_MEMORY := 100     # breaking a passive blank down at the forge
-static var ACTIVE_MEMORY := 250    # and an active one
+static var BLANK_CAP := 3          # the Blank stones a biome's chests give the world at most (point 43, version 172; was 12) ...
+static var BLANK_CAP_MORE := 0     # ... and how many more for each extra player (was 4: one stone is everybody's pick now)
+static var BLANK_MEMORY := 250     # a spare Blank stone broken down at the forge, once nobody has a rune left to choose
+static var ACTIVE_MEMORY := 250    # (an older version's: an active one)
 
-const BLANKS := ["passive_blank", "active_blank"]
+## THE ONE BLANK STONE (point 43, version 172; Darren 29 December 2026: "i think handing a blank stone should give
+## everyone an ability", "like threads unlocking for everyone", "obviously lower the amount allowed for each biome").
+## There is one kind of stone, STONE. Handed in at the world's forge it gives everybody in the world, now or later,
+## one pick of any rune of the weapon in their hand, active or passive (`hand_in_stone`, `picks`, `pick_rune`).
+## The older passive and active stones become it wherever they are (Bag.RENAMED); a rune infused or chosen before
+## stays. Claude's: chests 4% (loot_plan.gd BLANK) and at most BLANK_CAP for the world; the Keeper's journal,
+## Rattlecrown's first hoard and the Shale Wyrm one each; a spare stone is broken down for Memory only when nobody
+## playing has a rune left to choose (`all_known`).
+const STONE := "blank_stone"
+const BLANKS := ["blank_stone", "passive_blank", "active_blank"]
 const CHEST_COLS := 4              # a chest's own small inventory (version 60)
 const CHEST_ROWS := 2
 const STORE_COLS := 5              # a chest put down at the base: storage (version 97)
@@ -228,9 +237,9 @@ var chests: Array = []             # one for each of the plan's: {plan, sprite, 
 var opened := {}                   # chest id -> true: what the world save keeps
 var mined := {}                    # chest id -> true: the land's chests taken up with the pickaxe (version 97)
 var next_store := STORE_IDS        # the id the next chest put down gets
-var blanks_found := 0              # the passive blanks this world's chests have given (the world save keeps it)
+var blanks_found := 0              # the blank stones this world's chests have given (the world save keeps it)
 var forge_twice := false           # the Twice thread has been handed in at this world's forge (version 125; the world save's "forge")
-var forge_given := 0               # how many active blank stones have been handed in at it
+var forge_given := 0               # how many blank stones have been handed in at it (active ones until version 172, any since)
 var forge_had := {}                # a character's id -> how many of those choices it used up before version 126 (those runes went with the character)
 var forge_runes := {}              # a character's id -> the active runes it has chosen at this world's forge (version 126): its own in this world only
 var forge_told := []               # the characters this forge's Twice has been told to (so somebody who joins later hears of it once)
@@ -513,10 +522,10 @@ func _fill(k: int, by: int) -> void:
 		var part := str(c.get("part", ""))
 		if part != "" and not SwingBuild.part_entry(part).is_empty():
 			left.append([Rarity.part_thing(part), 1])
-		# A passive blank: one stone, while the world has not given its share.
+		# A Blank stone: one, while the world has not given its share.
 		if bool(c.get("blank", false)) and blanks_found < blank_cap():
 			blanks_found += 1
-			left.append(["passive_blank", 1])
+			left.append([STONE, 1])
 	ch["left"] = left
 
 
@@ -635,8 +644,8 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 			_gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
 		say("Found: %s" % Accessories.name_of(item))
 		Sfx.play(game, "pickup", -8.0, 1.2)
-	elif item == "passive_blank":
-		say("Found: a passive blank stone%s. Infuse it at the forge" % ("" if players.size() == 1 else " (player %d)" % (i + 1)))
+	elif item == STONE:
+		say("Found: a Blank stone%s. Hand it in at the forge" % ("" if players.size() == 1 else " (player %d)" % (i + 1)))
 		Sfx.play(game, "pickup", -8.0, 1.4)
 	return got
 
@@ -649,7 +658,8 @@ func _first() -> int:
 	return -1
 
 
-## The most passive blanks this world's chests give: 12 solo and 4 for each extra player (Darren's, 24 November).
+## The most Blank stones this world's chests give (version 172: 3, however many play; until then 12 solo and 4 for each
+## extra player, Darren's of 24 November for the passive blanks).
 func blank_cap() -> int:
 	return int(BLANK_CAP) + int(BLANK_CAP_MORE) * maxi(players.size() - 1, 0)
 
@@ -713,6 +723,7 @@ func nearest(at: Vector2) -> int:
 func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := false) -> void:
 	if n <= 0 or i < 0 or i >= purses.size():
 		return
+	item = Bag.now(item)      # (an older stone's name: version 172)
 	var purse: Purse = purses[i]
 	var shown := n
 	if item == "coins":
@@ -953,19 +964,21 @@ static func theirs(text: String) -> String:
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------
 
-## How many of a kind of blank ("passive_blank" or "active_blank") player i has: carried, or in a chest nearby.
-func blanks(i: int, kind: String) -> int:
+## How many Blank stones player i has (`kind`: STONE; an older one's name is read as it): carried, or in a chest nearby.
+func blanks(i: int, kind := STONE) -> int:
+	kind = Bag.now(kind)
 	return tools.bag_of(i).count(kind) + Near.inside(self, Near.by(self, players, i), kind) if tools != null and i >= 0 and i < players.size() else 0
 
 
 ## One of them is used: out of the inventory, or a chest nearby (near_chests.gd).
 func _use_blank(i: int, kind: String) -> bool:
+	kind = Bag.now(kind)
 	return Near.take(self, Near.by(self, players, i), tools.bag_of(i), kind, 1)
 
 
 ## Does player i carry any blank at all?
 func any_blank(i: int) -> bool:
-	return blanks(i, "passive_blank") + blanks(i, "active_blank") > 0
+	return blanks(i) > 0
 
 
 ## The weapon in player i's hand ("" if the game has none).
@@ -975,9 +988,10 @@ func _weapon(i: int) -> String:
 	return str(game.builds[i].weapon())
 
 
-## The runes a blank of this kind could become for player i: those of the weapon in their hand, passive or active
-## as the stone is, that they cannot fit yet. [] for somebody who can fit every rune already.
-func infusions(i: int, kind: String) -> Array:
+## The runes a pick could become for player i: those of the weapon in their hand that they cannot fit yet, active or
+## passive (`kind` STONE; "passive_blank" or "active_blank": only those, as the older stones were). [] for somebody
+## who can fit every rune already.
+func infusions(i: int, kind := STONE) -> Array:
 	var out: Array = []
 	var w := _weapon(i)
 	if w == "" or not ("owned" in game) or i >= (game.owned as Array).size() or not (game.owned[i] is Array):
@@ -986,7 +1000,7 @@ func infusions(i: int, kind: String) -> Array:
 		var f: Dictionary = SwingBuild.FITTINGS[id]
 		if str(f["kind"]) != "rune" or bool(f.get("parked", false)) or not SwingBuild.fits(id, w) or id in game.owned[i]:
 			continue
-		if (str(f["trigger"]) == "active") == (kind == "active_blank"):
+		if kind == STONE or (str(f["trigger"]) == "active") == (kind == "active_blank"):
 			out.append(id)
 	return out
 
@@ -994,8 +1008,8 @@ func infusions(i: int, kind: String) -> Array:
 ## Player i infuses one of their blanks into a rune: it is theirs to fit from now on. "" if it was done, otherwise
 ## why not.
 func infuse(i: int, kind: String, rune: String) -> String:
-	if kind == "active_blank":
-		return "An active stone is handed in, for everybody."      # (version 124: `hand_in_stone`, then `pick_rune`)
+	if kind != "passive_blank":
+		return "A Blank stone is handed in, for everybody."      # (version 124: `hand_in_stone`, then `pick_rune`; every stone since 172)
 	if blanks(i, kind) <= 0:
 		return "You carry no %s." % Bag.name_of(kind).to_lower()
 	if not (rune in infusions(i, kind)):
@@ -1005,11 +1019,12 @@ func infuse(i: int, kind: String, rune: String) -> String:
 	return ""
 
 
-## Player i breaks one of their blanks down: its Memory goes to what they carry. Returns how much (0 if they had none).
-func break_down(i: int, kind: String) -> int:
+## Player i breaks one of their stones down: its Memory goes to what they carry. Returns how much (0 if they had none).
+## (Since version 172 the forge offers it only once `all_known`.)
+func break_down(i: int, kind := STONE) -> int:
 	if blanks(i, kind) <= 0 or not _use_blank(i, kind):
 		return 0
-	var m := int(ACTIVE_MEMORY) if kind == "active_blank" else int(BLANK_MEMORY)
+	var m := int(BLANK_MEMORY)
 	(purses[i] as Purse).memory += m
 	(purses[i] as Purse).gained["memory"] = clock
 	return m
@@ -1093,8 +1108,8 @@ func hand_in_thread(i: int) -> String:
 	return ""
 
 
-## The active runes player i may still choose at this world's forge: one for each stone handed in here, less the
-## ones their character has chosen here.
+## The runes player i may still choose at this world's forge: one for each stone handed in here, less the ones their
+## character has chosen here (active ones until version 172, any rune since).
 func picks(i: int) -> int:
 	if i < 0 or i >= players.size():
 		return 0
@@ -1102,24 +1117,24 @@ func picks(i: int) -> int:
 	return maxi(forge_given - int(forge_had.get(who, 0)) - (forge_runes.get(who, []) as Array).size(), 0)
 
 
-## Player i hands an active blank stone in at the forge: this world's forge is upgraded, and everybody playing in
-## this world, now or later, may choose one more active rune here. "" if it was done, otherwise why not.
+## Player i hands a Blank stone in at the forge: this world's forge is upgraded, and everybody playing in this world,
+## now or later, may choose one more rune here, active or passive. "" if it was done, otherwise why not.
 func hand_in_stone(i: int) -> String:
-	if blanks(i, "active_blank") <= 0:
-		return "You carry no active blank stone."
-	_use_blank(i, "active_blank")
+	if blanks(i) <= 0:
+		return "You carry no Blank stone."
+	_use_blank(i, STONE)
 	forge_given += 1
-	say("This world's forge is upgraded: %s a new active rune there" % ("everyone may choose" if players.size() > 1 else "choose"))
+	say("This world's forge is upgraded: %s a new rune there" % ("everyone may choose" if players.size() > 1 else "choose"))
 	_keep()
 	return ""
 
 
-## Player i chooses an active rune of the weapon in their hand: it is theirs to fit in a seat in this world from now
+## Player i chooses a rune of the weapon in their hand: it is theirs to fit in a seat in this world from now
 ## on (the world's forge keeps it: `forge_runes`). "" if it was done, otherwise why not.
 func pick_rune(i: int, rune: String) -> String:
 	if picks(i) <= 0:
 		return "You have no rune to choose."
-	if not (rune in infusions(i, "active_blank")):
+	if not (rune in infusions(i)):
 		return "You cannot choose %s." % str(SwingBuild.FITTINGS.get(rune, {}).get("name", rune))
 	var who := _forge_name(i)
 	if not (forge_runes.get(who) is Array):
@@ -1266,6 +1281,21 @@ func set_forge_data(d) -> void:
 		forge_told = (d["told"] as Array).filter(func(w): return w is String)
 
 
+## Does nobody playing have a rune left to choose, of any weapon? Then a spare Blank stone is broken down for Memory
+## (Claude's, version 172).
+func all_known() -> bool:
+	if game == null or not ("owned" in game):
+		return false
+	for i in players.size():
+		if i >= (game.owned as Array).size() or not (game.owned[i] is Array):
+			continue
+		for id in SwingBuild.FITTING_ORDER:
+			var f: Dictionary = SwingBuild.FITTINGS[id]
+			if str(f["kind"]) == "rune" and not bool(f.get("parked", false)) and not (id in game.owned[i]):
+				return false
+	return true
+
+
 ## Is there something of player i's to see to at the forge's blank stones: a stone carried, or a rune to choose?
 func forge_stones(i: int) -> bool:
 	return any_blank(i) or picks(i) > 0
@@ -1360,7 +1390,7 @@ func set_left(d) -> void:
 		var slots: Array = []
 		for slot in from:
 			if _is_slot(slot) and int(slot[1]) > 0 and Rarity.known(slot[0]) and slots.size() < CHEST_COLS * CHEST_ROWS:
-				slots.append([str(slot[0]), int(slot[1])])
+				slots.append([Bag.now(str(slot[0])), int(slot[1])])
 		chests[k]["left"] = slots
 		(chests[k]["sprite"] as Sprite2D).texture = _frame("chest", 4) if any_left(k) else _frame("chest_empty")
 
@@ -1642,7 +1672,7 @@ func set_stores(d) -> void:
 			for slot in e["slots"]:
 				if slot is Array and slot.size() == 2 and slot[0] is String and (slot[1] is int or slot[1] is float) and int(slot[1]) > 0 \
 						and (Bag.NAMES.has(str(slot[0])) or Accessories.has(str(slot[0])) or Armour.has(str(slot[0]))) and slots.size() < STORE_COLS * STORE_ROWS:
-					slots.append([str(slot[0]), mini(int(slot[1]), Bag.stack_of(str(slot[0])))])
+					slots.append([Bag.now(str(slot[0])), mini(int(slot[1]), Bag.stack_of(str(slot[0])))])
 		chests[chests.size() - 1]["slots"] = slots
 
 

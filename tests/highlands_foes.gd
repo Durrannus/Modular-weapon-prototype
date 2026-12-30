@@ -12,6 +12,7 @@ extends SceneTree
 ## "seed=123456" picks the world for those.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
+const FoeHarm := preload("res://scripts/foes/foe_harm.gd")   # ordinary enemies hit HARDER times as hard (version 172)
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -405,7 +406,7 @@ func _hound() -> void:
 	_check(absf(float(crouch) / 60.0 - Hound.CROUCH_TIME) < 0.06, "the crouch lasts its warning time (%.2f s)" % (float(crouch) / 60.0))
 	_check(h.mode == "lunge", "then it lunges")
 	await _wait(func(): return h.mode != "lunge", 60)
-	_check(is_equal_approx(p.hp, p.max_hp - Hound.BITE), "the lunge bites a player who stood still (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - Hound.BITE * FoeHarm.HARDER), "the lunge bites a player who stood still (%.0f)" % (p.max_hp - p.hp))
 	_check(h.mode == "recover", "after the lunge it stands a moment")
 	# A lunge at a player who has stepped aside misses.
 	await _reset()
@@ -621,7 +622,7 @@ func _slinger() -> void:
 	_check(p.hp == p.max_hp, "a pebble in the air has hurt nobody yet")
 	var land := await _wait(func(): return get_nodes_in_group("hazards").is_empty(), 90)
 	_check(absf(float(land) / 60.0 - Slinger.FLIGHT) < 0.06, "it lands after its flight (%.2f s)" % (float(land) / 60.0))
-	_check(is_equal_approx(p.hp, p.max_hp - Slinger.PEBBLE), "and hits a player who stood on the spot (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - Slinger.PEBBLE * FoeHarm.HARDER), "and hits a player who stood on the spot (%.0f)" % (p.max_hp - p.hp))
 	# Step off the spot and it misses.
 	await _reset()
 	s = _put("slinger", Vector2(200, 0))
@@ -677,7 +678,7 @@ func _goblin() -> void:
 	_check(absf(float(wind) / 60.0 - Goblin.WINDUP) < 0.06, "the cleaver is up for its warning time (%.2f s)" % (float(wind) / 60.0))
 	await _frames(2)
 	_check(w.mode == "chop" and w._sprite()["anim"] == "chop", "then it chops")
-	_check(is_equal_approx(p.hp, p.max_hp - Goblin.CHOP), "and the chop hits a player in front of it (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - Goblin.CHOP * FoeHarm.HARDER), "and the chop hits a player in front of it (%.0f)" % (p.max_hp - p.hp))
 	var rest := await _wait(func(): return w.mode == "close", 120)
 	_check(rest >= 0 and absf(float(rest) / 60.0 - (Goblin.CHOP_TIME + Goblin.REST)) < 0.1, "the cleaver rests on the ground a moment after (%.2f s)" % (float(rest) / 60.0))
 	_check(w.wait >= Goblin.WAIT_MIN - 0.02 and w.wait <= Goblin.WAIT_MAX + 0.02, "and it waits a little before the next chop (%.2f s)" % w.wait)
@@ -790,7 +791,7 @@ func _brute() -> void:
 	var wind := await _wait(func(): return b.mode != "windup", 90)
 	_check(absf(float(wind) / 60.0 - ScrapBrute.WINDUP) < 0.06, "its weapon is up for its warning time (%.2f s)" % (float(wind) / 60.0))
 	await _wait(func(): return b.mode == "open", 40)
-	_check(is_equal_approx(p.hp, p.max_hp - ScrapBrute.CLUB), "the swing hits a player in front of it (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - ScrapBrute.CLUB * FoeHarm.HARDER), "the swing hits a player in front of it (%.0f)" % (p.max_hp - p.hp))
 	_check(b.mode == "open" and not b.guarding(), "after the swing its shield is down")
 	_strike(b, 10.0)
 	_check(is_equal_approx(b.hp, b.max_hp - 10.0), "and a blow from the front lands")
@@ -1010,7 +1011,7 @@ func _shaman() -> void:
 	p.hp = p.max_hp
 	p.invuln = 0.0
 	t = await _wait(func(): return p.hp < p.max_hp, 400)
-	_check(t >= 0 and is_equal_approx(p.max_hp - p.hp, Bat.NIP), "a bat swoops and nips (%.0f)" % (p.max_hp - p.hp))
+	_check(t >= 0 and is_equal_approx(p.max_hp - p.hp, Bat.NIP * FoeHarm.HARDER), "a bat swoops and nips (%.0f)" % (p.max_hp - p.hp))
 	# One blow kills a bat.
 	var bat = get_nodes_in_group("bats")[0]
 	_strike(bat, 5.0)
@@ -1115,7 +1116,7 @@ func _elite_hound() -> void:
 	h.howl_in = 99.0
 	h.rest = 0.0
 	await _wait(func(): return h.mode == "recover", 200)
-	_check(is_equal_approx(p.hp, p.max_hp - Hound.ELITE_BITE), "the pack leader bites harder (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - Hound.ELITE_BITE * FoeHarm.HARDER), "the pack leader bites harder (%.0f)" % (p.max_hp - p.hp))
 
 
 func _elite_slinger() -> void:
@@ -1141,7 +1142,7 @@ func _elite_slinger() -> void:
 		shards[0].global_position = spot
 		shards[0].dir = (p.global_position - spot).normalized()
 	await _wait(func(): return get_nodes_in_group("hazards").is_empty(), 120)
-	_check(is_equal_approx(p.hp, p.max_hp - Slinger.SHARD_DAMAGE), "a shard hurts the player it meets (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - Slinger.SHARD_DAMAGE * FoeHarm.HARDER), "a shard hurts the player it meets (%.0f)" % (p.max_hp - p.hp))
 	# Standing on the spot, the rock itself hits.
 	await _reset()
 	s = _put("slinger_elite", Vector2(220, 0))
@@ -1149,7 +1150,7 @@ func _elite_slinger() -> void:
 	await _wait(func(): return not get_nodes_in_group("hazards").is_empty(), 120)
 	s.reload = 99.0
 	await _wait(func(): return p.hp < p.max_hp, 120)
-	_check(is_equal_approx(p.hp, p.max_hp - Slinger.ELITE_ROCK), "the big rock hits a player who stood on the spot (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - Slinger.ELITE_ROCK * FoeHarm.HARDER), "the big rock hits a player who stood on the spot (%.0f)" % (p.max_hp - p.hp))
 
 
 func _elite_brute() -> void:
@@ -1187,7 +1188,7 @@ func _elite_brute() -> void:
 	_check(t >= 0, "it draws back for the bash from a little way off")
 	var x0: float = p.global_position.x
 	await _wait(func(): return p.hp < p.max_hp, 120)
-	_check(is_equal_approx(p.hp, p.max_hp - ScrapBrute.BASH), "the bash hits (%.0f)" % (p.max_hp - p.hp))
+	_check(is_equal_approx(p.hp, p.max_hp - ScrapBrute.BASH * FoeHarm.HARDER), "the bash hits (%.0f)" % (p.max_hp - p.hp))
 	await _frames(30)
 	_check(x0 - p.global_position.x > 90.0, "and knocks you a long way back (%d)" % int(x0 - p.global_position.x))
 	await _wait(func(): return b.mode == "open", 120)

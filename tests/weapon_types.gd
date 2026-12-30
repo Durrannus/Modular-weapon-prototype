@@ -622,24 +622,25 @@ func _run() -> void:
 		no_shot = no_shot and str(SwingBuild.BASES[base]["part"]) in ["head", "grip", "butt"]
 	_check(no_shot, "no arrows or crystals are found: they are only made (the Geode Crystal is a unique)")
 
-	# Seats by rarity (the plan's table).
+	# Seats by rarity (version 172's table, point 12: seats come late; in tin to bronze a rare gives no more than a
+	# common, an epic main part two).
 	var seat_ok := true
 	for base in ["rapier", "longbow", "mallet", "orb"]:
 		seat_ok = seat_ok and int(SwingBuild.part_entry(SwingBuild.found_id(base, "common", "tin"))["slots"]) == 1 \
-			and int(SwingBuild.part_entry(SwingBuild.found_id(base, "rare", "bronze"))["slots"]) == 2 \
+			and int(SwingBuild.part_entry(SwingBuild.found_id(base, "rare", "bronze"))["slots"]) == 1 \
 			and int(SwingBuild.part_entry(SwingBuild.found_id(base, "epic", "bronze", 0, "wind"))["slots"]) == 2
-	_check(seat_ok, "a found main part: one seat common, two rare, two epic")
+	_check(seat_ok, "a found main part: one seat common, one rare, two epic")
 	var g_seats: Array = []
-	for row in [["ochre_grip", "common", "tin", "", 1], ["ochre_grip", "rare", "bronze", "", 1], ["ochre_grip", "epic", "bronze", "grit", 2], ["ochre_grip", "epic", "bronze", "seat", 3],
-			["quarrymans_grip", "common", "tin", "", 2], ["quarrymans_grip", "rare", "bronze", "", 2], ["quarrymans_grip", "epic", "bronze", "anchor", 3], ["quarrymans_grip", "epic", "bronze", "seat", 4],
-			["cliffhorn_grip", "rare", "bronze", "", 2], ["moor_oak_haft", "epic", "bronze", "seat", 4], ["shalebone_shaft", "common", "copper", "", 2]]:
+	for row in [["ochre_grip", "common", "tin", "", 1], ["ochre_grip", "rare", "bronze", "", 1], ["ochre_grip", "epic", "bronze", "grit", 1], ["ochre_grip", "epic", "bronze", "seat", 2],
+			["quarrymans_grip", "common", "tin", "", 1], ["quarrymans_grip", "rare", "bronze", "", 1], ["quarrymans_grip", "epic", "bronze", "anchor", 1], ["quarrymans_grip", "epic", "bronze", "seat", 2],
+			["cliffhorn_grip", "rare", "bronze", "", 1], ["moor_oak_haft", "epic", "bronze", "seat", 2], ["shalebone_shaft", "common", "copper", "", 1]]:
 		var gid := SwingBuild.found_id(row[0], row[1], row[2], 0, row[3])
 		if int(SwingBuild.part_entry(gid)["slots"]) != int(row[4]):
 			g_seats.append("%s has %d" % [gid, int(SwingBuild.part_entry(gid)["slots"])])
-	_check(g_seats.is_empty(), "a found grip: one seat common and rare, two epic; the two-seat base one more, and \"of Plenty\" one more again %s" % [g_seats])
+	_check(g_seats.is_empty(), "a found grip in tin to bronze: one seat, a heavy one too; an \"of Plenty\" found before version 172 one more %s" % [g_seats])
 	var most_b = SwingBuild.new()
-	most_b.set_data(["greatsword~epic~bronze~0~damage", "quarrymans_grip~epic~bronze~0~seat", "slingstone_pommel~epic~bronze~0~speed", ["", "", "", "", "", ""]])
-	_check(most_b.slot_count() == 6 and most_b.slot_count() <= SwingBuild.SEAT_CAP, "the most seats two parts can give is six, under the cap of %d" % SwingBuild.SEAT_CAP)
+	most_b.set_data(["greatsword~epic~bronze~0~damage", "quarrymans_grip~epic~bronze~0~seat", "slingstone_pommel~epic~bronze~0~speed", ["", "", "", ""]])
+	_check(most_b.slot_count() == 4 and most_b.slot_count() <= SwingBuild.SEAT_CAP, "the most seats two found parts of the first biomes give is four (with an old grip of Plenty), under the cap of %d" % SwingBuild.SEAT_CAP)
 
 	# The hidden metal, the roll and Might.
 	var tin_rap := _stats(["rapier~common~tin~0", "tin_grip", "tin_knob", [""]])
@@ -699,8 +700,8 @@ func _run() -> void:
 	var moving := _stats(["tin_blade", "ochre_grip~rare~bronze~0", "tin_knob", [""]])
 	_check(_near(float(moving["swing_move"]), float(base_sw["swing_move"]) * (1.0 + float(lean["move"]["swing_move"]))) and _near(float(moving["damage"]), float(base_sw["damage"])) and _near(float(moving["speed"]), float(base_sw["speed"])), "an Ochre Grip: quicker feet while attacking, at no cost")
 	var heavy_g := _stats(["tin_blade", "quarrymans_grip~rare~bronze~0", "tin_knob", ["", ""]])
-	_check(_near(float(heavy_g["damage"]), float(base_sw["damage"]) * (1.0 + float(lean["heavy"]["damage"]))) and _near(float(heavy_g["speed"]), float(base_sw["speed"]) * (1.0 + float(lean["heavy"]["speed"]))) and int(heavy_g["grip_slots"]) == 2,
-		"a Quarryman's Grip: two seats and harder hits, but slower")
+	_check(_near(float(heavy_g["damage"]), float(base_sw["damage"]) * (1.0 + float(lean["heavy"]["damage"]))) and _near(float(heavy_g["speed"]), float(base_sw["speed"]) * (1.0 + float(lean["heavy"]["speed"]))) and int(heavy_g["grip_slots"]) == 1,
+		"a Quarryman's Grip: harder hits, but slower (its seat more comes from iron on: version 172)")
 	var same_lean := true
 	for trio in [["cliffbone_grip", "ptarmigan_grip", "goathorn_haft", "goathorn_shaft"], ["ochre_grip", "harehide_grip", "houndleather_haft", "heather_shaft"], ["quarrymans_grip", "cliffhorn_grip", "moor_oak_haft", "shalebone_shaft"]]:
 		for g in trio:
@@ -872,12 +873,12 @@ func _run() -> void:
 	# A saved weapon keeps what was in its seats where the new parts still have the seats.
 	var old_weapon := ["brutes_slab", "quarrymans_grip", "plain_pommel", ["whirlwind", "wider", "ghostwield", "twice"]]
 	var new_weapon: Array = SwingBuild.renew_data(old_weapon, true)
-	_check(new_weapon[0] == "greatsword~rare~bronze~0" and new_weapon[1] == "quarrymans_grip~rare~bronze~0" and new_weapon[2] == "tin_knob" and new_weapon[3] == ["whirlwind", "wider", "ghostwield", "twice"] and SwingBuild.valid_data(new_weapon),
-		"a saved Brute's Slab on a Quarryman's Grip (two seats each) is a rare Greatsword on a rare Quarryman's Grip with all four seats as they were: %s" % [new_weapon])
+	_check(new_weapon[0] == "greatsword~rare~bronze~0" and new_weapon[1] == "quarrymans_grip~rare~bronze~0" and new_weapon[2] == "tin_knob" and new_weapon[3] == ["whirlwind", ""] and SwingBuild.valid_data(new_weapon),
+		"a saved Brute's Slab on a Quarryman's Grip (two seats each) is a rare Greatsword on a rare Quarryman's Grip, one seat each since version 172: the first rune stays, the rest come out to be fitted again: %s" % [new_weapon])
 	var old_bow := ["bronze_recurve", "horn_bow_grip", "plain_string", ["volley", "wider", "twice", "snipe"], "bronze_bodkin"]
 	var new_bow: Array = SwingBuild.renew_data(old_bow, true)
-	_check(new_bow[0] == "recurve~rare~bronze~0" and new_bow[1] == "tin_bow_grip" and new_bow[2] == "gut_string" and new_bow[4] == "bronze_arrows" and new_bow[3] == ["volley", "snipe", ""] and SwingBuild.valid_data(new_bow),
-		"a bronze recurve on a three-seat horn grip: the grip's one seat keeps its first rune, the limbs' two keep theirs from the fourth seat on (%s)" % [new_bow[3]])
+	_check(new_bow[0] == "recurve~rare~bronze~0" and new_bow[1] == "tin_bow_grip" and new_bow[2] == "gut_string" and new_bow[4] == "bronze_arrows" and new_bow[3] == ["volley", ""] and SwingBuild.valid_data(new_bow),
+		"a bronze recurve on a three-seat horn grip: two seats now; the first rune stays, Snipe comes out with the threads under it (%s)" % [new_bow[3]])
 	var same := ["iron_broadsword", "wrapped_grip", "keen_pommel", ["whirlwind", "", "", ""]]
 	_check(SwingBuild.renew_data(same) == same, "a weapon whose parts are all still parts is left alone")
 	var save := {"hand": ["copper_dagger", "rope_grip", "plain_pommel", ["whirlwind", ""]], "stowed": {"bow": ["tin_hunters", "tin_bow_grip", "gut_string", ["volley", ""], "tin_fletched"]},

@@ -249,6 +249,8 @@ func _on_fell(_e) -> void:
 
 func _win() -> void:
 	_go_to("quiet")
+	if not hoard_open() and game != null and "loot" in game and game.loot != null:     # (its Blank stone, the first win: point 43, version 172)
+		game.loot.drops.drop(game.loot.STONE, 1, (Vector2(plan["hoard"]["wall"]) + Vector2(0.5, 2.0)) * TILE)
 	_open_hoard()
 	_tell(SAYS["won"], 6.0)
 	if game != null and "loot" in game and game.loot != null:

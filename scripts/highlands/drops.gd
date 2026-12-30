@@ -75,6 +75,7 @@ var _looks := {}                   # look_of()'s memory
 ## not fit in a bag, which comes to whoever walks over it. `from` (looks only): where it is seen to hop out from.
 ## Returns the drop ({} if there is nothing to drop).
 func drop(item: String, n: int, where: Vector2, walk := false, from = null) -> Dictionary:
+	item = Bag.now(item)      # (an older stone's name: version 172)
 	if n <= 0 or not Rarity.known(item) or item == "coins":
 		return {}
 	var d := {"id": next_id, "item": item, "n": n, "at": _spot(where), "walk": walk, "born": clock, "from": from if from is Vector2 else where}

@@ -39,9 +39,9 @@ const PACKS := [
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
-	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds"]
+	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
-	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
+	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "blank_stone": "Blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
@@ -67,6 +67,8 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	# Version 124 (Darren, 14 December): the hoard's one stone is carried to the forge and handed in for everybody.
 	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",
+	# Version 172 (point 43): the one stone. Darren: "handing a blank stone should give everyone an ability".
+	"blank_stone": "Hand it in at the forge: everyone here may choose a new rune, active or passive.",
 	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
 	# Gathered by hand with the work button (version 84). Darren: "add that to gatherables note for potions later".
 	"heather": "Gathered from heather bushes. For every potion, beds, and Pip's goat-hide rug.",
@@ -155,6 +157,16 @@ var seen := {}               # every thing that has ever been in it (which recip
 var all_seen := false        # a character from before that was kept: every recipe shows
 
 
+## Things that became another (version 172, point 43: the passive and the active blank stones are one Blank stone):
+## wherever an old one is put in, read from a save or given, the new one is.
+const RENAMED := {"passive_blank": "blank_stone", "active_blank": "blank_stone"}
+
+
+## What a thing is now (itself, unless it is in RENAMED).
+static func now(id: String) -> String:
+	return str(RENAMED.get(id, id))
+
+
 ## What a thing is called.
 static func name_of(id: String) -> String:
 	if Armour.has(id):
@@ -227,11 +239,12 @@ func set_held(d) -> void:
 	seen = {}
 	if d is Array:
 		for id in d:
-			seen[str(id)] = true
+			seen[now(str(id))] = true      # (old blanks: the Blank stone, version 172)
 
 
 ## Puts up to n in. Returns how many went in (fewer than n when it is full).
 func add(id: String, n: int) -> int:
+	id = now(id)
 	var left := n
 	var stack := stack_of(id)
 	if n > 0:
@@ -289,4 +302,4 @@ func set_data(d) -> void:
 		return
 	for s in d:
 		if s is Array and s.size() == 2 and s[0] is String and (s[1] is int or s[1] is float) and int(s[1]) > 0 and slots.size() < MOST:
-			slots.append([s[0], mini(int(s[1]), stack_of(s[0]))])
+			slots.append([now(s[0]), mini(int(s[1]), stack_of(now(s[0])))])

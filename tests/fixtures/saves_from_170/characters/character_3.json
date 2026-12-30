@@ -1,0 +1,131 @@
+{
+	"armour": {
+		"body": "",
+		"head": "",
+		"legs": ""
+	},
+	"bag": [
+		[
+			"passive_blank",
+			2
+		],
+		[
+			"active_blank",
+			1
+		]
+	],
+	"bar": 2,
+	"bare": false,
+	"belt": {
+		"axe": "basic",
+		"mallet": "basic",
+		"pickaxe": "basic"
+	},
+	"boots": "",
+	"brews": {},
+	"coins": 0,
+	"embers": 0,
+	"format": 1,
+	"game": 170,
+	"hearts": 0,
+	"held": [
+		"passive_blank",
+		"active_blank"
+	],
+	"hotbar": [
+		"",
+		"",
+		"",
+		""
+	],
+	"id": "character_3",
+	"kept": [],
+	"kind": "character",
+	"learned": [],
+	"made": 1798589635.7913,
+	"memory": 0,
+	"name": "Oldie",
+	"ore_bonus": "",
+	"ore_told": [],
+	"ores": [],
+	"owned": [
+		"tin_blade",
+		"tin_grip",
+		"tin_knob",
+		"whirlwind",
+		"tin_shortbow",
+		"tin_bow_grip",
+		"gut_string",
+		"volley",
+		"tin_arrows",
+		"tin_maul",
+		"tin_haft",
+		"tin_weight",
+		"quake",
+		"tin_apprentice",
+		"tin_shaft",
+		"tin_cap",
+		"lance",
+		"tin_crystal",
+		"leap",
+		"shockwave",
+		"weak_point",
+		"snipe",
+		"ricochet",
+		"steady_aim"
+	],
+	"pack": 0,
+	"perks": [],
+	"picks": 0,
+	"played": 1798589642.04322,
+	"point_told": false,
+	"satchel": 0,
+	"seconds": 0.516666666666667,
+	"spirit": true,
+	"swap": true,
+	"tool": 0,
+	"trees": 2,
+	"uid": "a890110bcedc855b",
+	"weapons": {
+		"hand": [
+			"dagger~rare~bronze~0",
+			"tin_grip",
+			"tin_knob",
+			[
+				"leap",
+				"twice",
+				"shockwave",
+				"weak_point"
+			]
+		],
+		"preset": 0,
+		"preset_data": [
+			null,
+			null,
+			null
+		],
+		"preset_names": [
+			"",
+			"",
+			""
+		],
+		"presets_away": {},
+		"stowed": {
+			"bow": [
+				"longbow~epic~bronze~0~wind",
+				"harehide_grip~epic~copper~0~quickened",
+				"gut_string",
+				[
+					"volley",
+					"snipe",
+					"ricochet",
+					"steady_aim"
+				],
+				"tin_arrows"
+			]
+		},
+		"trophy": 1
+	},
+	"world": "world_3",
+	"worn": []
+}

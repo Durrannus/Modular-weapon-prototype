@@ -20,6 +20,9 @@ var lowest := 1.0     # the emptiest button one's meter has been
 ## (Darren's lab made them 3.1, 1.5 and 0.6 in version 57; they were 3.5, 2.5 and 0.9).
 var CHAIN: float = 2.0 + float(Player.MOVES["overhead"]["power"])
 var WEAK: float = Player.WEAK_CRIT
+## Leap's and Whirlwind's recharges (5 and 7 since point 39, 30 December 2026).
+var LEAP: float = float(SwingBuild.FITTINGS["leap"]["recharge"])
+var WHIRL_RECHARGE: float = float(SwingBuild.FITTINGS["whirlwind"]["recharge"])
 var WHIRL: float = Player.WHIRLWIND_DAMAGE
 
 
@@ -248,8 +251,8 @@ func _run() -> void:
 	await _frames(5)
 	_check(p.hold_button < 0, "and a meter that is only part full won't start a spin either (21 November)")
 	_release()
-	await _frames(90)
-	_check(float(p.ability_charge[0]) >= 1.0, "the meter is full again 6 seconds after stopping (%.2f)" % p.ability_charge[0])
+	await _frames(150)
+	_check(float(p.ability_charge[0]) >= 1.0, "the meter is full again 7 seconds after stopping (6 until point 39, 30 Dec 2026) (%.2f)" % p.ability_charge[0])
 
 	# A tap is one turn.
 	await _rest()
@@ -414,18 +417,18 @@ func _run() -> void:
 	p.ability_charge[0] = 0.0
 	await _swing()               # lands on one enemy
 	var landed: float = p.ability_charge[0]
-	_check(absf((landed - missed) - 0.5 / 3.0) < 0.005, "a swing that lands takes half a second off Leap's 3 (%.3f of the meter, a miss gives none)" % (landed - missed))
+	_check(absf((landed - missed) - 0.5 / LEAP) < 0.005, "a swing that lands takes half a second off Leap's 5 (%.3f of the meter, a miss gives none)" % (landed - missed))
 	_check(side.hp == hp0, "and nothing fires by itself any more")
 	var second = _slime(Vector2(50, 20))
 	await _frames(3)
 	p.ability_charge[0] = 0.0
 	await _swing()
-	_check(absf((float(p.ability_charge[0]) - missed) - 0.5 / 3.0) < 0.005, "one swing counts once, however many enemies it catches (%.3f)" % (float(p.ability_charge[0]) - missed))
+	_check(absf((float(p.ability_charge[0]) - missed) - 0.5 / LEAP) < 0.005, "one swing counts once, however many enemies it catches (%.3f)" % (float(p.ability_charge[0]) - missed))
 	second.queue_free()
 	p.ability_charge[0] = 1.0
 	await _swing()
 	_check(float(p.ability_charge[0]) == 1.0, "a full meter stays full")
-	# On a hold rune it is half a second of its refill: a twelfth of Whirlwind's meter.
+	# On a hold rune it is half a second of its refill: a fourteenth of Whirlwind's meter.
 	_sword_exact(["every_hit", "whirlwind", "", ""])
 	await _rest()
 	_check(p.weapon["abilities"].size() == 1 and p.weapon["abilities"][0]["id"] == "whirlwind", "Every Hit leaves Whirlwind on its button too")
@@ -434,7 +437,7 @@ func _run() -> void:
 	missed = p.ability_charge[0]
 	p.ability_charge[0] = 0.0
 	await _swing()
-	_check(absf((float(p.ability_charge[0]) - missed) - 0.5 / 6.0) < 0.005, "a swing that lands gives Whirlwind a twelfth of its meter (%.3f)" % (float(p.ability_charge[0]) - missed))
+	_check(absf((float(p.ability_charge[0]) - missed) - 0.5 / WHIRL_RECHARGE) < 0.005, "a swing that lands gives Whirlwind a fourteenth of its meter (%.3f)" % (float(p.ability_charge[0]) - missed))
 	# Saved Up makes the recharge three times as long, and the half second stays a half second.
 	_sword_exact(["every_hit", "saved_up", "leap", ""])
 	await _rest()
@@ -443,7 +446,7 @@ func _run() -> void:
 	missed = p.ability_charge[0]
 	p.ability_charge[0] = 0.0
 	await _swing()
-	_check(absf((float(p.ability_charge[0]) - missed) - 0.5 / 9.0) < 0.005, "with Saved Up it is still half a second, of 9 (%.3f)" % (float(p.ability_charge[0]) - missed))
+	_check(absf((float(p.ability_charge[0]) - missed) - 0.5 / (3.0 * LEAP)) < 0.005, "with Saved Up it is still half a second, of 15 (%.3f)" % (float(p.ability_charge[0]) - missed))
 	near.queue_free()
 	side.queue_free()
 
@@ -463,7 +466,7 @@ func _run() -> void:
 			break
 	p.input.attack_held = false
 	await _frames(40)
-	_check(absf((5000.0 - far.hp) - dmg * 0.4) < 0.01, "Shockwave does 0.4 of the blade's damage, less than a slash (%.1f, blade %.0f)" % [5000.0 - far.hp, dmg])
+	_check(absf((5000.0 - far.hp) - dmg * Player.SHOCKWAVE_DAMAGE) < 0.01, "Shockwave does 0.3 of the blade's damage, less than a slash (%.1f, blade %.0f)" % [5000.0 - far.hp, dmg])
 
 	near.queue_free()
 	far.queue_free()
@@ -490,14 +493,14 @@ func _leap_checks(dmg: float) -> void:
 	var d: float = far.global_position.distance_to(p.global_position)
 	_check(p.global_position.x > x0 + 100.0, "Leap jumps you toward a far enemy (%.0f px)" % (p.global_position.x - x0))
 	_check(absf(d - stand) < 6.0, "and lands you at the blade's reach from it, not on top (%.0f away, reach %.0f)" % [d, p._hit_reach()])
-	_check(absf((5000.0 - far.hp) - dmg) < 0.01, "with one strike as you land (%.1f, blade %.0f)" % [5000.0 - far.hp, dmg])
+	_check(absf((5000.0 - far.hp) - dmg * Player.LEAP_DAMAGE) < 0.01, "with one strike as you land, 0.7 of a blade hit (%.1f, blade %.0f)" % [5000.0 - far.hp, dmg])
 	_check(float(p.ability_charge[0]) < 0.2, "Leap's meter is empty after use (%.2f)" % p.ability_charge[0])
 	var hp_now: float = far.hp
 	await _press(0)
 	await _frames(20)
 	_check(far.hp == hp_now, "pressing again before it's back does nothing")
-	await _frames(170)
-	_check(p.ability_ready(0), "Leap is ready again after its 3 seconds (%.2f)" % p.ability_charge[0])
+	await _frames(290)
+	_check(p.ability_ready(0), "Leap is ready again after its 5 seconds (%.2f)" % p.ability_charge[0])
 
 	# Standing on top of the enemy: it hops you back out to the blade's reach.
 	await _rest()
@@ -821,7 +824,7 @@ func _ghostwield_checks(dmg: float) -> void:
 	near.hp = 5000.0
 	await _chain()
 	await _frames(24)
-	_check(absf(_lost(near) - dmg * (CHAIN + 0.4) * (1.0 + g)) < 0.01, "Shockwave: the ghost's finisher sends a second wave at a third of its strength (%.2f, want %.2f)" % [_lost(near), dmg * (CHAIN + 0.4) * (1.0 + g)])
+	_check(absf(_lost(near) - dmg * (CHAIN + Player.SHOCKWAVE_DAMAGE) * (1.0 + g)) < 0.01, "Shockwave: the ghost's finisher sends a second wave at a third of its strength (%.2f, want %.2f)" % [_lost(near), dmg * (CHAIN + Player.SHOCKWAVE_DAMAGE) * (1.0 + g)])
 
 	_sword_exact(["ghostwield", "saved_up", "shockwave", ""])
 	await _rest()
@@ -835,7 +838,7 @@ func _ghostwield_checks(dmg: float) -> void:
 	near.hp = 5000.0
 	await _chain()
 	await _frames(24)
-	_check(absf(_lost(near) - dmg * (CHAIN + 1.2) * (1.0 + g)) < 0.01, "the third finisher's big wave gets its ghost too, and the count isn't thrown (%.2f, want %.2f)" % [_lost(near), dmg * (CHAIN + 1.2) * (1.0 + g)])
+	_check(absf(_lost(near) - dmg * (CHAIN + 3.0 * Player.SHOCKWAVE_DAMAGE) * (1.0 + g)) < 0.01, "the third finisher's big wave gets its ghost too, and the count isn't thrown (%.2f, want %.2f)" % [_lost(near), dmg * (CHAIN + 3.0 * Player.SHOCKWAVE_DAMAGE) * (1.0 + g)])
 	near.hp = 5000.0
 	await _chain()
 	await _frames(24)

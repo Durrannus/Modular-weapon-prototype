@@ -859,10 +859,13 @@ const HELD_TINT := Color(0.60, 0.68, 0.78)
 const CHARGE_REACH := 560.0 * 0.35
 
 
-## Warnings on the floor. The horned crab shows the lane it is about to dash down.
+## Warnings on the floor. The horned crab digs in before it dashes (the old red lane with the lab's Warn.MARKS).
 func _draw_ground(ci: CanvasItem) -> void:
 	if kind == "charger" and state == "windup" and not held:
-		Warn.lane(ci, "thin", state_timer < 0.15, Vector2.ZERO, charge_dir, CHARGE_REACH + radius, anim_time)
+		if Warn.marks():
+			Warn.lane(ci, "thin", state_timer < 0.15, Vector2.ZERO, charge_dir, CHARGE_REACH + radius, anim_time)
+		else:   # no red lane (Darren, 29 December 2026): it digs in and kicks up dust
+			Warn.scuff(ci, _feet(), charge_dir, radius, 1.0 - state_timer / 0.6, anim_time, get_instance_id() % 997)
 
 
 static var _tops: Dictionary = {}

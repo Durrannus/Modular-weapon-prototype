@@ -1,0 +1,241 @@
+extends SceneTree
+## Measures what every rune is worth, the same way for each (point 39, Darren 29 December 2026: "whirlwind is way too
+## much"): a plain iron weapon of the rune's kind, in the arena, against dummies that never die, move or shove, for
+## WINDOW seconds of attacking without a pause, once with nothing fitted and once with the rune alone. An active
+## rune is used whenever it is ready (a press, held to its end, or drawn and let go). What the rune is worth is the
+## damage it adds in that time, counted in plain hits of the weapon, a minute. Once against one dummy close (the
+## bow and staff: at mid range, 200), once against three side by side.
+##   godot --headless --path . --fixed-fps 60 -s tools/rune_measure.gd -- [only=whirlwind,volley] [window=30] [out=/tmp/runes.json]
+## Prints a table and writes it as json (rune: {kind, trigger, one, three, uses, hit}).
+
+const EnemyScript := preload("res://scripts/enemy.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const ArrowScript := preload("res://scripts/arrow.gd")
+
+const BASE := {
+	"sword": [["iron_broadsword", "wrapped_grip", "plain_pommel"], ""],
+	"bow": [["iron_shortbow", "wrapped_bow_grip", "plain_string"], "iron_arrows"],
+	"hammer": [["iron_maul", "bound_haft", "plain_weight"], ""],
+	"staff": [["iron_apprentice", "carved_shaft", "plain_cap"], "iron_crystal"],
+}
+const HOME := Vector2(900, 560)
+## Where the dummies stand, from the player: close, and at mid range. The first is the one aimed at; the crowd is five.
+## Close, one stands behind the first and three round the player; at mid range they stand round the first. They
+## stand still (a pack that walks in ends up all inside a sword's swing, and then no area rune adds anything).
+## The sword and hammer are measured close; the bow and staff both ways, counted where the rune does best.
+## Each enemy past the first counts a third (the Bible's rule): score = one + (crowd - one) / 3.
+const NEAR := [Vector2(46, 0), Vector2(96, 8), Vector2(-30, 44), Vector2(-44, -20), Vector2(20, -50)]
+const MID := [Vector2(200, 0), Vector2(250, 30), Vector2(180, 60), Vector2(230, -50), Vector2(160, -40)]
+
+var m
+var p
+var made: Array = []
+var window := 30.0
+var only: Array = []
+var out := "/tmp/runes.json"
+var thread := ""        # thread=twice: every rune measured with that thread on it too (it stands in front of the rune)
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = Array(a.substr(5).split(","))
+		elif a.begins_with("window="):
+			window = float(a.substr(7))
+		elif a.begins_with("thread="):
+			thread = a.substr(7)
+		elif a.begins_with("out="):
+			out = a.substr(4)
+	m = load("res://scripts/main.gd").new()
+	root.add_child(m)
+	_run()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+const CLOSE_IN := 45.0      # how fast the close crowd walks in
+
+func _dummy(offset: Vector2, walks := false):
+	var e = EnemyScript.new()
+	e.kind = "slime"
+	e.position = HOME + offset
+	m.world.add_child(e)
+	e.max_hp = 5000000.0
+	e.hp = 5000000.0
+	e.speed = CLOSE_IN if walks else 0.0
+	e.contact_damage = 0.0
+	e.knock_resist = 0.0
+	made.append(e)
+	return e
+
+
+func _clear() -> void:
+	for e in made:
+		if is_instance_valid(e):
+			e.queue_free()
+	made.clear()
+	for c in p.get_parent().get_children():
+		if c.get_script() == ArrowScript:
+			c.queue_free()
+	await _frames(2)
+
+
+func _quiet() -> void:
+	p.input.move = Vector2.ZERO
+	p.input.attack_held = false
+	p.input.attack_pressed = false
+	p.input.dash_pressed = false
+	p.input.ability_held = [false, false, false]
+	p.input.ability_pressed = [false, false, false]
+	p.input.stick_aim = Vector2.RIGHT
+
+
+func _arm(kind: String, rune: String) -> void:
+	await _clear()
+	_quiet()
+	var line := ([thread, rune, "", ""] if thread != "" else [rune, "", "", ""]) if rune != "" else ["", "", "", ""]
+	var data: Array = (BASE[kind][0] as Array).duplicate()
+	data.append(line)
+	if BASE[kind][1] != "":
+		data.append(BASE[kind][1])
+	m.swap_weapon(0, kind)
+	await _frames(3)
+	m.builds[0].set_data(data)
+	m.builds[0].changed.emit()
+	await _frames(40)
+	p._reset_combo()
+	p.global_position = HOME
+	p.reset_physics_interpolation()
+	p.aim_dir = Vector2.RIGHT
+	p.ability_charge = [1.0, 1.0, 1.0]
+	p.ability_wait = [0.0, 0.0, 0.0]
+	p.hp = p.max_hp
+	p.mana = SwingBuild.MANA
+	await _frames(2)
+	p.weapon["crit"] = 0.0
+
+
+## Attacks for `window` seconds against `n` dummies; uses `rune` (an active) whenever it is ready. The damage done.
+func _bout(kind: String, rune: String, n: int, far: bool) -> Dictionary:
+	await _arm(kind, rune)
+	var spots: Array = MID if far else NEAR
+	var foes: Array = []
+	for i in n:
+		foes.append(_dummy(spots[i]))
+	await _frames(5)
+	var f: Dictionary = SwingBuild.FITTINGS.get(rune, {})
+	var active := str(f.get("trigger", "")) == "active"
+	var use := str(f.get("use", "press"))
+	var uses := 0
+	var frames := int(window * 60.0)
+	var holding := 0       # frames left of a held or drawn rune
+	var loose := 0         # frames the player is let be after a use (a leap or a pull carries them)
+	var waiting := 0       # frames the attack has been let go to use the rune
+	var was := float(p.ability_charge[0])
+	for t in frames:
+		if loose > 0:
+			loose -= 1
+		else:
+			p.global_position = HOME
+			p.velocity = Vector2.ZERO
+		p.aim_dir = (foes[0].global_position - p.global_position).normalized()
+		p.input.stick_aim = p.aim_dir
+		p.hp = p.max_hp
+		var attack := true
+		p.input.ability_pressed = [false, false, false]
+		if active:
+			if holding > 0:
+				holding -= 1
+				attack = false
+				if holding == 0:
+					p.input.ability_held = [false, false, false]
+					loose = 30
+			elif float(p.ability_charge[0]) >= 1.0 and loose == 0:
+				# Ready: let go of the attack (a player does: a drawn bow or a swing under way would take the press
+				# for nothing) and press the rune until it goes, a second at most.
+				attack = false
+				waiting += 1
+				p.input.ability_pressed = [waiting % 2 == 1, false, false]
+				p.input.ability_held = [true, false, false]
+				if use in ["hold", "charge"] and waiting == 1:
+					# Held to its end, or drawn to the full and let go: once.
+					uses += 1
+					waiting = 0
+					holding = int(((float(f.get("turns", 6)) * float(f.get("turn", 0.3)) + 0.2) if use == "hold" else SwingBuild.SNIPE_CHARGE + 0.05) * 60.0)
+				elif waiting > 60:
+					waiting = 0
+		p.input.attack_held = attack
+		p.input.attack_pressed = attack and t % 2 == 0
+		await _frames(1)
+		var now := float(p.ability_charge[0])
+		if active and use == "press" and was >= 1.0 and now < 1.0:
+			uses += 1
+			waiting = 0
+			loose = 90
+			p.input.ability_held = [false, false, false]
+		was = now
+	_quiet()
+	await _frames(90)     # what is still in flight lands
+	var done := 0.0
+	var each: Array = []
+	for e in foes:
+		done += e.max_hp - e.hp
+		each.append(roundi(e.max_hp - e.hp))
+	if OS.get_environment("MEASURE_EACH") != "":
+		print("    %s %s %d: %s" % [kind, rune, n, str(each)])
+	return {"done": done, "uses": uses, "hit": float(p.weapon.get("damage", 1.0))}
+
+
+func _run() -> void:
+	await process_frame
+	await _frames(5)
+	p = m.player
+	p.input.kind = "script"
+	m.spawning = false
+	m.invincible = true
+	for e in get_nodes_in_group("enemies"):
+		e.queue_free()
+	await _frames(5)
+	var base := {}
+	var table := {}
+	for kind in BASE:
+		var runes: Array = []
+		for id in SwingBuild.FITTINGS:
+			var f: Dictionary = SwingBuild.FITTINGS[id]
+			if str(f.get("kind", "")) == "rune" and str(f.get("weapon", "")) == kind and (only.is_empty() or id in only):
+				runes.append(id)
+		if runes.is_empty():
+			continue
+		base[kind] = {}
+		var ways: Array = [false] if kind in ["sword", "hammer"] else [false, true]
+		for far in ways:
+			base[kind][far] = {1: await _bout(kind, "", 1, far), 5: await _bout(kind, "", 5, far)}
+		var hit: float = base[kind][false][1]["hit"]
+		print("%s: a plain hit %.1f; with nothing fitted, close %.1f hits a minute on one" % [kind, hit,
+			base[kind][false][1]["done"] / hit * 60.0 / window])
+		for id in runes:
+			var best := {}
+			for far in ways:
+				var one: Dictionary = await _bout(kind, id, 1, far)
+				var three: Dictionary = await _bout(kind, id, 5, far)
+				var row := {"kind": kind, "trigger": str(SwingBuild.FITTINGS[id].get("trigger", "")), "hit": hit,
+					"one": (one["done"] - base[kind][far][1]["done"]) / hit * 60.0 / window,
+					"three": (three["done"] - base[kind][far][5]["done"]) / hit * 60.0 / window,
+					"uses": one["uses"], "far": far}
+				row["score"] = float(row["one"]) + (float(row["three"]) - float(row["one"])) / 3.0
+				print("  %-12s %-8s %-5s adds %6.1f hits a minute on one, %6.1f on five (%d uses): %6.1f" % [id, row["trigger"],
+					"mid" if far else "close", row["one"], row["three"], row["uses"], row["score"]])
+				if best.is_empty() or float(row["score"]) > float(best["score"]):
+					best = row
+			table[id] = best
+	print("")
+	print("score = on one + a third of what more enemies add: (one + (five - one) / 3), plain hits a minute")
+	for id in table:
+		var r: Dictionary = table[id]
+		print("  %-12s %-7s %-8s %-5s %6.1f" % [id, r["kind"], r["trigger"], "mid" if r["far"] else "close", r["score"]])
+	var file := FileAccess.open(out, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"window": window, "base": base, "runes": table}, "\t"))
+	quit(0)
