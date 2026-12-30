@@ -290,6 +290,12 @@ float dark_steps(float v, vec2 w) {
 	return ring_soft > 0.0 ? in_steps(clamp(v, 0.0, 1.0), w) : steps3(v, w);
 }
 
+varying flat float front;                    // 1: the rock in front of a built wall (build_front.gd), drawn over the wall
+
+void vertex() {
+	front = 1.0 - step(0.001, COLOR.b);
+}
+
 void fragment() {
 	vec4 base = texture(TEXTURE, UV);
 	vec3 B = base.rgb;
@@ -315,6 +321,10 @@ void fragment() {
 	if (face) {
 		climb = clamp(1.0 - max(a8 - FACE_FULL, 0.0) / FACE_FADE, 0.0, 1.0);
 		foot = out_of_rock(p + vec2(0.0, a8 / 2.5 + FOOT_OUT) + jit);
+	}
+	if (front > 0.5) {
+		p.y = (floor(p.y / 16.0) + 1.0) * 16.0 + 0.5;       // (it is lit as the rock it stands on, outside the wall)
+		wm = origin + p;
 	}
 	// How dark it is here, and how deep in the snow (both smooth between tiles, then the dark in steps).
 	vec2 q = p / 16.0 - 0.5 + PADT;
@@ -441,5 +451,5 @@ void fragment() {
 	} else if (only_kind) {
 		col = vec3(top ? 0.0 : (face ? 0.5 : 1.0));
 	}
-	COLOR = vec4(col, painted ? 1.0 : base.a);
+	COLOR = vec4(col, front > 0.5 && base.a > 0.999 ? 0.0 : (painted ? 1.0 : base.a));      // (in front of a wall, its ground is not drawn)
 }

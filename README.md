@@ -605,6 +605,23 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Rock in front of a wall (the base building thread, 30 December, for version 173)
+
+Darren, 30 December, with a picture of a stone wall on a dug cave's edge: *"the rock below the wall is just cut off. If there's rock below a wall it has to look like the rock is in front of the wall not other way round. So have the rock below it come half way up the wall and you can see the top but not the bottom of the wall"*.
+
+Where the tile below a wall or a door is rock, that rock now stands half way up the wall's face, in front of it: you see the wall's top and its upper half, and the rock covers the rest. It holds for wood and stone, walls across and the lower end of walls up and down, corners, joins and doors, and for grey rock, granite, tin and copper, with snow on it where snow lies. Where only part of a wall has rock below it, the rock falls away to the ground beside it, broken and chipped, never in a straight cut. Dig the rock out and the whole wall shows at once; put a raw stone down below a wall and it stands in front of it.
+
+It is a look only. What you can walk through, dig, build or save is as it was, and with no wall by the rock not a pixel of the land changes.
+
+**How it is built.** `scripts/highlands/build_front.gd`. `edge` finds how high the rock comes for each pixel column of a wall's tile, from the map and the place in the world alone. `boxes` hands that to the land's painter as rock (`build_paint.gd` `squares`), so it gets the land's own top, rim, snow, ore and marks for the light. `uneven` then pushes the finished picture's lines about a little in that rock, so no step or face top is a straight line there; each wall's finished piece is kept and made again only when the painting under it changes. `Front` draws that part of the chunk's picture once more over the wall, through the land's own light shader (`shaders/highlands_light.gdshader`, `front`), sorted after the wall and a door's leaf and before a torch on it. Neither the painter's steps nor `tools/land_helper/land.c` changed. With 16 such wall tiles in one chunk, digging a tile there takes 52 thousandths of a second where it took 48 (in a window, on the slow machine without a graphics card), and standing there costs nothing more. (No `discard` in the land's shader: it made every frame there half as slow again.) Checks: `tests/highlands_build.gd` (front). Pictures: `/mnt/project-files/art/wall-rock-173/`.
+
+### Choices made here that nobody has confirmed
+
+- Exactly half (28 of the face's 56 pixels), with chips of up to 5 pixels, and how the ends fall away. A rock on its own has its peak off the middle and one lower shoulder.
+- A shut door with rock below it is covered the same way. Nobody can use that door until the rock is dug out.
+- A torch on such a wall hangs in front of the rock, so it stays easy to see.
+- When a wall turns see-through because somebody stands behind it, the rock before it stays solid: that person stands above it.
+
 ## No light outside a wall (the base building thread, 30 December, for version 173)
 
 Darren, 22 December: *"we don't want it to be cut off like the lantern was. We want to keep that for all lighting"*. A lantern beside a wall still lit a thin strip of the grass outside. Now a built wall (or a shut door) takes a light across its own width: the floor is lit up to it, fading over the last few pixels, and nothing shows outside. Through a gap or an open door it spills out as softly as before. Rock is as it was.

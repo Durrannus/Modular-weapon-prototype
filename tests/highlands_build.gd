@@ -25,6 +25,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Build := preload("res://scripts/highlands/build.gd")
+const Front := preload("res://scripts/highlands/build_front.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
@@ -64,7 +65,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = a.substr(5)
-	for part in [["table", _table], ["walls", _thin_walls], ["painter", _painter], ["placing", _placing], ["whole", _whole], ["tables", _tables], ["stone", _raw_stone], ["ground", _on_the_ground], ["light", _rock_and_light], ["room", _room],
+	for part in [["table", _table], ["walls", _thin_walls], ["painter", _painter], ["placing", _placing], ["whole", _whole], ["tables", _tables], ["stone", _raw_stone], ["front", _rock_in_front], ["ground", _on_the_ground], ["light", _rock_and_light], ["room", _room],
 			["house", _closed_house], ["stations", _made_stations], ["controller", _controller], ["saved", _saved], ["older", _older_world]]:
 		if only == "" or only == str(part[0]):
 			await (part[1] as Callable).call()
@@ -1050,6 +1051,92 @@ func _tables() -> void:
 	_check(b.tops.is_empty() and b.things.is_empty() and bag.count("tin_lantern") == 3 and bag.count("table") == 1 and b.lamps_put.size() == lamps0, "the table taken down gives back what stood on it")
 	await _leave(g)
 	Save.root = old_root
+
+
+## Rock below a wall stands in front of it, half way up its face (version 173; Darren, 30 December: "you can see the top
+## but not the bottom of the wall").
+func _rock_in_front() -> void:
+	var g = _game(424242)
+	await _frames(6)
+	var b = g.homes
+	var s := _site(g, 9, 9)
+	_put(g, s + Vector2i(4, 1))
+	g.land.prime()
+	g.land.settle()
+	var c := (s + Vector2i(3, 3)) / 16
+	var bare: Dictionary = Painted.paint(g.map.frozen(), c.x, c.y, Painter.art, Painter.sheets, null)
+	for x in range(1, 7):
+		b.put("wall_stone" if x < 4 else "wall_wood", s + Vector2i(x, 3), Vector2i(-1, -1), 0, -1, true)
+	await _frames(20)
+	_check(b.fronts.is_empty() and Front.boxes(g.map.frozen(), c.x * 16, c.y * 16, 16, 0, 0).is_empty(), "a wall on open ground has nothing in front of it")
+	var saved := JSON.stringify(b.data())
+	var state := JSON.stringify(b.net_state())
+	var kinds: Array = range(2, 5).map(func(x): return g.map.kind(s.x + x, s.y + 4))
+	for x in range(2, 5):
+		g.map.fill(s.x + x, s.y + 4, LandMap.ROCK)
+		g.land.changed(s + Vector2i(x, 4))
+	g.land.settle()
+	await _frames(30)
+	g.land.settle()
+	await _frames(10)
+	var on: Array = b.fronts.keys().map(func(k): return Build.tile_at(k).x - s.x)
+	on.sort()
+	_check(on == [2, 3, 4], "rock below three walls of a run: it stands in front of those three (%s)" % str(on))
+	var e := Front.edge(g.map, s.x + 3, s.y + 3)
+	var mid := 0.0
+	for i in Pieces.T:
+		mid += float(Pieces.T - e[Front.OVER + i]) / float(Pieces.T)
+	_check(absf(mid - 28.0) < 5.0, "about half way up the 56 pixel face (%.1f)" % mid)
+	var side := Front.edge(g.map, s.x + 4, s.y + 3)
+	_check(side[Front.OVER + 38] > side[Front.OVER + 20] + 8, "and it falls away where the rock ends")
+	# The land's own picture has that rock, by the helper and without it, and the piece in front shows that picture.
+	var m = g.map.frozen()
+	var quick: Dictionary = Painted.paint(m, c.x, c.y, Painter.art, Painter.sheets, null)
+	var had: bool = Painted.Helper.ON
+	Painted.Helper.ON = false
+	var slow: Dictionary = Painted.paint(m, c.x, c.y, Painter.art, Painter.sheets, null)
+	Painted.Helper.ON = had
+	_check(_hash(quick) == _hash(slow), "the land helper paints it the same to the byte")
+	var node = b.fronts.get(Build.key(s + Vector2i(3, 3)))
+	var t := s + Vector2i(3, 3)
+	var ground := 0
+	var img: Image = Painted.paint(m, t.x / 16, t.y / 16, Painter.art, Painter.sheets, null)["img"]
+	for r: Array in node.runs:
+		for y in range(int(r[2]), Pieces.T):
+			for x in range(int(r[0]), int(r[0]) + int(r[1])):
+				if img.get_pixel(posmod(t.x, 16) * Pieces.T + x, posmod(t.y, 16) * Pieces.T + y).a8 == 255:
+					ground += 1
+	_check(ground == 0, "every pixel of it is rock (%d of ground)" % ground)
+	var pic = g.land.chunks[LandMap.chunk_key(t.x / 16, t.y / 16)]["sprite"]
+	_check(node.tex == pic.texture and node.material == pic.material, "it shows its chunk's own picture, through its own light")
+	var wall: Node2D = b.walls[Build.key(t)]["node"]
+	_check(node.position.y > wall.position.y + 0.2 and node.position.y < wall.position.y + 0.4, "it is sorted between a door's leaf and a torch")
+	_check(JSON.stringify(b.data()) == saved and JSON.stringify(b.net_state()) == state, "a look only: nothing of it is saved or kept in step")
+	# Dug out, it is gone at once; put back as raw stone, it is there again; and it goes with its wall.
+	g.map.set_kind(s.x + 3, s.y + 4, LandMap.FLOOR)
+	g.land.changed(s + Vector2i(3, 4))
+	b.dug(s + Vector2i(3, 4))
+	await _frames(3)
+	_check(not b.fronts.has(Build.key(t)), "dug out, nothing stands before the wall")
+	g.map.set_kind(s.x + 3, s.y + 4, LandMap.GRASS)
+	b.put("stone", s + Vector2i(3, 4))
+	await _frames(3)
+	g.land.settle()
+	await _frames(20)
+	_check(b.fronts.has(Build.key(t)), "a raw stone put down there stands before it")
+	b.take_down({"what": "wall", "k": Build.key(t), "tile": t})
+	await _frames(3)
+	_check(not b.fronts.has(Build.key(t)), "and it goes with its wall")
+	for x in range(1, 7):
+		var o := s + Vector2i(x, 3)
+		if b.walls.has(Build.key(o)):
+			b.take_down({"what": "wall", "k": Build.key(o), "tile": o})
+	for x in range(2, 5):
+		g.map.set_kind(s.x + x, s.y + 4, kinds[x - 2])
+	var after: Dictionary = Painted.paint(g.map.frozen(), c.x, c.y, Painter.art, Painter.sheets, null)
+	_check(_hash(after) == _hash(bare), "with the walls gone the land is painted as it was")
+	g.queue_free()
+	await _frames(3)
 
 
 func _raw_stone() -> void:

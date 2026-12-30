@@ -38,6 +38,7 @@ const Settle := preload("res://scripts/highlands/settle.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rocks := preload("res://scripts/highlands/build_rocks.gd")
+const Front := preload("res://scripts/highlands/build_front.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
 const BuildArt := preload("res://scripts/highlands/build_art.gd")
@@ -143,6 +144,8 @@ var _reach := 0.0                 # and how far toward the player it starts
 var clock := 0.0
 var lost := 0                     # pieces of a save that no longer fit the land (it was laid out again) ...
 var back := {}                    # ... as items: item -> how many (give_back)
+var fronts := {}                  # tile number -> the rock drawn in front of the wall on it (build_front.gd)
+var front_pics := {}              # a shown chunk -> the picture it had when those were last looked at
 var _want := {}                   # wall tiles whose picture is to be made (again)
 var _frame := 0
 var lamps_put: Array = []         # the land's lamps that are ours (LandMap.stamp_lamp): one for each built light
@@ -807,7 +810,7 @@ func _remake_round(t: Vector2i) -> void:
 
 func _remake(t: Vector2i) -> void:
 	var k := key(t)
-	if walls.has(k) or clads.has(k) or (doors.has(k) and not bool(doors[k]["side"])):
+	if walls.has(k) or clads.has(k) or doors.has(k):
 		_want[k] = true
 
 
@@ -820,6 +823,7 @@ func _rec(k: int) -> Dictionary:
 func _make(k: int) -> void:
 	var t := tile_at(k)
 	var rec := _rec(k)
+	Front.make(self, k)
 	if rec.is_empty() or rec["node"] == null:
 		return
 	var south := t + Vector2i(0, 1)
@@ -1279,7 +1283,8 @@ func dug(tile: Vector2i) -> void:
 	for d in SIDES:
 		if walls.has(key(tile + d)) or doors.has(key(tile + d)):
 			_rebox(key(tile + d))
-	_remake(tile + Vector2i(0, -1))
+	for dx in [-1, 0, 1]:
+		_remake(tile + Vector2i(dx, -1))
 	_lean_round(tile)
 
 
@@ -1772,6 +1777,7 @@ func _process(delta: float) -> void:
 	_frame += 1
 	_light_kept()
 	_see_behind(delta)
+	Front.keep(self)
 	# The wall pictures waiting to be made: a few a frame, the nearest to the first player first.
 	if not _want.is_empty():
 		var keys: Array = _want.keys()
