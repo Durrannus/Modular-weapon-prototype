@@ -648,6 +648,7 @@ Darren, 30 December: *"Also I want torches and lanterns to be placeable, as a lo
 - That the attack button lights a keg's fuse too when a torch or a lantern is aimed at it (it is not stuck in the ground there), and that a tool swung at a keg leaves the torch behind it alone.
 - The pictures are the art thread's stand-ins.
 - One limit in the checks was loosened: how steeply a Forge Spark's light may fall from one step to the next, 0.35 to 0.4 (`tests/highlands_sparks.gd`). It measures 0.36 now, because the rock beyond the Spark's pocket is darker than it was; the light itself is as before. The Overseer accepted it.
+- Pale floor in the Hound Den (the snow under the hole in the roof, the snowed-in store, the ice and the straw) takes less of a torch's warmth the paler it is, so that it keeps its own light and dark. Seen in the last film for this version: beside a torch the snow burnt out to one plain white patch. Earth is lit as before (`shaders/den_floor.gdshader`, `PALE`).
 
 ## The Shale Wyrm's round, dimmer, and light that lives (the base building thread, 30 December, for version 173)
 

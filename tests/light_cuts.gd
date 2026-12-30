@@ -335,6 +335,35 @@ func _corners(g, lamps: Array) -> void:
 			await _look(g, "lantern post %d" % (k + 1), _beside(g.map, Vector2(float(lamps[k]["x"]), float(lamps[k]["y"])) * 2.0))
 
 
+## Pale floor in the Hound Den by torchlight (30 December, seen in the film for version 173): the snow under the hole in the
+## roof and in the snowed-in store takes the flame's colour and keeps its own light and dark. It burnt out to one plain
+## patch: a sixth and a tenth of what is round the torch had no colour left. (Asked first: later the floors are hidden.)
+func _pale(g) -> void:
+	if only != "" and not only in "pale floor":
+		return
+	g.tools.bag_of(0).add("wall_torch", 1)
+	g.tools.put_on(0, "wall_torch")
+	for place in ["hall", "store"]:
+		await _go(g, g.den.hunt.middle(place))
+		g.tools._choose(0, g.tools.hotbar_slot(0, "wall_torch"))
+		await _frames(30)
+		var img := root.get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img = img.get_region(Rect2i(img.get_width() / 2 - 120, img.get_height() / 2 - 120, 240, 220))
+		if out != "":
+			img.save_png(out + "pale floor, %s.png" % place)
+		var px := img.get_data()
+		var burnt := 0
+		var bright := 0
+		for i in range(0, px.size(), 3):
+			burnt += int(mini(px[i], mini(px[i + 1], px[i + 2])) >= 215)
+			bright += int(px[i] >= 150)
+		var all_of := float(px.size() / 3)
+		_check(bright / all_of > 0.1 and burnt / all_of < 0.01, "the Den's %s by torchlight: its snow is lit (%.0f%% of what is round the torch) and none of it burnt out (%.1f%%)" % [place, 100.0 * bright / all_of, 100.0 * burnt / all_of])
+	g.tools.hold_weapon(0)
+	await _frames(20)
+
+
 func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
@@ -349,6 +378,7 @@ func _run() -> void:
 	LandLight.fixed = 1.0           # night: the fire, the cave mouth and embers burn
 	var m = g.map
 	g.players[0].unhurt = true
+	await _pale(g)
 	# A torch or a lantern where each of the land's lantern posts stood until version 173 (land_dark.gd): the one nearest
 	# open ground, the one furthest from it, the Old Quarry's.
 	var lamps: Array = []

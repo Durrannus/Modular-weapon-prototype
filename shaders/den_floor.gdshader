@@ -39,8 +39,13 @@ float lump(vec2 p) {
 
 // A torch's or a lantern's warm light, painted into this floor as the land's painter paints it into a dug one
 // (land_painter.gd LAMP_GAIN, LAMP_WARM, LAMP_ADD, a little less of it, as these pictures are lighter: version 173; until then a torch here lit hardly anything).
+// (What is pale already, the snow under the hole in the roof, the ice and the straw, takes less of it the paler it is,
+// and keeps its own light and dark: all of it burnt the snow out to one plain white patch. Earth is lit as before.)
+const float PALE = 0.35;
 vec3 warmed(vec3 c, float much) {
-	return mix(c, c * 1.65 * vec3(1.26, 1.0, 0.72) + vec3(34.0, 16.0, 2.0) / 255.0, much);
+	float l = dot(c, vec3(0.30, 0.59, 0.11));
+	float gain = l > PALE ? (PALE * 1.65 + (l - PALE) * 0.42) / l : 1.65;
+	return mix(c, c * gain * vec3(1.26, 1.0, 0.72) + vec3(34.0, 16.0, 2.0) / 255.0 * gain / 1.65, much);
 }
 
 void fragment() {
