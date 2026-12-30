@@ -196,7 +196,7 @@ func _plans() -> void:
 		var glow := LandDark.round_glow(m)
 		for t: Vector2i in round_:
 			var out_at := Vector2(t.x * 16 + 8, t.y * 16 + 8).distance_to(Vector2(glow.x, glow.y)) / glow.z
-			lit = lit and out_at < 1.0 and LandDark.round_dark(m, t.x, t.y) < 0.5
+			lit = lit and out_at < 1.0 and LandDark.round_dark(m, t.x, t.y) < 0.6
 		lit = lit and glow.w > 0.2 and LandDark.round_dark(m, mid.x + 13, mid.y) == 1.0
 		n["light"] += 1 if lit else 0
 		g.free()
@@ -283,7 +283,7 @@ func _lights() -> void:
 	var in_ := (d.home - lantern as Vector2).normalized()
 	var by: Color = g.land.light_at(lantern + in_ * 40.0)
 	var mid: Color = g.land.light_at(d.home)
-	_check(_grey(mid) / _grey(by) > 0.45 and _grey(mid) / _grey(by) < 0.85, "its middle has %.0f in a hundred of the light beside a lantern" % (_grey(mid) / _grey(by) * 100.0))
+	_check(_grey(mid) / _grey(by) > 0.35 and _grey(mid) / _grey(by) < 0.75, "its middle has %.0f in a hundred of the light beside a lantern" % (_grey(mid) / _grey(by) * 100.0))
 	_check(by.r - by.b > mid.r - mid.b, "and it is warmer beside the lantern")
 	var all: Array = [d.wyrm] + d.wyrm.parts
 	await _frames(120)
@@ -304,18 +304,18 @@ func _lights() -> void:
 				rock += 1
 				grass += int(px.g > px.b + 0.12 and px.g >= px.r - 0.02)
 	_check(rock > 300 and grass == 0, "a granite wall is granite down to its foot (%d of %d with grass on them)" % [grass, rock])
-	# The lab makes it dimmer, there and then.
-	LandDark.ROUND_LIGHT = 0.5
-	LandDark.ROUND_GLOW = 0.35
+	# The lab makes it brighter, there and then.
+	LandDark.ROUND_LIGHT = 0.6
+	LandDark.ROUND_GLOW = 0.5
 	g.lab_changed()
 	g.land.settle()
 	await _frames(30)
 	g.land.settle()
 	await _frames(5)
-	var dimmer: Color = g.land.light_at(d.home)
-	_check(_grey(dimmer) < _grey(mid) - 0.03, "the lab's two numbers make it dimmer while you stand in it (%.2f to %.2f)" % [_grey(mid), _grey(dimmer)])
-	LandDark.ROUND_LIGHT = 0.6
-	LandDark.ROUND_GLOW = 0.5
+	var brighter: Color = g.land.light_at(d.home)
+	_check(_grey(brighter) > _grey(mid) + 0.03, "the lab's two numbers make it brighter while you stand in it (%.2f to %.2f)" % [_grey(mid), _grey(brighter)])
+	LandDark.ROUND_LIGHT = 0.5
+	LandDark.ROUND_GLOW = 0.35
 	g.lab_changed()
 	g.land.settle()
 	await _frames(30)

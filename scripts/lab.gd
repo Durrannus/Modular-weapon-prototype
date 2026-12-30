@@ -1361,8 +1361,8 @@ static func _build_rows() -> void:
 	g = "The Deep Quarry (Highlands)"
 	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
-	_add(p, g, "Light in its round, of daylight (dimmer: 50%)", "land_dark:ROUND_LIGHT", "%", 0.05, 0.2, 1.0)
-	_add(p, g, "The lanterns' glow in its middle (dimmer: 35%)", "land_dark:ROUND_GLOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Light in its round, of daylight (brighter: 60%)", "land_dark:ROUND_LIGHT", "%", 0.05, 0.2, 1.0)
+	_add(p, g, "The lanterns' glow in its middle (brighter: 50%)", "land_dark:ROUND_GLOW", "%", 0.05, 0.0, 1.0)
 
 	p = "Forge guardian"
 	g = "The tutorial's opening"

@@ -23,9 +23,9 @@ const EMBERS_REACH := 26             # the embers in the den (the map's pixels, 
 
 ## How much light there is in the Shale Wyrm's round away from its lanterns (Darren, 30 December: "keep lit but darken it a
 ## bit as it looked fully sunlit"): of daylight, before what the lanterns add.
-static var ROUND_LIGHT := 0.6
-static var ROUND_GLOW := 0.5         # what all its lanterns together leave on the floor in the middle: this much of a lamp's own warm light
-static var _shown := Vector2(0.6, 0.5)  # (the two above as the land was last painted)
+static var ROUND_LIGHT := 0.5
+static var ROUND_GLOW := 0.35        # what all its lanterns together leave on the floor in the middle: this much of a lamp's own warm light
+static var _shown := Vector2(0.5, 0.35)  # (the two above as the land was last painted)
 static var ROUND_REACH := 92         # and how far each lantern's own pool goes (the map's pixels)
 
 

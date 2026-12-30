@@ -652,19 +652,20 @@ Darren, 30 December: *"Also I want torches and lanterns to be placeable, as a lo
 
 Darren, 30 December: *"The shale wyrm area keep lit but darken it a bit as it looked fully sunlit make it dynamic light with the torches and characters"*.
 
-- **The round is lit by its own nine lanterns** and by nothing you cannot see. Warm pools lie along the wall, and toward the middle it grows dimmer: about half as bright there as beside a lantern, never black. The Wyrm, its holes, its acid, falling rock and every sign of a blow to come can be read anywhere.
+- **The round is lit by its own nine lanterns** and by nothing you cannot see. Warm pools lie along the wall, and toward the middle it grows dimmer: well below the light beside a lantern, never black. Of two strengths Darren was shown he picked the darker, 30 December: *"Darker of two for shale wyrm"*. The Wyrm, its holes, its acid, falling rock and every sign of a blow to come can be read anywhere.
 - **A flame flickers.** Every torch and lantern in the caves, on the moor at night and in the round burns a little brighter and weaker on its own time, slowly and by a few in a hundred.
 - **Whoever moves casts a shadow away from the light**: short beside it, longer further off, turning as they pass from one light to the next. Soft, and never long enough to hide what lies on the floor. A torch in your own hand makes your shadow paler. By daylight there are none.
 - **The Wyrm's head takes the light as its rings do.** (It was the one thing in there that stayed the same everywhere.) Nobody is ever drawn too dark to see.
 - To look at only: no rule asks after any of it, nothing is sent or saved. The fight is as hard as it was.
-- **It can be made dimmer**: the lab's Shale Wyrm page has both numbers, "Light in its round" and "The lanterns' glow in its middle", and the land changes as you close the lab.
+- **Its acid pools are a brighter green** (`wyrm_fx.gd` `Pool.shine`): of everything it does they alone were hard to make out on the darker floor. Its holes, the cracks, the dust and the shadow under a falling gob show as well as before.
+- **It can be made darker or brighter**: the lab's Shale Wyrm page has both numbers, "Light in its round" (50%; the brighter of the two was 60%) and "The lanterns' glow in its middle" (35%; 50%), and the land changes as you close the lab.
 - **Mended beside it:** where a granite wall runs down at a slant, a strip of its foot was painted as ordinary rock with grass on it, cut off straight along a tile. It is granite down to the ground now, everywhere (`granite_paint.gd` and the land helper's `land.c`).
 
 **How it is built.** `land_dark.gd`: `put_out` leaves only the round's lanterns, each with a pool of its own (`ROUND_REACH`); `round_dark` is how dark a tile of it may be at most (`ROUND_LIGHT`), and `round_glow` what the far ends of all nine leave on the whole floor (`ROUND_GLOW`), drawn by the land's shader (`faint`) and counted by `LandLight.sample`. Both are nothing until somebody has broken through to it. `scripts/highlands/live_light.gd`: `flicker`, asked by `land_view.gd` `_flicker` for the light on the ground (its strength only: with its reach the pools' fine steps would crawl), and the shadows (`falls`: every light in reach pushes it its own way, the brighter the harder), drawn through `shaders/cast_shadow.gdshader`. All the shadows in the fight take about a tenth of a thousandth of a second a frame. Checks: `tests/highlands_deep.gd` `lights`, `tests/light_cuts.gd` "the Wyrm's round".
 
 ### Choices made here that nobody has confirmed
 
-- Every number: how dim the middle is, how far each lantern's pool goes, the flicker (9 in a hundred at most), the shadows' length and darkness.
+- The acid pools' brighter green, and every number but the round's darkness: how far each lantern's pool goes, the flicker (9 in a hundred at most), the shadows' length and darkness.
 - The flicker and the shadows for every flame underground and at night, not only in the round.
 
 ## Blasting kegs: put down anywhere, lit with a torch or lantern (the places builder, 30 December, for version 173)

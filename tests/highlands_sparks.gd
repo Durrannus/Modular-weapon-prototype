@@ -269,7 +269,8 @@ func _pocket() -> void:
 	var steep := 0.0
 	for d in 6:
 		steep = maxf(steep, absf(rows[d + 1] - rows[d]))
-	_check(middle.get_luminance() > 0.8 and steep < 0.35, "bright in the middle and fading outwards %s" % str(rows))
+	# (The step where the light sinks into the rock's top; the dark beyond it is deeper since the caves went dark in version 173.)
+	_check(middle.get_luminance() > 0.8 and steep < 0.4, "bright in the middle and fading outwards %s" % str(rows))
 	LandLight.fixed = 0.0
 	_check(sp.holds(s.tile) and g.homes._of_places(s.tile), "nothing can be built on it")
 	# Taken: into the inventory, the light fades out.
@@ -650,6 +651,8 @@ func _pictures(n: Node, but: Node, out: Array) -> void:
 	for c in n.get_children():
 		if c == but or c is CanvasItem and not c.visible or c.name == "Ground":
 			continue
+		if c.get_script() != null and "/critters/" in c.get_script().resource_path:
+			continue                     # (a beetle walks on; it is not a thing an ember lies inside)
 		if c is Sprite2D and c.texture != null and str(c.name) != "Feet":
 			var size: Vector2 = c.texture.get_size() / Vector2(c.hframes, c.vframes)
 			if size.x < 400.0 and size.y < 400.0:
