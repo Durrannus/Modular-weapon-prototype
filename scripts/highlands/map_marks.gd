@@ -1,0 +1,215 @@
+extends RefCounted
+## THE SMALL MARKS ON THE WHOLE MAP (version 172 or the one after): the small sites, the waterfalls, the tarns, the goblins'
+## camps and the accessory stashes already opened, each once somebody has seen the ground it stands on. Darren, 29
+## December 2026, of the map: "still seems quite empty like theres alot of space just with nothing really"; and of this
+## pick: "Do your picks etc". They are not on the small map (Claude's choice).
+##
+## `charts.gd` owns one and asks `pins` for what to draw; the places' own icons never move for a small mark, which goes
+## aside for them, or is left out where there is no room. `tick` runs on the game's own clock: a camp whose whole band
+## has fallen is crossed out from then on (`cleared`, in the world's save as "camps"), though goblins live there again later.
+##
+## Every picture here is a STAND-IN drawn from the letters below; every number and word is Claude's.
+
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+
+const INK := Color("#e8e4bc")
+const DIM := Color("#8ba688")
+const EDGE := Color("#2a2030")
+const RED := Color("#a8483a")
+const SIDE := 9                      # a mark's picture, its dark edge with it, in dots
+const REACH := 4.0                   # how near the cursor must be
+const FROM_ICON := 12.5              # dots between a small mark's middle and a place's icon's ...
+const FROM_MARK := 9.0               # ... a waystone's or another small mark's
+const ASIDE := 10.0                  # how far one may be moved from where it is
+const CAMP_APART := 26.0            # goblins' camps nearer than this to one another (tiles) are one camp on the map
+const TARN_LEAST := 5                # tiles of still water that make a tarn
+const TEXTS := {
+	"bothy": "Bothy", "shelter": "Woodcutter's shelter", "cart": "Broken cart", "hide": "Hunter's hide", "fall": "Waterfall",
+	"tarn": "Tarn", "camp": "Goblin camp", "cleared": "Goblin camp (cleared)", "stash": "Stash (opened)",
+}
+## `#` the pale ink, `+` the dimmer, `x` red.
+const LETTERS := {
+	"bothy": ["...#...", "..###..", ".#####.", "#######", ".#+++#.", ".#+.+#.", ".#+.+#."],
+	"shelter": [".....#.", "....##.", "...#+#.", "..#++#.", ".#+++#.", "#++++#.", "......."],
+	"cart": ["..###..", ".#.#.#.", "#..#..#", "#######", "#..#..#", ".#.#.#.", "..###.."],
+	"hide": ["#######", "#.....#", "#.+.+.#", "#..+..#", "#.+.+.#", "#.....#", "#.....#"],
+	"fall": ["...#...", "...#...", "..###..", ".#####.", ".###+#.", ".##+##.", "..###.."],
+	"tarn": [".......", ".##..##", "#..##..", ".......", ".##..##", "#..##..", "......."],
+	"camp": ["...#...", "...#...", "..###..", "..#+#..", ".##+##.", ".#+.+#.", "##+.+##"],
+	"cleared": ["x..#..x", ".x.#.x.", "..x+x..", "..+x+..", ".+x.x+.", ".x+.+x.", "x+...+x"],
+	"stash": ["...#...", "...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#."],
+}
+
+var _pics := {}
+
+var game
+var charts
+var map: LandMap
+var cleared := {}                    # a beaten band's home (tile) -> true
+var _down := {}                      # the bands that have been beaten since the game was opened
+var _still: Array = []               # what never changes: [[what, tile]], worked out once
+var _camps: Array = []               # [[the bands of it (index in foes.plan), its home (the first band's)]]
+var _made := false
+var _key := []
+var _last: Array = []
+
+
+## A mark's picture.
+func picture(what: String) -> Texture2D:
+	if not _pics.has(what):
+		var img := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+		var dots := {}                # a dot -> its ink
+		var rows: Array = LETTERS[what]
+		for y in rows.size():
+			for x in str(rows[y]).length():
+				var ink = {"#": INK, "+": DIM, "x": RED}.get(rows[y][x])
+				if ink != null:
+					dots[Vector2i(x + 1, y + 1)] = ink
+		for at: Vector2i in dots:
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				img.set_pixelv(at + d, Color(EDGE, 0.8))
+		for at: Vector2i in dots:
+			img.set_pixelv(at, dots[at])
+		_pics[what] = ImageTexture.create_from_image(img)
+	return _pics[what]
+
+
+## What stands on the land for good, and where the goblins live: once, when it is first asked for.
+func _make() -> void:
+	_made = true
+	var plan: Dictionary = game.sites_plan if game != null and "sites_plan" in game else {}
+	for s in plan.get("sites", []):
+		_still.append([str(s["kind"]), Vector2(s["tile"]) + Vector2(0.5, 0.0)])
+	for s in plan.get("streams", []):
+		_still.append(["fall", Vector2(s["tile"]) + Vector2(0.5, 0.0)])
+	var falls: Array = _still.filter(func(s): return s[0] == "fall").map(func(s): return s[1])
+	for at: Vector2 in tarns(map):
+		if not falls.any(func(f): return f.distance_to(at) < 12.0):
+			_still.append(["tarn", at])
+	var foes = game.foes if game != null and "foes" in game else null
+	if foes != null:
+		for i in foes.plan.size():
+			var g: Dictionary = foes.plan[i]
+			if str(g["what"]) == "goblins" and not g.has("room") and str(g.get("site", "")) == "" and not (g["members"] as Array).is_empty():
+				var by: Array = _camps.filter(func(c): return (c[1] as Vector2).distance_to(g["home"]) < CAMP_APART)
+				if by.is_empty():
+					_camps.append([[i], g["home"]])
+				else:
+					by[0][0].append(i)
+
+
+## The middle of each piece of still water (tiles).
+static func tarns(m: LandMap) -> Array:
+	var out: Array = []
+	var seen := {}
+	var from := m.kinds.find(LandMap.WATER)
+	while from >= 0:
+		if not seen.has(from):
+			var water := _water(m, from, seen)
+			if water.size() >= TARN_LEAST:
+				out.append(water.reduce(func(sum, k): return sum + Vector2(k % LandMap.SIZE, k / LandMap.SIZE), Vector2.ZERO) / float(water.size()) + Vector2(0.5, 0.5))
+		from = m.kinds.find(LandMap.WATER, from + 1)
+	return out
+
+
+## Every tile of the water that tile `from` is part of (`seen`: those already counted).
+static func _water(m: LandMap, from: int, seen: Dictionary) -> Array:
+	var size := LandMap.SIZE
+	var all := [from]
+	seen[from] = true
+	var next := 0
+	while next < all.size():
+		for d in [-1, 1, -size, size, size - 1, size + 1, 1 - size, -1 - size]:
+			var o: int = all[next] + d
+			if o >= 0 and o < m.kinds.size() and m.kinds[o] == LandMap.WATER and not seen.has(o):
+				seen[o] = true
+				all.append(o)
+		next += 1
+	return all
+
+
+## On the game's own clock (charts.gd `tick`): is a camp's every band down? Each counts from when it fell, as the first
+## may be back before the last has gone (`_down`; not in the save: a camp half beaten is begun afresh).
+func tick() -> void:
+	if not _made:
+		_make()
+	var foes = game.foes if game != null and "foes" in game else null
+	if foes == null or foes.fallen.is_empty():
+		return
+	for c in _camps:
+		var home := Vector2i(c[1])
+		if cleared.has(home):
+			continue
+		for i in c[0]:
+			if not _down.has(i) and foes.fallen.has(i) and (foes.fallen[i] as Dictionary).size() >= (foes.plan[i]["members"] as Array).size():
+				_down[i] = true
+		if (c[0] as Array).all(func(i): return _down.has(i)):
+			cleared[home] = true
+
+
+func net_state() -> Array:
+	var out: Array = cleared.keys()
+	out.sort()
+	return out
+
+
+func data() -> Array:
+	return net_state().map(func(t): return [t.x, t.y])
+
+
+func set_data(rows) -> void:
+	cleared.clear()
+	for r in rows if rows is Array else []:
+		if r is Array and r.size() == 2:
+			cleared[Vector2i(int(r[0]), int(r[1]))] = true
+
+
+## Every mark whose ground has been seen: [[what, where (tiles)]].
+func known() -> Array:
+	if not _made:
+		_make()
+	var out: Array = _still.duplicate()
+	for c in _camps:
+		out.append(["cleared" if cleared.has(Vector2i(c[1])) else "camp", c[1]])
+	var stashes = game.stashes if game != null and "stashes" in game else null
+	if stashes != null:
+		for k in stashes.plan.size():
+			if stashes.is_undone(k):
+				out.append(["stash", Vector2(stashes.plan[k]["tile"]) + Vector2(0.5, 0.5)])
+	return out.filter(func(o): return charts.shows(int(o[1].x), int(o[1].y)))
+
+
+## The small marks as the map's pins, clear of `big` (the places' pins, already where they are drawn). `l`: charts.gd's
+## `layout`. Worked out again only when something has changed.
+func pins(big: Array, l: Array) -> Array:
+	var all := known()
+	var key := [l, all, big.map(func(b): return b["at"])]
+	if key == _key:
+		return _last
+	_key = key
+	_last = []
+	var dest: Rect2 = l[0]
+	for o in all:
+		var home: Vector2 = dest.position + ((o[1] as Vector2) - (l[1] as Rect2).position) * float(l[2])
+		if not dest.has_point(home):
+			continue
+		var at := _clear(home, big, dest)
+		if at != Vector2.INF:
+			_last.append({"id": o[0], "text": TEXTS[o[0]], "at": at, "reach": REACH, "icon": false, "small": true})
+	return _last
+
+
+## The nearest spot to `home` that keeps clear of the big pins and the small ones laid already; INF: none near enough.
+func _clear(home: Vector2, big: Array, dest: Rect2) -> Vector2:
+	for r in int(ASIDE) + 1:
+		for n in 1 if r == 0 else 12:
+			var at := (home + Vector2(float(r), 0.0).rotated(TAU * float(n) / 12.0)).round()
+			if not dest.grow(-3.0).has_point(at):
+				continue
+			if big.all(func(b): return at.distance_to(b["at"]) >= (FROM_ICON if b["icon"] else FROM_MARK)) and _last.all(func(b): return at.distance_to(b["at"]) >= FROM_MARK):
+				return at
+	return Vector2.INF
+
+
+func draw(ci: CanvasItem, pin: Dictionary) -> void:
+	ci.draw_texture(picture(str(pin["id"])), (pin["at"] as Vector2) - Vector2(4, 4))
