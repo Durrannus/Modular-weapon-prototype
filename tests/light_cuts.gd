@@ -12,8 +12,9 @@ extends SceneTree
 ## (`only_dark`): it fades in dithered steps and draws no band's edge across a tunnel's floor (`Cuts.steepest`).
 ##
 ## It needs a window:
-##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd [-- out=<folder>/]
-## (`out=` keeps each place's picture and its light picture.)
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd [-- all out=<folder>/]
+## (`out=` keeps each place's picture and its light picture. `all`: every lantern post, beacon and grotto of the world,
+## about ten minutes, for a change to the light itself.)
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -22,7 +23,10 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 
 const Cuts := preload("res://tests/cut_finder.gd")      # what a straight cut is: its STEP, SHARP and RUN
 
+const CORNERS := [1, 13, 14, 21, 22, 28]
+
 var out := ""
+var all := false
 var fails := 0
 var checks := 0
 
@@ -31,6 +35,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
+		all = all or a == "all"
 	_run()
 
 
@@ -201,27 +206,33 @@ func _house(g) -> void:
 	_check(lit["out"] <= 1, "and nothing of it shows outside its walls (the brightest %d)" % lit["out"])
 
 
-## The keepers' beacons, lit, and a grotto of each kind, dug open (version 173). (Looked at one by one, 1 of the 6
-## beacons, 2 of the 14 grottos and 5 of the first 14 lantern posts here have one run of 24 to 31 pixels, a tile being 40,
-## where a lit rock face turns a corner: the shader's own way with a face's foot, since version 138. So a crystal grotto
-## without one stands for them all, as the three lantern posts above do.)
+## The keepers' beacons, lit, and a grotto of each kind, dug open (version 173); with `all`, every one of them.
 func _fillers(g) -> void:
-	for s in g.beacons.spots.slice(0, 2):
+	var fires: Array = g.beacons.spots if all else [g.beacons.spots[0], g.beacons.spots[-1]]
+	for s in fires:
 		s.lit = true
 		s.fire.visible = true
 	g.beacons._lights()
-	for k in 2:
-		await _look(g, "a keepers' beacon %d" % (k + 1), g.beacons.spots[k].foot + Vector2(50, 50))
+	for s in fires:
+		await _look(g, "a keepers' beacon %d" % (g.beacons.spots.find(s) + 1), s.foot + Vector2(50, 50))
 	for kind in ["crystal", "cache", "bats", "frozen"]:
 		var of: Array = g.cracks.spots.filter(func(s): return s.plan["kind"] == kind)
-		for s in of.slice(1 if kind == "crystal" and of.size() > 1 else 0):
-			for t: Vector2i in s.way:
+		for k in of.size() if all else mini(of.size(), 1):
+			for t: Vector2i in of[k].way:
 				g.map.dig(t.x, t.y)
 				g.land.changed(t)
 				g.foes.nav.tile_changed(t)
 				g.dug_at(t)
-			await _look(g, "a grotto: " + kind, (Vector2(s.way[-1]) + Vector2(0.5, -0.4)) * 32.0)
-			break
+			await _look(g, "a grotto: %s %d" % [kind, k + 1], (Vector2(of[k].way[-1]) + Vector2(0.5, -0.4)) * 32.0)
+
+
+## Lantern posts beside a corner of rock, one side of it lit and the other in shadow (`CORNERS`: six of the 58 in this
+## world, in the map's order, where until version 173 the light stopped along the tile's edge for 25 to 33 pixels, as it
+## did at one of the six beacons and two of the fourteen grottos); with `all`, every post.
+func _corners(g, lamps: Array) -> void:
+	for k in lamps.size():
+		if all or k + 1 in CORNERS:
+			await _look(g, "lantern post %d" % (k + 1), _beside(g.map, Vector2(float(lamps[k]["x"]), float(lamps[k]["y"])) * 2.0))
 
 
 func _run() -> void:
@@ -295,6 +306,7 @@ func _run() -> void:
 		LandLight.extra.append({"x": at.x, "y": at.y - 2.0, "r": 40.0, "night": true, "fire": true, "strength": 0.8, "ember": true})
 		g.land.lights_changed()
 		await _look(g, "an ember under a cliff", at * 2.0 + Vector2(-70, 40) if m.walkable(spot.x - 2, spot.y + 1) else at * 2.0 + Vector2(0, 34))
+	await _corners(g, lamps)
 	await _fillers(g)
 	# Somebody's own small light, in a dug tunnel no lamp reaches: beside a wall, and in a corner.
 	var dark := Vector2i(-1, -1)

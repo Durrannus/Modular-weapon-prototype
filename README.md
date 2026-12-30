@@ -379,7 +379,7 @@ godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- players
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- players=2 wipe down
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- hammer           # with a hammer, or "staff"; "players=2 hammer staff": one of each ("hammers", "staffs": two the same; "swap=staff": takes the sword, swaps it for the staff). The bots must use their first rune's button on the guardian, whatever the weapon (Whirlwind, Volley, Quake, Lance)
 godot --headless --path . --fixed-fps 60 -s tests/cave_words.gd                # the cave's words for each of the four weapons and every pair of them: cards, hints, the smith's lines; each names the right weapon and rune and fits its plate ("-- show" prints them all)
-xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd    # version 138, NEEDS A WINDOW (so it is not in tests/run.sh): no light is cut off in a straight line, and the dark under the hill shows no band's edge, at seven places through the real shader ("-- out=/some/folder/" keeps the pictures)
+xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd    # version 138, NEEDS A WINDOW (so it is not in tests/run.sh): no light is cut off in a straight line, and the dark under the hill shows no band's edge, at every kind of light through the real shader ("-- out=/some/folder/" keeps the pictures; "-- all" looks at every lantern post, beacon and grotto of a world, about ten minutes)
 godot --path . -s tests/smoke_forge.gd                                         # opens the forge, fires every rune; every word fits its plate; BACK leaves; the bow, the hammer and the staff on the anvil
 godot --headless --path . --fixed-fps 60 -s tests/title_screen.gd              # the intro screen: its picture, its buttons, joining and choosing
 godot --headless --path . --fixed-fps 60 -s tests/arena_switches.gd            # the arena's two switches: Invincible, and Pause enemies
@@ -631,6 +631,14 @@ Darren, 22 December: *"we don't want it to be cut off like the lantern was. We w
 **How it is built.** `shaders/highlands_light.gdshader` (`stops`, `WALL_FREE`, `WALL_FADE`, `past_rock`) and `land_light.gd` (the same two numbers, `past_rock`) for what stands on the land. Checks: `tests/light_cuts.gd` (a lit house at night) and `tests/highlands_build.gd` (light).
 
 **What is Claude's here:** where in the wall the light ends.
+
+## Light goes softly round a corner of rock (30 December, for version 173)
+
+The same rule of Darren's: *"we don't want it to be cut off like the lantern was. We want to keep that for all lighting"*. Where a corner of rock had one side lit and its other side in shadow, the light on the ground and up the rock face still stopped in a straight line, 24 to 33 pixels long (a tile is 40). The places builder found it round their new beacons and grottos; it had been so since version 138. Of the 58 lantern posts, 6 beacons and 14 grottos in one world, 9 showed it. Now none does: at such a corner the light goes over from the bright side to the dark one little by little. Everything else is lit as it was, no light reaches further than before, and drawing it takes as long as it did (timed at four lantern posts, one way and the other in turn).
+
+**How it is built.** `shaders/highlands_light.gdshader`: `soak`, `soaked`, `reaches`, `at_foot`. Checks: `tests/light_cuts.gd` `_corners` (six lantern posts that showed it, a beacon and a grotto that did); with `-- all` every post, beacon and grotto of that world.
+
+**What is Claude's here:** how the two sides are mixed (the nearer a side, the more it counts).
 
 ## The time of day is kept when you leave (30 December, for version 173)
 

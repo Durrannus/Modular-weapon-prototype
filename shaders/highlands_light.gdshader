@@ -166,12 +166,64 @@ float past_rock(vec2 from, vec2 at, vec2 jit) {
 	return clamp(1.0 - max(by.x - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0) * clamp(1.0 - (by.y - WALL_FREE) / WALL_FADE, 0.0, 1.0);
 }
 
+// One open side (or corner) of a tile of rock, `d` from the point, and the light that lies on the ground at `at` there:
+// added to `got` (x the light, weighed; y the weights; z how deep in the nearest side is, 1 at its edge). The nearer a
+// side, the more it counts, all of it on its very edge and nothing SOAK away: so at every edge of the tile the light is
+// just that of the ground across it. (Until version 173 the brightest side won: where a lit rock corner has its other
+// side in shadow, the light stopped in a straight line along the tile's edge there.)
+void soak(inout vec3 got, float d, vec2 from, vec2 at, vec2 jit, bool ways) {
+	float k = 1.0 - d / SOAK;
+	if (k > 0.0) {
+		float much = k / max(d, 0.01);
+		got += vec3(much * (ways ? past_rock(from, at, jit) : 1.0), much, 0.0);
+		got.z = max(got.z, k);
+	}
+}
+
+// What soaks into point p of tile t, a tile of rock, from every open side and corner of it (as `soak` adds it up).
+vec3 soaked(ivec2 t, vec2 from, vec2 p, vec2 jit, bool ways) {
+	vec2 o = vec2(t) * 16.0;
+	vec2 f = p - o;
+	bool n = rock_tile(t + ivec2(0, -1));
+	bool s = rock_tile(t + ivec2(0, 1));
+	bool w = rock_tile(t + ivec2(-1, 0));
+	bool e = rock_tile(t + ivec2(1, 0));
+	vec3 got = vec3(0.0);
+	if (!s) {
+		soak(got, 16.0 - f.y, from, vec2(p.x, o.y + 17.0), jit, ways);
+	}
+	if (!n) {
+		soak(got, f.y, from, vec2(p.x, o.y - 1.0), jit, ways);
+	}
+	if (!w) {
+		soak(got, f.x, from, vec2(o.x - 1.0, p.y), jit, ways);
+	}
+	if (!e) {
+		soak(got, 16.0 - f.x, from, vec2(o.x + 17.0, p.y), jit, ways);
+	}
+	// A corner: the open tile cornerwise, where both tiles beside it are rock.
+	if (n && e && !rock_tile(t + ivec2(1, -1))) {
+		soak(got, length(vec2(16.0 - f.x, f.y)), from, o + vec2(17.0, -1.0), jit, ways);
+	}
+	if (n && w && !rock_tile(t + ivec2(-1, -1))) {
+		soak(got, length(f), from, o + vec2(-1.0, -1.0), jit, ways);
+	}
+	if (s && e && !rock_tile(t + ivec2(1, 1))) {
+		soak(got, length(vec2(16.0 - f.x, 16.0 - f.y)), from, o + vec2(17.0, 17.0), jit, ways);
+	}
+	if (s && w && !rock_tile(t + ivec2(-1, 1))) {
+		soak(got, length(vec2(f.x, 16.0 - f.y)), from, o + vec2(-1.0, 17.0), jit, ways);
+	}
+	return got;
+}
+
 // THE PAINTED LOOK'S RULE FOR EVERY LIGHT (version 138; Darren: "we don't want it to be cut off like the lantern
 // was. We want to keep that for all lighting"). How much of a light standing at `from` reaches point p (1 all, 0
 // none), by the rock about. It goes by where p is, so it changes smoothly from pixel to pixel:
 //   on open ground: what gets past the rock on the straight way there;
 //   in a tile of rock: the light of the open ground beside that tile, soaking in from each open side (and corner)
-//     and gone SOAK in, so it fades across the last tile and is nothing at the far edge.
+//     and gone SOAK in, so it fades across the last tile and is nothing at the far edge; between two open sides it goes
+//     over from the light of one to the light of the other (`soak`).
 // (A painted face also takes the light at its own foot, up the wall: the fragment's `climb`.)
 // `jit` moves where each way is measured to (the 4 x 4 dither's places within SHADOW_SOFT), so a shadow's edge is
 // dithered out like a pool's own steps. `ways` false: a light that rock does not stop (the small one you carry).
@@ -180,62 +232,21 @@ float reaches(vec2 from, vec2 p, vec2 jit, bool ways) {
 	if (!rock_tile(t)) {
 		return ways ? past_rock(from, p, jit) : 1.0;
 	}
-	vec2 o = vec2(t) * 16.0;
-	vec2 f = p - o;
-	bool n = rock_tile(t + ivec2(0, -1));
-	bool s = rock_tile(t + ivec2(0, 1));
-	bool w = rock_tile(t + ivec2(-1, 0));
-	bool e = rock_tile(t + ivec2(1, 0));
-	float best = 0.0;
-	float k;
-	if (!s) {
-		k = 1.0 - (16.0 - f.y) / SOAK;
-		best = k * (ways ? past_rock(from, vec2(p.x, o.y + 17.0), jit) : 1.0);
+	vec3 got = soaked(t, from, p, jit, ways);
+	return got.y > 0.0 ? got.z * got.x / got.y : 0.0;
+}
+
+// How much of a light reaches the ground at a face's own painted foot, q. The painted foot runs a little inside its tile
+// of rock: there it is the light of the open sides about it, whole up to half a tile in. (Until version 173 it was the
+// light of the nearest side alone, so round a lit corner the face went dark in one straight line, where the other side
+// came nearer.)
+float at_foot(vec2 from, vec2 q) {
+	ivec2 t = ivec2(floor(q / 16.0));
+	if (!rock_tile(t)) {
+		return past_rock(from, q, vec2(0.0));
 	}
-	if (!n) {
-		k = 1.0 - f.y / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, vec2(p.x, o.y - 1.0), jit) : 1.0));
-		}
-	}
-	if (!w) {
-		k = 1.0 - f.x / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, vec2(o.x - 1.0, p.y), jit) : 1.0));
-		}
-	}
-	if (!e) {
-		k = 1.0 - (16.0 - f.x) / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, vec2(o.x + 17.0, p.y), jit) : 1.0));
-		}
-	}
-	// A corner: the open tile cornerwise, where both tiles beside it are rock.
-	if (n && e && !rock_tile(t + ivec2(1, -1))) {
-		k = 1.0 - length(vec2(16.0 - f.x, f.y)) / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, o + vec2(17.0, -1.0), jit) : 1.0));
-		}
-	}
-	if (n && w && !rock_tile(t + ivec2(-1, -1))) {
-		k = 1.0 - length(f) / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, o + vec2(-1.0, -1.0), jit) : 1.0));
-		}
-	}
-	if (s && e && !rock_tile(t + ivec2(1, 1))) {
-		k = 1.0 - length(vec2(16.0 - f.x, 16.0 - f.y)) / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, o + vec2(17.0, 17.0), jit) : 1.0));
-		}
-	}
-	if (s && w && !rock_tile(t + ivec2(-1, 1))) {
-		k = 1.0 - length(vec2(f.x, 16.0 - f.y)) / SOAK;
-		if (k > best) {
-			best = max(best, k * (ways ? past_rock(from, o + vec2(-1.0, 17.0), jit) : 1.0));
-		}
-	}
-	return best;
+	vec3 got = soaked(t, from, q, vec2(0.0), true);
+	return got.y > 0.0 ? min(got.z * 2.0, 1.0) * got.x / got.y : 0.0;
 }
 
 // Three hard steps, with a one-pixel checker on the rim of each (the concept's bands3).
@@ -314,7 +325,7 @@ void fragment() {
 	vec2 foot = p;
 	if (face) {
 		climb = clamp(1.0 - max(a8 - FACE_FULL, 0.0) / FACE_FADE, 0.0, 1.0);
-		foot = out_of_rock(p + vec2(0.0, a8 / 2.5 + FOOT_OUT) + jit);
+		foot = p + vec2(0.0, a8 / 2.5 + FOOT_OUT) + jit;
 	}
 	// How dark it is here, and how deep in the snow (both smooth between tiles, then the dark in steps).
 	vec2 q = p / 16.0 - 0.5 + PADT;
@@ -366,7 +377,7 @@ void fragment() {
 				vec2 from = out_of_rock(l.xy);
 				float r = reaches(from, p, jit, true);
 				if (climb > r) {
-					r = max(r, climb * past_rock(from, foot, vec2(0.0)));
+					r = max(r, climb * at_foot(from, foot));
 				}
 				c *= r;
 				float lv = (ring_soft > 0.0 ? in_steps(c, w) : c) * s;
