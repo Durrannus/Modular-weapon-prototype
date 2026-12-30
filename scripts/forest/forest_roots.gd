@@ -18,6 +18,7 @@ const H := Plan.H
 const SHORT_WAYS := 4                 # ways through that spare a long walk
 const SECRETS := 5                    # glades of their own
 const APART := 40.0                   # tiles between two tangles of roots, at the least
+const NEARER := 24.0                  # ... or this, where there is little room
 const LONG := 2.2                     # a short way spares a walk at least this many times as long,
 const SPARES := 40.0                  # and at least this many tiles of it
 const SECRET_R := 3.7                 # half a secret glade's width, tiles
@@ -28,6 +29,7 @@ const HOLDS := ["chest", "hideaway", "chest", "pool", "chest"]      # what lies 
 var gen
 var plan: Plan
 var dice := RandomNumberGenerator.new()
+var apart := APART
 var found: Array = []                 # [{at: the middle of the roots (forest's own tiles), line, secret: where its glade is, or null}]
 
 
@@ -41,6 +43,9 @@ func _init(gen_) -> void:
 func open() -> void:
 	_secret_glades()
 	_short_ways()
+	if found.size() < SECRETS:            # (a forest with little close wood: they may lie nearer each other)
+		apart = NEARER
+		_secret_glades()
 
 
 # --- Where there is room for them -----------------------------------------------------------------------------------------
@@ -64,7 +69,7 @@ func _wood(at: Vector2, r: float, own: Array = []) -> bool:
 
 
 func _far_from_others(at: Vector2) -> bool:
-	return found.all(func(f): return f["at"].distance_to(at) >= APART)
+	return found.all(func(f): return f["at"].distance_to(at) >= apart)
 
 
 func _keeps_off_places(at: Vector2) -> bool:
@@ -238,7 +243,8 @@ func tell() -> void:
 		var at := Vector2(r["secret"] - O)
 		var side := 1.0 if dice.randf() < 0.5 else -1.0
 		match str(r["holds"]):
-			"hideaway":                            # somebody lived here once
+			"hideaway":                            # somebody lived here once (their tent stands off the way in)
+				side = 1.0 if r["at"].x > r["secret"].x else -1.0
 				gen.stand_piece("elf_tent", at + Vector2(-1.4 * side + 0.5, 0.2), side > 0)
 				gen._spot("chest", at + Vector2(1.6 * side, 0), "secret")
 			"pool":                                # water nobody drinks from, and what was dropped in it

@@ -933,6 +933,26 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
+## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December)
+
+Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting built", "I liked how it felt and looked so let's get going with it, I will change as we go but it's a great start". It is still a test world of its own (Pause > Lab > Hollowoak Forest) and still never saved. No enemies yet.
+
+**Thick woods are solid and look it.** Darren: a gap in the trees "visually is a big enough gap the character could fit through logically". Now what looks shut is shut and what looks open is open. A check walks somebody a player's width round every wood by what is DRAWN there: it found 597 to 711 false gaps in a forest before, and none now in the 40 forests looked at. Thick woods cannot be cut.
+
+**Ancient roots** shut some of the real gaps, right across a way. An iron axe goes through them in three swings and the way stays open for good. A lesser axe rings off, and a line at the top says why. Nothing the story needs is ever behind them: a short way through a long wood, or a small secret place with a chest. Four to nine to a forest. Nobody can make an iron axe yet, so the lab puts one on your belt while you are in the forest. Darren wants to think about the roots again, so the strength they need is ONE number (`forest_finds.gd` `ROOT_AXE`, also in the lab).
+
+**Trees in the open** can be felled with any axe: an oak for five wood, a thin young tree for one.
+
+**Stumps, in the Highlands too.** Left alone, a stump grows back into its tree as before. A few more blows of the axe take it out for good: nothing grows there again, and you can walk and build there. A thin tree leaves no stump. Whoever fells a tree must let the button go before the axe bites its stump, so nobody digs one out by holding on. Worlds saved before this open with every tree and stump as it was.
+
+**Four small sites**, 17 to a forest, never the same as any of the three nearest: a **honey tree** (take the honey to heal), a **great hollow log** you walk through, with a chest in it, a **mushroom ring** (eat the big odd one: quick feet and slow mending for three minutes, or poison that never kills), and an **owl's roost** (whatever shines, lying under the tree). The hornets and the owl come with the forest's enemies, and nothing there speaks of them.
+
+**The rock faces draw quicker**: 15 to 27 in 100 less time for a whole picture at the ten slowest spots, and fewer than 1 pixel in 900 is different.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many roots and where; three swings; what lies behind them (five kinds of small secret place); the words when an axe is too weak; how many blows an oak, a thin tree and a stump take and the wood they give; how many sites and in which clearings; what the honey heals (half) and that it is back after a day and a night; the mushroom's even odds, what it does, for how long, and that poison stops at a tenth of your health; what is in the chests and the hoard, which are Highlands things until the forest has its own. ALL the new pictures are STAND-INS.
+
+**How it is built.** `forest_roots.gd`, `forest_sites.gd` and `forest_trees.gd` lay them (dice of their own, so a forest's shape stays as it was walked), `forest_finds.gd` is what can be done, `forest_tools.gd` the felling, `forest_cover.gd` fills the woods. Checks: `tests/forest.gd`, `tests/forest_finds.gd`, `tests/highlands_tools.gd`. Numbers: Lab > Players > "Hollowoak Forest: roots, honey, mushrooms" and "Tools".
+
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
 A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
@@ -4835,6 +4855,8 @@ These are Claude's, and Darren can overturn any of them.
 **Crash reports (28 December).** Darren's: that the testers' copies send crash reports to Sentry. Claude's: that it is on unless turned off in Settings ("Send crash reports", a row only a copy made with it shows); that the account name, folders named after a person and characters' names are taken out; that no breadcrumbs, screenshot, log or scene tree go; script call stacks left off (they cost 3 to 10 per cent of the scripts' time); that the key and Sentry's files are given when a copy is made, never kept in the repository.
 
 **Hollowoak Forest, a first walk (version 170).** Darren's: that there is a forest to walk, always something round the corner, no biome in pieces, what its places are, stones with symbols and no arrows. Claude's: how many of each thing and where, which places lie near which and how much ground each has, the ruin's nine halls, the pegs with their colours and words, that nothing hurts you there, what goes thin over somebody's head, how dark the shade is.
+
+**Hollowoak Forest's roots, trees and small sites (30 December).** Darren's: no false gaps; thick woods never cut; ancient roots that need iron, never in the way of the story, with short ways, chests and secrets behind them; any axe for the trees in the open; a stump grows back or comes out for good after a couple more hits, in the Highlands too; the four sites and what each is. Claude's: every number, how many of each and where, what is in the chests, three swings for the roots, the words at them, that a stump gives one wood, that the button is let go before a stump is struck, that thin trees never come back.
 
 **A blank map on day one (version 170).** Darren's: that the map starts blank, that places are marked once found or once somebody marks them, and Pip's smoke once you have been told of it; the smith's words are approved. Claude's: that it is the smith who tells, by himself as you first come out; no goal until then; the line that says it is marked.
 
