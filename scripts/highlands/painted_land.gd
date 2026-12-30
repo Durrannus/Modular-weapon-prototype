@@ -668,7 +668,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 		_piece(out, pn, fx, fy, flip)
 		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5), FL)
 	BuildPaint.lay(m, cx, cy, out, O)        # (base building: laid floors, built walls' shade)
-	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
+	return {"img": BuildPaint.Front.uneven(m, x0, y0, Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out)), "floor": FL, "snow": SN}
 
 
 ## Steps 1 to 6 of a chunk's picture, all from its tiles `KG` (TW x TH, TPL past its left, right and top) and, in the

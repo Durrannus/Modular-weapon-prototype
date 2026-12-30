@@ -605,6 +605,23 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Rock in front of a wall (the base building thread, 30 December, for version 173)
+
+Darren, 30 December, with a picture of a stone wall on a dug cave's edge: *"the rock below the wall is just cut off. If there's rock below a wall it has to look like the rock is in front of the wall not other way round. So have the rock below it come half way up the wall and you can see the top but not the bottom of the wall"*.
+
+Where the tile below a wall or a door is rock, that rock now stands half way up the wall's face, in front of it: you see the wall's top and its upper half, and the rock covers the rest. It holds for wood and stone, walls across and the lower end of walls up and down, corners, joins and doors, and for grey rock, granite, tin and copper, with snow on it where snow lies. Where only part of a wall has rock below it, the rock falls away to the ground beside it, broken and chipped, never in a straight cut. Dig the rock out and the whole wall shows at once; put a raw stone down below a wall and it stands in front of it.
+
+It is a look only. What you can walk through, dig, build or save is as it was, and with no wall by the rock not a pixel of the land changes.
+
+**How it is built.** `scripts/highlands/build_front.gd`. `edge` finds how high the rock comes for each pixel column of a wall's tile, from the map and the place in the world alone. `boxes` hands that to the land's painter as rock (`build_paint.gd` `squares`), so it gets the land's own top, rim, snow, ore and marks for the light. `uneven` then pushes the finished picture's lines about a little in that rock, so no step or face top is a straight line there; each wall's finished piece is kept and made again only when the painting under it changes. `Front` draws that part of the chunk's picture once more over the wall, through the land's own light shader (`shaders/highlands_light.gdshader`, `front`), sorted after the wall and a door's leaf and before a torch on it. Neither the painter's steps nor `tools/land_helper/land.c` changed. With 16 such wall tiles in one chunk, digging a tile there takes 52 thousandths of a second where it took 48 (in a window, on the slow machine without a graphics card), and standing there costs nothing more. (No `discard` in the land's shader: it made every frame there half as slow again.) Checks: `tests/highlands_build.gd` (front). Pictures: `/mnt/project-files/art/wall-rock-173/`.
+
+### Choices made here that nobody has confirmed
+
+- Exactly half (28 of the face's 56 pixels), with chips of up to 5 pixels, and how the ends fall away. A rock on its own has its peak off the middle and one lower shoulder.
+- A shut door with rock below it is covered the same way. Nobody can use that door until the rock is dug out.
+- A torch on such a wall hangs in front of the rock, so it stays easy to see.
+- When a wall turns see-through because somebody stands behind it, the rock before it stays solid: that person stands above it.
+
 ## Blasting kegs: put down anywhere, lit with a torch or lantern (the places builder, 30 December, for version 173)
 
 Darren, 30 December: *"Also don't snap kegs into place from 6 tiles away, the range of explosion on kegs is big so just make them placeable again and to light them you use a torch or lantern."*
@@ -647,6 +664,27 @@ Darren, 29 December, of the smaller Highlands: *"felt much better but give me id
 **What is Claude's here:** every number and word above but for the 25 tiles the map shows (Claude's too, but the Overseer's, so that the map stays blank until it is walked); a grotto has its mark on the map only once somebody has dug into it; no crack is ever beside granite; the rewards are kept small, and coins the least of them. **Every picture is a stand-in** (`art/fill/`): the split and what shows in it, the crystals, ice, crates, jars, mushrooms, sleeping bats, packs, the sack, the dead goat, crows, loose stones, the beacon and the three map marks. The stuck goat has no voice yet: its stones rattle instead.
 
 The numbers are in the lab, on the page "Pip and waystone": The keepers' beacons, Cracks in the rock, Little scenes on the long paths. Checks: `tests/highlands_fill.gd` (`worlds=40` for the long one), `tests/online_scenes.gd` (two computers: `TEST=online_scenes tests/online_highlands.sh <godot> minutes=9`).
+
+## Copper armour less, bronze more (the abilities builder, 30 December, for version 173)
+
+Darren, 30 December: *"How does copper armour stack against bronze? I think copper might be too defensive for how easy it is to get"*, and his thumbs up to copper's set going from 9 to 7, bronze's from 12 to 14 (16 with the guard helm), tin's staying 6. With so few points copper would beat tin on one piece only, so **defence now counts in thirds of a point** (Claude's): every number three times what it was and the rule 150 / (150 + your defence), so the shares are just as he agreed.
+
+| Whole set | Head, body, legs | Defence | A hit is smaller by |
+| --- | --- | --- | --- |
+| Scrap | 3, 6, 3 | 12 | 7% |
+| Tin | 6, 9, 3 | 18 | 11% |
+| Copper | 7, 10, 4 (was 9, 12, 6) | 21 | 12% (was 15%) |
+| Bronze, a weapon's helm | 14, 18, 10 (was 12, 15, 9) | 42 | 22% (was 19%) |
+| Bronze, the guard helm | 20, 18, 10 (was 18) | 48 | 24% (was 22%) |
+
+- Every copper piece guards more than tin's, and every bronze piece well more than copper's.
+- **Payback** (the Warden) gives back a sixth of your defence now (`warden.gd` `PAYBACK_SHARE` 0.17, was a half), so it hits as hard as before; its card says so.
+- The lab's pieces go up to 60 and "Defence that halves a hit" to 1500. A lab file that changed a piece's defence before version 173 has it in the old points.
+- **What a whole set stands** of Rattlecrown and the Shale Wyrm, from full health, alone (`tools/armour_blows.gd`): copper now stands what tin does, give or take one blow; bronze one more of each blow than before, and two to five more of his ordinary blows than tin. Against the Wyrm a bite in copper is 32.9 of your health (31.7 before), so copper still lives through a third bite and tin does not, and the Wyrm's head stays at 0.535. The duel's table is in `/mnt/project-files/design/test-fixes-dec29/boss-thread/173-armour.md`.
+
+`scripts/highlands/armour.gd` (`DEFENCE`, `DEFENCE_HALF`), `warden.gd`, `perks.gd`, `lab.gd`; checks `tests/highlands_bronze.gd`, `tests/highlands_gear.gd`.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): counting in thirds and 150; each piece's number (copper 7, 10, 4; bronze 14, 18, 10, the guard helm 20); Payback at 0.17 of the new defence.
 
 ## No light outside a wall (the base building thread, 30 December, for version 173)
 
@@ -804,27 +842,6 @@ From Darren's test of 170 (29 December, points 12, 38, 39, 41 and 43) and the th
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how each attack warns instead (shadow, grit, cracks, scuff, dust) and that they are drawn in code; 1.2 for the enemies; the way runes are measured, the 20 to 30 aim and each new number; the seat numbers; rares and epics 0 to +10%; which runes leave an old weapon first; at most 3 stones from chests at 4%; the Wyrm's stone on its first win; breaking a stone down only when everybody has every rune, for 250; Whirlwind's 0.5 a turn, its 7 seconds and Twice giving it 10 turns rather than 12, judged against 170 in a pack of eight that follows you. A passive picked at one world's forge stays with that world, as an active one does: in another world it comes out of its seat. The Shale Wyrm's warnings shortening by half as much as it speeds up, its head at 0.535, and what the simulator's bot sees.
 - **The Shale Wyrm as the simulator now finds it (30 December).** The Wyrm of 29 December (every part of it hurts, the head the most; quicker as it weakens; acid up and down on each player) won all 36 fair fights of the boss simulator, in bronze too, where 170's lost 15. Most of that was the simulator: it did not see the gobs or the moving rings. It does now (`tests/bot/wyrm_duel.gd`: it steps off a gob's shadow and out of the way of a ring that is up and moving, after the same `SLOW_TO` as for everything else, and counts gob, pool, head, ring, tail and breach apart; `why=1` tells what the Wyrm was doing when its head hit). Then its head ended nearly every fight, almost always as it wove faster near its end. Two numbers of the Wyrm's changed: its warnings (the crack, rearing up to spit, a gob's shadow) shorten by only half as much as it speeds up (`warned()`, `WARN_QUICKER` 0.5, the lab's "Its warnings shorten by this share of that"), so it moves quicker but there is still time to get out; and its head takes 0.535 of your health before armour (was 0.52), because at 0.52 three bites in whole tin left you on exactly 1 health. The rest is as it was (`QUICKER` 0.5, acid 4 gobs of 8). Sabre and Maul, 12 fair fights each a metal: tin 6 and 0 wins, copper 9 and 4, bronze 9 and 5. Shortbow and Crook win none, as in 170 (Shortbow 2 of 9 there). Tables: `/mnt/project-files/design/test-fixes-dec29/boss-thread/172-boss-sim.md`.
-
-## Copper armour less, bronze more (the abilities builder, 30 December, for version 173)
-
-Darren, 30 December: *"How does copper armour stack against bronze? I think copper might be too defensive for how easy it is to get"*, and his thumbs up to copper's set going from 9 to 7, bronze's from 12 to 14 (16 with the guard helm), tin's staying 6. With so few points copper would beat tin on one piece only, so **defence now counts in thirds of a point** (Claude's): every number three times what it was and the rule 150 / (150 + your defence), so the shares are just as he agreed.
-
-| Whole set | Head, body, legs | Defence | A hit is smaller by |
-| --- | --- | --- | --- |
-| Scrap | 3, 6, 3 | 12 | 7% |
-| Tin | 6, 9, 3 | 18 | 11% |
-| Copper | 7, 10, 4 (was 9, 12, 6) | 21 | 12% (was 15%) |
-| Bronze, a weapon's helm | 14, 18, 10 (was 12, 15, 9) | 42 | 22% (was 19%) |
-| Bronze, the guard helm | 20, 18, 10 (was 18) | 48 | 24% (was 22%) |
-
-- Every copper piece guards more than tin's, and every bronze piece well more than copper's.
-- **Payback** (the Warden) gives back a sixth of your defence now (`warden.gd` `PAYBACK_SHARE` 0.17, was a half), so it hits as hard as before; its card says so.
-- The lab's pieces go up to 60 and "Defence that halves a hit" to 1500. A lab file that changed a piece's defence before version 173 has it in the old points.
-- **What a whole set stands** of Rattlecrown and the Shale Wyrm, from full health, alone (`tools/armour_blows.gd`): copper now stands what tin does, give or take one blow; bronze one more of each blow than before, and two to five more of his ordinary blows than tin. Against the Wyrm a bite in copper is 32.9 of your health (31.7 before), so copper still lives through a third bite and tin does not, and the Wyrm's head stays at 0.535. The duel's table is in `/mnt/project-files/design/test-fixes-dec29/boss-thread/173-armour.md`.
-
-`scripts/highlands/armour.gd` (`DEFENCE`, `DEFENCE_HALF`), `warden.gd`, `perks.gd`, `lab.gd`; checks `tests/highlands_bronze.gd`, `tests/highlands_gear.gd`.
-
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): counting in thirds and 150; each piece's number (copper 7, 10, 4; bronze 14, 18, 10, the guard helm 20); Payback at 0.17 of the new defence.
 
 ## Joining a friend through Steam (version 171, 28 December)
 

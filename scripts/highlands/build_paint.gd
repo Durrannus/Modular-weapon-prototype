@@ -12,6 +12,7 @@ extends RefCounted
 ##                             ground, the ground just outside a shade darker, a stone floor's rim nibbled, the floor
 ##                             beside an upright wall run on under it to the tile's middle), the 7 px contact shade
 ##                             under a built wall's face.
+## (And last of all build_front.gd `uneven`, on the finished picture: the rock in front of a wall roughened.)
 ## A pixel is decided by its place in the world alone (hashes of world pixels), so chunks meet without a seam and a
 ## chunk painted twice comes out the same.
 ##
@@ -20,6 +21,7 @@ extends RefCounted
 ## The pictures are STAND-INS (art/build/, tools/new_art/cut_build.py).
 
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
+const Front := preload("res://scripts/highlands/build_front.gd")
 const Art := preload("res://scripts/art.gd")
 
 const T := 40                     # (painted_land.gd's own numbers: tests/highlands_build.gd checks they agree)
@@ -61,7 +63,7 @@ static func _rock(m, x: int, y: int) -> bool:
 static func squares(m, x0: int, y0: int) -> PackedInt64Array:
 	var out := PackedInt64Array()
 	var clad: Dictionary = m.clad
-	if clad.is_empty():
+	if m.walled.is_empty():
 		return out
 	var found: Array = []
 	for ty in range(y0 - 3, y0 + CH + 5):
@@ -83,6 +85,7 @@ static func squares(m, x0: int, y0: int) -> PackedInt64Array:
 			out.append_array([t.x * T + T - ox, t.y * T - oy, SQUARE, T, 1])
 		if not _rock(m, t.x - 1, t.y):
 			out.append_array([t.x * T - SQUARE - ox, t.y * T - oy, SQUARE, T, 1])
+	out.append_array(Front.boxes(m, x0, y0, CH, ox, oy))
 	return out
 
 
