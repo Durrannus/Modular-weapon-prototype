@@ -403,6 +403,7 @@ func _older() -> void:
 	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLDER))
 	var save: Dictionary = kept["save"]
 	var was: Dictionary = kept["was"]
+	save.merge({"beacons": [], "cracks": []})            # (it is given beacons and grottos since version 173: tests/highlands_fill.gd looks at that)
 	var g = _game(int(save["seed"]), save)
 	await _frames(10)
 	var m: LandMap = g.map

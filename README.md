@@ -605,6 +605,25 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Beacons, grottos and little scenes on the long walks (the places builder, 30 December, for version 173)
+
+Darren, 29 December, of the smaller Highlands: *"felt much better but give me ideas too"*, and of the list of ideas that followed: *"Do your picks etc"*. Three of the picks are here. All of them lie where the walk from one thing worth remembering to the next was longest, on every world, old and new: an older world gets them the next time it is opened, clear of every place in it and of whatever anybody has dug or built there. The land itself is made exactly as before.
+
+**How far you walk now** to the nearest thing worth remembering (a named place, a small site, a waterfall, a stash, a waystone, and now a beacon or a grotto), over 40 new worlds: 32 tiles on average (it was 52), and a third of the ground is more than 40 tiles from any (it was over half).
+
+- **The keepers' beacons**, six a world: a stone drum with an iron basket of old ash. Feed it 10 wood in one press and it burns for good. The map shows the land 25 tiles round it, everybody playing gets 25 Memory, it lights the ground at night with a glow that fades out softly, and the night's attacks look for nobody who stands within 12 tiles of it.
+- **Cracks in the rock**, fourteen a world: a split in a rock face near a path. A soft warm light comes out of it, or something in it glints, or a cold breath with motes in it. Dig in after it with any pickaxe: the split goes on in front of you through three to five tiles of plain rock, and then a small grotto lies open. There are four kinds, and outside the snow no two next to each other are the same:
+  - *Crystals*: smoky crystals that light the place, and a little tin (or copper, where the land has copper) in its walls.
+  - *Bats*: four to six hang asleep on the wall and drop off it one after another as you break in. Somebody lost a pack there: 12 coins and a potion.
+  - *A keepers' cache*: an old chest with crates and jars round it, and 15 Memory for everybody. It never holds a Blank stone or one of the four uniques.
+  - *Ice*, only in the snow: something is frozen into a hump of it. Five blows of a pickaxe chip out five tin ore, two potions or three copper ore.
+- **Little scenes**, by day on the open moor, one at a time and at least two minutes apart: goblins and hounds at each other's throats (come near and they go for you as well; what they do to each other leaves nothing behind); a goat lying dead with crows at it and a traveller's pack beside it; a goat shut in against the rock by fallen stones (three blows let it out); a goblin running for his camp with a sack (catch him and it is yours). Each starts out of everybody's sight, never while anybody is in a fight, down, under the hill or at a boss, never the same twice running and none more than twice a day.
+- **On the big map** a beacon, a burning beacon and an opened grotto have small marks of their own. Nib, the pup, smells out a crack as he smells out a hidden room.
+
+**What is Claude's here:** every number and word above but for the 25 tiles the map shows (Claude's too, but the Overseer's, so that the map stays blank until it is walked); a grotto has its mark on the map only once somebody has dug into it; no crack is ever beside granite; the rewards are kept small, and coins the least of them. **Every picture is a stand-in** (`art/fill/`): the split and what shows in it, the crystals, ice, crates, jars, mushrooms, sleeping bats, packs, the sack, the dead goat, crows, loose stones, the beacon and the three map marks. The stuck goat has no voice yet: its stones rattle instead.
+
+The numbers are in the lab, on the page "Pip and waystone": The keepers' beacons, Cracks in the rock, Little scenes on the long paths. Checks: `tests/highlands_fill.gd` (`worlds=40` for the long one), `tests/online_scenes.gd` (two computers: `TEST=online_scenes tests/online_highlands.sh <godot> minutes=9`).
+
 ## No light outside a wall (the base building thread, 30 December, for version 173)
 
 Darren, 22 December: *"we don't want it to be cut off like the lantern was. We want to keep that for all lighting"*. A lantern beside a wall still lit a thin strip of the grass outside. Now a built wall (or a shut door) takes a light across its own width: the floor is lit up to it, fading over the last few pixels, and nothing shows outside. Through a gap or an open door it spills out as softly as before. Rock is as it was.

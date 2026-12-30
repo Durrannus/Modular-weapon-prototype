@@ -98,6 +98,7 @@ var _side_t := 0.0
 var _side := 1.0
 var _word_t := 0.0
 var _own := 0                  # a small number of its own, from where it first stood: the same on every run and every machine
+var worn := false              # it keeps its wounds when the fight is over (scenes/rivals.gd)
 var life := ""                 # what it is doing while its group is calm ("" choosing; see THEY GO ABOUT THEIR DAY)
 var life_t := 0.0              # and for how much longer
 var asleep := 0.0              # above 0: a deep sleeper, that sees and hears only this share of the usual while it sleeps
@@ -243,7 +244,7 @@ func _fight(_delta: float) -> Vector2:
 func _calm(delta: float) -> Vector2:
 	if mode != "idle":
 		_stand_down()
-	if hp < max_hp:
+	if hp < max_hp and not worn:
 		hp = minf(hp + max_hp * 0.4 * delta, max_hp)
 	var doings := _doings()
 	if pack == null or summoned or doings.is_empty():

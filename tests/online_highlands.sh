@@ -3,6 +3,7 @@
 #   tests/online_highlands.sh /path/to/godot [host:argument | join:argument | argument ...]
 # (Arguments: see tests/online_highlands.gd.) The two run at different frame rates on purpose, HOST_FPS and JOIN_FPS
 # (60 and 37): what happens in the game may never hang on how often a picture is drawn.
+# TEST (default online_highlands) is which script plays: online_scenes is the beacons, grottos and little scenes.
 # OUT (default /tmp/online_highlands) keeps what each said, and with STATE=1 everything they held (tests/online_diff.py).
 GODOT="$1"; shift
 OUT="${OUT:-/tmp/online_highlands}"
@@ -21,9 +22,9 @@ if [ -n "$STATE" ]; then
 fi
 cd "$(dirname "$0")/.."
 LIMIT="${LIMIT:-1700}"
-timeout -k 3 $LIMIT "$GODOT" --headless --path . --fixed-fps ${HOST_FPS:-60} -s tests/online_highlands.gd -- net=host port=$PORT dump="$OUT/host.txt" "${HOST_ARGS[@]}" > "$OUT/host.log" 2>&1 &
+timeout -k 3 $LIMIT "$GODOT" --headless --path . --fixed-fps ${HOST_FPS:-60} -s tests/${TEST:-online_highlands}.gd -- net=host port=$PORT dump="$OUT/host.txt" "${HOST_ARGS[@]}" > "$OUT/host.log" 2>&1 &
 H=$!
-timeout -k 3 $LIMIT "$GODOT" --headless --path . --fixed-fps ${JOIN_FPS:-37} -s tests/online_highlands.gd -- net=join port=$PORT dump="$OUT/join.txt" "${JOIN_ARGS[@]}" > "$OUT/join.log" 2>&1 &
+timeout -k 3 $LIMIT "$GODOT" --headless --path . --fixed-fps ${JOIN_FPS:-37} -s tests/${TEST:-online_highlands}.gd -- net=join port=$PORT dump="$OUT/join.txt" "${JOIN_ARGS[@]}" > "$OUT/join.log" 2>&1 &
 J=$!
 wait $H; HC=$?
 wait $J; JC=$?

@@ -34,6 +34,7 @@ var howls := 0                 # how many times its leader has called hounds in 
 var cover: Array = []          # what a slinger can throw from behind: [[the thing's middle (world), its half width]]
 var nav = null
 var inside := Rect2()          # a Scrapyard room's group (world units): it sees, hears and hunts only who is in here (none: everybody)
+var feud := false              # at odds with another group (scenes/rivals.gd): it fights on with no player near
 var poked := false             # one of a room's group was hit while nobody it could fight was in there: from outside the gate (crown.gd shuts it)
 ## The moor's creatures (version 63, creature.gd): seeing or hearing a player wakes nothing, only a blow does, and
 ## they settle again once nobody has hit any of them for a while and nobody stands near (Creature.SETTLE, SETTLE_GAP).
@@ -105,7 +106,7 @@ func tick(delta: float, players: Array) -> void:
 	_up = up
 	if alert:
 		fight_time += delta
-		var gone := true
+		var gone := not feud
 		for p in up:
 			if p.global_position.distance_to(home) < maxf(LEASH, reach + 320.0):
 				gone = false

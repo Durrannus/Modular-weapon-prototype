@@ -103,8 +103,15 @@ const Errands := preload("res://scripts/highlands/errands.gd")
 const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
+const LongWalks := preload("res://scripts/highlands/long_walks.gd")
+const FillGround := preload("res://scripts/highlands/fill_ground.gd")
+const BeaconsPlan := preload("res://scripts/highlands/beacons_plan.gd")
+const CracksPlan := preload("res://scripts/highlands/cracks_plan.gd")
 const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 const Stashes := preload("res://scripts/highlands/stashes.gd")
+const Beacons := preload("res://scripts/highlands/beacons.gd")
+const Cracks := preload("res://scripts/highlands/cracks.gd")
+const Scenes := preload("res://scripts/highlands/scenes.gd")
 const Dowsing := preload("res://scripts/highlands/dowsing.gd")
 const Mites := preload("res://scripts/highlands/mites.gd")
 const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
@@ -185,7 +192,14 @@ var sites                             # sites.gd
 var errands                           # the tongs, Shiny Things, Hide and Seek, and the smith's remaking (errands.gd)
 var streams                           # streams.gd
 var stashes                     # the accessory stashes (stashes.gd)
+var beacons                     # the keepers' beacons (beacons.gd)
+var cracks                      # the cracks in the rock and their grottos (cracks.gd)
+var scenes                      # the little scenes on the long ways (scenes.gd)
+var long_walks                  # how far it is to the nearest thing worth remembering (long_walks.gd)
 var stash_plan: Array = []      # where they lie (StashPlan.make)
+var beacon_plan: Array = []     # the keepers' beacons (BeaconsPlan.make) ...
+var crack_plan: Array = []      # ... and the cracks in the rock with a grotto behind each (CracksPlan.make)
+var foe_groups: Array = []      # who lives where on the land as it was made (foe_plan.gd)
 var chests_moved := {}          # the chests that stepped out from behind something (chests_aside.gd): number -> tile
 var dowsing                     # the Dowsing Rod's glints (dowsing.gd)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
@@ -313,6 +327,7 @@ func lay_land() -> void:
 	# felling are done to it again: the same world always has the same chests in the same places.
 	var plans := WholeLand.make(world_seed, land_form(), land_lay())
 	var groups: Array = plans["groups"]
+	foe_groups = groups
 	_take_plans(plans)
 	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
@@ -463,6 +478,40 @@ func _clear_sight(fits: bool) -> void:
 	DenPlan.open_mouth(map, den_plan, theirs, world_save.get("den_mouth") if fits else null)
 	DenPlan.open_maze(map, den_plan, theirs, world_save.get("den_maze") if fits else null)
 	DenThings.lay(map, den_plan, chest_plan)
+	_fill_out(fits)
+
+
+## What fills the long empty stretches (Darren, 29 December): the keepers' beacons first, then the cracks in the rock, each
+## where the walk from one thing worth remembering to the next is longest. After every other place, so none of theirs
+## moves; the save keeps where they lie.
+func _fill_out(fits: bool) -> void:
+	var beacons_kept = world_save.get("beacons") if fits else null
+	var cracks_kept = world_save.get("cracks") if fits else null
+	var g := {}
+	long_walks = LongWalks.new(map, _worth_the_walk())
+	if not (beacons_kept is Array and cracks_kept is Array):
+		g = FillGround.of(map, chest_plan, foe_groups, mite_plan, _stash_clear(_stood_on() + _to_take()), DeepPlan.used(world_save, true) if fits else {})
+	beacon_plan = BeaconsPlan.make(map, g, long_walks, beacons_kept)
+	BeaconsPlan.stamp(map, beacon_plan)
+	for b in beacon_plan:
+		if not g.is_empty():
+			g["busy"].append([Vector2(b["tile"]), 6.0])
+	crack_plan = CracksPlan.make(map, g, long_walks, cracks_kept)
+	CracksPlan.stamp(map, crack_plan)
+	chest_plan.append_array(Cracks.chests(map, crack_plan))
+	long_walks.add((beacon_plan + crack_plan).map(func(p): return p["tile"]))      # (those the save told of too)
+	WayThrough.clear_view(map, (beacon_plan + crack_plan).map(func(p): return p["tile"]))
+
+
+## The tiles of what somebody remembers of a walk: the named places, the cave, the waystones, the small sites, the
+## waterfalls and the stashes.
+func _worth_the_walk() -> Array:
+	var out: Array = [map.spawn]
+	for name in map.sites:
+		out.append(Vector2i(map.sites[name]["at"]))
+	for s in waystone_plan + stash_plan + (sites_plan.get("sites", []) as Array) + (sites_plan.get("streams", []) as Array):
+		out.append(s["tile"])
+	return out
 
 
 ## The tiles of what lies or stands on the land for somebody to take.
@@ -619,6 +668,46 @@ func _add_delver() -> void:
 	delver.setup(world, world_save)
 	for p in players:
 		p.delver = delver
+
+
+## The stashes, and what fills the long empty stretches.
+func _add_fillers() -> void:
+	stashes = Stashes.new()
+	stashes.name = "Stashes"
+	stashes.game = self
+	stashes.map = map
+	stashes.world = world
+	stashes.players = players
+	add_child(stashes)
+	stashes.setup(stash_plan)
+	beacons = Beacons.new()
+	cracks = Cracks.new()
+	for n in [beacons, cracks]:
+		n.game = self
+		n.map = map
+		n.land = land
+		n.world = world
+		n.players = players
+		add_child(n)
+	beacons.name = "Beacons"
+	cracks.name = "Cracks"
+	beacons.setup(beacon_plan)
+	cracks.setup(crack_plan)
+	scenes = Scenes.new()
+	scenes.name = "Scenes"
+	scenes.game = self
+	scenes.map = map
+	scenes.world = world
+	scenes.players = players
+	scenes.walks = long_walks
+	add_child(scenes)
+	scenes.setup(world_save.get("scenes"))
+
+
+func _tick_fillers(delta: float) -> void:
+	for n in [streams, beacons, cracks, scenes]:
+		if n != null:
+			n.tick(delta)
 
 
 ## What is out in the open: the Forge Sparks, and the embers that fall by night.
@@ -969,14 +1058,7 @@ func _ready() -> void:
 	add_child(pages)
 	pages.setup(pages_plan)
 	pages.set_world_data(world_save)
-	stashes = Stashes.new()
-	stashes.name = "Stashes"
-	stashes.game = self
-	stashes.map = map
-	stashes.world = world
-	stashes.players = players
-	add_child(stashes)
-	stashes.setup(stash_plan)
+	_add_fillers()
 	dowsing = Dowsing.new()
 	dowsing.name = "Dowsing"
 	dowsing.game = self
@@ -1191,6 +1273,8 @@ func dug_at(tile: Vector2i) -> void:
 		homes.dug(tile)            # (a wall on the rock, and the torches on it, drop as items: base building)
 	if sparks != null:
 		sparks.dug(tile)
+	if cracks != null:
+		cracks.dug(tile)
 	var v := map.veil_at(tile.x, tile.y)
 	if v >= 0:
 		find_room(v)
@@ -1421,6 +1505,9 @@ func _world_now() -> Dictionary:
 		world_save.merge(pages.world_data(), true)
 	if stashes != null:
 		world_save.merge(stashes.world_data(), true)
+	for n in [beacons, cracks, scenes]:
+		if n != null:
+			world_save.merge(n.world_data(), true)
 	if sparks != null:
 		world_save.merge(sparks.data(), true)
 	if light_on != null:
@@ -1938,8 +2025,7 @@ func _physics_process(delta: float) -> void:
 		mites.tick(delta)
 	if sites != null:
 		sites.tick(delta)
-	if streams != null:
-		streams.tick(delta)
+	_tick_fillers(delta)
 	if errands != null:
 		errands.tick(delta)
 	if waystones != null:
