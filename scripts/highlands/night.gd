@@ -201,6 +201,8 @@ func hunted():
 			continue
 		if foes.yard.size.x > 0.0 and foes.yard.has_point(p.global_position):
 			continue
+		if game != null and "beacons" in game and game.beacons != null and game.beacons.guards(p.global_position):
+			continue                         # (by a keepers' beacon that burns: beacons.gd)
 		var d: float = p.global_position.distance_to(mouth)
 		if d >= best_d:
 			best = p

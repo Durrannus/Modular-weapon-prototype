@@ -39,6 +39,7 @@ var art_set := "enemies"   # "enemies": art/enemies + anchors.json. "cave": art/
 var show_bar := true       # small health bar over its head once hurt
 var immune := false        # can't be hurt right now (burrowed, a statue)
 var elite := false         # a marked, stronger one of its kind: it always counts as the toughest (none in the game yet)
+var rivals: Array = []      # who else it is after besides the players (scenes/rivals.gd: what stands for each foe of the other side)
 var held := false          # "Pause enemies" in the test arena: it stands still and hurts nobody, but can still be hit
 
 var knock := Vector2.ZERO
@@ -248,6 +249,7 @@ func players() -> Array:
 	for p in get_tree().get_nodes_in_group("player"):
 		if is_instance_valid(p) and not p.is_down:
 			out.append(p)
+	out.append_array(rivals.filter(func(r): return not r.is_down))
 	return out
 
 
@@ -282,7 +284,7 @@ func _physics_process(delta: float) -> void:
 	if kind == "dummy":
 		return
 
-	target = threat.choose(self, delta)
+	target = threat.choose(self, delta) if rivals.is_empty() else nearest_player()
 	# Challenged: it is after whoever Challenged it, while they are standing.
 	if challenge_left > 0.0:
 		if is_instance_valid(challenged_by) and not challenged_by.is_down:

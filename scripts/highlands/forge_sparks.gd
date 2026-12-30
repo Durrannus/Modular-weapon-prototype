@@ -26,7 +26,7 @@ extends Node2D
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
-const LandHelper := preload("res://scripts/highlands/land_helper.gd")
+const Pocket := preload("res://scripts/highlands/pocket.gd")
 const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -210,22 +210,7 @@ func dug(tile: Vector2i) -> void:
 		if s.open or not (tile in s.room):
 			continue
 		s.open = true
-		var nav = game.foes.nav if game != null and "foes" in game and game.foes != null else null
-		var seen := {}
-		for t: Vector2i in s.room:
-			if t != tile and map.dig(t.x, t.y) >= 0:
-				if land != null:
-					land.changed(t)
-				if nav != null:
-					nav.tile_changed(t)
-		if game != null and "homes" in game and game.homes != null:
-			game.homes.opened(s.room)           # (a wall built on the pocket's rock drops as an item)
-		for t: Vector2i in s.room:
-			# (Painted at once: with the land helper a whole chunk at a time, once for each the pocket reaches into.)
-			var key := LandMap.chunk_key(floori(float(t.x) / LandMap.CHUNK), floori(float(t.y) / LandMap.CHUNK))
-			if land != null and land.has_method("dug_now") and (not seen.has(key) or not LandHelper.quick()):
-				seen[key] = true
-				land.dug_now(t)
+		Pocket.open(game, map, land, s.room, tile)
 		_show(k)
 		_lights()
 		_say(SAYS["pocket"])

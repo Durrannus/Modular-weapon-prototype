@@ -81,6 +81,8 @@ const SCRIPTS := {
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
+	"beacons": "res://scripts/highlands/beacons.gd", "cracks": "res://scripts/highlands/cracks.gd", "grottos": "res://scripts/highlands/grottos.gd",
+	"scenes": "res://scripts/highlands/scenes.gd", "rivals": "res://scripts/highlands/scenes/rivals.gd", "thief": "res://scripts/foes/thief.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
 	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "cold_water": "res://scripts/highlands/cold_water.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
 	"gorge": "res://scripts/highlands/gorge.gd",
@@ -1036,6 +1038,22 @@ static func _build_rows() -> void:
 	g = "Granite"
 	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
 	_add(p, g, "Shoddy blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	g = "The keepers' beacons"
+	_add(p, g, "Wood one burns", "beacons:WOOD", "n", 1.0, 1.0, 100.0)
+	_add(p, g, "Tiles round it that the map shows", "beacons:REVEALS", "", 1.0, 1.0, 200.0)
+	_add(p, g, "Tiles round it safe from night attacks", "beacons:SAFE", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Memory for each player when one is lit", "beacons:MEMORY", "n", 5.0, 0.0, 1000.0)
+	g = "Cracks in the rock"
+	_add(p, g, "Memory for each player from a keepers' cache", "cracks:MEMORY", "n", 5.0, 0.0, 1000.0)
+	_add(p, g, "Bats asleep in one, fewest", "grottos:BATS_MIN", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Bats asleep in one, most", "grottos:BATS_MAX", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Blows to chip out what is frozen in", "grottos:ICE_BLOWS", "n", 1.0, 1.0, 50.0)
+	g = "Little scenes on the long paths"
+	_add(p, g, "Before the first in a world", "scenes:FIRST", "s", 10.0, 1.0, 7200.0)
+	_add(p, g, "From the end of one to the next", "scenes:EVERY", "s", 10.0, 1.0, 7200.0)
+	_add(p, g, "How often each may come in a day", "scenes:A_DAY", "n", 1.0, 0.0, 50.0)
+	_add(p, g, "Goblins against hounds, their blows", "rivals:SHARE", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "The thief runs at (you walk at 143)", "thief:RUN", "", 2.0, 20.0, 400.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## THE SMALL MARKS ON THE WHOLE MAP (version 172): the small sites, the waterfalls, the tarns, the goblins'
-## camps and the accessory stashes already opened, each once somebody has seen the ground it stands on. Darren, 29
+## camps, the accessory stashes already opened, the keepers' beacons and the grottos dug into, each once somebody has seen the ground it stands on. Darren, 29
 ## December 2026, of the map: "still seems quite empty like theres alot of space just with nothing really"; and of this
 ## pick: "Do your picks etc". They are not on the small map (Claude's choice).
 ##
@@ -11,6 +11,7 @@ extends RefCounted
 ## Every picture here is a STAND-IN drawn from the letters below; every number and word is Claude's.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const CracksPlan := preload("res://scripts/highlands/cracks_plan.gd")
 
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
@@ -26,6 +27,7 @@ const TARN_LEAST := 5                # tiles of still water that make a tarn
 const TEXTS := {
 	"bothy": "Bothy", "shelter": "Woodcutter's shelter", "cart": "Broken cart", "hide": "Hunter's hide", "fall": "Waterfall",
 	"tarn": "Tarn", "camp": "Goblin camp", "cleared": "Goblin camp (cleared)", "stash": "Stash (opened)",
+	"beacon": "Keepers' beacon (unlit)", "burning": "Keepers' beacon (burning)", "grotto": "Grotto",
 }
 ## `#` the pale ink, `+` the dimmer, `x` red.
 const LETTERS := {
@@ -37,6 +39,9 @@ const LETTERS := {
 	"tarn": [".......", ".##..##", "#..##..", ".......", ".##..##", "#..##..", "......."],
 	"camp": ["...#...", "...#...", "..###..", "..#+#..", ".##+##.", ".#+.+#.", "##+.+##"],
 	"cleared": ["x..#..x", ".x.#.x.", "..x+x..", "..+x+..", ".+x.x+.", ".x+.+x.", "x+...+x"],
+	"beacon": ["#.#.#.#", ".#####.", "..+++..", "..###..", "..#+#..", "..###..", ".#####."],
+	"burning": ["...#...", "..#.#..", "..###..", ".#####.", "..+++..", "..###..", ".#####."],
+	"grotto": ["..###..", ".#...#.", "#..+..#", "#.+++.#", "#+.+.+#", "#..+..#", "##...##"],
 	"stash": ["...#...", "...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#."],
 }
 
@@ -176,6 +181,11 @@ func known() -> Array:
 		for k in stashes.plan.size():
 			if stashes.is_undone(k):
 				out.append(["stash", Vector2(stashes.plan[k]["tile"]) + Vector2(0.5, 0.5)])
+	for s in game.beacons.spots if game != null and "beacons" in game and game.beacons != null else []:
+		out.append(["burning" if s.lit else "beacon", Vector2(s.tile) + Vector2(0.5, 0.5)])
+	for s in game.cracks.spots if game != null and "cracks" in game and game.cracks != null else []:
+		if s.open:                       # (a crack nobody has dug into is not told: Claude's choice)
+			out.append(["grotto", CracksPlan.middle(s.plan)])
 	return out.filter(func(o): return charts.shows(int(o[1].x), int(o[1].y)))
 
 
