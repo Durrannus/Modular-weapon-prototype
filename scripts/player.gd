@@ -7077,6 +7077,8 @@ func _draw_weapon() -> void:
 func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	if not _held().is_empty():
 		return      # (the new look's held frames have the weapon in the hands: version 117)
+	if stowed and bool(tool_look.get("rest", false)):
+		return      # (carried in the hands: the frame has both of them, version 142)
 	if not weapon.has("blade") or stowed:
 		# Empty-handed (or the weapon is on the bar and a tool is picked, not swinging): just the fist at the side.
 		var bare := _fist_tex()

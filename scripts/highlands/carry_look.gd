@@ -8,7 +8,7 @@ extends RefCounted
 ## draws it as the tools' moves are drawn (player.gd `tool_look`). Putting it down is the lift backwards, and faster.
 ##
 ## Everything about the picture is the book's: the frames, their times, where the keg goes ("keg_from_feet") and the point
-## of the keg's own piece that goes there ("keg_at", its middle; the piece and its foot are art/quarry/quarry.json's).
+## of the keg's own piece that goes there is its "middle" (the piece, its foot and its middle are art/quarry/quarry.json's).
 ## WHILE THERE IS NO BOOK the keg is drawn held before the body, as before: Darren turned the first sheets down.
 ##
 ## Claude's choices: you stand still for the first STILL seconds of the lift, and walking on or a dodge ends the putting down.
@@ -18,6 +18,7 @@ const BOOK := "body/tools/keg.json"
 const STILL := 0.34
 const SLIDE := 0.24
 const DOWN_PACE := 2.2           # how much faster than the lift
+const FUSE_DOWN := 3             # facing the camera, the fuse lies on the lid from this column on (it would cross the face)
 
 var t := -1.0                    # seconds since it was picked up (-1: nothing in hand)
 var down := -1.0                 # seconds of the putting down that are left (-1: none)
@@ -56,7 +57,7 @@ func holds() -> bool:
 	return shown and t >= 0.0
 
 
-## Once a tick. `keg`: [its sheet, its box there, its foot's row in it], `off`: how far from their feet it stood when it was picked up (world units).
+## Once a tick. `keg`: [its sheet, its box there, its foot's row in it, its box with the fuse lying down, the barrel's middle], `off`: how far from their feet it stood when it was picked up (world units).
 func tick(p, delta: float, keg: Array, off := Vector2.ZERO) -> void:
 	if t < 0.0 and down < 0.0:
 		return
@@ -112,12 +113,12 @@ func _show(p, col: int, keg: Array, off: Vector2) -> void:
 		var by: Array = book["keg_from_feet"][str(p.character)][["south", "east", "north"][row]][col]
 		# (In the first frames it slides from where it stood to where the hands take it.)
 		var first: Array = book["keg_from_feet"][str(p.character)][["south", "east", "north"][row]][0]
-		var middle := Vector2(book["keg_at"][0], book["keg_at"][1]) if book.has("keg_at") else Vector2(12, 25)
+		var middle: Vector2 = keg[4]
 		var from := off / Art.NEW_PX
 		if str(p.facing) == "left":
 			from.x = -from.x
 		from = (from - Vector2(first[0], first[1]) - Vector2(0, float(keg[2]) - middle.y)) * smoothstep(SLIDE, 0.0, t)
-		var part := [keg[0], keg[1], (feet + Vector2(by[0], by[1]) + from - middle).round()]
+		var part := [keg[0], keg[3] if row == 0 and col >= FUSE_DOWN else keg[1], (feet + Vector2(by[0], by[1]) + from - middle).round()]
 		lay = [part, body] if row == 2 else [body, part]
 	lay.append([p.dressed(_file(p, "_over")), src, Vector2.ZERO])
 	p.tool_look = {"tex": body[0], "col": col, "rest": not bends, "cell": cell, "feet": feet, "layers": lay}
