@@ -165,9 +165,13 @@ func _sheets() -> void:
 			var bare := strips.filter(func(w): return not its.has("body/%s_walk_%s.png" % [body, w]))
 			var made := Look.texture(rel, {"body": body, "cut": cut})
 			var plain := _body_sheets(body).filter(func(s): return not its.has(s))
-			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png"]
+			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png", "body/tools/%s_keg_over.png" % body]
 			_check(plain.all(func(s): return s in meant), "%s: no sheet of the haircut \"%s\" is missing but those without hair (%s)" % [body, Look.cuts(body)[k]["name"], ", ".join(plain)])
 			_check(bare.is_empty() and made != Art.texture(rel) and made.get_size() == Art.texture(rel).get_size(), "%s: the haircut \"%s\" is on the walk, on a sheet of the same size (%d sheets)" % [body, Look.cuts(body)[k]["name"], its.size()])
+		# The hands over the keg hold no hair, so they need no sheet of their own for a haircut.
+		var skin: int = Look.pieces(body).filter(func(p): return p["id"] == "skin").map(func(p): return int(p["n"]))[0]
+		var hands: Dictionary = Look._index(body)["sheets"].get("body/tools/%s_keg_over.png" % body, {})
+		_check(not hands.is_empty() and (hands["colours"] as Array).all(func(c): return int(c[1]) == skin), "%s: the sheet of the hands over the keg holds nothing but skin and its outline" % body)
 	# Coloured once.
 	Look.keep_only([])
 	var look := _all("man")
