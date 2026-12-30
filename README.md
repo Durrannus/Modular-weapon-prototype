@@ -680,6 +680,22 @@ Darren, 29 December, of the smaller Highlands: *"felt much better but give me id
 
 The numbers are in the lab, on the page "Pip and waystone": The keepers' beacons, Cracks in the rock, Little scenes on the long paths. Checks: `tests/highlands_fill.gd` (`worlds=40` for the long one), `tests/online_scenes.gd` (two computers: `TEST=online_scenes tests/online_highlands.sh <godot> minutes=9`).
 
+## Less help text, and tips taught once (the abilities builder, 30 December)
+
+Darren, 30 December: *"I noticed a lot of help text in the game which is good for testing but I think there's too much of basic stuff that's just common sense."*
+
+- **Every word the game shows was read** and sorted: goes, shorter, or stays. The whole list, old words then new, with pictures: `/mnt/project-files/design/test-fixes-dec30/help-text/LIST.md`.
+- **What went:** lines that say what the picture, the name, the button or the screen already says. "Put it on the bar and use it" on every building piece and potion, where a thing comes from ("Mined from the pale veins", "From felled trees"), "Worn on your head, it guards you" on armour (the tag shows where it is worn and its Defence), the notes after a press in the inventory ("Healing potion is on the bar, in slot 5.", "You wear the scrap helm: defence 6."), "(you have 0)" after what a station needs, "Move with WASD." in the cave.
+- **What stays:** one short button prompt over each thing, why something is refused, what nobody could guess (puzzles, numbers, recipes, what a rare thing does), story and every spoken line, goals.
+- **Tips taught once, per character** (`scripts/highlands/taught.gd`): a line that only teaches shows until it has been up about 4 seconds in all, then never comes back; one already up stays until it goes out of sight. Which button opens the inventory when an accessory comes, "worn while in the satchel", "Carry what one needs to see it" on a station, "What you leave stays in the chest", and "take it to the forge to keep it" when a part is found (then just "Found the ..."). Kept in the character's save as "taught" ({tip: seconds}). Only what draws asks it, never `net_state()`: online each computer shows its own player's.
+- **On the way:** two forge guardian hints still spoke of red marks (gone since 172): "Slam: get out of the shadow." The tutorial said "drag the rune", mouse only: "Put the rune on a seat." An armour tag said its defence twice. "You need 3 tin bar" is "bars".
+
+### Choices made here that nobody has confirmed
+
+- Every line's new words, and which went (Claude's, from the Overseer's rule).
+- Four seconds before a tip counts as taught; which lines are tips.
+- Plain armour has no words of its own, only where it is worn and its Defence.
+
 ## Copper armour less, bronze more (the abilities builder, 30 December, for version 173)
 
 Darren, 30 December: *"How does copper armour stack against bronze? I think copper might be too defensive for how easy it is to get"*, and his thumbs up to copper's set going from 9 to 7, bronze's from 12 to 14 (16 with the guard helm), tin's staying 6. With so few points copper would beat tin on one piece only, so **defence now counts in thirds of a point** (Claude's): every number three times what it was and the rule 150 / (150 + your defence), so the shares are just as he agreed.
@@ -4827,6 +4843,8 @@ These are Claude's, and Darren can overturn any of them.
 **Small marks and hills on the big map (30 December).** Darren's: that the map should look less empty, and a yes to these two ideas. Claude's: which small finds are marked, their pictures and words; goblins' camps near one another as one mark, crossed out for good once every band there was beaten; a stash only once opened; none on the small map; the cross on a controller passing them by; the hills' light, ink and colours, and the white rock under the snow.
 
 **No red marks, runes in line, harder enemies, seats later, one Blank stone (version 172).** Darren's: no red marks for anyone; enemies 15 to 25% harder; rune damage in line; seats mostly late; one Blank stone, a pick for everyone, fewer a biome. Claude's: the shadow, grit, cracks, scuff and dust that warn instead, and the lab switch for the old marks; 1.2; the measuring rule (one enemy plus a third of five more, aim 20 to 30; Whirlwind instead judged against 170 in a pack of eight) and each rune's new number, Whirlwind 0.5 a turn, 7 seconds, 10 turns with Twice; the seat table (early: main part 1, 1, 2 and grip 1; from iron: main part 1, 2, 2 and grip 1, 1, 2; uniques 2); found rares and epics 0 to +10%; which runes leave an old weapon (last in, passive before active, never the first); chests at most 3 stones at 4%; the Wyrm's stone on its first win; a spare stone breaks down for 250 Memory only once everybody has every rune. The Shale Wyrm (30 December): its warnings shortening by half as much as it speeds up, and its head at 0.535 of your health; what the simulator's bot sees and does.
+
+**Less help text, tips taught once (30 December).** Darren's: too much help text of common-sense things. Claude's: every new line and which went, which lines are tips, 4 seconds to count as taught, plain armour with no words of its own.
 
 **Copper armour less, bronze more (version 173).** Darren's: copper's set 9 to 7, bronze's 12 to 14 and 14 to 16, tin as it was. Claude's: defence counted in thirds (every number three times, 150 halves a hit); each piece's number; Payback at 0.17.
 

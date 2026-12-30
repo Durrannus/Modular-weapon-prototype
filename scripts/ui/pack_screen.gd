@@ -88,6 +88,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Gear := preload("res://scripts/highlands/gear.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 const ArmourGifts := preload("res://scripts/highlands/armour_gifts.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
@@ -175,7 +176,7 @@ const SAT_WORDS := {"wear or take off": ["wear", "take off"], "on or off the bar
 	"take off the bar": "off the bar", "into that slot": "its slot", "put it in the chest": "put in",
 	"take everything": "take all"}
 const FIXED_SLOTS := "Slot 1 is your weapon, 2 to 4 the tools."     # (version 96: they keep their places on the bar)
-const BAR_TEXT := {"potion": "Pick its slot and attack to drink it: it gives back\nsome of your health."}     # what a thing on the bar says in the foot (how it is used; broken as the mock-up breaks it)
+const BAR_TEXT := {"potion": "Gives back some of your health."}     # what a thing on the bar says in the foot (how it is used; broken as the mock-up breaks it)
 
 
 ## One player's screen.
@@ -1075,15 +1076,12 @@ func _press(i: int) -> void:
 			say(i, "It does not fit there.")
 			Sfx.play(self, "click", -14.0, 0.7)
 			return
-		if from_bag:
-			say(i, "%s is in use." % Accessories.name_of(id))
 		Sfx.play(self, "pickup", -9.0, 1.1)
 	elif not from_bag:
 		if not gear.stow(i, int(v.held["from"])):
 			say(i, "Your inventory is full.")
 			Sfx.play(self, "click", -14.0, 0.7)
 			return
-		say(i, "%s is no longer in use." % Accessories.name_of(id))
 		Sfx.play(self, "click", -9.0, 0.9)
 	v.held = {}
 	_keep_in(i)
@@ -1136,11 +1134,9 @@ func _bar_drop(i: int) -> void:
 		var ok: bool = tools.move_on(i, from, v.bar) if from >= 0 else tools.put_on(i, id, v.bar) >= 0
 		if not ok:
 			return
-		say(i, "%s is on the bar, in slot %d." % [name, v.bar + 1])
 		Sfx.play(self, "pickup", -9.0, 1.1)
 	elif from >= 0:
 		tools.take_off(i, id)
-		say(i, "%s is off the bar." % name)
 		Sfx.play(self, "click", -9.0, 0.9)
 	v.held = {}
 	_keep_in(i)
@@ -1202,7 +1198,6 @@ func _quick(i: int) -> void:
 			say(i, FIXED_SLOTS)
 			Sfx.play(self, "click", -14.0, 0.7)
 		elif str(u["id"]) != "" and tools.take_off(i, str(u["id"])):
-			say(i, "%s is off the bar." % Bag.name_of(str(u["id"])))
 			Sfx.play(self, "click", -9.0, 0.9)
 		return
 	var id := str(u["id"])
@@ -1217,7 +1212,6 @@ func _quick(i: int) -> void:
 		Sfx.play(self, "click", -14.0, 0.7)
 	elif bool(u["worn"]):
 		if gear.stow(i, int(u["k"])):
-			say(i, "%s is no longer in use." % Accessories.name_of(id))
 			Sfx.play(self, "click", -9.0, 0.9)
 		else:
 			say(i, "Your inventory is full.")
@@ -1225,7 +1219,6 @@ func _quick(i: int) -> void:
 	else:
 		var fit: Array = gear.first_fit(i, id)
 		if not fit.is_empty() and gear.wear(i, id, int(fit[0]), int(fit[1]), int(fit[2])):
-			say(i, "%s is in use." % Accessories.name_of(id))
 			Sfx.play(self, "pickup", -9.0, 1.1)
 		else:
 			say(i, "No room in the satchel. Move or turn something.")
@@ -1278,13 +1271,11 @@ func _drop(i: int) -> void:
 func _wear(i: int, id: String) -> void:
 	if Wares.is_boots(id):
 		if gear.boots_on(i, id):
-			say(i, "You wear %s." % Bag.name_of(id))
 			Sfx.play(self, "pickup", -9.0, 1.1)
 			_keep_in(i)
 		return
 	if not gear.put_on(i, id):
 		return
-	say(i, "You wear the %s: defence %d." % [Armour.name_of(id).to_lower(), gear.defence(i)])
 	Sfx.play(self, "pickup", -9.0, 1.1)
 	_keep_in(i)
 
@@ -1298,7 +1289,6 @@ func _equip(i: int) -> void:
 			return
 		var empty := not _hands_empty(i)
 		game.set_hands_empty(i, empty)
-		say(i, "Your weapon is off. Your hands are empty." if empty else "Your weapon is back in your hand.")
 		Sfx.play(self, "click" if empty else "pickup", -9.0, 0.9 if empty else 1.1)
 		return
 	if v.eq == BOOTS_SPOT:
@@ -1307,7 +1297,6 @@ func _equip(i: int) -> void:
 			say(i, "No boots are worn. Pip has a pair to sell.")
 			Sfx.play(self, "click", -14.0, 0.7)
 		elif gear.boots_off(i):
-			say(i, "%s are in your inventory." % Bag.name_of(pair))
 			Sfx.play(self, "click", -9.0, 0.9)
 		else:
 			say(i, "Your inventory is full.")
@@ -1323,7 +1312,6 @@ func _equip(i: int) -> void:
 		say(i, "Your inventory is full.")
 		Sfx.play(self, "click", -14.0, 0.7)
 		return
-	say(i, "The %s is in your inventory." % Armour.name_of(id).to_lower())
 	Sfx.play(self, "click", -9.0, 0.9)
 
 
@@ -1365,7 +1353,6 @@ func _hotbar(i: int, id: String, k := -1) -> void:
 	var name := Bag.name_of(id)
 	if k < 0 and tools.hotbar_slot(i, id) >= 0:
 		tools.take_off(i, id)
-		say(i, "%s is off the bar." % name)
 		Sfx.play(self, "click", -9.0, 0.9)
 		return
 	if k >= 0 and k < tools.FIRST_ITEM:
@@ -1377,7 +1364,6 @@ func _hotbar(i: int, id: String, k := -1) -> void:
 		say(i, "The bar is full. Take something off first.")
 		Sfx.play(self, "click", -14.0, 0.7)
 		return
-	say(i, "%s is on the bar, in slot %d." % [name, got + 1])
 	Sfx.play(self, "pickup", -9.0, 1.1)
 
 
@@ -1399,7 +1385,8 @@ func _take(i: int) -> void:
 			say(i, "The chest is full.")
 			Sfx.play(self, "click", -14.0, 0.7)
 			return
-		say(i, "Put in the chest." if went >= int(s[1]) else "The chest is full: the rest stays with you.")
+		if went < int(s[1]):
+			say(i, "The chest is full: the rest stays with you.")
 		Sfx.play(self, "pickup", -9.0, 0.9)
 		_keep_in(i)
 		return
@@ -1916,7 +1903,7 @@ func _draw_sat(i: int) -> void:
 	var title: Array = pouch.get("title_centre", [454, 99])
 	Plain.text(root, Vector2(float(title[0]) - 70.0, float(title[1])), "SATCHEL" if sat == 0 else str(Gear.SATCHELS[sat]["name"]), "caps", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	var under := float(pouch.get("under_text_top", 217))
-	for n in 2:
+	for n in 2 if Taught.shows(i, "satchel") else 0:
 		Plain.text(root, Vector2(float(title[0]) - 70.0, under + 9.0 * float(n)), ["worn while", "in the satchel"][n], "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# The belt: what is in each loop (the equipment bar's own slots), the one in hand in a fainter frame; with the
 	# keyboard, each slot's number key small in its corner.
@@ -2189,6 +2176,8 @@ func card_of(i: int) -> Dictionary:
 		out["fx"] = fx != ""
 	elif id != "" and Armour.has(id):
 		rows.append(["Defence", str(Armour.defence_of(id))])
+		if str(out["kind"]).begins_with("defence"):
+			out["kind"] = "worn on the %s" % Armour.slot_of(id)      # (the row says its defence: the line under its name says where it goes)
 		if not ArmourGifts.row_of(id).is_empty():
 			rows.append(ArmourGifts.row_of(id))
 	out["rows"] = rows
@@ -2652,37 +2641,39 @@ func foot_of(i: int) -> Dictionary:
 	if v.chest < 0 and v.page == 1:
 		if u.has("weapon"):
 			return {"name": _weapon_name(i), "state": "in hand" if bool(u["worn"]) else "taken off",
-				"text": "Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work."}
+				"text": "Taken off, your tools still work."}
 		if u.has("boots"):
 			if str(u["id"]) != "":
 				return {"name": Bag.name_of(str(u["id"])), "state": "worn", "text": Bag.text_of(str(u["id"]))}
 			return {"name": "Boots", "state": "nothing worn",
-				"text": "Boots are accessories, worn here one pair at a time and never in the satchel. Pip sells a pair."}
+				"text": "Pip sells a pair."}
 		var worn := str(u["id"])
 		if worn == "":
 			return {"name": str(Armour.SLOT_NAMES[str(u["armour"])]), "state": "nothing worn",
-				"text": "Armour from your bag is worn here, and guards you."}
+				"text": ""}
 		return {"name": Armour.name_of(worn), "state": "defence %d" % Armour.defence_of(worn), "text": Armour.text_of(worn)}
 	if u.has("bar"):
 		var k := int(u["bar"])
 		if u.has("tool") and k == tools.WEAPON_SLOT:
 			return {"name": tools.weapon_name(i), "state": "in hand" if tools.weapon_in_hand(i) else "on the bar, slot 1",
-				"text": "Your weapon keeps slot 1. Pick it and the attack button swings it."}
+				"text": ""}
 		if u.has("tool"):
 			return {"name": tools.tool_name(i, str(u["id"])), "state": "in hand" if tools.hands[i].slot == k else "on the bar, slot %d" % (k + 1),
-				"text": "A tool keeps its slot. Pick it to hold it, and the attack button works it."}
+				"text": ""}
 		if str(u["id"]) == "":
 			if k == tools.WEAPON_SLOT:
-				return {"name": "Slot 1", "state": "empty", "text": "Your weapon's slot. It is off: put it back in hand on the Character page."}
+				return {"name": "Slot 1", "state": "empty", "text": "Put it back in hand on the Character page."}
 			if k < tools.FIRST_ITEM:
 				return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "A tool's slot: the tools keep slots 2 to 4."}
-			return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "Pick up a thing you can use in your bag and put it down here."}
+			return {"name": "Slot %d" % (k + 1), "state": "empty", "text": ""}
 	if u.is_empty():
 		if in_store(i):
-			return {"name": "", "state": "", "text": "Your base's chest, the squad's: put things in from your inventory, and take them out again."}
+			return {"name": "", "state": "", "text": "The squad's chest."}
 		if v.chest >= 0:
-			return {"name": "", "state": "", "text": "Take what you want. What you leave stays in the chest." if loot.has_left(v.chest, i) else "The chest is empty."}
-		return {"name": "", "state": "", "text": "An empty slot." if v.side == 0 else "An accessory works only while it is in the satchel."}
+			if not loot.has_left(v.chest, i):
+				return {"name": "", "state": "", "text": "The chest is empty."}
+			return {"name": "", "state": "", "text": "What you leave stays in the chest." if Taught.shows(i, "chest") else "Empty."}
+		return {"name": "", "state": "", "text": "An accessory works only while it is in the satchel." if v.side != 0 and Taught.shows(i, "satchel") else "Empty."}
 	var id := str(u["id"])
 	var name := name_of(id)
 	if int(u["n"]) > 1:

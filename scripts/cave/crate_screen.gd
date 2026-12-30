@@ -279,7 +279,7 @@ func _draw_look(i: int) -> void:
 	if float(l["note_t"]) > 0.0:
 		Plain.text(root, Vector2(x, y), str(l["note"]), "text", Color(Plain.HEAD, clampf(float(l["note_t"]) / 0.4, 0.0, 1.0)))
 	else:
-		Plain.text(root, Vector2(x, y), "Swap as often as you like before you leave this room.", "small", Plain.DIM)
+		Plain.text(root, Vector2(x, y), "Swap as often as you like in this room.", "small", Plain.DIM)
 	var kind := under(i)
 	var row: Array = []
 	if kind != "":

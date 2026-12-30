@@ -37,6 +37,7 @@ const Armour := preload("res://scripts/highlands/armour.gd")
 const ArmourGifts := preload("res://scripts/highlands/armour_gifts.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
@@ -629,7 +630,7 @@ func _draw_hud() -> void:
 	for i in kits.size():
 		# Something new for the satchel: which button opens the inventory, above that player's tool belt.
 		var since := clock - float((kits[i] as Kit).nudged)
-		if since < NUDGE and tools != null and is_instance_valid(players[i]) and not _not_mine(i):
+		if since < NUDGE and tools != null and is_instance_valid(players[i]) and not _not_mine(i) and Taught.shows(i, "inventory_key"):
 			var words := ("%s: inventory" % key_words(players[i].input.on_pad())).to_upper()
 			var w := ceilf(f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
 			var belt: Rect2 = tools.belt_rect(i)

@@ -116,6 +116,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -623,7 +624,7 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 		# A weapon part: into the inventory since version 137 (the forge keeps it once it is taken there: keep_parts).
 		got = tools.bag_of(i).add(item, n) if tools != null else 0
 		if got > 0:
-			say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
+			say(("Found the %s: take it to the forge to keep it" if Taught.once(i, "part_to_forge") else "Found the %s") % Rarity.name_of(item))
 	else:
 		got = tools.bag_of(i).add(item, n) if tools != null else 0
 	if got <= 0:

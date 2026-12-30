@@ -39,6 +39,7 @@ const Rarity := preload("res://scripts/highlands/rarity.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 const Landing := preload("res://scripts/highlands/landing.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
@@ -283,7 +284,7 @@ func take(d: Dictionary, i: int) -> bool:
 			loot.say("Your inventory is full")
 			Sfx.play(game, "click", -14.0, 0.7)
 			return false
-		loot.say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
+		loot.say(("Found the %s: take it to the forge to keep it" if Taught.once(i, "part_to_forge") else "Found the %s") % Rarity.name_of(item))
 	elif Bag.is_boss(item):
 		if item in loot.KEPT:
 			if loot.holds_piece(i, item):

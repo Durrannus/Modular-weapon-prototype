@@ -317,7 +317,7 @@ func _bought(item: String, cost: int, why: String) -> void:
 		elif Wares.SEWN.has(item):
 			say("Pip sews you the %s." % name_of(item), 3.5)
 		elif Wares.is_boots(item):
-			say("Bought %s for %d coins. Put them on in your inventory." % [Bag.name_of(item), cost], 4.0)
+			say("Bought %s for %d coins." % [Bag.name_of(item), cost], 4.0)
 		elif item == "cache_map":
 			say("Pip scratches a cross on your map.", 4.0)
 		elif Accessories.has(item):

@@ -8,6 +8,7 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Art := preload("res://scripts/art.gd")
 const Hints := preload("res://scripts/highlands/hints.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
@@ -71,7 +72,7 @@ func _end(g) -> void:
 
 func _run() -> void:
 	await process_frame
-	for part in ["aim", "bronze", "ore", "two", "bags", "pause", "bar"]:
+	for part in ["aim", "bronze", "ore", "two", "bags", "pause", "bar", "taught"]:
 		if only == "" or only == part:
 			await call("_" + part)
 	print("%d checks, %d failed" % [checks, fails])
@@ -310,7 +311,7 @@ func _two() -> void:
 	g.folk.pip = 3
 	g.folk.kept_open = true
 	g.tools.bag_of(1).add("horn_bell", 1)
-	_check(str(g.folk.quests()).contains("three pieces from the three elites: 1 of 3"), "the list of quests counts the pieces for two")
+	_check(str(g.folk.quests()).contains("pieces from the three elites: 1 of 3"), "the list of quests counts the pieces for two")
 	_check(g.levels.hints.bronze_due(0), "and Pip has his word on bronze for either of them")
 	await _end(g)
 
@@ -333,7 +334,7 @@ func _bags() -> void:
 		var said := "on a controller" if pad else "with the keyboard"
 		v.side = 0
 		v.slot = 5
-		_check(packs.under_cursor(0).is_empty() and packs.card_of(0)["after"] == "An empty slot.", "an empty slot is called that, %s" % said)
+		_check(packs.under_cursor(0).is_empty() and packs.card_of(0)["after"] == "Empty.", "an empty slot is called that, %s" % said)
 		_check(_buttons(packs) == ["close"], "and offers nothing but to close: %s" % str(packs.sat_prompts(0)))
 		v.slot = 0
 		_check(_buttons(packs) == ["drop", "close"], "ore can be dropped, not worn or turned: %s" % str(packs.sat_prompts(0)))
@@ -431,3 +432,34 @@ func _bar() -> void:
 	_check(Hints.HORN == 1.0 and Hints.BRONZE == 1.0 and Hints.PICKAXE == 1.0, "all three hints are on")
 	Lab.setup()
 	_check(Lab.find("hints for a new player").size() == 3, "each has its switch in the lab")
+
+
+# --- Tips taught once, per character (taught.gd, 30 December) ---------------------------------------
+
+func _taught() -> void:
+	var g = await _game()
+	var hints = g.levels.hints
+	_check(Taught.now == hints.taught, "the Highlands' store is the one tips ask")
+	_check(Taught.shows(0, "satchel"), "a tip shows the first time")
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < int((Taught.LONG + 0.4) * 1000.0):
+		Taught.shows(0, "satchel")
+		await process_frame
+	_check(Taught.shows(0, "satchel"), "and stays up while it is being read, past its time")
+	_check(hints.taught.taught(0, "satchel"), "(by now it counts as taught)")
+	start = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < int((Taught.AWAY + 0.3) * 1000.0):
+		await process_frame
+	_check(not Taught.shows(0, "satchel"), "once out of sight it does not come back")
+	_check(Taught.shows(0, "chest"), "another tip is its own")
+	_check(Taught.once(0, "part_to_forge") and not Taught.once(0, "part_to_forge"), "a line said once is said the first time only")
+	var saved: Dictionary = hints.data(0)
+	_check(saved.get("taught") is Dictionary and float(saved["taught"].get("satchel", 0.0)) >= Taught.LONG, "the character's save keeps what it was taught (%s)" % str(saved.get("taught")))
+	hints.set_data(0, {"taught": {}})
+	_check(Taught.shows(0, "satchel"), "a character that was taught nothing is shown it again")
+	hints.set_data(0, saved)
+	_check(not Taught.once(0, "part_to_forge") and hints.taught.taught(0, "satchel"), "and read back, it knows it all again")
+	hints.set_data(0, {"taught": "nonsense"})
+	_check(hints.taught.data(0).is_empty(), "(a save with nonsense in it reads as nothing taught)")
+	await _end(g)
+
