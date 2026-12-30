@@ -264,6 +264,7 @@ const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging to
 ## and goes off at once (Claude's choice).
 var stowed := false
 var unstow := Callable()
+var turns_it := Callable()        # (rune's button) -> bool: it turns the wall in the hand instead (build.gd `turn`)
 ## Something heavy in both arms (the Old Quarry's blasting kegs, quarry.gd): no blow, no rune, no tool (tools.gd),
 ## and walking at `burden` of your speed. Whoever hands it to you says so each tick.
 var hands_full := false
@@ -4707,7 +4708,7 @@ func _update_abilities(delta: float) -> void:
 	# A rune's button while a tool is in the hand: the weapon comes back to the hand, and the rune goes off.
 	if stowed:
 		for b in mini(list.size(), ability_charge.size()):
-			if input.ability_pressed[b]:
+			if input.ability_pressed[b] and not (turns_it.is_valid() and turns_it.call(b)):
 				if unstow.is_valid():
 					unstow.call()
 				stowed = false

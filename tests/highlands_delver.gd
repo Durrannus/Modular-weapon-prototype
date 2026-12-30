@@ -285,7 +285,7 @@ func _through(g) -> void:
 		g.tools.wear[g.tools._wear_key(struck)] = {"hits": 2.0, "at": g.tools.clock, "need": 3.0, "target": struck}
 		_check(await _one_blow(g, two), "a %s blow breaks ore that was struck once whole and then cracked" % make)
 		_check(g.map.is_rock(two[1].x, two[1].y) == (make == "copper"), "and %s" % ("stops there" if make == "copper" else "goes on to the next"))
-	# Never a third, nor one with no room for it.
+	# Never a third. With no room for it the ore lies on the ground (Darren, 29 December).
 	hand.belt["pickaxe"] = "bronze"
 	_perks(g, 0, ["ore_sense", "vein_breaker"])
 	var vein := _straight(g, 4)
@@ -297,7 +297,7 @@ func _through(g) -> void:
 	bag.slots.clear()
 	bag.add("stone", 99 * 200)
 	g.tools._go_on(0, vein[1], 99.0)
-	_check(g.map.is_rock(vein[2].x, vein[2].y), "with no room for the ore it stays in the rock")
+	_check(not g.map.is_rock(vein[2].x, vein[2].y) and str(g.loot.drops.data()).contains("_ore"), "with no room for the ore it lies on the ground (%s)" % str(g.loot.drops.data()))
 	bag.slots.clear()
 
 

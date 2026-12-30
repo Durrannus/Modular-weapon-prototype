@@ -1200,6 +1200,8 @@ func find_room(v: int) -> bool:
 			foes.nav.stood(t)
 		for i in tiles:
 			foes.nav.tile_changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+	if homes != null:
+		homes.opened(Array(tiles).map(func(i): return Vector2i(i % LandMap.SIZE, i / LandMap.SIZE)))
 	var chests: int = loot.uncover() if loot != null else 0
 	if loot != null:
 		loot.say(ROOM_FOUND if bool(veil["hidden"]) or chests > 0 else HOLLOW_FOUND)
@@ -2029,7 +2031,11 @@ func _update_interactions(card_up := []) -> void:
 		for k in interactables.size():
 			var it: Dictionary = interactables[k]
 			var d: float = p.global_position.distance_to(it["at"])
-			if d < float(it["radius"]) and d < best_d and it["can"].call(i):
+			if d >= float(it["radius"]):
+				continue
+			if it.has("first") and it["first"].call(i):
+				d -= 1000.0                # (a thing on the ground you can take comes before all else in reach: version 172)
+			if d < best_d and it["can"].call(i):
 				best = k
 				best_d = d
 		if best < 0:

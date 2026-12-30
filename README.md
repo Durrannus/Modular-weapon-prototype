@@ -268,7 +268,9 @@ Game code must follow these rules, or the two games drift apart:
 | Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
 | At a station, and at the smith's (slips on a board since version 160): choose, make it, leave | WASD or the arrows, the mouse or its wheel; E, Enter or a click; Esc or Backspace (or click "leave") | Stick or d-pad, A, B |
 | At the anvil and the smith's: turn the pages (version 103) | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
-| The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
+| The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim at any of the eight tiles round you |
+| The Highlands, base building (version 172): turn the wall in your hand (joins by itself, across, up and down) | Right click or R | RB or B |
+| In your inventory (version 172): pull a thing onto the equipment bar | Hold the left button, pull, let go (or click it, then click the slot) | A on it, A on the slot |
 | The Highlands (version 143): take down what you built, with the Builder's Tool (the mallet, slot 4) in your hand | Left click | X or right trigger |
 | The Highlands (version 143): make the workbench by hand, with the Builder's Tool in your hand | E, when the prompt shows | A (Y with enemies after you) |
 | The Highlands (version 143): open or shut a door, sleep in a bed or a bedroll in a finished room, dig a buried cache with the shovel, call Nib or tell him to stay, ring a bell | E, when the prompt shows | A (Y with enemies after you) |
@@ -599,6 +601,49 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Walls that join, placing beside you, drops, stations, dragging and coins (the base building thread, 29 December, for version 172)
+
+Darren's test of version 170, his points 1, 10, 20 to 24, 26, 28, 30, 32, 35, 40 and 42. Every picture is a stand-in.
+
+**Walls** (*"not how walls should join"*, *"should join at top"*, *"get it to trry all possible ways walls could go together and fix it"*).
+
+- **One height and one top line, everywhere.** A wall is a 12 pixel bar in the middle of its tile with a 56 pixel face, and joins every wall and door beside it: all 16 ways four neighbours can stand are drawn, wood, stone, and wood against stone (a line between the two), by day and by night. Four walls in a square fill in solid.
+- **On standing rock it is the same wall**, at the same height, not the thin strip it was (the "coverings" of version 143 are gone). The rock under it stays rock: nothing is opened, so putting a wall up and taking it down gets nobody through, ore, granite, hidden places and rock kept for good included. It needs open ground on one of the eight sides. If the rock is dug, or a hidden place behind it opens, the wall drops as an item.
+- **Turning it** (*"have the ability to rotate walls so you can make it however you like"*): with a wall in hand the right mouse button, R, RB or B on a controller goes round three ways: it joins by itself, it runs across, it runs up and down. A turned wall joins only along its own line.
+- **"top of walls have to join to make it a room":** a finished room needs its corners now. If one is missing the bed says "Wall tops don't all join".
+- **Older worlds** open with nothing lost: coverings become walls of the same stuff, and the corners a room never needed before are given free, so no finished room stops being one. A corner with a tree on it counts as joined.
+
+**Placing.** *"should only ba able to place things one tile connected from player placing it"*: everything goes on one of the eight tiles round you (the Builder's Tool still reaches 3.5 tiles). Nothing goes over anything else: not a wall on a chest, a bed, a station, a tree or somebody's feet. **The outline covers every tile the thing will take**, red where one is in the way, with the thing's own picture in it. A long piece lies away from you.
+
+- **A tin lantern stands on a table** (*"tin lanters an likewise object should be able to be placed on tables"*), one on each half, and lights the room from there. Taking the table down gives both back.
+- **Raw stone goes on the hotbar and is placed as rock** (*"yes"*): one stone, one tile of rock, dug out again for one stone. Not on a laid floor, and never where it would shut in a player without a pickaxe, a helper, a chest or the way to a place ("It would shut the way"). `scripts/highlands/build_rocks.gd`.
+- **Dragging works:** press on a thing in the inventory, pull it onto the bar and let go. Until now only two clicks did it.
+
+**Things on the ground.** *"cant pick upm pommel behind lectern"*, *"cant pick this up"*: what drops comes to rest where you can see it and stand by it, never in or behind something solid, and what you build over it moves it aside. In reach, picking up comes before talking to anybody. *"make ore still mineable when inventory full and it drops you just wont pick up"*, *"same with all resource"*: with a full inventory you go on mining, chopping and gathering, still earn the Memory, and the rest lies in one pile near you, saved with the world.
+
+**Stations.** *"show onyl what you have materials for"*: a recipe shows once you have (or have had) its metal, as ore or as a bar; one with no metal shows from any of its materials. *"let the crafting stations use nearby nearby chests"*: chests within 12 tiles lend (6 before), and count for what shows.
+
+**Fewer coins** (*"feel like coins are still too pleny/plenty"*). No price at Pip's changed; what the land gives is about a third. Everything in one land added up, for a player who misses nothing (`tests/highlands_loot.gd` `_whole_run`, two lands):
+
+| | Version 170 | Now |
+|---|---|---|
+| A whole Highlands run | about 3,400 | about 1,000 |
+| What Pip sells once (armour 140, three accessories 180, boots 40, shovel 8) | 368 | 368 |
+| A chest's own roll | 8 to 16 | 2 to 4 |
+| An elite | 5 to 10 | 3 to 6 |
+| An accessory you have already | 7 | 3 |
+| A spare part sold to Pip: common, rare, epic | 8, 20, 45 | 3, 8, 20 |
+| Rattlecrown the first time, and later | 27, 13 | 15, 6 |
+| A buried cache | 5 to 12 | 2 to 5 |
+| The broken cart; a bothy's chest | 12; 18 | 4; 6 |
+| The Hound Den: the purse, the meat, the larder, the dead adventurer | 45, 12, 40, 50 | 15, 4, 12, 15 |
+
+What is left after his one-time goods buys about 25 potions, or bars, or maps: you choose.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): walls on rock as whole walls, and a wall's place in the middle of its tile; the three ways to turn and their buttons; the free corners in older worlds, and a tree counting as one; the Builder's Tool keeping its reach, and a pushed stick finding the nearest built thing; no wall over a hanging torch; only the lantern as a thing for tables; every rule about raw stone; a chest going where you aim; piles within about three tiles, and the Memory still given; a recipe showing from its metal; 12 tiles; every coin number.
+
+**How it is built.** `build_pieces.gd` (a wall's code: stuff, turn, lean; `joins`, `shape`), `build_art.gd` (`_stand`, `_seam`), `build_paint.gd`, `build.gd` (`fit`, `tiles_of`, `turns`, `gaps`, `tops`, `opened`, `_old_corners`; the save's "v" is 2), `build_rocks.gd`; `drops.gd` (`pile`, `move_off`, `_spot`), `tools.gd` (`BY_HAND`, `won`), `loot.gd` (`store_tile`), `near_chests.gd` (`TILES`, `material_of`), `pack_screen.gd` (`_let_go`). Checks: `tests/highlands_build.gd` (parts "walls", "whole", "tables", "stone", "ground", "older"), `highlands_tools.gd`, `highlands_crafting.gd`, `highlands_loot.gd`, `menu_clicks.gd`.
 
 ## Joining a friend through Steam (version 171, 28 December)
 
@@ -2129,11 +2174,11 @@ Checks: `tests/highlands_crown.gd` (parts "gate", "gatefoes", "crane", "fight"),
 
 Darren, 22 December: *"how are we doing with the actual mechanical building in the game?"* This is the building itself. **Every picture in it is a STAND-IN** (Darren: *"All art we make here are standins unless I say otherwise"*): the base building art thread's pieces (`/mnt/project-files/art/base-building-v1/`) and Pip's room's door, lantern and bedroll (`/mnt/project-files/art/pips-room-v1/standin/`), copied as they are into `art/build/` and `art/items/` by `tools/new_art/cut_build.py`. The proper set comes from PixelLab after 3 January, in the same sizes and file names.
 
-**How you build.** A piece is a thing in your inventory. It goes on the bar by itself (slots 5 to 8) or from the inventory screen; with it in hand a pale outline of it shows on the tile you aim at, red with the reason over your head if it cannot go there. The attack button (left click, X on a controller) builds it and uses one up; held down, walls and floors go on building as you move your aim. You aim with the mouse, up to three and a half tiles away; on a controller it is the tile in front of you, or up to three tiles out the way you push the right stick. **The Builder's Tool** (the mallet, slot 4) takes anything built down again with one blow and gives the piece back: what it would take down is outlined while it is in your hand.
+**How you build.** A piece is a thing in your inventory. It goes on the bar by itself (slots 5 to 8) or from the inventory screen; with it in hand a pale outline of it shows on the tile you aim at, red with the reason over your head if it cannot go there. The attack button (left click, X on a controller) builds it and uses one up; held down, walls and floors go on building as you move your aim. (Since version 172 a piece goes only on the eight tiles round you.) **The Builder's Tool** (the mallet, slot 4) takes anything built down again with one blow and gives the piece back: what it would take down is outlined while it is in your hand.
 
 **The pieces** (settled by Darren: walls are thin, *"Walls are good and yes I want it like this"*; a dug room takes wall and floor coverings that change only its look):
 
-- **Wooden wall, stone wall.** On open ground a wall: a 12 pixel bar inside its tile, along the tile's bottom or up its middle by its neighbours, with a 56 pixel face. The whole tile stops you and the enemies. Aimed at standing rock, the same piece **covers** the rock instead: the rock stays rock (no room is made bigger, nothing is dug, the world's dug land is unchanged), only its look changes. Rock that can never be dug takes none; a pickaxe breaking the rock drops the covering as a thing to pick up.
+- **Wooden wall, stone wall.** On open ground a wall: a 12 pixel bar inside its tile, along the tile's bottom or up its middle by its neighbours, with a 56 pixel face. The whole tile stops you and the enemies. On standing rock the rock stays rock under it (until version 172 it was only a thin covering there; see "Walls that join").
 - **Plank floor, stone floor.** Laid over any open ground, grass or dug. Only the look.
 - **Wooden door.** Stands in a gap with wall or rock on both sides (left and right, or above and below: then you see it end on). The use button opens and shuts it; shut it stops everybody, and the enemies never open one. It will not shut on somebody standing in it.
 - **Wall torch.** Hangs on a built wall, on covered rock or on bare rock, on the side you put it up from, and lights that open tile. **It lights a cave or a tunnel you dug.** If the rock or wall behind it goes, it drops as a thing to pick up.
@@ -4502,6 +4547,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Walls, placing, drops, stations and coins (29 December, version 172).** Darren's: walls join at the top in every way they can meet, a wall can be turned, a room needs its tops joined; one tile's reach for placing, nothing over anything, an outline of the true size; lanterns on tables; stone placed from the hotbar; mining goes on with a full inventory; stations show what you have the materials for and use chests nearby; fewer coins. Claude's: a wall on rock as a whole wall in the middle of its tile, with the rock left as it is; three ways to turn it (by itself, across, up and down) on right mouse, R, RB and B; free corner pieces for rooms in older worlds, and a tree on a corner counting as joined; four walls in a square filled in solid; the Builder's Tool still reaching 3.5 tiles; a long piece lying away from you; no wall over a hanging torch; only the tin lantern going on tables, one on each half; one stone for one rock both ways, only put on the bar by hand, and where it may not go; a chest going where you aim; drops kept out of hidden spots and moved aside by building; picking up before talking; what a full inventory leaves lying in one pile, still giving Memory; a recipe showing from its metal as ore or bar; chests lending from 12 tiles; every coin number (a run about 1,000 against 368 of one-time goods).
 
 **Joining through Steam (28 December).** Darren's: that a friend can join through Steam. Claude's: the "Host through Steam" and "Join a Steam friend" rows and their words; Valve's test app 480 ("Spacewar") until there is a Steam page; friends-only games; Steam started only on the online screen; no invite row; 20 seconds to join and 0.3 to say goodbye through Steam; that every tester copy should be a Steam copy (Godot 4.7.2) once the trial copy has worked, since a 4.7 copy cannot play online with one.
 

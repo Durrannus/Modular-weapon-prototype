@@ -901,7 +901,7 @@ func _screen() -> void:
 	var packs = g.packs
 	var bag: Bag = g.tools.bag_of(0)
 	var p = g.players[0]
-	bag.add("stone", 130)
+	bag.add("tin_ore", 130)
 	bag.add("tin_bar", 3)
 	for id in ["tinkers_thimble", "bandolier", "field_rations", "iron_bracer"]:
 		bag.add(id, 1)
@@ -910,10 +910,10 @@ func _screen() -> void:
 	_check(packs.is_open(0) and paused and packs.root.visible, "Tab opens the inventory, and the game stands still")
 	var v = packs.views[0]
 	_check(v.side == 0 and v.slot == 0 and v.held.is_empty(), "(the cursor is on the first slot)")
-	_check(str(packs.under_cursor(0).get("id", "")) == "stone" and int(packs.under_cursor(0)["n"]) == 99, "which holds a stack of stone")
+	_check(str(packs.under_cursor(0).get("id", "")) == "tin_ore" and int(packs.under_cursor(0)["n"]) == 99, "which holds a stack of tin ore")
 	await _frames(10)
 	await _key(KEY_E)
-	_check(v.held.is_empty() and v.note == "Only accessories go in the satchel.", "stone cannot be picked up for the satchel (\"%s\")" % v.note)
+	_check(v.held.is_empty() and v.note == "Only accessories go in the satchel.", "ore cannot be picked up for the satchel (\"%s\")" % v.note)
 	await _key(KEY_D)
 	await _key(KEY_D)
 	_check(v.slot == 2 and str(packs.under_cursor(0)["id"]) == "tin_bar", "D moves the cursor along the row")
@@ -1128,7 +1128,7 @@ func _hotbar_screen() -> void:
 	var packs = g.packs
 	var tools = g.tools
 	var bag: Bag = tools.bag_of(0)
-	bag.add("stone", 5)
+	bag.add("tin_ore", 5)
 	bag.add("potion", 2)
 	await _frames(3)
 	_check(tools.hotbar_slot(0, "potion") == 4, "(the potions went on the bar by themselves, in slot 5)")
@@ -1249,7 +1249,7 @@ func _hotbar_screen() -> void:
 	_check(tools.hotbar_slot(0, "potion") == 6 and tools.slot_of(0, 0) == "weapon" and v.note == PackScreen.FIXED_SLOTS, "nor the weapon's")
 	await _key(KEY_A)
 	await _key(KEY_7)
-	_check(tools.hotbar_slot(0, "potion") == 6 and str(packs.under_cursor(0).get("id", "")) == "stone", "a number key on stone does nothing")
+	_check(tools.hotbar_slot(0, "potion") == 6 and str(packs.under_cursor(0).get("id", "")) == "tin_ore", "a number key on ore does nothing")
 	# The mouse.
 	packs._point(0, packs.bar_rect(0, 6).get_center())
 	_check(v.side == 2 and v.bar == 6, "the mouse puts the cursor on the bar's slot under it")

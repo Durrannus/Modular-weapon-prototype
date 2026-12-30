@@ -61,6 +61,7 @@ func _run() -> void:
 	root.add_child(g)
 	await hands.frames(20)
 	await _tabs()
+	await _drags()
 	await _found_chest()
 	await _base_chest()
 	await _ten_rows()
@@ -247,6 +248,47 @@ func _tabs() -> void:
 	_check(g.pause_menu.settings.page == 1, "the settings under the pause menu")
 	g.pause_menu.resume()
 	await hands.frames(4)
+
+
+## Things pulled from the inventory onto the equipment bar with the button held down, and off it again (Darren, 29
+## December: "can seem to drag thing onto hotbar like rock anymore"); a click still picks up and the next puts down.
+func _drags() -> void:
+	print("DRAGGED ONTO THE BAR")
+	var packs = g.packs
+	var bag = g.tools.bag_of(0)
+	for it in [["stone", 20], ["wall_wood", 5], ["potion", 2], ["tin_ore", 3]]:
+		bag.add(it[0], it[1])
+	packs.open(0)
+	await hands.frames(20)
+	var slot_of := func(id: String) -> Vector2:
+		for n in bag.slots.size():
+			if str(bag.slots[n][0]) == id:
+				return packs.slot_rect(0, n).get_center()
+		return Vector2(-9, -9)
+	var drag := func(a: Vector2, b: Vector2) -> void:
+		await hands.point(a)
+		await hands.mouse(a, true)
+		await hands.point(a.lerp(b, 0.5), true)
+		await hands.point(b, true)
+		await hands.mouse(b, false)
+		await hands.frames(2)
+	var v = packs.views[0]
+	for one in [["stone", 7], ["wall_wood", 5], ["potion", 6]]:
+		await drag.call(slot_of.call(one[0]), packs.bar_rect(0, one[1]).get_center())
+		_check(g.tools.hotbar_slot(0, one[0]) == one[1] and v.held.is_empty(), "%s is pulled onto slot %d" % [one[0], one[1] + 1])
+	await drag.call(packs.bar_rect(0, 7).get_center(), packs.bar_rect(0, 4).get_center())
+	_check(g.tools.hotbar_slot(0, "stone") == 4, "and from one slot of the bar to another")
+	await drag.call(slot_of.call("tin_ore"), packs.bar_rect(0, 7).get_center())
+	_check(g.tools.hotbar_slot(0, "tin_ore") < 0 and v.held.is_empty(), "ore is not for the bar (\"%s\")" % v.note)
+	await hands.click(slot_of.call("stone"))
+	_check(str(v.held.get("id", "")) == "stone", "a click picks up")
+	await hands.click(packs.bar_rect(0, 7).get_center())
+	_check(v.held.is_empty() and g.tools.hotbar_slot(0, "stone") == 7, "and the next click puts down")
+	for id in ["stone", "wall_wood", "potion"]:
+		g.tools.take_off(0, id)
+	packs.close(0)
+	bag.slots.clear()
+	await hands.frames(10)
 
 
 ## A found chest's number, with these things in it, open.

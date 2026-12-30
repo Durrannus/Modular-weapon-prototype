@@ -263,7 +263,7 @@ func _moving_in() -> void:
 	await _hear_out(g, p)
 	_down(g, s + Vector2i(7, 3), "wall")
 	await _frames(20)
-	_check(folk.room_words()[0].contains("needs rock or walls all round and a table"), "a wall gone too, he wants it shut in (\"%s\")" % folk.room_words()[0])
+	_check(folk.room_words()[0].contains("needs rock or joined walls all round and a table"), "a wall gone too, he wants it shut in (\"%s\")" % folk.room_words()[0])
 	b.put("wall_wood", s + Vector2i(7, 3), Vector2i(-1, -1), 0, -1, true)
 	b.put("table", s + Vector2i(3, 2), Vector2i(-1, -1), 0, -1, true)
 	await _frames(20)
