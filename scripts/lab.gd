@@ -625,6 +625,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Copper", "tools:NEED/copper", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A boulder", "tools:NEED/boulder", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A pine", "tools:NEED/pine", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Its stump", "tools:NEED/stump", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "One blow of a shoddy tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)

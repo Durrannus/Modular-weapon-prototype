@@ -124,7 +124,7 @@ var tidy: Dictionary = {}
 ## new one, never changed in place, so a chunk being painted on another thread reads it whole. Saved with the world
 ## ("picked"); `age` too, beside the time of day.
 var picked := {}
-const NEVER := 1.0e12                   # (seconds: an age no world reaches; what never grows back is not in a save)
+const NEVER := 1.0e12                   # (seconds: an age no world reaches. A plant that never grows back is not in a save; a tree whose stump was dug out is, in `regrow`)
 ## FELLED TREES GROW BACK (version 133; Darren 18 December: "allow trees to regrow after 3 night cycles but when player
 ## is off screen"): the key of a tree that was felled (thing_key) -> the world's `age` from which it may stand again
 ## (tools.gd puts it back once nobody can see it). Swapped for a new dictionary, never changed in place, as `picked`.

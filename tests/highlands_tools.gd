@@ -1277,8 +1277,11 @@ func _felling() -> void:
 	_check(not stump.is_empty() and str(stump["n"]) == own and bool(stump.get("f", false)) == bool(pine.get("f", false)), "and it is that tree's own stump, turned the way the tree stood (%s for %s)" % [str(stump.get("n", "")), str(pine["n"])])
 	_check(m.gone.has(LandMap.thing_key(pine)) and m.added.has(stump), "the map remembers the pine went and the stump came, for the world save")
 	_check(Painter.things.has(own) and not stump.is_empty() and g.land.sprite_of(stump) != null, "the stump is drawn")
-	await _work(p, 6)
-	_check(m.things.has(stump) and tools.bag_of(0).count("wood") == 3, "a stump gives nothing more")
+	p.input.attack_held = true
+	await _frames(60)
+	_check(m.things.has(stump) and tools.bag_of(0).count("wood") == 3, "whoever goes on holding the button does not dig its stump out")
+	p.input.attack_held = false
+	await _frames(20)
 	# A boulder breaks up under the pickaxe.
 	var rock := _thing(m, "boulder_")
 	_check(not rock.is_empty(), "there is a boulder with room to stand beside it")
@@ -1297,6 +1300,7 @@ func _felling() -> void:
 		p.input.move = Vector2.ZERO
 		_check(p.global_position.x > float(rock["x"]) * 2.0 - 4.0, "and you can walk where it was")
 	await _regrow(g, pine, stump)
+	await _dug_out(g, pine)
 	g.queue_free()
 	await _frames(3)
 
@@ -1861,6 +1865,49 @@ func _approved_moves() -> void:
 	await _frames(2)
 
 
+## A couple more blows take a stump out for good (Darren, 30 December 2026): the tree never stands there again, and the
+## spot is free. The world's save holds it, with no line in it that an older game would not know.
+func _dug_out(g, pine: Dictionary) -> void:
+	var m: LandMap = g.map
+	var tools = g.tools
+	var p = g.players[0]
+	var key := LandMap.thing_key(pine)
+	if m.things.has(pine):
+		m.remove_thing(pine)
+	m.regrow_at(pine, m.age + Tools.tree_wait())
+	var stump := {"n": Tools.stump_of(str(pine["n"])), "x": int(pine["x"]), "y": int(pine["y"]), "f": false}
+	m.add_thing(stump)
+	g.land.things_changed(Vector2(float(pine["x"]), float(pine["y"])))
+	for id in ["wood", "tin_ore", "copper_ore", "stone"]:
+		tools.bag_of(0).take(id, tools.bag_of(0).count(id))
+	tools.hold_tool(0, "axe")
+	p.global_position = _beside(pine)
+	p.input.stick_aim = Vector2.RIGHT
+	g.rig.snap()
+	await _frames(20)
+	var swings := int(Tools.plan(ceili(float(Tools.NEED["stump"]) / float(Tools.POWER[tools.make_of(0, "axe")])))[0])
+	_check(swings >= 1 and swings <= 2, "a stump takes a couple of swings (%d)" % swings)
+	await _blows(g, p, swings)
+	_check(not m.things.has(stump) and not m.added.has(stump) and tools.bag_of(0).count("wood") == 1, "they take the stump out, for one more wood (%d)" % tools.bag_of(0).count("wood"))
+	_check(m.gone.has(key) and float(m.regrow.get(key, 0.0)) >= LandMap.NEVER, "and that tree will never stand there again")
+	p.input.move = Vector2.RIGHT
+	await _frames(40)
+	p.input.move = Vector2.ZERO
+	_check(p.global_position.x > float(pine["x"]) * 2.0 - 4.0, "you can walk where it was")
+	p.global_position += Vector2(1024 * 2, 0)
+	g.rig.snap()
+	m.age += Tools.tree_wait() * 50.0
+	await _frames(3)
+	tools.regrow_trees()
+	_check(not m.things.has(pine) and m.regrow.has(key), "a hundred days later it has not grown back")
+	var changes: Dictionary = JSON.parse_string(JSON.stringify(m.changes()))
+	var again := WorldGen.make(m.seed_value)
+	again.age = m.age
+	again.apply_changes(changes)
+	Tools.date_felled_on(again)
+	_check(float(again.regrow.get(key, 0.0)) >= LandMap.NEVER and not again.regrow_due().has(key) and not again.things.any(func(t): return LandMap.thing_key(t) == key), "nor does it when the world is opened again")
+
+
 func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	var p = g.players[0]
 	var tools = g.tools
@@ -1941,7 +1988,7 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 ## easier when we upgrade tools to bronze". The blows are his ask made into numbers (Claude's: rock 2, ore 3, a boulder
 ## 2, a pine still 5), and a bronze tool's blow is worth two basic ones. Nothing gives a bronze tool yet.
 func _bronze() -> void:
-	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5; granite takes 4, of a bronze pickaxe alone (%s)" % str(Tools.NEED))
+	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4, "stump": 4}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5; granite takes 4, of a bronze pickaxe alone (%s)" % str(Tools.NEED))
 	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and Tools.POWER == {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0}, "a tin tool's blow is worth one and a half of a basic one's, a copper one's two, a bronze one's three (%s)" % str(Tools.POWER))
 	var each_better := true
 	for pair in [["tin", "copper"], ["copper", "bronze"]]:
