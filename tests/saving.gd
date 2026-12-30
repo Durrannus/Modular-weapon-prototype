@@ -11,6 +11,7 @@ extends SceneTree
 ## With "ref" it writes the fingerprint of the land again (only after raising WorldGen.GEN: see _land_made_the_same).
 
 const PlayerInput := preload("res://scripts/player_input.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -98,6 +99,7 @@ func _run() -> void:
 	_land()
 	_land_made_the_same()
 	await _play()
+	await _time_of_day()
 	await _other_ways_to_save()
 	await _old_and_broken()
 	await _two_players()
@@ -675,6 +677,45 @@ func _play() -> void:
 	await _frames(5)
 	_check(g.map.kinds == kinds and g.tools.hands[0].bag.count("copper_ore") == 1 and g.tools.hands[0].bag.count("stone") == 2, "back in the first world, it is as it was left, and the copper from the second is in the bag")
 	await _leave(g)
+
+
+## Version 173: a world left at night opens at night. ("Back to title" put the light back to morning before it wrote the
+## save, so every world left that way opened in the morning, since version 73.)
+func _time_of_day() -> void:
+	_fresh_folder(ROOT + "_day")         # (a folder of its own: the checks after this go on with what `_play` left)
+	var where := Save.fresh(W)
+	where["seed"] = 77
+	var g = _game([Save.fresh(C)], where)
+	await _frames(5)
+	_check(LandLight.phase() == "day" and LandLight.clock < 5.0, "a new world starts in the morning")
+	var night := LandLight.day_len() * 0.8
+	LandLight.clock = night
+	await _frames(5)
+	_check(LandLight.dark() and LandLight.phase() == "night", "(it is night)")
+	g._saved_at.clear()         # (as if the last save was more than half a minute ago: leaving writes the clock too)
+	await _leave(g)
+	_check(LandLight.clock == 0.0 and not LandLight.dark(), "back at the title the light is the morning's")
+	var w := Save.read(W, "world_1")
+	_check(absf(float(w.get("day", 0.0)) - night) < 5.0, "the world left at night says so in its save (%s of %s seconds)" % [w.get("day"), LandLight.day_len()])
+	g = _game([Save.read(C, "character_1")], w)
+	await _frames(5)
+	_check(LandLight.dark() and absf(LandLight.clock - night) < 5.0, "and it opens at night, where it was left (%.1f s)" % LandLight.clock)
+	# Something changed since the last save, and left at once: the same.
+	LandLight.clock = night + 20.0
+	g.tools.hands[0].bag.add("stone", 1)
+	var dug: Array = _face(g.map, LandMap.ROCK)
+	g.map.dig(dug[0].x, dug[0].y)
+	await _leave(g)
+	w = Save.read(W, "world_1")
+	_check((w["dug"] as Array).size() == 1 and absf(float(w.get("day", 0.0)) - night - 20.0) < 5.0, "with something dug since the last save too (%s)" % w.get("day"))
+	# A save from before, that says morning: it opens in the morning.
+	w["day"] = 0.0
+	g = _game([Save.read(C, "character_1")], w)
+	await _frames(5)
+	_check(LandLight.phase() == "day" and LandLight.clock < 5.0, "a save that says morning opens in the morning")
+	await _leave(g)
+	_fresh_folder(ROOT + "_day")
+	Save.root = ROOT
 
 
 func _other_ways_to_save() -> void:

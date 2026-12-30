@@ -613,6 +613,14 @@ Darren, 22 December: *"we don't want it to be cut off like the lantern was. We w
 
 **What is Claude's here:** where in the wall the light ends.
 
+## The time of day is kept when you leave (30 December, for version 173)
+
+Going "Back to title" at night and opening the same world again gave you morning. The game put its light back to morning for the title first and wrote the world's save after, so the save always said morning. (Closing the window or "Quit game" kept the time.) It had been so since version 73, when day and night came. The save is written first now, and the check leaves a world at night and opens it at night.
+
+A world last left through "Back to title" in an older version still opens in the morning once: the time it was left at was never written down. Nothing else in a save is changed by this.
+
+**How it is built.** `scripts/highlands/highlands.gd` `_exit_tree`. Checks: `tests/saving.gd` `_time_of_day`.
+
 ## Hammers, walking, tools in the hand, the bag, every list, the Mender's shield and accessories (29 and 30 December, for version 172)
 
 Darren's test of version 170, his points 8, 15, 16, 25, 27, 29, 33, 34, 37, 44, 45, 46, 47 and 48. Every new picture is a stand-in.

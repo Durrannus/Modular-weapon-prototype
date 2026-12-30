@@ -808,7 +808,7 @@ func _ready() -> void:
 	add_child(stations)
 	stations.screen.closed.connect(_station_closed)
 	# Base building (build.gd): what the players built stands again, from the world's save. Before the land is first
-	# painted (its floors and coverings are in the land's pictures), after tools, the enemies' way-finding and stations.
+	# painted (its floors are in the land's pictures), after tools, the enemies' way-finding and stations.
 	homes = Build.new()
 	homes.name = "Build"
 	homes.game = self
@@ -1163,6 +1163,7 @@ func _ears() -> Array:
 
 
 func _exit_tree() -> void:
+	save_now(true, false)      # (first of all: what is put back below, the time of day too, is part of a world's save)
 	Sfx.ears = Vector2.INF
 	Sounds.ears = []
 	Art.solid_backings = false
@@ -1175,7 +1176,6 @@ func _exit_tree() -> void:
 	PlayerScript.PACE = 1.0
 	PlayerScript.HURT_SHARE = 1.0
 	SwingBuild.DAMAGE_SHARE = 1.0
-	save_now(true, false)
 	if keeper != null:
 		keeper.end()
 	for p in players:
@@ -1188,7 +1188,7 @@ func _exit_tree() -> void:
 ## there at once, on the screen, on the maps and for the enemies' way-finding, and a hidden room's chest with it.
 func dug_at(tile: Vector2i) -> void:
 	if homes != null:
-		homes.dug(tile)            # (a covering on the rock, and the torches on it, drop as items: base building)
+		homes.dug(tile)            # (a wall on the rock, and the torches on it, drop as items: base building)
 	if sparks != null:
 		sparks.dug(tile)
 	var v := map.veil_at(tile.x, tile.y)
