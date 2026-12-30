@@ -6080,7 +6080,7 @@ func _draw_quiver() -> void:
 const QUIVER_INK := Color("#e8dcc0")   # the counter: pale linen
 
 
-## The thin lit edge along the top of the body (the strip's _glow image).
+## The thin lit edge along the top of the body (the strip's _glow image), or the flame of a torch in the hand.
 func _draw_rim() -> void:
 	if note != "":
 		var font := Art.font("Silkscreen-Regular")
@@ -6088,7 +6088,7 @@ func _draw_rim() -> void:
 		rim.draw_string_outline(font, at, note, HORIZONTAL_ALIGNMENT_CENTER, 160.0, 16, 8, Color(0.06, 0.04, 0.09))
 		rim.draw_string(font, at, note, HORIZONTAL_ALIGNMENT_CENTER, 160.0, 16, Color("#ffc850"))
 	var b := _body_now()
-	if b.is_empty() or b["glow"] == null or hurt_flash > 0.0 or b.get("grey", false):
+	if b.is_empty() or b["glow"] == null or (hurt_flash > 0.0 and b["anim"] != "tool") or b.get("grey", false):
 		return
 	rim.draw_set_transform(b["at"], b["angle"], b["scale"])
 	rim.draw_texture_rect_region(b["glow"], Rect2(-(b["origin"] as Vector2), b["src"].size), b["src"])
@@ -6263,7 +6263,7 @@ func _tool_frame() -> Dictionary:
 	var col := int(tool_look["col"])
 	var row := int({"down": 0, "right": 1, "left": 1, "up": 2}.get(facing, 0))
 	var px := _body_px()
-	var out := {"tex": tool_look["tex"], "glow": null, "anim": "tool", "frame": col,
+	var out := {"tex": tool_look["tex"], "glow": tool_look.get("fire"), "anim": "tool", "frame": col,
 		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
 		"scale": Vector2(px * squash.x * (-1.0 if body_left else 1.0), px * squash.y)}
 	if tool_look.has("layers"):

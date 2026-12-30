@@ -246,6 +246,7 @@ class Hand:
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
 	var put := PutMove.new()      # the move of putting a thing down
 	var shovel := Shovel.new()    # and of digging with the shovel
+	var touch := BuildLights.Touch.new()      # and of holding a flame out to a fuse
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
 	var full_at := -9.0           # when the screen last said that the inventory is full
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
@@ -583,6 +584,7 @@ func tick(delta: float, busy: bool) -> void:
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
 		hands[i].shovel.tick(self, i, delta)
+		hands[i].touch.tick(players[i], delta)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -747,6 +749,11 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 	return ""
 
 
+## What player i carries in their hand now, as `_carried` says it.
+func in_hand(i: int) -> Array:
+	return _carried(hands[i])
+
+
 ## What is carried in this hand: [the tool, its make], or [] (the weapon's slot, a thing that is used, an empty one).
 func _carried(h: Hand) -> Array:
 	if h.tool >= 0:
@@ -770,7 +777,7 @@ func carry_look(p, tool: String, make: String) -> Dictionary:
 		if m != "" and not "%s_%s" % [m, tool] in book["tools"]:
 			continue
 		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool] if m != "" else BuildLights.sheet(str(p.character), tool))      # (no make: a torch, a lantern)
-		return {"tex": tex, "col": 0, "rest": true, "carry": float(book["stand_ms"]) / 1000.0, "cell": Vector2(book["cell"][0], book["cell"][1]),
+		return {"tex": tex, "fire": BuildLights.fire(str(p.character), tool) if m == "" else null, "col": 0, "rest": true, "carry": float(book["stand_ms"]) / 1000.0, "cell": Vector2(book["cell"][0], book["cell"][1]),
 			"feet": Vector2(book["feet"][0], book["feet"][1])} if tex != null else {}
 	return {}
 
@@ -791,6 +798,7 @@ func belt_sheets(i: int) -> Array:
 				break
 	for id in [BuildLights.TORCH, BuildLights.LANTERN] if who in moves().get("bodies", []) and hands[i].bag.count(BuildLights.WOOD) + hands[i].bag.count(BuildLights.LANTERN) + hands[i].bag.count(BuildLights.TORCH) > 0 else []:
 		out.append(BuildLights.sheet(who, BuildLights.carried(id)[0]))
+		out.append("body/tools/%s_%s_light.png" % [who, BuildLights.carried(id)[0]])
 	return out
 
 

@@ -184,7 +184,7 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/build_rocks.gd` | Raw stone placed as rock from the hotbar: `why_not`, `put`, `_shuts_in`. |
 | `scripts/highlands/build.gd`, `build_pieces.gd`, `build_paint.gd`, `build_art.gd` | BASE BUILDING. `build_pieces.gd` (`Pieces`, pure data, no other script): `PIECES` (id to {kind: wall, floor, door, torch, thing, station; mat; size; foot; solid; block; light; sleep; floor}), `ITEMS`; more in the notes. |
 | `scripts/highlands/build_front.gd` | Rock below a wall stands half way up in front of it (173, a look only): `edge`, `boxes` (for the painter), `uneven`, `Front`. |
-| `scripts/highlands/build_lights.gd` | Torches and lanterns anywhere (173): `why_here`, `keep` (flame, foot), `find` (any tool takes one up), `make` (from the inventory). |
+| `scripts/highlands/build_lights.gd` | Torches and lanterns anywhere (173): `why_here`, `keep` (flame, foot), `find` (any tool takes one up), `make` (from the inventory), `reach_in_hand` (lit in the hand). |
 | `scripts/highlands/land_dark.gd` | Dark under the hill (173): `put_out` takes the land's own lanterns off each time a world opens; `den_lamps`. |
 | `scripts/fx/warn.gd`, `scripts/foes/foe_harm.gd` | How an attack warns on the floor (shadow, grit, cracks, dust; the old red marks only with the lab's `MARKS`); how much harder ordinary enemies hit (`HARDER`). |
 | `tools/rune_measure.gd`, `tools/warn_shots.gd`, `tools/shadow_shots.gd` | Every rune measured the same way in plain hits a minute (point 39; `pack`: in a pack, as Whirlwind is played); pictures of every warning, new and old; the falling shadow on grass by day. |

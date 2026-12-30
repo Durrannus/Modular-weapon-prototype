@@ -13,6 +13,7 @@ extends RefCounted
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const BuildArt := preload("res://scripts/highlands/build_art.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Art := preload("res://scripts/art.gd")
 
@@ -88,6 +89,10 @@ static func ground(map: LandMap, t: Vector2i) -> String:
 ## The torches' flames, and the piece of ground over the foot of every light that stands in it: which one (the tile may
 ## be dug or floored since), and the light it stands in. (build.gd, every frame.)
 static func keep(homes, frame: int) -> void:
+	var hands := PackedFloat32Array()
+	for i in homes.players.size():
+		hands.append(reach_in_hand(homes, i))
+	LandLight.in_hand = hands
 	var f := int(Time.get_ticks_msec() / float(homes.FLAME_MS))
 	for tk in homes.torches:
 		var s: Sprite2D = homes.torches[tk]["node"]
@@ -164,10 +169,65 @@ static func carried(id: String) -> Array:
 	return ["torch", ""] if id == TORCH else (["lantern", ""] if id == LANTERN else [])
 
 
-## The sheet of a torch or a lantern carried at the side: laid out as the tools' own. Neither gives light in the hand
-## (Darren gave that to the Hollowoak Forest's lantern): the torch has only an ember at its tip.
+## The sheet of a torch or a lantern carried at the side: laid out as the tools' own.
 static func sheet(who: String, tool: String) -> String:
 	return "body/tools/%s_%s_carry.png" % [who, tool]
+
+
+## And of what burns in it alone, in the same frames: drawn over the body at full brightness (player.gd `_draw_rim`), so the
+## flame does not go dark in a cave.
+static func fire(who: String, tool: String) -> Texture2D:
+	return Art.texture("body/tools/%s_%s_fire.png" % [who, tool])
+
+
+## LIT IN THE HAND (Darren, 30 December 2026: "The torch in hand needs to be lit as a portable light source"): how far the
+## light in player i's hand reaches (the map's pixels), 0 with none. It burns while it is the thing picked on the bar,
+## whatever its bearer does, as far and as bright as when it is put down, and is never used up; with both arms full (a
+## keg) it is put away. It follows from the hand alone, so nothing is sent or saved for it, and no rule reads it.
+static func reach_in_hand(homes, i: int) -> float:
+	var p = homes.players[i]
+	if homes.tools == null or i >= homes.tools.hands.size() or not is_instance_valid(p) or p.hands_full:
+		return 0.0
+	var held: Array = homes.tools.in_hand(i)
+	if held.is_empty() or not held[0] in ["torch", "lantern"]:
+		return 0.0
+	return float(homes.TORCH_REACH if held[0] == "torch" else homes.LANTERN_REACH)
+
+
+## HELD OUT TO A FUSE: with a torch or a lantern in the hand, the keg is lit with it (the art thread's <body>_torch_light.png,
+## laid out as the tools' moves are). Only a picture: the fuse burns from the press on, as with empty hands, and walking on
+## ends it. tools.gd holds one of these for each player, beside the move of putting a thing down.
+class Touch:
+	const MS := [90, 90, 300, 120]
+	const OF := 0.18             # seconds until the flame is at the fuse: from then on walking ends it
+	var t := -1.0
+	var tool := ""
+	var dir := Vector2.DOWN
+
+	func start(p, held: Array, way: Vector2) -> void:
+		if not held.is_empty() and held[0] in ["torch", "lantern"]:
+			t = 0.0
+			tool = held[0]
+			dir = way.normalized() if way.length() > 0.1 else p.face_dir
+
+	func tick(p, delta: float) -> void:
+		if t < 0.0:
+			return
+		t += delta
+		var tex: Texture2D = p.dressed("body/tools/%s_%s_light.png" % [str(p.character), tool])
+		var col := 0
+		var till := 0.0
+		for ms in MS:
+			till += ms / 1000.0
+			col += 1 if t >= till else 0
+		if col >= MS.size() or tex == null or p.is_down or p.frozen or p.hands_full or p.dodge_timer > 0.0 or p.current_step >= 0 or not p.stowed or (t > OF and p.input.move.length() > 0.3):
+			t = -1.0
+			p.tool_dir = Vector2.ZERO
+			return
+		var carry: Dictionary = Art.json("body/tools/carry.json")
+		p.tool_dir = dir
+		p.tool_look = {"tex": tex, "col": col, "rest": true, "cell": Vector2(carry["cell"][0], carry["cell"][1]), "feet": Vector2(carry["feet"][0], carry["feet"][1]),
+			"fire": Art.texture("body/tools/%s_%s_light_fire.png" % [str(p.character), tool])}
 
 
 # --- Made on the go -------------------------------------------------------------------------------------

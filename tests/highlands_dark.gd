@@ -20,7 +20,7 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = a.substr(5)
-	for part in [["many", _many], ["stand", _stand], ["places", _places], ["made", _made], ["dark", _dark], ["old", _old], ["saved", _kept]]:
+	for part in [["many", _many], ["stand", _stand], ["places", _places], ["made", _made], ["dark", _dark], ["hand", _hand], ["old", _old], ["saved", _kept]]:
 		if only == "" or only == str(part[0]):
 			await (part[1] as Callable).call()
 	print("%s  torches and the dark: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -258,6 +258,91 @@ func _dark() -> void:
 	# Everybody can still be made out down there.
 	var tint := LandLight.actor_tint(Color(0.1, 0.1, 0.1))
 	_check(minf(tint.r, minf(tint.g, tint.b)) >= 0.4, "somebody standing in the deepest dark is still seen (%.2f)" % tint.g)
+	await _leave(g)
+
+
+## A torch and a lantern in the hand (Darren, 30 December: "The torch in hand needs to be lit as a portable light source").
+func _hand() -> void:
+	var g = _game(SEED)
+	await _frames(6)
+	LandLight.fixed = 1.0
+	var p = g.players[0]
+	p.unhurt = true
+	g.foes.process_mode = Node.PROCESS_MODE_DISABLED
+	# Deep in a tunnel, away from every light, with open floor beside.
+	var at := Vector2i(-1, -1)
+	for l in g.posts:
+		var t := Vector2i(int(l["x"]) / 16, int(l["y"]) / 16)
+		var row := range(-1, 3).all(func(x): return g.map.kind(t.x + x, t.y + 1) == LandMap.FLOOR)
+		if at.x < 0 and row and not g.map.lamps.any(func(o): return (Vector2(float(o["x"]), float(o["y"])) / 16.0).distance_to(Vector2(t)) < 9.0):
+			at = t + Vector2i(0, 1)
+	_check(at.x >= 0, "there is a dark tunnel to try it in")
+	p.global_position = (Vector2(at) + Vector2(0.5, 0.5)) * TILE
+	g.rig.snap()
+	g.land.prime()
+	g.land.settle()
+	await _frames(20)
+	var beside: Vector2 = p.global_position + Vector2(TILE * 1.4, 0.0)
+	var lit := func() -> float: return _lum(g.land.light_at(beside))
+	var dark: float = lit.call()
+	var bag = g.tools.bag_of(0)
+	for id in ["wall_torch", "tin_lantern"]:
+		var name: String = {"wall_torch": "torch", "tin_lantern": "lantern"}[id]
+		bag.add(id, 2)
+		g.tools.put_on(0, id)
+		_check(dark < 0.35 and lit.call() == dark, "a %s in the bag gives no light (%.2f)" % [name, dark])
+		g.tools._choose(0, g.tools.hotbar_slot(0, id))
+		await _frames(2)
+		var part: float = lit.call()
+		await _frames(14)
+		var full: float = lit.call()
+		_check(part > dark and part < full and full > 0.6, "picked on the bar it burns: it brightens softly (%.2f, %.2f, then %.2f)" % [dark, part, full])
+		_check(LandLight.carried.size() == 1 and LandLight.carried[0].z == (Build.TORCH_REACH if name == "torch" else Build.LANTERN_REACH) and LandLight.carried[0].w == 1.0, "as far and as bright as one put down")
+		_check(_lum(p.self_modulate) > 0.9 and p.tool_look.get("fire") != null and p._body_now()["glow"] == p.tool_look["fire"], "whoever carries it is lit, and its flame is drawn bright over them")
+		p.input.move = Vector2.RIGHT
+		await _frames(8)
+		p.input.move = Vector2.ZERO
+		await _frames(1)
+		_check(absf(LandLight.carried[0].x - p.global_position.x / 2.0) < 4.0 and p.global_position.x > (float(at.x) + 0.5) * TILE + 4.0, "it goes where they go")
+		p.global_position = (Vector2(at) + Vector2(0.5, 0.5)) * TILE
+		_check(bag.count(id) == 2, "and is not used up")
+		# Put down on the tile beside: the light there is as it was in the hand.
+		await _frames(3)
+		var held := _lum(g.land.light_at(p.global_position + Vector2(6, 0)))
+		for k in 14:
+			p.hands_full = true          # (a keg's: the Old Quarry says it again each tick)
+			await process_frame
+		_check(LandLight.carried.is_empty() and lit.call() == dark, "with both arms full it is put away")
+		p.hands_full = false
+		_check(g.homes.put(id, at, Vector2i(-1, -1), 0, -1, true) == "", "the %s goes down" % name)
+		g.tools.hold_weapon(0)
+		await _frames(14)
+		var stood := _lum(g.land.light_at(p.global_position + Vector2(6, 0)))
+		_check(LandLight.carried.is_empty() and absf(held - stood) < 0.06, "it lights its bearer's ground alike in the hand and down (%.2f, %.2f)" % [held, stood])
+		g.homes.take_down({"what": "thing", "k": Build.key(at), "tile": at})
+		await _frames(4)
+	# By rock: none of it comes out on the other side.
+	bag.add("wall_torch", 1)
+	g.tools._choose(0, g.tools.hotbar_slot(0, "wall_torch"))
+	await _frames(14)
+	var through := 0
+	var seen := 0
+	for t in range(1, 6):
+		var up := at + Vector2i(0, -t)
+		if t > 1 and range(1, t).all(func(k): return g.map.is_rock(at.x, at.y - k)):
+			seen += 1
+			through += 1 if _lum(g.land.light_at((Vector2(up) + Vector2(0.5, 0.5)) * TILE)) > dark + 0.1 and not g.map.is_rock(up.x, up.y) else 0
+	_check(through == 0, "and it does not shine through rock (%d places looked at)" % seen)
+	# It lights a fuse: the move with the flame held out is shown, walking on ends it, and the hand is as it was.
+	g.tools.hands[0].touch.start(p, g.tools.in_hand(0), Vector2.RIGHT)
+	await _frames(8)
+	_check(str(p.tool_look["tex"].resource_path if p.tool_look["tex"].resource_path != "" else "torch_light") .contains("torch_light") and p.tool_look.get("fire") != null and p.facing == "right", "held out to a fuse, the flame is shown at it")
+	p.input.move = Vector2.LEFT
+	await _frames(16)
+	p.input.move = Vector2.ZERO
+	await _frames(2)
+	_check(g.tools.hands[0].touch.t < 0.0 and p.tool_look.has("carry"), "and walking on ends that")
+	_check(not JSON.stringify(g.net_state()).contains("carried") if g.has_method("net_state") else true, "nothing of it is sent")
 	await _leave(g)
 
 

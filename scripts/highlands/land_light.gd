@@ -87,6 +87,11 @@ static var clock := 0.0             # seconds into the day (it starts in the mor
 static var night := 0.0             # 0 day, 1 night (what is shown now)
 static var fixed := -1.0            # a check or a picture can hold the night here (-1: by the clock)
 static var on := true               # (a check can switch the light off, to compare)
+## The torches and lanterns in people's hands (version 173, Darren: "The torch in hand needs to be lit as a portable light
+## source"): how far each player's lights, by their place in the game (0 none: build_lights.gd says so each frame), and where
+## those burning are now: x, y (the map's pixels), reach, strength (land_view.gd `_burn`).
+static var in_hand: PackedFloat32Array = []
+static var carried: PackedVector4Array = []
 static var extra: Array = []        # lights the map does not hold: [{x, y (art pixels), r, fire, night}]
 
 
@@ -161,11 +166,14 @@ static func reset() -> void:
 	clock = 0.0
 	night = 0.0
 	extra = []
+	in_hand = []
+	carried = []
 
 
 ## What the light of chunk (cx, cy) needs (worked out on the painting thread, beside the picture):
 ##   tiles: W x W tiles round the chunk (an Image): r how dark (by the way out to open ground), g the rock (0 open,
-##     128 rock with open ground south of it: its lower part is the lit face; 255 the rock's top all through), b snow;
+##     40 a dug or a cave's floor, 128 rock with open ground south of it: its lower part is the lit face; 255 the rock's
+##     top all through), b snow;
 ##   dark, snow (floats) and rock (bytes) for each of those tiles, for `sample`;
 ##   lamps: the map's lamps that reach the chunk, as [x, y (art pixels on the map), reach, fire?];
 ##   glow: the shining ore and fungi (a PX x PX Image: r 255 shines in its own colour, 170 and 85 its halo; g which
@@ -222,9 +230,8 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 	var dark := PackedFloat32Array()
 	var snow := PackedFloat32Array()
 	var rock := PackedByteArray()
-	dark.resize(W * W)
-	snow.resize(W * W)
-	rock.resize(W * W)
+	for a in [dark, snow, rock]:
+		a.resize(W * W)
 	var img := Image.create_empty(W, W, false, Image.FORMAT_RGBA8)
 	var data := PackedByteArray()
 	data.resize(W * W * 4)
@@ -238,8 +245,9 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 			var dk := 1.0 - pow(1.0 - clampf((far[(j + SEE) * n + i + SEE] - 1.0) / DARK_IN, 0.0, 1.0), 2.0)
 			if yard.size.x > 0 and yard.has_point(Vector2i(x, y)):
 				dk = minf(dk, YARD_DIM)
+			var kind := m.kind(x, y)
 			var r := 0
-			if LandMap.rocky(m.kind(x, y)):
+			if LandMap.rocky(kind):
 				r = 1 if not LandMap.rocky(m.kind(x, y + 1)) else 2
 			var s := 0.0
 			if snowy:
@@ -248,7 +256,7 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 			snow[t] = s
 			rock[t] = r
 			data[t * 4] = int(round(dk * 255.0))
-			data[t * 4 + 1] = [0, 128, 255][r]
+			data[t * 4 + 1] = [40 if kind == LandMap.FLOOR else 0, 128, 255][r]
 			data[t * 4 + 2] = int(round(s * 255.0))
 			data[t * 4 + 3] = 255
 	img.set_data(W, W, false, Image.FORMAT_RGBA8, data)
@@ -403,7 +411,8 @@ static func smooth() -> bool:
 
 ## The light at a point (art pixels on the map) as a tint, from chunk data `d` (null: out in the open) and the
 ## lights `lamps` (lamps_now of that chunk): as the shader works it out, without its checker and its greying.
-static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
+## (`hands` false leaves out what people carry.)
+static func sample(d, lamps: PackedVector4Array, at: Vector2, hands := true) -> Color:
 	var away := Vector3.ONE.lerp(NIGHT, night)
 	if d == null or not on:
 		return Color(away.x, away.y, away.z)
@@ -441,6 +450,11 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
 		if lv > L:
 			L = lv
 			warm = wc
+	for l in carried if hands else PackedVector4Array():
+		var lv := _share_of(d, Vector2(l.x, l.y) - o, l.z, p) * l.w
+		if lv > L:
+			L = lv
+			warm = LAMP_WARM
 	var col := away.lerp(warm, L)
 	return Color(col.x, col.y, col.z)
 
@@ -451,12 +465,16 @@ static func lamp_share(d: Dictionary, at: Vector2) -> float:
 	var o: Vector2 = d["origin"]
 	var most := 0.0
 	for l in d["lamps"]:
-		var from := Vector2(float(l[0]), float(l[1]))
-		var dd := Vector2(at.x - from.x, (at.y - from.y) * 1.3).length() / float(l[2])
-		var lv := pool(dd, LAMP_FULL, 0, 0, false) if dd < RIM else 0.0
-		if lv > most:
-			most = maxf(most, lv * past_rock(d["rock"], _out_of_rock(d["rock"], from - o), _out_of_rock(d["rock"], at - o), d.get("stops", PackedByteArray())))
+		most = maxf(most, _share_of(d, Vector2(float(l[0]), float(l[1])) - o, float(l[2]), at - o))
 	return most
+
+
+## How much of one soft pool of this reach, standing at `from`, there is at `p` (both the chunk's own pixels).
+static func _share_of(d: Dictionary, from: Vector2, reach: float, p: Vector2) -> float:
+	var dd := Vector2(p.x - from.x, (p.y - from.y) * 1.3).length() / maxf(reach, 1.0)
+	if dd >= RIM:
+		return 0.0
+	return pool(dd, LAMP_FULL, 0, 0, false) * past_rock(d["rock"], _out_of_rock(d["rock"], from), _out_of_rock(d["rock"], p), d.get("stops", PackedByteArray()))
 
 
 ## The tint for somebody standing in light `c`: they keep some of their own colour, and never go darker than

@@ -28,6 +28,7 @@ const CORNERS := [1, 13, 14, 21, 22, 28]
 var out := ""
 var all := false
 var only := ""              # only=<part of a name>: just those places
+var house := Vector2i.ZERO       # where the house with a gap in its wall stands
 var fails := 0
 var checks := 0
 
@@ -180,6 +181,7 @@ func _house(g) -> void:
 	_check(s.x >= 0, "there is room for a house")
 	if s.x < 0:
 		return
+	house = s
 	for y in 5:
 		for x in 7:
 			if (x == 0 or y == 0 or x == 6 or y == 4) and Vector2i(x, y) != Vector2i(0, 2):
@@ -232,6 +234,55 @@ func _fillers(g) -> void:
 				g.foes.nav.tile_changed(t)
 				g.dug_at(t)
 			await _look(g, "a grotto: %s %d" % [kind, k + 1], (Vector2(of[k].way[-1]) + Vector2(0.5, -0.4)) * 32.0)
+
+
+## A TORCH IN THE HAND (version 173), carried step by step along a cliff's foot, round a corner of rock in a tunnel, and in at
+## a house's doorway, its bearer standing between the pixels as walkers do: at no step may its light be cut off in a line.
+func _carried(g, cliff: Vector2i, lamps: Array) -> void:
+	if only != "" and not only in "carried":
+		return
+	g.tools.bag_of(0).add("wall_torch", 1)
+	g.tools.put_on(0, "wall_torch")
+	g.tools._choose(0, g.tools.hotbar_slot(0, "wall_torch"))
+	var by := Vector2(float(lamps[CORNERS[0] - 1]["x"]), float(lamps[CORNERS[0] - 1]["y"])) * 2.0
+	for walk in [["along a cliff", (Vector2(cliff) + Vector2(-2.6, 0.4)) * 32.0, Vector2(13.3, 2.1)], ["round a corner", by - Vector2(70, 8), Vector2(17.7, 3.3)],
+			["in at a doorway", (Vector2(house) + Vector2(-1.6, 2.6)) * 32.0, Vector2(12.3, 0.0)]]:
+		_only_land(g, false)
+		await _go(g, walk[1])
+		var bad := 0
+		var most := 0
+		var words := ""
+		for k in 9:
+			var p = g.players[0]
+			p.global_position = walk[1] + walk[2] * float(k)
+			await _frames(3)
+			_only_land(g, true)
+			await _frames(2)
+			var lit := _round_player(g)
+			_only_land(g, true, true)
+			await _frames(2)
+			var kinds := _round_player(g)
+			if out != "":
+				lit.save_png(out + "carried %s %d_light.png" % [walk[0], k])
+			for b in lit.get_data():
+				most = maxi(most, b)
+			var cuts := Cuts.cuts(lit.get_data(), kinds.get_data(), lit.get_width(), lit.get_height())
+			if not cuts.is_empty():
+				bad += 1
+				words += " step %d%s" % [k, Cuts.words(cuts)]
+		_check(most > 60 and bad == 0, "a torch carried %s is never cut off in a straight line (9 steps, the brightest %d of 255)%s" % [walk[0], most, words])
+	g.tools.hold_weapon(0)
+	await _frames(20)
+
+
+## The picture on the screen round the first player, as far as a light in the hand reaches, in greys.
+func _round_player(g) -> Image:
+	var img := root.get_texture().get_image()
+	var to: Transform2D = Transform2D.IDENTITY.scaled(Vector2(img.get_size()) / root.get_visible_rect().size) * root.get_canvas_transform()
+	var mid := Vector2i(to * (g.players[0].global_position as Vector2))
+	img = img.get_region(Rect2i(mid - Vector2i(180, 150), Vector2i(360, 300)).intersection(Rect2i(Vector2i.ZERO, img.get_size())))
+	img.convert(Image.FORMAT_L8)
+	return img
 
 
 ## A torch hung on the rock in a dug tunnel, and many torches close together.
@@ -394,5 +445,6 @@ func _run() -> void:
 		_only_land(g, false)
 	LandLight.fixed = 1.0
 	await _house(g)
+	await _carried(g, spot, lamps)
 	print("\n%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

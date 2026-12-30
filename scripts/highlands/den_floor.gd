@@ -7,6 +7,7 @@ extends Node2D
 
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 const SHADER := preload("res://shaders/den_floor.gdshader")
 
 const PX := Art.NEW_PX
@@ -26,6 +27,8 @@ class Part extends Node2D:
 	var corners := PackedInt32Array()    # those of the tiles in it
 	var order := PackedInt32Array()
 	var of
+	var stops: Texture2D             # (what the light is stopped by there, as its chunk has it now)
+	var by_hand := false             # somebody carries a light
 	func _draw() -> void:
 		if not order.is_empty():
 			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, of._points, of._light)
@@ -90,6 +93,7 @@ func setup(picture: String, tiles: Array, mid: Vector2, open: Callable, inside :
 		m.set_shader_parameter("shape", shape)
 		m.set_shader_parameter("from", from - Vector2(box.position) * ART)
 		m.set_shader_parameter("chunk", Vector2(c * LandMap.CHUNK - box.position) * ART)
+		m.set_shader_parameter("origin", Vector2(c * LandMap.CHUNK) * 16.0)
 		p.material = m
 		add_child(p)
 		parts.append(p)
@@ -208,6 +212,15 @@ func look(seen: bool) -> void:
 			if tex != p.material.get_shader_parameter("land") or not p.up:
 				p.material.set_shader_parameter("land", tex)
 				p.material.set_shader_parameter("painted", tex != null)
+		if up:
+			# (The lights people carry fall on it as on the land under it.)
+			var land_mat: ShaderMaterial = c["sprite"].material
+			if land_mat != null and p.stops != land_mat.get_shader_parameter("tiles"):
+				p.stops = land_mat.get_shader_parameter("tiles")
+				p.material.set_shader_parameter("tiles", p.stops)
+			if not LandLight.carried.is_empty() or p.by_hand:
+				p.by_hand = not LandLight.carried.is_empty()
+				land.hand_to(p.material)
 		if up != p.up:
 			p.up = up
 			p.visible = up
@@ -231,7 +244,7 @@ func _look_at(i: int) -> bool:
 		var at := position + _points[i] + d
 		var c := Vector2i((at / (LandMap.CHUNK * TILE)).floor())
 		if (land.chunks.get(LandMap.chunk_key(c.x, c.y), {}) as Dictionary).has("light"):
-			var col: Color = land.light_at(at)
+			var col: Color = land.light_at(at, false)      # (what people carry is the shader's own)
 			col.a = land.lamp_at(at)              # (how much of a torch's or a lantern's own warm light: the shader paints it in)
 			if col.is_equal_approx(_light[i]):
 				return false

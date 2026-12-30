@@ -457,6 +457,8 @@ func _use_keg(keg: Keg, i: int) -> void:
 	if keg.state == "set":
 		keg.state = "lit"
 		keg.fuse = float(FUSE)
+		if game != null and "tools" in game and game.tools != null:
+			game.tools.hands[i].touch.start(players[i], game.tools.in_hand(i), _world(keg.at) - _feet_of(players[i]))
 		Sfx.play(game, "click", -4.0, 1.5)
 		return
 	if keg.state != "ground" or carried_by(i) != null:
