@@ -2814,7 +2814,7 @@ static func _active_sentence(e: Dictionary) -> String:
 				"" if n == 1 else (", then another" if n == 2 else ", then %s more" % _num(n - 1)),
 				", stunned for %s seconds" % str(snappedf(HOOK_SAVED_STUN, 0.1)).trim_suffix(".0") if int(e.get("every", 1)) > 1 else ""]
 		"whirlwind":
-			what = "spins for up to %s turns, cutting everything around you%s" % [_num(int(f["turns"]) * n), ", in a bigger circle" if big else ""]
+			what = "spins for up to %s turns, cutting everything around you%s" % [_num(spin_turns(str(e["id"]), n)), ", in a bigger circle" if big else ""]
 		"leap":
 			what = "leaps you to the nearest enemy%s and strikes it from your blade's reach%s" % [" from further away" if big else "",
 				"" if n == 1 else (", then the next one" if n == 2 else ", then %s more" % _num(n - 1))]
@@ -2959,7 +2959,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"shockwave": return "%s waves" % _num(n)
 				"shards": return "%s bursts of shards" % _num(n)
 				"weak_point": return "marks up to %s enemies" % _num(n)
-				"whirlwind": return "up to %s turns" % _num(int(f["turns"]) * n)
+				"whirlwind": return "up to %s turns" % _num(spin_turns(id, n))
 				"leap": return "then leaps to the next enemy" if n == 2 else "then %s more leaps" % _num(n - 1)
 				"ghostwield": return "the ghost copies each swing %s" % times
 				"hook": return "then a second chain, at another enemy" if n == 2 else "then %s more chains" % _num(n - 1)
@@ -3137,6 +3137,18 @@ static func _num(n: int) -> String:
 ## Twice gives a hold rune that many times the turns; a press rune fires that
 ## many times. Saved Up makes the recharge three times as long. Every Hit gives
 ## a refund: seconds off the recharge for each swing that lands.
+## How many turns a hold rune has with `count` (Twice: 2). Each more of a Whirlwind adds WHIRL_TWICE of its turns, not
+## all of them: 10 turns with Twice, not 12 (the Overseer, 30 December 2026; measured in a pack, `tools/rune_measure.gd
+## -- pack thread=twice`: all 12 made it 75, 2.6 times its 28 alone; 10 make it 59, about twice, as Twice is meant to;
+## 9 made it 31). Every other hold rune: all of them.
+static var WHIRL_TWICE := 0.65
+static func spin_turns(id: String, count: int) -> int:
+	var base := int(FITTINGS.get(id, {}).get("turns", 1))
+	if id == "whirlwind":
+		return int(round(float(base) * (1.0 + float(maxi(count, 1) - 1) * WHIRL_TWICE)))
+	return base * count
+
+
 static func abilities(effects: Array) -> Array:
 	var out: Array = []
 	for i in effects.size():
@@ -3146,7 +3158,7 @@ static func abilities(effects: Array) -> Array:
 		var f: Dictionary = FITTINGS[e["id"]]
 		var b := int(e["button"])
 		var recharge := float(f["recharge"]) * float(e.get("every", 1)) * ((1.0 - QUIRK) if str(e.get("quirk", "")) == "quickened" else 1.0)
-		var turns := int(f.get("turns", 1)) * int(e["count"])
+		var turns := spin_turns(str(e["id"]), int(e["count"]))
 		# A staff's active runes cost mana. Lance runs on mana and not on a meter
 		# ("drain"): each pulse costs some (Twice: half as much, so it lasts twice
 		# as long), and its "turns" are the pulses a full bar pays for.

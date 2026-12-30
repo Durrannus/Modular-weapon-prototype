@@ -34,6 +34,7 @@ var window := 30.0
 var only: Array = []
 var out := "/tmp/runes.json"
 var thread := ""        # thread=twice: every rune measured with that thread on it too (it stands in front of the rune)
+var pack := false       # pack: the sword's runes as a player uses them in a pack (below, `_pack_bout`)
 
 
 func _init() -> void:
@@ -46,6 +47,12 @@ func _init() -> void:
 			thread = a.substr(7)
 		elif a.begins_with("out="):
 			out = a.substr(4)
+		elif a == "pack":
+			pack = true
+		elif a.begins_with("set="):
+			# set=res://scripts/player.gd:WHIRLWIND_DAMAGE:0.9 (a static var tried at another number)
+			var bits := a.substr(4).rsplit(":", true, 2)
+			load(bits[0]).set(bits[1], float(bits[2]))
 	m = load("res://scripts/main.gd").new()
 	root.add_child(m)
 	_run()
@@ -199,6 +206,10 @@ func _run() -> void:
 	for e in get_nodes_in_group("enemies"):
 		e.queue_free()
 	await _frames(5)
+	if pack:
+		await _pack_table()
+		quit(0)
+		return
 	var base := {}
 	var table := {}
 	for kind in BASE:
@@ -239,3 +250,93 @@ func _run() -> void:
 	var file := FileAccess.open(out, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"window": window, "base": base, "runes": table}, "\t"))
 	quit(0)
+
+
+# --- IN A PACK (the Overseer, 30 December: measure Whirlwind as it is played) ---------------------------------------
+## PACK dummies come from all sides and follow the player, who walks through them (a new way every PACK_TURN
+## seconds), swings at the nearest without a pause and uses the rune whenever it is ready, walking on while it
+## lasts. Scored by the same rule as the rest: the enemy hit hardest counts whole, every other a third.
+const PACK := 8
+const PACK_RING := 170.0
+const PACK_TURN := 2.0
+const PACK_WAYS := [Vector2(1, 0.3), Vector2(-0.4, 1), Vector2(-1, -0.2), Vector2(0.3, -1)]
+const PACK_STEP := 0.6        # of each PACK_TURN the player walks this long (and all through a held rune)
+const PACK_SPEED := 85.0      # the pack walks as the arena's slimes do
+
+
+func _pack_bout(rune: String) -> float:
+	await _arm("sword", rune)
+	var foes: Array = []
+	for i in PACK:
+		var e = _dummy(Vector2.from_angle(TAU * i / PACK) * PACK_RING, true)
+		e.speed = PACK_SPEED
+		e.knock_resist = 0.5
+		foes.append(e)
+	await _frames(5)
+	var holding := 0
+	var uses := 0
+	var was := float(p.ability_charge[0])
+	for t in int(window * 60.0):
+		p.hp = p.max_hp
+		var way: Vector2 = PACK_WAYS[int(t / (PACK_TURN * 60.0)) % PACK_WAYS.size()]
+		var stepping := fmod(float(t) / 60.0, PACK_TURN) < PACK_STEP
+		p.input.move = way.normalized() if stepping else Vector2.ZERO
+		if holding > 0:
+			# Spinning, the player steers into the thick of the pack, as one does.
+			var mid := Vector2.ZERO
+			for e in foes:
+				mid += e.global_position / float(foes.size())
+			p.input.move = (mid - p.global_position).normalized() if mid.distance_to(p.global_position) > 20.0 else Vector2.ZERO
+		var near = foes[0]
+		for e in foes:
+			if e.global_position.distance_to(p.global_position) < near.global_position.distance_to(p.global_position):
+				near = e
+		p.aim_dir = (near.global_position - p.global_position).normalized()
+		p.input.stick_aim = p.aim_dir
+		p.input.ability_pressed = [false, false, false]
+		var attack := true
+		if rune != "" and holding > 0:
+			holding -= 1
+			attack = false
+			if holding == 0:
+				p.input.ability_held = [false, false, false]
+		elif rune != "" and float(p.ability_charge[0]) >= 1.0:
+			attack = false
+			p.input.ability_pressed = [true, false, false]
+			p.input.ability_held = [true, false, false]
+			var f: Dictionary = SwingBuild.FITTINGS[rune]
+			var turns := float(p._abilities()[0].get("turns", f.get("turns", 6))) if not p._abilities().is_empty() else float(f.get("turns", 6))
+			holding = int((turns * float(f.get("turn", 0.3)) + 0.2) * 60.0) if str(f.get("use", "")) == "hold" else 30
+		p.input.attack_held = attack
+		p.input.attack_pressed = attack and t % 2 == 0
+		await _frames(1)
+		if was >= 1.0 and float(p.ability_charge[0]) < 1.0:
+			uses += 1
+		was = float(p.ability_charge[0])
+	_quiet()
+	await _frames(60)
+	var each: Array = []
+	for e in foes:
+		each.append(e.max_hp - e.hp)
+	if OS.get_environment("MEASURE_EACH") != "":
+		print("    pack %s: %d uses, %s" % [rune, uses, str(each.map(func(x): return roundi(x)))])
+	each.sort()
+	each.reverse()
+	var score := 0.0
+	for k in each.size():
+		score += float(each[k]) * (1.0 if k == 0 else 1.0 / 3.0)
+	return score
+
+
+func _pack_table() -> void:
+	var runes: Array = only if not only.is_empty() else ["whirlwind"]
+	var base := await _pack_bout("")
+	var hit := float(p.weapon.get("damage", 1.0))
+	print("in a pack of %d (thread %s): a plain hit %.1f; with nothing fitted %.1f hits a minute by the rule" % [PACK, thread if thread != "" else "none", hit, base / hit * 60.0 / window])
+	var table := {}
+	for id in runes:
+		var got := await _pack_bout(str(id))
+		table[id] = (got - base) / hit * 60.0 / window
+		print("  %-12s in a pack adds %6.1f" % [id, table[id]])
+	var file := FileAccess.open(out, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"window": window, "pack": PACK, "thread": thread, "runes": table}, "\t"))

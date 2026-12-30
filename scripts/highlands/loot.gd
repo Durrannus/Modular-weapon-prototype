@@ -1166,8 +1166,8 @@ func _forge_name(i: int) -> String:
 # rune that was; a choice not yet made then is the world's to give again; a world whose rings were handed in before
 # its forge kept a record is taken to have Twice.)
 
-## What of player i's fittings is this world's forge's and not their character's: Twice, and the active runes they
-## chose here. The character's save leaves them out.
+## What of player i's fittings is this world's forge's and not their character's: Twice, and the runes they
+## chose here (active or passive since version 172). The character's save leaves them out.
 func forge_lent(i: int) -> Array:
 	var out: Array = ["twice"]
 	for r in forge_runes.get(_forge_name(i), []):
@@ -1176,7 +1176,7 @@ func forge_lent(i: int) -> Array:
 	return out
 
 
-## Makes what player i can fit match this world's forge: Twice if it has it (and not otherwise), and the active runes
+## Makes what player i can fit match this world's forge: Twice if it has it (and not otherwise), and the runes
 ## their character chose here; then whatever their weapons carry that they cannot fit here comes out of its seat.
 ## Returns {twice: Twice is new to them, picks: runes they may still choose, left: what came off their weapons}.
 func forge_settle(i: int) -> Dictionary:
@@ -1197,7 +1197,7 @@ func forge_settle(i: int) -> Dictionary:
 		var off: Array = []
 		for id in SwingBuild.FITTING_ORDER:
 			var f: Dictionary = SwingBuild.FITTINGS[id]
-			if not (id in mine) and (id == "twice" or (str(f["kind"]) == "rune" and str(f.get("trigger", "")) == "active")):
+			if not (id in mine) and (id == "twice" or str(f["kind"]) == "rune"):     # (any rune: a pick is active or passive since 172)
 				off.append(id)
 		got["left"] = game.builds[i].unfit(off)
 	return got
@@ -1246,11 +1246,11 @@ func forge_arrive() -> int:
 		var names: Array = left.map(func(id): return str(SwingBuild.FITTINGS.get(id, {}).get("name", id)))
 		say("%s: left at the forge of the world %s. Off your weapon here" % [" and ".join(names), "it came from" if names.size() == 1 else "they came from"])
 	elif twice and choose:
-		say("This world's forge has Twice, and an active rune for you to choose")
+		say("This world's forge has Twice, and a rune for you to choose")
 	elif twice:
 		say("This world's forge has Twice: thread it there")
 	elif choose:
-		say("This world's forge has an active rune for you to choose")
+		say("This world's forge has a rune for you to choose")
 	return n
 
 

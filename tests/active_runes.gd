@@ -347,13 +347,13 @@ func _run() -> void:
 		e.queue_free()
 
 	# --- Bands on active runes ---
-	# Twice: a hold rune gets twice the turns.
+	# Twice: a hold rune gets more turns (Whirlwind: WHIRL_TWICE of its six more, version 172).
 	_sword(["twice", "whirlwind", "", ""])
 	await _rest()
-	_check(int(p.weapon["abilities"][0]["turns"]) == 12, "Twice gives Whirlwind twelve turns")
+	_check(int(p.weapon["abilities"][0]["turns"]) == 10, "Twice gives Whirlwind ten turns (SwingBuild.WHIRL_TWICE, version 172)")
 	await _press(0, true)
 	await _frames(215)
-	_check(most_turns == 12, "and holding spins all twelve (%d)" % most_turns)
+	_check(most_turns == 10, "and holding spins all ten (%d)" % most_turns)
 	_release()
 
 	# Wider: a bigger circle.

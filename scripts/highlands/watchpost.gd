@@ -65,7 +65,7 @@ const SAYS := {
 	"journal": "An old journal. The smith might know the hand it is written in.",
 	"locked": "Locked. A watchtower is stamped on the lock.",
 	"open": "The foreman's key turns. The cellar is open.",
-	"given": "The smith gave you a passive blank rune stone for the journal.",
+	"given": "The smith gave you a Blank stone for the journal.",
 }
 
 

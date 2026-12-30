@@ -1286,6 +1286,31 @@ func _blanks() -> void:
 	_check((g7.owned[0] as Array).has("twice") and (g7.owned[0] as Array).has(mine) and g7.loot.picks(0) == 0, "home again, Twice and %s are theirs at that forge as before, with no second choice" % mine)
 	_check(str(g7.builds[0].line[1]) == "", "(the seat is as they left it: empty, until they thread Twice again)")
 	await _leave(g7)
+	# A PASSIVE PICK STAYS WITH ITS WORLD TOO (version 172: a Blank stone's pick is active or passive).
+	var g10 = _game(424242, 1, false, [c6.duplicate(true)], w4)
+	await _frames(5)
+	g10.tools.bag_of(0).add(Loot.STONE, 1)
+	var passives: Array = g10.loot.infusions(0).filter(func(id): return str(SwingBuild.FITTINGS[id].get("trigger", "")) != "active")
+	_check(g10.loot.hand_in_stone(0) == "" and not passives.is_empty(), "another stone handed in at home: a passive to choose (%s)" % str(passives))
+	var pas: String = str(passives[0]) if not passives.is_empty() else "shockwave"
+	var last: int = (g10.builds[0].line as Array).size() - 1
+	_check(g10.loot.pick_rune(0, pas) == "" and (g10.owned[0] as Array).has(pas), "they choose the passive %s" % pas)
+	g10.builds[0].set_slot(last, pas)
+	var w10: Dictionary = g10._world_now()
+	var c10: Dictionary = g10._character_now(0)
+	await _leave(g10)
+	_check(not (c10["owned"] as Array).has(pas) and str(c10).contains(pas), "the character's save holds the passive on its weapon, but not as its own")
+	var g11 = _game(515151, 1, false, [c10.duplicate(true)], {})
+	await _frames(5)
+	_check(not (g11.owned[0] as Array).has(pas) and not (g11.builds[0].line as Array).has(pas), "in another world the passive %s comes out of its seat: it is not theirs there (%s)" % [pas, str(g11.builds[0].line)])
+	_check(str(g11.loot.said).contains("left at the forge of the world"), "and they are told why (\"%s\")" % str(g11.loot.said))
+	_check(str(g11.builds[0].line[0]) == "whirlwind", "their own rune stays")
+	var c11: Dictionary = g11._character_now(0)
+	await _leave(g11)
+	var g12 = _game(424242, 1, false, [c11], w10)
+	await _frames(5)
+	_check((g12.owned[0] as Array).has(pas) and g12.loot.picks(0) == 0, "home again, the passive is theirs at that forge, with no second choice")
+	await _leave(g12)
 	# Characters and worlds from before version 126. A world of version 125: its forge says who was GIVEN a choice,
 	# and the character kept the choice not yet made (and Twice). The choice is the world's to give again.
 	var old_c := Save.fresh(Save.CHARACTERS)

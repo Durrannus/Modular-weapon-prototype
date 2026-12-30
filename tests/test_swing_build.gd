@@ -365,7 +365,7 @@ func test_gilded_ruby() -> void:
 func test_whirlwind() -> void:
 	var e := effect(SwingBuild.resolve(["twice", "wider", "whirlwind"]), "whirlwind")
 	eq(e["trigger"], "active", "Whirlwind waits for its button")
-	eq(SwingBuild.sentence(e), "Spins for up to twelve turns, cutting everything around you, in a bigger circle. Recharges in 7 seconds.", "Whirlwind x2 wide sentence")
+	eq(SwingBuild.sentence(e), "Spins for up to ten turns, cutting everything around you, in a bigger circle. Recharges in 7 seconds.", "Whirlwind x2 wide sentence")
 	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["on_dodge", "whirlwind"]), "whirlwind")), "Spins for up to six turns, cutting everything around you. Recharges in 7 seconds. Dodging does it too.", "Whirlwind on dodge")
 
 
@@ -395,8 +395,8 @@ func test_active_runes() -> void:
 	eq(two["slots"][2].get("why", ""), "A second Hook does nothing: only one of each rune works.", "and says why")
 	check(not two["slots"][0].get("dup", false), "the first copy is not marked")
 	# Bands still change them.
-	eq(SwingBuild.abilities(SwingBuild.resolve(["twice", "whirlwind"])["effects"])[0]["turns"], 12, "Twice doubles Whirlwind's turns")
-	eq(SwingBuild.abilities(SwingBuild.resolve(["twice", "twice", "twice", "whirlwind"])["effects"])[0]["turns"], 18, "capped at three times")
+	eq(SwingBuild.abilities(SwingBuild.resolve(["twice", "whirlwind"])["effects"])[0]["turns"], 10, "Twice gives Whirlwind ten turns, not twelve (WHIRL_TWICE, version 172)")
+	eq(SwingBuild.abilities(SwingBuild.resolve(["twice", "twice", "twice", "whirlwind"])["effects"])[0]["turns"], 14, "capped at three times (6 + 2 x 0.65 x 6, version 172)")
 	eq(effect(SwingBuild.resolve(["twice", "hook"]), "hook")["count"], 2, "Twice makes a press of Hook fire twice")
 	eq(effect(SwingBuild.resolve(["wider", "whirlwind"]), "whirlwind")["size"], 1.6, "Wider makes Whirlwind bigger")
 	var saved := effect(SwingBuild.resolve(["saved_up", "hook"]), "hook")
@@ -415,7 +415,7 @@ func test_active_runes() -> void:
 	eq([dodge["trigger"], dodge["also"]], ["active", ["dodge"]], "On Dodge keeps Hook on its button and adds the dodge")
 	# The Gilded grip's ruby slot and the sentences' button names.
 	var ruby := effect(SwingBuild.resolve(["", "whirlwind"], 1), "whirlwind")
-	eq(SwingBuild.abilities([ruby])[0]["turns"], 12, "the ruby slot doubles Whirlwind's turns")
+	eq(SwingBuild.abilities([ruby])[0]["turns"], 10, "the ruby slot gives Whirlwind ten turns, as Twice does")
 	var second := effect(SwingBuild.resolve(["whirlwind", "hook"]), "hook")
 	eq([int(second["button"]), SwingBuild.sentence(second)], [1, "A chain drags the enemy nearest your aim to you. Recharges in 8 seconds."], "the second active rune is on the second button, and its sentence does not say so (the ring shows it)")
 	# The whole sword.
@@ -521,8 +521,8 @@ func test_thread_lines() -> void:
 	var e := effect(SwingBuild.resolve(["twice", "wider", "whirlwind"]), "whirlwind")
 	eq(SwingBuild.base_sentence(e), "Spins for up to six turns, cutting everything around you. Recharges in 7 seconds.", "the bare rune's sentence leaves the threads out")
 	eq(SwingBuild.base_sentence(e), SwingBuild.sentence(effect(SwingBuild.resolve(["whirlwind"]), "whirlwind")), "it is the sentence of the rune alone")
-	eq(_threads(["twice", "wider", "whirlwind"], "whirlwind"), ["Twice: up to twelve turns", "Wider: a bigger circle"], "each thread on Whirlwind has its own line, in ring order")
-	eq(_threads(["twice", "twice", "whirlwind"], "whirlwind"), ["Twice x2: up to eighteen turns"], "two of a thread are one line")
+	eq(_threads(["twice", "wider", "whirlwind"], "whirlwind"), ["Twice: up to ten turns", "Wider: a bigger circle"], "each thread on Whirlwind has its own line, in ring order")
+	eq(_threads(["twice", "twice", "whirlwind"], "whirlwind"), ["Twice x2: up to fourteen turns"], "two of a thread are one line")
 	eq(_threads(["whirlwind"], "whirlwind"), [], "a rune with no threads has none")
 	eq(_threads(["every_hit", "leap"], "leap"), ["Every Hit: each hit takes half a second off"], "Every Hit on an active rune")
 	eq(_threads(["every_hit", "shockwave"], "shockwave"), ["Every Hit: on every hit, at half strength"], "and on a passive one")

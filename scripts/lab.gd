@@ -379,6 +379,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A mark lasts", "enemy:WEAK_LIFE", "s", 0.5, 1.0, 60.0)
 	g = "Whirlwind"
 	_add(p, g, "Each turn, against a sword hit", "player:WHIRLWIND_DAMAGE", "%")
+	_add(p, g, "With Twice, a share of its turns more", "build:WHIRL_TWICE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Turns on a full meter", "build:FITTINGS/whirlwind/turns", "n", 1.0, 1.0, 12.0)
 	_add(p, g, "One turn takes", "build:FITTINGS/whirlwind/turn", "s", 0.02, 0.1, 1.0)
 	_recharge(p, g, "whirlwind")
@@ -640,6 +641,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Stunned after a miss for", "burrower:STUN_MISS", "s", 0.1, 0.0, 10.0)
 	g = "Warnings before an attack"
 	_add(p, g, "The old red marks on the floor (1 = on)", "warn:MARKS", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "A falling shadow, as it first shows", "warn:SHADOW_MIN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A falling shadow, as it comes down", "warn:SHADOW_MOST", "%", 0.05, 0.0, 1.0)
 
 	p = "Highlands enemies"
 	g = "Every enemy"

@@ -4130,7 +4130,7 @@ const HOOK_AIM := 300.0              # picking its enemy: being a radian off the
 const HOOK_STOP := 31.0              # the dragged enemy stops with its edge about this far from your middle
 const HOOK_KEEP := 34.0              # a tug never brings you nearer than this to the boss's edge
 const HOOK_TUG_TIME := 0.15          # how long a tug takes
-static var WHIRLWIND_DAMAGE := 0.5   # for each turn (Darren's lab, version 57; was 0.9) (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.6)
+static var WHIRLWIND_DAMAGE := 1.0   # for each turn (Darren's lab, version 57; was 0.9) (point 39: 0.5 by dummies that stood still, 30 Dec 2026; then 1.0, measured in a pack from all sides, `tools/rune_measure.gd -- pack`: 28 against 0.5's -43; with Twice see SwingBuild.WHIRL_TWICE)
 
 
 func _fire_rune(q: Dictionary) -> void:

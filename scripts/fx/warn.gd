@@ -87,12 +87,40 @@ static func _h(i: int, sd: int) -> float:
 static func shadow(ci: CanvasItem, at: Vector2, radius: float, k: float, t: float, sd := 0) -> void:
 	k = clampf(k, 0.0, 1.0)
 	var r := radius * (0.45 + 0.55 * k)
-	ci.draw_set_transform(at, 0.0, Vector2(1.0, FLAT))
-	ci.draw_circle(Vector2.ZERO, r, Color(SHADE, 0.12 + 0.26 * k))
-	ci.draw_circle(Vector2.ZERO, r * 0.72, Color(SHADE, 0.08 + 0.2 * k))
-	ci.draw_circle(Vector2.ZERO, r * 0.4, Color(SHADE, 0.06 + 0.16 * k))
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var tex := _soft(int(ceil(r / Art.PIXEL)))
+	var size := Vector2(tex.get_width(), tex.get_height()) * Art.PIXEL
+	ci.draw_texture_rect(tex, Rect2(at - size * 0.5, size), false, Color(1, 1, 1, SHADOW_MIN + (SHADOW_MOST - SHADOW_MIN) * k))
 	grit(ci, at, radius, k, t, sd)
+
+
+## THE SHADOW'S ONE SOFT EDGE (the Overseer, 30 December: three rings inside each other read as a target; Darren's
+## rule, nothing is cut off). A squashed disc `r` art pixels across its half-width, in the game's own pixels:
+## darkest in the middle, fading out to nothing at its edge, the steps between shades broken up by a 4 x 4 dither so
+## no ring shows. Made once for each size and kept (`_softs`).
+static var _softs := {}
+static var SHADOW_MIN := 0.3      # how dark its middle is as it first shows (0 to 1)
+static var SHADOW_MOST := 0.75    # and when it comes down
+const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const SHADES := 6                 # shades of the shadow between its middle and nothing
+
+static func _soft(r: int) -> ImageTexture:
+	r = maxi(r, 2)
+	if _softs.has(r):
+		return _softs[r]
+	var w := r * 2 + 1
+	var h := int(ceil(float(r) * FLAT)) * 2 + 1
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var dx := (float(x) - float(r)) / float(r)
+			var dy := (float(y) - float(h / 2)) / (float(r) * FLAT)
+			var d := sqrt(dx * dx + dy * dy)
+			var a := 1.0 - smoothstep(0.15, 1.0, d)       # darkest in the middle, nothing at the edge
+			var step: float = floorf(a * SHADES + float(BAYER[(y % 4) * 4 + x % 4]) / 16.0) / SHADES
+			img.set_pixel(x, y, Color(SHADE, clampf(step, 0.0, 1.0)))
+	var tex := ImageTexture.create_from_image(img)
+	_softs[r] = tex
+	return tex
 
 
 ## Grit and small stones falling into a circle from above, more of them as k nears 1.
