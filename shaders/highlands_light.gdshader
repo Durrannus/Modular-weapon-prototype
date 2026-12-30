@@ -84,8 +84,8 @@ int ring_of(float dd, vec2 w) {
 	return ring;
 }
 
-float pool(float dd, float full, vec2 w) {
-	return in_steps(pool_share(dd, full), w);
+float pool(float dd, float full, float t) {
+	return in_steps(pool_share(dd, full), t);
 }
 
 // The dark under the hill at a point (0 out in the open, 1 the deepest), in steps. With hard rings (ring_soft 0): the
@@ -100,7 +100,8 @@ float dark_steps(float v, vec2 w) {
 	// (Version 173: the steps are laid in the light's square root, twice as many, so they grow finer toward the dark. The
 	// deep keeps a tenth of the light, and there one even step's first dots stood on it as a line.)
 	float left = sqrt(1.0 - clamp(v, 0.0, 1.0)) * 2.0;
-	left = (left < 1.0 ? in_steps(left, w) : 1.0 + in_steps(left - 1.0, w)) * 0.5;
+	float t = dither_at(w);
+	left = (left < 1.0 ? in_steps(left, t) : 1.0 + in_steps(left - 1.0, t)) * 0.5;
 	return 1.0 - left * left;
 }
 
@@ -194,6 +195,7 @@ void fragment() {
 	// dead. In the painted look (version 138) nothing is cut off: see `reaches`. (The rock's top is painted fading
 	// to black, so light soaking into it shows on its chipped rim and nowhere further in.)
 	float L = 0.0;
+	float t = dither_at(w);
 	float in_paint = 0.0;       // the most of a lamp's level the painter has laid in here already
 	vec3 warm = lamp_warm;
 	if (painted || !top) {
@@ -226,7 +228,7 @@ void fragment() {
 				}
 				float c = ring_soft > 0.0 ? pool_share(dd, LAMP_FULL) : float(ring_of(dd, w)) / 3.0;
 				if (carried_n > 0 && l.w < 2.0) {
-					in_paint = max(in_paint, in_steps(c, w));
+					in_paint = max(in_paint, in_steps(c, t));
 				}
 				if (c * s <= L) {
 					continue;
@@ -237,14 +239,14 @@ void fragment() {
 					r = max(r, climb * at_foot(from, foot));
 				}
 				c *= r;
-				float lv = (ring_soft > 0.0 ? in_steps(c, w) : c) * s;
+				float lv = (ring_soft > 0.0 ? in_steps(c, t) : c) * s;
 				if (lv > L) {
 					L = lv;
 					warm = wc;
 				}
 				continue;
 			}
-			float lv = (ring_soft > 0.0 ? pool(dd, LAMP_FULL, w) : float(ring_of(dd, w)) / 3.0) * s;
+			float lv = (ring_soft > 0.0 ? pool(dd, LAMP_FULL, t) : float(ring_of(dd, w)) / 3.0) * s;
 			if (lv <= L) {
 				continue;
 			}
@@ -263,7 +265,7 @@ void fragment() {
 		// The torches and lanterns in people's hands. A lamp that stands somewhere has its warmth painted into the floor about it:
 		// what is carried lays the same on here, beyond what a lamp's paint has given already, so nothing jumps as it is put down.
 		if (painted && carried_n > 0) {
-			float lv = by_hand(origin, p, foot, climb, jit, w);
+			float lv = by_hand(origin, p, foot, climb, jit, t, min(L, in_paint));
 			if (lv > in_paint) {
 				float share = 1.0;
 				if (top) {
@@ -307,7 +309,7 @@ void fragment() {
 			float into = painted ? max(reaches(vec2(0.0), p, vec2(0.0), false), climb) : 1.0;
 			float lv;
 			if (ring_soft > 0.0) {
-				lv = in_steps(pool_share(dd, PLAYER_FULL) * into * need, w) * player_light;
+				lv = in_steps(pool_share(dd, PLAYER_FULL) * into * need, t) * player_light;
 			} else {
 				float r = dd < 0.55 ? 2.0 : (dd < 1.0 ? 1.0 : 0.0);
 				if ((abs(dd - 0.55) < 0.06 || abs(dd - 1.0) < 0.06) && mod(w.x + w.y, 4.0) < 2.0 && r > 0.0) {

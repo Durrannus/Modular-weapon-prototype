@@ -206,29 +206,35 @@ float pool_share(float dd, float full) {
 	return pow(clamp((RIM - dd) / (RIM - full), 0.0, 1.0), FADE);
 }
 
-// A share of light (0 to 1) in ring_steps steps, dithered into each other on our pixels (w).
-float in_steps(float c, vec2 w) {
-	float n = max(ring_steps, 1.0);
+// The step this pixel (w) takes of two, by the 4 x 4 dither: asked once a pixel, for every light on it (`in_steps`).
+float dither_at(vec2 w) {
 	int i = int(mod(w.x, 4.0)) + int(mod(w.y, 4.0)) * 4;
-	float t = 0.5 + ((BAYER[i] + 0.5) / 16.0 - 0.5) * ring_soft;
+	return 0.5 + ((BAYER[i] + 0.5) / 16.0 - 0.5) * ring_soft;
+}
+
+// A share of light (0 to 1) in ring_steps steps, dithered into each other on our pixels (t: `dither_at`).
+float in_steps(float c, float t) {
+	float n = max(ring_steps, 1.0);
 	return clamp(floor(c * n + t), 0.0, n) / n;
 }
 
 // The torches and lanterns in people's hands (version 173, Darren: "The torch in hand needs to be lit as a portable light
-// source"): each a pool as one that stands there, by the same rule, moving with its bearer. The dither lies on the land (w),
-// so nothing crawls. p: the point (the chunk's own pixels), foot and climb a painted face's (0 elsewhere).
-float by_hand(vec2 origin_at, vec2 p, vec2 foot, float climb, vec2 jit, vec2 w) {
+// source"): each a pool as one that stands there, by the same rule, moving with its bearer. The dither lies on the land (t),
+// so nothing crawls. p: the point (the chunk's own pixels), foot and climb a painted face's (0 elsewhere); `least`: what is
+// there already, under which nothing need be asked.
+float by_hand(vec2 origin_at, vec2 p, vec2 foot, float climb, vec2 jit, float t, float least) {
 	float most = 0.0;
 	for (int i = 0; i < carried_n; i++) {
-		vec2 at = carried[i].xy - origin_at;
+		vec4 l = carried[i];
+		vec2 at = l.xy - origin_at;
 		vec2 d = p - at;
 		d.y *= 1.3;
-		float dd = length(d) / max(carried[i].z, 1.0);
+		float dd = length(d) / l.z;
 		if (dd >= RIM) {
 			continue;
 		}
 		float c = pool_share(dd, LAMP_FULL);
-		if (c * carried[i].w <= most) {
+		if ((c + 1.0 / ring_steps) * l.w <= max(most, least)) {
 			continue;
 		}
 		vec2 from = out_of_rock(at);
@@ -236,7 +242,7 @@ float by_hand(vec2 origin_at, vec2 p, vec2 foot, float climb, vec2 jit, vec2 w) 
 		if (climb > r) {
 			r = max(r, climb * at_foot(from, foot));
 		}
-		most = max(most, in_steps(c * r, w) * carried[i].w);
+		most = max(most, in_steps(c * r, t) * l.w);
 	}
 	return most;
 }

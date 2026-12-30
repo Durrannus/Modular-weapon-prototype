@@ -64,7 +64,7 @@ void fragment() {
 			int jy = int(mod(w.y + 3.0, 4.0)) + int(mod(w.x, 4.0)) * 4;
 			vec2 jit = (vec2(BAYER[jx], BAYER[jy]) / 15.0 - 0.5) * 2.0 * SHADOW_SOFT;
 			vec2 there = (on + 0.5) / 2.5;
-			held = by_hand(origin, there, there, 0.0, jit, w);
+			held = by_hand(origin, there, there, 0.0, jit, dither_at(w), 0.0);
 			light = mix(light, lamp_warm, held);
 		}
 		COLOR = vec4(warmed(c.rgb, clamp(max(lit.a, held), 0.0, 1.0)) * light * foot * (k < 0.53 ? 0.86 : 1.0), 1.0);
