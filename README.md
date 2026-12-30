@@ -1023,6 +1023,26 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
 
+## Hollowoak Forest's first three enemies (the second builder, 30 December)
+
+Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies", "No stand ins are good" (their art) and, once the attacks were written down, "Yep I will try and see, enemies look is good enough for now until we temake". So these are three of the forest's twelve to fight and judge, in the test world (Pause > Lab > Hollowoak Forest). How each fights is in the Bible, the forest's tab, "How each forest enemy attacks". No marks on the ground and no words over heads: the wind-up is the warning.
+
+**The walking stump** (110 health) is an ordinary stump until you are two or three tiles from it. It walks round you until you stand between it and thorns or bog, leans back for 0.6 s and shoves: 8, and up to four tiles. Thorns take 6 more; the bog holds you to the knees, at half pace, for 2 s. After a shove it is off balance for a second. With neither near it raises a root and smacks down for 14. A blow does not stop it.
+
+**Root grabbers** (14 each, in packs of three to five) lie as roots across the ground, run up, crouch and leap for your feet: 3 a leap, and it clings. Each takes a quarter of your pace; three hold you still for a second, and then nothing holds you again for 4 s. One wide swing, or a dodge, throws them all off.
+
+**The wood elf** (45) goes round behind you as a heap of leaves, rises, raises both knives for 0.5 s and stabs: 16 from behind, 9 if you have turned to it, and poison (2 a second for 4 s; another stab starts it again, never adds to it). Look at it from near for half a second, or hit it, and it is found out: two quick cuts of 6. Then it slips off and hides. A hit as it raises its knives stops the stab and keeps it from hiding for 4 s. Elves take turns.
+
+(As everywhere, an ordinary enemy's blow lands for a fifth more than its own number: `foe_harm.gd`.)
+
+**Who lives where.** At the pegs the land already had for a fight, so the way to the Hollow Oak keeps its "always something round the corner": about 30 groups a forest. Stumps in the bog and the thorns, roots in the old woods, elves among the ferns, mixed groups deeper in, never the same as the two nearest. Three elves lie by traps and two on the way into their camp. The camp itself is left empty for its own fight. The same forest always has the same enemies; the dead come back after a day and a night, and nothing of it is saved.
+
+**In deep shade they are dark too**: hidden, as dark as the ground and the leaves there, so a heap or a stump passes for the forest's own; up and fighting, dimmed by about a third, so the wind-up still shows.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number (the first ones are in the Bible's table, all are in the lab: "Hollowoak Forest: ..." four groups); who lives where; that a dodge tears you out of the roots, that one lets go by itself after 5 s and that no more than three slow you; that they aim a little ahead of a walker; how long and how much the bog slows and what thorns take; that poison goes through a dodge and can finish you; how near and how long you must look to find an elf out; that a blow does not stop the stump, and that it gives up lining you up after 2.5 s; how dark they are in the shade; that whoever falls wakes at the way in with nothing on them. The pictures are the art thread's STAND-INS.
+
+**How it is built.** `scripts/forest/foes/`: `forest_foes.gd` keeps them (the Highlands' `foes.gd` with the forest's plan), `forest_plan.gd` says who lives where (dice of its own), `forest_nav.gd` is the way round (trees and thorns shut it and hide what is behind them), `forest_foe.gd` what the three share (lying hidden, eight views, the shade), `ills.gd` what they do to people besides hurting them. A new kind is a script beside them, a row in `scripts/foes/make.gd`, its strips in `art/forest/foes.json` (`tools/new_art/cut_forest_foes.py`) and a place in `forest_plan.gd` `BANDS`. Their pictures and sounds are read while the forest opens (read when first seen, they held the game up for a tenth of a second). Eight of them at once cost about 2 ms a frame on a machine with no graphics card. Checks: `tests/forest_foes.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=5` (the game itself opens no forest online yet).
+
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
 A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
@@ -4909,6 +4929,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Hollowoak Forest's first three enemies (30 December).** Darren's: that they are built with stand-in art, and that he judges the attacks by fighting them. Claude's: all their numbers, who lives where, that a dodge tears you out of root grabbers, what bog and thorns do, that poison goes through a dodge and can finish you, how an elf is found out, how dark they are in the shade. The whole list is in "Hollowoak Forest's first three enemies".
 
 **Hammers, walking, tools, bag, lists, shield, accessories (30 December, version 172).** Darren's: a hammer that reaches as far as it looks and a circle that shows it; slower walking and smaller gifts of speed; what has run out leaves the bar; the shovel on it; dropping with a chest open; only the wheel moves a list; buttons on the questions; a shield that is no missing health; a colour and a growing glow for accessories; "Shoddy" for the first tools; Moorguard Bracer (his yes to Claude's name). Claude's: every number of these, the rose, the silver piece's shape, enemies and animals slowed by the same share (the brute, Rattlecrown and the Wyrm keep their pace), and the rest listed under its section.
 
