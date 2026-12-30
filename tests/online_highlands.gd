@@ -1281,6 +1281,7 @@ func _slide_for(i: int, n: int) -> void:
 func _bosses() -> void:
 	await _rest(30)
 	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	Net.command(["test_give", "wall_torch", 2])
 	await _rest(30)
 	for id in bosses:
 		for off in [true, false]:
@@ -1316,11 +1317,30 @@ func _boss_foes() -> Array:
 	return out
 
 
+## Both walk about in the fight's first moments with a lit torch in hand, and take their weapons again (version 173).
+func _by_torchlight(id: String) -> void:
+	for k in 12:
+		if g.tools.in_hand(me) == ["torch", ""]:
+			break
+		await _step()
+		session.local.slot_pick = g.tools.hotbar_slot(me, "wall_torch")
+		await _rest(8)
+	var from: Vector2 = _me().global_position
+	for k in 240:
+		await _step()
+		session.local.move = Vector2.from_angle(k * 0.05 + me * PI)
+	_count("%s by torchlight" % id if g.tools.in_hand(me) == ["torch", ""] and _me().global_position.distance_to(from) > 1.0 else "FAIL: no torch in hand")
+	session.local.move = Vector2.ZERO
+	await _weapon()
+
+
 func _boss(id: String, off: bool) -> void:
 	var t := 0
 	var fell := false
 	var phase := 0
 	var said := ""
+	if off:
+		await _by_torchlight(id)
 	while not over and t < 60 * 400:
 		await _step()
 		t += 1
