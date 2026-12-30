@@ -13,7 +13,7 @@ const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 const CHUNK := ForestMap.CHUNK
 const AHEAD := Rect2(-330, -260, 660, 760)     # how much farther than the screen things are stood (a tall tree's foot is far below its crown)
-const A_FRAME := 3                              # chunks stood in one frame, once the screen is full
+const A_FRAME := 1                              # chunks stood in a frame, once the screen is full
 const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", "bog", "bog_water", "thorn", "singed", "scorched", "track",
 	"#painted/grass_a", "#painted/dug_floor", "top_forest", "top_iron", "top_coal", "#painted/top_grey_joined"]
 const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]

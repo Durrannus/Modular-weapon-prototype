@@ -18,7 +18,7 @@ const SIZE := ForestMap.SIZE
 
 const WAY := [1.6, 1.8, 1.55, 2.0, 1.7, 2.4, 2.6]      # half the width of a way through each ground (ForestMap.GROUNDS), tiles
 const ROUGH := [2.0, 1.8, 1.7, 2.2, 2.2, 3.0, 2.8]     # how ragged the trees stand beside it
-const CORE := 1.05                                      # this near a way's middle it is always open: two tiles wide and no less
+const CORE := 1.45                                      # this near a way's middle it is always open: three tiles wide or near it, so that it is seen to be a way with the bushes hanging over its sides
 const FAR := 24                                         # tiles' walk: nowhere is farther than this from something
 const SPARK_POCKETS := 3                                # Forge Sparks shut in the hills' rock; two more are inside old trees
 
@@ -46,6 +46,7 @@ func lay(seed_value: int) -> ForestMap:
 	_lay_grounds()
 	_open_up()
 	_close_in()
+	_tidy()
 	Places.lay(self)
 	_wear_ways()
 	var in1: Vector2 = plan.nodes[plan.node_of("in1")]["at"]
@@ -197,8 +198,9 @@ func _open_up() -> void:
 		for at: Vector2 in l["line"]:
 			var g := map.ground(int(at.x) + O.x, int(at.y) + O.y)
 			stamp(at, WAY[g] + (0.35 if l["main"] else 0.0), CORE)
-	for n in plan.nodes:
-		stamp(n["at"], n["r"], 2.0)
+	for i in plan.nodes.size():
+		var old: bool = fill.holds[i] == "ancient"                  # (its roots leave room to go round them)
+		stamp(plan.nodes[i]["at"], maxf(plan.nodes[i]["r"], 6.0 if old else 0.0), 5.2 if old else 2.0)
 
 
 ## Opens a round patch: over 0 inside `r` tiles, a sure 9 inside `core`.
@@ -223,6 +225,54 @@ func _close_in() -> void:
 			if v + noise(x, y, 5.0, 7) * ROUGH[g] > 0.0 and v > -3.0:
 				continue
 			_shut(i, g, x, y, v)
+
+
+## No wood stands a single tile wide or deep: a bush is broader than that, and would hang out over the ground round it. And no
+## nick in a wood's edge is only one tile wide: it would look like a way in.
+func _tidy() -> void:
+	for again in 3:
+		var clear: Array = []
+		var shut: Array = []
+		for y in range(3, H - 3):
+			for x in range(4, W - 4):
+				var i := (y + O.y) * SIZE + x + O.x
+				var is_open := map.thick[i] == ForestMap.CLEAR and not ForestMap.rocky(map.kinds[i]) and map.kinds[i] != ForestMap.WATER
+				if (map.thick[i] != ForestMap.CLEAR or is_open and open[y * W + x] < 9.0) and not _in_block(x, y, is_open):
+					(shut if is_open else clear).append(Vector2i(x, y))
+		for t: Vector2i in clear:
+			map.thick[(t.y + O.y) * SIZE + t.x + O.x] = ForestMap.CLEAR
+		for t: Vector2i in shut:
+			var i := (t.y + O.y) * SIZE + t.x + O.x
+			_shut(i, map.grounds[i], t.x, t.y, -0.5)
+		if clear.is_empty() and shut.is_empty():
+			break
+	_drown_scraps()
+
+
+## A scrap of wood at the bog's edge, too narrow for a bush to stand on, is water too.
+func _drown_scraps() -> void:
+	var under: Array = []
+	for y in range(3, H - 3):
+		for x in range(4, W - 4):
+			var i := (y + O.y) * SIZE + x + O.x
+			if map.thick[i] == ForestMap.CLEAR or not (map.kinds[i - 1] == ForestMap.WATER or map.kinds[i + 1] == ForestMap.WATER or map.kinds[i - SIZE] == ForestMap.WATER or map.kinds[i + SIZE] == ForestMap.WATER):
+				continue
+			if not [0, -1, -SIZE, -SIZE - 1].any(func(o): return [0, 1, SIZE, SIZE + 1].all(func(d): return map.thick[i + o + d] != ForestMap.CLEAR)):
+				under.append(i)
+	for i: int in under:
+		map.thick[i] = ForestMap.CLEAR
+		map.kinds[i] = ForestMap.WATER
+
+
+## Is this tile one of four in a square that are all open, or all shut, as it is?
+func _in_block(x: int, y: int, is_open: bool) -> bool:
+	for off: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+		var all := true
+		for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			all = all and map.walkable(x + off.x + d.x + O.x, y + off.y + d.y + O.y) == is_open
+		if all:
+			return true
+	return false
 
 
 func _soil(g: int, x: int, y: int) -> int:

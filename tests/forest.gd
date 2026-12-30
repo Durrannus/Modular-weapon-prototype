@@ -15,7 +15,9 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const LabScreen := preload("res://scripts/ui/lab_screen.gd")
 const Save := preload("res://scripts/save.gd")
+const Gaps := preload("res://tests/forest_gaps.gd")
 const TILE := 32.0
+const LOOKED_AT := 5                           # forests whose woods are gone round by eye (forest_gaps.gd), unless seeds= says more
 var tiles_a_second: float = 220.0 * Highlands.PLAYER_PACE / 32.0          # (player.gd MOVE_SPEED)
 
 var failed := 0
@@ -57,11 +59,23 @@ func _lands() -> void:
 			var was: Array = sums.get(k, [INF, 0.0, -INF])
 			sums[k] = [minf(was[0], is_so[k]), was[1] + is_so[k] / seeds, maxf(was[2], is_so[k])]
 		_rules(s, m, is_so)
+		if s <= LOOKED_AT or seeds > 12:
+			_seen(s, m)
 	for k in sums:
 		print("  %-34s least %6.2f   middle %6.2f   most %6.2f" % [k, sums[k][0], sums[k][1], sums[k][2]])
 	for id in walks:
 		walks[id].sort()
 		print("  walk to %-26s %3.0f s (%.0f to %.0f)" % [id, walks[id][walks[id].size() / 2], walks[id][0], walks[id][-1]])
+
+
+## If you can see a gap you can walk through it, and what can be walked to looks like it (Darren, 29 and 30 December).
+func _seen(s: int, m: ForestMap) -> void:
+	var g := Gaps.new(m)
+	var gaps := g.false_gaps()
+	check("%d: no false gap in the woods %s" % [s, gaps.slice(0, 3)], gaps.is_empty())
+	var all: Array = m.glades.map(func(q): return q["at"]) + m.spots.filter(func(q): return q["where"] != "pocket").map(func(q): return q["at"])
+	var hidden := g.hidden(all)
+	check("%d: every way to a glade looks like one %s" % [s, hidden.slice(0, 3)], hidden.is_empty())
 
 
 func _measure(m: ForestMap) -> Dictionary:
