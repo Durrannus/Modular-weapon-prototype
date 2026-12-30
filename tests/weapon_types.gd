@@ -835,9 +835,9 @@ func _run() -> void:
 	var uq: Array = []
 	for id in SwingBuild.UNIQUE_PARTS:
 		var e: Dictionary = SwingBuild.part_entry(id)
-		if e.is_empty() or SwingBuild.rarity(id) != "legendary" or SwingBuild.art_of(id) != id + "@legendary" or str(e.get("desc", "")) == "" or (e.has("slots") and int(e["slots"]) != (3 if id == "cairn_head" else 2)):
+		if e.is_empty() or SwingBuild.rarity(id) != "legendary" or SwingBuild.art_of(id) != id + "@legendary" or str(e.get("desc", "")) == "" or (e.has("slots") and int(e["slots"]) != 2):
 			uq.append(id)
-	_check(uq.is_empty() and SwingBuild.UNIQUE_PARTS == ["faultline_blade", "cairn_head", "cliffstone_limbs", "geode_crystal"], "the Highlands' four unique parts are legendary, each with words, the three main parts with two seats, the Cairn Head three %s" % [uq])
+	_check(uq.is_empty() and SwingBuild.UNIQUE_PARTS == ["faultline_blade", "cairn_head", "cliffstone_limbs", "geode_crystal"], "the Highlands' four unique parts are legendary, each with words, the three main parts with two seats (since version 172 the Cairn Head too) %s" % [uq])
 	_check(str(SwingBuild.BLADES["faultline_blade"]["shape"]) == "falchion" and str(SwingBuild.HEADS["cairn_head"]["shape"]) == "maul" and str(SwingBuild.LIMBS["cliffstone_limbs"]["shape"]) == "recurve" and SwingBuild.CRYSTALS.has("geode_crystal"),
 		"a falchion, a maul, a recurve and a crystal (what they do: tests/uniques.gd)")
 
