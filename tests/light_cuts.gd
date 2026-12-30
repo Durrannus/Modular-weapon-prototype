@@ -181,7 +181,9 @@ func _house(g) -> void:
 	var img := root.get_texture().get_image()
 	img.convert(Image.FORMAT_L8)
 	var lit := {"in": 0, "out": 0, "gap": 0}
-	var to: Transform2D = root.get_final_transform() * root.get_canvas_transform()
+	# (From the canvas to the picture itself: the window's own transform also holds the black bars of a screen of another
+	# shape, xvfb-run's own 1280 x 1024 for one, and the picture has none.)
+	var to: Transform2D = Transform2D.IDENTITY.scaled(Vector2(img.get_size()) / root.get_visible_rect().size) * root.get_canvas_transform()
 	for y in range(s.y * 16 - 24, (s.y + 5) * 16 + 24):
 		for x in range((s.x - 3) * 16, (s.x + 10) * 16):
 			var p := Vector2(x - s.x * 16, y - s.y * 16) + Vector2(0.5, 0.5)
