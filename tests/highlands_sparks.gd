@@ -7,6 +7,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const Critters := preload("res://scripts/highlands/critters.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
@@ -602,6 +603,8 @@ func _wide(g) -> Vector2i:
 ## Darren, 26 December: "night embers land inside objects like rocks". Asked of the pictures themselves, whoever stood
 ## them there: no pixel of anything lies over an ember or its ash, or under it. In three lands, all round the squad.
 func _in_sight() -> void:
+	# (No little critters for this: they walk about, only to look at, and nothing may ask where they are.)
+	Critters.ON = 0
 	for seed_value in [WORLD, 7, 99]:
 		var g = _game(seed_value, 1, {}, [], 1.0)
 		await _frames(3)
@@ -643,6 +646,7 @@ func _in_sight() -> void:
 		_check(tried > 200 and free > tried / 4, "land %d: %d of %d open tiles will do for an ember" % [seed_value, free, tried])
 		_check(hit == 0, "in none of them does anything's picture touch it (%s; by the tiles alone %d would)" % [str(names), bare])
 		await _end(g)
+	Critters.ON = 1
 
 
 ## Every picture that stands on the land: [the Sprite2D, its box in world units].
