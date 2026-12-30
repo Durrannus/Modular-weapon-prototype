@@ -50,7 +50,7 @@ const PERKS := {
 	"challenge": {"name": "Challenge", "text": "Your finisher taunts every enemy it hits: they turn on you for 5 s, and their hits on you do a quarter less. Bosses turn for 3 s. Then you can't taunt again for 20 s."},
 	"unmoved": {"name": "Unmoved", "text": "While you are swinging or using a rune, hits can't knock you back. They still hurt."},
 	"bodyguard": {"name": "Bodyguard", "text": "Co-op only. While a friend close to you is below 20% health, you take a quarter of the damage meant for them."},
-	"payback": {"name": "Payback", "text": "Every third time the same enemy hits you up close, it takes half your defence back as damage."},
+	"payback": {"name": "Payback", "text": "Every third time the same enemy hits you up close, it takes a sixth of your defence back as damage."},
 	"tempered": {"name": "Tempered", "text": "When you taunt, your dodge comes straight back."},
 	"shoulder_charge": {"name": "Shoulder Charge", "text": "Dodging into enemies shoves them back and taunts them, if your taunt is ready. Small ones are knocked flat for a moment, which stuns them."},
 	"rally": {"name": "Rally", "text": "When your taunt ends, you and any friends close to you take 10% less damage for 5 s."},

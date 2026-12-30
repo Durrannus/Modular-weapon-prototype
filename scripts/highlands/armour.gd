@@ -65,19 +65,23 @@ const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail"
 	"bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
 	"bronze_cuirass", "bronze_legplates"]
 
-## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2 (version 95; until
-## then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
-static var DEFENCE := {"scrap_helm": 1, "scrap_jerkin": 2, "scrap_boots": 1,
-	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2,
-	"bronze_sword_helm": 4, "bronze_hammer_helm": 4, "bronze_bow_helm": 4, "bronze_staff_helm": 4, "bronze_guard_helm": 6,
-	"bronze_cuirass": 5, "bronze_legplates": 3}
-## (Claude's: whole sets of 4, 6, 9 and, with a weapon's helm, 12. Copper's body was 5 in version 158, bronze's 7 and 4.)
+## The numbers (the lab's page "Inventory"), IN THIRDS OF A POINT since version 173 (so copper beats tin on every piece).
+## Head, body, legs: scrap 3, 6, 3; tin 6, 9, 3; copper 7, 10, 4; bronze helms 14 (the guard helm 20), cuirass 18, legplates
+## 10. (Until version 173, in whole points: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2; bronze 4 (6), 5, 3. Version 95 to
+## then; before it scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2.)
+static var DEFENCE := {"scrap_helm": 3, "scrap_jerkin": 6, "scrap_boots": 3,
+	"tin_helm": 6, "tin_mail": 9, "tin_boots": 3, "copper_helm": 7, "copper_mail": 10, "copper_boots": 4,
+	"bronze_sword_helm": 14, "bronze_hammer_helm": 14, "bronze_bow_helm": 14, "bronze_staff_helm": 14, "bronze_guard_helm": 20,
+	"bronze_cuirass": 18, "bronze_legplates": 10}
+## (Whole sets of 12, 18, 21 and, with a weapon's helm, 42; 48 with the guard helm. Darren, 30 December: "How does copper
+## armour stack against bronze? I think copper might be too defensive for how easy it is to get", and his thumbs up to
+## copper 9 to 7, bronze 12 to 14 and 14 to 16 in the old points; tin as it was. Claude's: the thirds, and each piece.)
 ## WHAT DEFENCE DOES: of every hit DEFENCE_HALF / (DEFENCE_HALF + defence) gets through. So a whole set takes 7% off a hit
-## in scrap, 11% in tin, 15% in copper and 19% in bronze (22% with the guard helm), and some fifteen sets climb slowly to
-## about 75 points, 60%. Darren, 24 December: "And 45% seems a lot for the 3rd armour set", "Still seems a lot, let's say
-## there's going to be about 15 amour sets. How does other games do it? Without making early armour basically half all
-## damage in the game". (3% a point until version 158.)
-static var DEFENCE_HALF := 50.0       # this much defence halves a hit
+## in scrap, 11% in tin, 12% in copper and 22% in bronze (24% with the guard helm), and some fifteen sets climb slowly to
+## about 225 (75 in the old points), 60%. Darren, 24 December: "And 45% seems a lot for the 3rd armour set", "Still seems a
+## lot, let's say there's going to be about 15 amour sets. How does other games do it? Without making early armour
+## basically half all damage in the game". (3% a point until version 158.)
+static var DEFENCE_HALF := 150.0      # this much defence halves a hit (50 until version 173, in whole points)
 static var DEFENCE_MOST := 0.6        # and all of it together never takes off more than this
 static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)
 

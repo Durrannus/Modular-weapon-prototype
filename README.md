@@ -737,6 +737,27 @@ From Darren's test of 170 (29 December, points 12, 38, 39, 41 and 43) and the th
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how each attack warns instead (shadow, grit, cracks, scuff, dust) and that they are drawn in code; 1.2 for the enemies; the way runes are measured, the 20 to 30 aim and each new number; the seat numbers; rares and epics 0 to +10%; which runes leave an old weapon first; at most 3 stones from chests at 4%; the Wyrm's stone on its first win; breaking a stone down only when everybody has every rune, for 250; Whirlwind's 0.5 a turn, its 7 seconds and Twice giving it 10 turns rather than 12, judged against 170 in a pack of eight that follows you. A passive picked at one world's forge stays with that world, as an active one does: in another world it comes out of its seat. The Shale Wyrm's warnings shortening by half as much as it speeds up, its head at 0.535, and what the simulator's bot sees.
 - **The Shale Wyrm as the simulator now finds it (30 December).** The Wyrm of 29 December (every part of it hurts, the head the most; quicker as it weakens; acid up and down on each player) won all 36 fair fights of the boss simulator, in bronze too, where 170's lost 15. Most of that was the simulator: it did not see the gobs or the moving rings. It does now (`tests/bot/wyrm_duel.gd`: it steps off a gob's shadow and out of the way of a ring that is up and moving, after the same `SLOW_TO` as for everything else, and counts gob, pool, head, ring, tail and breach apart; `why=1` tells what the Wyrm was doing when its head hit). Then its head ended nearly every fight, almost always as it wove faster near its end. Two numbers of the Wyrm's changed: its warnings (the crack, rearing up to spit, a gob's shadow) shorten by only half as much as it speeds up (`warned()`, `WARN_QUICKER` 0.5, the lab's "Its warnings shorten by this share of that"), so it moves quicker but there is still time to get out; and its head takes 0.535 of your health before armour (was 0.52), because at 0.52 three bites in whole tin left you on exactly 1 health. The rest is as it was (`QUICKER` 0.5, acid 4 gobs of 8). Sabre and Maul, 12 fair fights each a metal: tin 6 and 0 wins, copper 9 and 4, bronze 9 and 5. Shortbow and Crook win none, as in 170 (Shortbow 2 of 9 there). Tables: `/mnt/project-files/design/test-fixes-dec29/boss-thread/172-boss-sim.md`.
 
+## Copper armour less, bronze more (the abilities builder, 30 December, for version 173)
+
+Darren, 30 December: *"How does copper armour stack against bronze? I think copper might be too defensive for how easy it is to get"*, and his thumbs up to copper's set going from 9 to 7, bronze's from 12 to 14 (16 with the guard helm), tin's staying 6. With so few points copper would beat tin on one piece only, so **defence now counts in thirds of a point** (Claude's): every number three times what it was and the rule 150 / (150 + your defence), so the shares are just as he agreed.
+
+| Whole set | Head, body, legs | Defence | A hit is smaller by |
+| --- | --- | --- | --- |
+| Scrap | 3, 6, 3 | 12 | 7% |
+| Tin | 6, 9, 3 | 18 | 11% |
+| Copper | 7, 10, 4 (was 9, 12, 6) | 21 | 12% (was 15%) |
+| Bronze, a weapon's helm | 14, 18, 10 (was 12, 15, 9) | 42 | 22% (was 19%) |
+| Bronze, the guard helm | 20, 18, 10 (was 18) | 48 | 24% (was 22%) |
+
+- Every copper piece guards more than tin's, and every bronze piece well more than copper's.
+- **Payback** (the Warden) gives back a sixth of your defence now (`warden.gd` `PAYBACK_SHARE` 0.17, was a half), so it hits as hard as before; its card says so.
+- The lab's pieces go up to 60 and "Defence that halves a hit" to 1500. A lab file that changed a piece's defence before version 173 has it in the old points.
+- **What a whole set stands** of Rattlecrown and the Shale Wyrm, from full health, alone (`tools/armour_blows.gd`): copper now stands what tin does, give or take one blow; bronze one more of each blow than before, and two to five more of his ordinary blows than tin. Against the Wyrm a bite in copper is 32.9 of your health (31.7 before), so copper still lives through a third bite and tin does not, and the Wyrm's head stays at 0.535. The duel's table is in `/mnt/project-files/design/test-fixes-dec29/boss-thread/173-armour.md`.
+
+`scripts/highlands/armour.gd` (`DEFENCE`, `DEFENCE_HALF`), `warden.gd`, `perks.gd`, `lab.gd`; checks `tests/highlands_bronze.gd`, `tests/highlands_gear.gd`.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): counting in thirds and 150; each piece's number (copper 7, 10, 4; bronze 14, 18, 10, the guard helm 20); Payback at 0.17 of the new defence.
+
 ## Joining a friend through Steam (version 171, 28 December)
 
 Darren, 28 December: *"Yes to both"* (to Steam for joining a friend, and to crash reports). A friend who could not get in with the code (a router or Windows turning them away) can now come in through **Steam**, whose own relay finds the way: no code, no router, no firewall.
@@ -1141,7 +1162,7 @@ Files: `scripts/ui/crafted.gd` (the pieces, slips, tags, tabs and colours), `sta
 
 Darren, of the 45% a whole bronze set took off a hit in version 158: *"And 45% seems a lot for the 3rd armour set"*; and of 36%: *"Still seems a lot, let's say there's going to be about 15 amour sets. How does other games do it? Without making early armour basically half all damage in the game"*. **That early armour does less is Darren's; the rule and every number are Claude's.**
 
-**The rule.** What gets through a hit is 50 / (50 + your defence). So each point does a little less than the one before, the first sets take off little, and there is room for about fifteen. The most armour can ever take off is still 60%, which is 75 points.
+**The rule.** What gets through a hit is 50 / (50 + your defence) (150, with every number in thirds, since version 173: "Copper armour less, bronze more"). So each point does a little less than the one before, the first sets take off little, and there is room for about fifteen. The most armour can ever take off is still 60%, which is 75 points.
 
 | Whole set | Head, body, legs | A hit is smaller by |
 | --- | --- | --- |
@@ -4699,6 +4720,8 @@ These are Claude's, and Darren can overturn any of them.
 **Small marks and hills on the big map (30 December).** Darren's: that the map should look less empty, and a yes to these two ideas. Claude's: which small finds are marked, their pictures and words; goblins' camps near one another as one mark, crossed out for good once every band there was beaten; a stash only once opened; none on the small map; the cross on a controller passing them by; the hills' light, ink and colours, and the white rock under the snow.
 
 **No red marks, runes in line, harder enemies, seats later, one Blank stone (version 172).** Darren's: no red marks for anyone; enemies 15 to 25% harder; rune damage in line; seats mostly late; one Blank stone, a pick for everyone, fewer a biome. Claude's: the shadow, grit, cracks, scuff and dust that warn instead, and the lab switch for the old marks; 1.2; the measuring rule (one enemy plus a third of five more, aim 20 to 30; Whirlwind instead judged against 170 in a pack of eight) and each rune's new number, Whirlwind 0.5 a turn, 7 seconds, 10 turns with Twice; the seat table (early: main part 1, 1, 2 and grip 1; from iron: main part 1, 2, 2 and grip 1, 1, 2; uniques 2); found rares and epics 0 to +10%; which runes leave an old weapon (last in, passive before active, never the first); chests at most 3 stones at 4%; the Wyrm's stone on its first win; a spare stone breaks down for 250 Memory only once everybody has every rune. The Shale Wyrm (30 December): its warnings shortening by half as much as it speeds up, and its head at 0.535 of your health; what the simulator's bot sees and does.
+
+**Copper armour less, bronze more (version 173).** Darren's: copper's set 9 to 7, bronze's 12 to 14 and 14 to 16, tin as it was. Claude's: defence counted in thirds (every number three times, 150 halves a hit); each piece's number; Payback at 0.17.
 
 **Joining through Steam (28 December).** Darren's: that a friend can join through Steam. Claude's: the "Host through Steam" and "Join a Steam friend" rows and their words; Valve's test app 480 ("Spacewar") until there is a Steam page; friends-only games; Steam started only on the online screen; no invite row; 20 seconds to join and 0.3 to say goodbye through Steam; that every tester copy should be a Steam copy (Godot 4.7.2) once the trial copy has worked, since a 4.7 copy cannot play online with one.
 

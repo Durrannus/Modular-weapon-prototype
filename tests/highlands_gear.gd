@@ -1325,16 +1325,17 @@ func _equipment() -> void:
 	for id in Armour.PIECES:
 		_check(not ("ring" in Armour.text_of(id)) and not ("boot" in Armour.text_of(id).to_lower()), "(what the %s is says nothing of rings or boots)" % Armour.name_of(id))
 		ladder[Armour.make_of(id)] = int(ladder.get(Armour.make_of(id), 0)) + Armour.defence_of(id)
-	_check([Armour.defence_of("scrap_helm"), Armour.defence_of("scrap_jerkin"), Armour.defence_of("scrap_boots")] == [1, 2, 1]
-		and [Armour.defence_of("tin_helm"), Armour.defence_of("tin_mail"), Armour.defence_of("tin_boots")] == [2, 3, 1]
-		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 4, 2]
-		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"], "the defence ladder: what is made at the anvil guards more than found scrap (%s)" % str(ladder))
+	_check([Armour.defence_of("scrap_helm"), Armour.defence_of("scrap_jerkin"), Armour.defence_of("scrap_boots")] == [3, 6, 3]
+		and [Armour.defence_of("tin_helm"), Armour.defence_of("tin_mail"), Armour.defence_of("tin_boots")] == [6, 9, 3]
+		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [7, 10, 4]
+		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"] and ["helm", "mail", "boots"].all(func(at): return Armour.defence_of("copper_" + at) > Armour.defence_of("tin_" + at)),
+		"the defence ladder: what is made at the anvil guards more than found scrap, and every copper piece more than tin's (%s)" % str(ladder))
 	var worn_book: Dictionary = Art.json("body/worn/worn.json")
 	for who in ["man", "woman"]:
 		var strips: Array = (Art.json("body/%s.json" % who)["strips"] as Dictionary).keys() + ["down"]
 		_check(strips.all(func(s): return s in (worn_book.get("rows", []) as Array)), "the worn sheets have a row for every strip of the %s, and the knocked-out one (their pictures are still to be drawn)" % who)
-	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * 50.0 / 56.0) and is_equal_approx(Armour.cut(100.0, 50), 50.0) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
-		"50 defence halves a hit, each point is worth less than the one before, never more than DEFENCE_MOST")
+	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 18), 100.0 * 150.0 / 168.0) and is_equal_approx(Armour.cut(100.0, 150), 50.0) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
+		"150 defence halves a hit, each point is worth less than the one before, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
 	await _frames(10)
 	# (The arena's iron test sword, as a pick-screen character had until version 103: these numbers are its.)
