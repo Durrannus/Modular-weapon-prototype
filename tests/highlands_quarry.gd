@@ -269,6 +269,58 @@ func _put(g, k: int, feet: Vector2, i := 0) -> void:
 	g.quarry.put_down(i)
 
 
+## The flame held out to the fuse: seen, caught, and never stuck half way whatever becomes of the player meanwhile.
+func _held_out(g) -> void:
+	var q = g.quarry
+	var p = g.players[0]
+	var keg = q.kegs[3]
+	var home: Vector2 = q._world(keg.home)
+	var seen := 0
+	var caught := 0
+	var let_go := 0
+	var where := []
+	for what: String in ["wall_torch", "tin_lantern"]:
+		for off: Vector2 in [Vector2(-34, 0), Vector2(34, 0), Vector2(0, -30), Vector2(0, 26)]:
+			keg.state = "ground"
+			_hold(g, 0, what)
+			_stand(p, home + off)
+			await _frames(3)
+			q._use_keg(keg, 0)
+			var look := false
+			for k in 45:
+				await _frames(1)
+				look = look or (not p.tool_look.is_empty() and p.tool_look["tex"] != null and p.tool_look["col"] == 1)
+			seen += int(look)
+			caught += int(q._burns(keg))
+			let_go += int(p.tool_look.is_empty() and p.tool_dir == Vector2.ZERO)
+			where.append((q._feet_of(p) - home).round())
+	_check(seen == 8 and caught == 8 and let_go == 8, "from all four sides, torch and lantern, the flame is held out, the fuse catches and the player is free again (%d, %d, %d; feet %s)" % [seen, caught, let_go, where])
+	# Shoved, dodging, struck down or sent away before the flame is there: it is lit all the same, once.
+	var well := 0
+	for how: String in ["shoved", "dodge", "down", "away"]:
+		keg.state = "ground"
+		_hold(g, 0)
+		_stand(p, home + Vector2(-34, 0))
+		await _frames(3)
+		q._use_keg(keg, 0)
+		await _frames(2)
+		match how:
+			"shoved": p.global_position += Vector2(-40, 30)
+			"dodge": p.dodge_timer = 0.2
+			"down": p.is_down = true
+			"away": _stand(p, home + Vector2(-400, 0))
+		await _frames(45)
+		p.is_down = false
+		var ok: bool = q._burns(keg) and p.tool_look.is_empty() and p.tool_dir == Vector2.ZERO
+		well += int(ok)
+		if not ok:
+			print("  ", how, " ", keg.state, " ", keg.fuse, " ", p.tool_look.is_empty())
+	_check(well == 4, "shoved, dodging, down or gone before it touches, the fuse still catches and nobody is stuck (%d of 4)" % well)
+	keg.state = "ground"
+	_hold(g, 0, "")
+	await _frames(3)
+
+
 ## Puts keg k down before the rockfall, lights it and waits for the blast, the player standing `away` from it.
 func _blast_one(g, k: int, away: float) -> void:
 	var front: Vector2 = g.quarry.plan["front"] * 2.0
@@ -277,7 +329,7 @@ func _blast_one(g, k: int, away: float) -> void:
 	_hold(g, 0)
 	g.quarry._use_keg(g.quarry.kegs[k], 0)
 	_stand(g.players[0], front - dir * away)
-	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_hold(g, 0, "")
 
 
@@ -291,6 +343,7 @@ func _job() -> void:
 	var front: Vector2 = q.plan["front"] * 2.0
 	var dir := Vector2(q.plan["dir"])
 	var slab: Vector2i = q.plan["slab"]
+	await _held_out(g)
 	# The rockfall stops you.
 	_stand(p, front - dir * 30.0)
 	p.input.move = dir
@@ -484,7 +537,7 @@ func _wasted(g) -> void:
 	q._use_keg(q.kegs[2], 0)
 	_hold(g, 0, "")
 	_stand(p, at + Vector2(0, 2000))
-	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_check(words == "Light the fuse" and q.kegs[2].state == "spent" and q.stage == 1 and not q.hut_open, "any keg can be lit, anywhere: out on the moor it blows for nothing")
 	_check(next < 40.0 and q.kegs[4].state == "ground" and t.x >= 0 and g.homes.walls.has(g.homes.key(t)), "a keg right by it is not set off, and a wooden wall beside it still stands")
 
@@ -646,7 +699,7 @@ func _hut() -> void:
 	q._use_keg(q.kegs[4], 0)
 	_hold(g, 0, "")
 	_stand(p, door + Vector2(0, float(Quarry.BLAST) + 60.0))
-	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_check(q.stage == 0, "that blast is the hut's, not the boulders'")
 	_check(q.hut_open and q.hook.visible and g.map.kind(hook.x, hook.y) == LandMap.FLOOR and g.map.veil_at(hook.x, hook.y) < 0, "one blast opens a hidden room, the key on its hook")
 	_stand(p, Vector2(hook.x * 32 + 16, hook.y * 32 + 24))
@@ -713,7 +766,7 @@ func _two() -> void:
 	_stand(b, front - dir * 200.0)
 	q._use_keg(q.kegs[0], 0)
 	q._use_keg(q.kegs[1], 1)
-	await _frames(int(Quarry.FUSE * 60.0) + 10)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_check(q.stage == 2 and q.kegs[0].state == "spent" and q.kegs[1].state == "spent", "two lit together count as two blasts")
 	_check(q.kegs[2].state == "ground", "and the third beside them stands, not lit by them")
 	await _end(g)
@@ -765,7 +818,7 @@ func _saved() -> void:
 			and q.kegs[4].at.distance_to(by_door) < 0.2 and str(q.kegs[4].it["words"].call(0)) == "Light the fuse (doorway in reach)", "kegs an older world had set stand where they were, ordinary ones now")
 	q._use_keg(q.kegs[4], 0)
 	q._use_keg(q.kegs[1], 0)
-	await _frames(int(Quarry.FUSE * 60.0) + 6)
+	await _frames(int(Quarry.FUSE * 60.0) + 30)
 	_check(q.stage == 2 and q.hut_open, "and do what they were set for")
 	await _end(g)
 	# Open and the key taken.

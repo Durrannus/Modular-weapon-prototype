@@ -611,13 +611,14 @@ Darren, 30 December: *"Also don't snap kegs into place from 6 tiles away, the ra
 
 - **A keg stands where you put it.** The use button puts it down a step before you, or at your feet where that is not open ground. Nothing pulls it anywhere, and no faint kegs show.
 - **Any keg can be lit, anywhere.** Pick a wall torch or a tin lantern on the hotbar, and the use button (A on a controller, F or E) at a keg lights the fuse. Nothing is used up. With anything else in your hand the same button picks the keg up. The fuse burns three seconds, as before.
+- **You hold the flame to the fuse.** Pressed at a keg, your character steps up to it, before it, behind it or at a side, whichever is nearest, and holds the torch or lantern out (the art thread's pictures; stand-ins). The spark starts when the flame touches, a tenth of a second or two after the press (`scripts/highlands/light_move.gd`). Once pressed it is lit: a shove, a dodge or a knock-down on the way ends the reach, never the fuse, and nobody is left stuck in it. The building square of a torch in your hand no longer covers the keg you are about to light.
 - **The blast decides.** If it reaches the boulders (92 units, a little under three tiles, to the nearest part of their face), they crack. If it reaches the hut's doorway, that opens. One keg can do both. Rock, a built wall or a shut door between stops it.
 - **The words tell you:** "Pick up the keg (a torch or lantern lights it)", "Put the keg down (boulders in reach)", "Light the fuse (doorway in reach)". "Look at the boulders" and "Look at the doorway" say what a keg wants too.
 - **None is wasted for good.** A keg blown up for nothing comes back out of sight where it started, whenever fewer whole ones are left than the boulders and the hut still need. A blast breaks nothing you built and lights no other keg.
 - **A keg whose blast would reach the boulders or the doorway stays put:** no goblin fetches it and it does not go home. In a world saved with a keg set against the rocks, it stands where it was, an ordinary keg.
 - **Checks:** `tests/highlands_quarry.gd`, and `tests/online_scenes.gd` with two computers (each carries one, the other lights it).
 
-**What is Claude's here:** the step before you; that a wall or a shut door stops a blast; every word; that a keg tells you once, when you first put one near enough, to light it and get back.
+**What is Claude's here:** the step before you; the step up to the keg, its four places, and walking off cutting the rest of the reach short; that a wall or a shut door stops a blast; every word; that a keg tells you once, when you first put one near enough, to light it and get back.
 
 ## Beacons, grottos and little scenes on the long walks (the places builder, 30 December, for version 173)
 

@@ -165,7 +165,7 @@ func _sheets() -> void:
 			var bare := strips.filter(func(w): return not its.has("body/%s_walk_%s.png" % [body, w]))
 			var made := Look.texture(rel, {"body": body, "cut": cut})
 			var plain := _body_sheets(body).filter(func(s): return not its.has(s))
-			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png"]
+			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/tools/%s_keg_over.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png"]
 			_check(plain.all(func(s): return s in meant), "%s: no sheet of the haircut \"%s\" is missing but those without hair (%s)" % [body, Look.cuts(body)[k]["name"], ", ".join(plain)])
 			_check(bare.is_empty() and made != Art.texture(rel) and made.get_size() == Art.texture(rel).get_size(), "%s: the haircut \"%s\" is on the walk, on a sheet of the same size (%d sheets)" % [body, Look.cuts(body)[k]["name"], its.size()])
 	# Coloured once.

@@ -27,6 +27,7 @@ extends Node2D
 ##   - put down, a keg stands a step before you, wherever that is open ground, else at your feet.
 ##   - any keg is lit anywhere: with a wall torch or a tin lantern picked on the hotbar the use button lights the fuse (nothing
 ##     is used up); with anything else in hand it picks the keg up.
+##     You step up to it and hold the flame to the fuse (light_move.gd).
 ##   - what counts is the blast: if BLAST reaches the rockfall's face with no rock, wall or shut door between, the boulders
 ##     crack; if it reaches the hut's doorway, that opens; one keg can do both. The prompt says when a keg stands (or the one
 ##     in your arms would stand) near enough. No goblin fetches such a keg and it goes nowhere.
@@ -48,6 +49,7 @@ extends Node2D
 ## timbers, the hook and the key are drawn by code, and nobody has a picture for carrying or dragging a keg (it is
 ## drawn in front of whoever carries it, and behind them when they face away).
 
+const LightMove := preload("res://scripts/highlands/light_move.gd")
 const CarryLook := preload("res://scripts/highlands/carry_look.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
@@ -134,6 +136,7 @@ var players: Array = []
 var plan := {}
 var kegs: Array = []                 # of Keg
 var arms: Array = []                 # one CarryLook for each player
+var lighting: Array = []             # one LightMove for each player
 var stage := 0                       # blasts the rockfall has taken
 var key_taken := false
 var clock := 0.0
@@ -474,10 +477,9 @@ func _use_keg(keg: Keg, i: int) -> void:
 		return
 	if lighter(i):
 		keg.state = "lit"
-		keg.fuse = float(FUSE)
+		keg.fuse = float(FUSE) + _reach_out(i).start(players[i], _world(keg.at), game.tools.slot_of(i, game.tools.hands[i].slot), SORT_BIAS, func(feet): return _open_at(feet / MAP_UNIT))
 		if not errand.is_empty() and errand["keg"] == keg:
 			_end_errand()
-		Sfx.play(game, "click", -4.0, 1.5)
 		return
 	keg.state = "carried"
 	keg.who = i
@@ -499,6 +501,30 @@ func _arms(i: int) -> CarryLook:
 	while arms.size() <= i:
 		arms.append(CarryLook.new())
 	return arms[i]
+
+
+## Player i holding a torch or a lantern out to a fuse (light_move.gd).
+func _reach_out(i: int) -> LightMove:
+	while lighting.size() <= i:
+		lighting.append(LightMove.new())
+	return lighting[i]
+
+
+## Does its fuse burn yet? (Not while the torch is still on its way to it.)
+func _burns(keg: Keg) -> bool:
+	return keg.state == "lit" and keg.fuse <= float(FUSE)
+
+
+## Is player i's torch or lantern for a fuse here (asked by the building preview, for the tile it aims at)?
+func lights_here(i: int, tile: Vector2i) -> bool:
+	if not lighter(i):
+		return false
+	if _reach_out(i).t >= 0.0:
+		return true
+	for keg: Keg in kegs:
+		if keg.state in ["ground", "lit"] and Rect2(Vector2(tile) * TILE, Vector2(TILE, TILE)).grow(12.0).has_point(_world(keg.at)):
+			return true
+	return false
 
 
 func _feet_of(p) -> Vector2:
@@ -575,7 +601,7 @@ func _keg_part() -> Array:
 func _draw_keg(n: Piece, keg: Keg) -> void:
 	if sheet == null or keg.state == "spent":
 		return
-	var name := "keg_lit" if keg.state == "lit" else "keg"
+	var name := "keg_lit" if _burns(keg) else "keg"
 	var e: Dictionary = book.get(name, {})
 	if e.is_empty():
 		return
@@ -605,7 +631,7 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
 	if keg.state in ["ground", "lit"]:
 		_draw_earth(n, keg, at, b, foot)
-	if keg.state == "lit":
+	if _burns(keg):
 		# The spark on the fuse: two or three bright pixels that flicker, and a wisp of smoke.
 		var sp: Array = e.get("spark", [24, 10])
 		var c := at + (Vector2(float(sp[0]), float(sp[1])) - Vector2(float(foot[0]), float(foot[1]))) * PX
@@ -1064,8 +1090,12 @@ func tick(delta: float) -> void:
 				keg.at = _foot_of(p)
 				_place(keg)
 			"lit":
+				var waits := not _burns(keg)
 				keg.fuse -= delta
-				Sounds.hum(game, "fuse_loop", Sounds.nearness(_world(keg.at), 14.0 * TILE))
+				if _burns(keg):
+					Sounds.hum(game, "fuse_loop", Sounds.nearness(_world(keg.at), 14.0 * TILE))
+					if waits:
+						Sfx.play(game, "click", -4.0, 1.5)
 				keg.node.queue_redraw()
 				keg.ring.visible = true
 				keg.ring.queue_redraw()
@@ -1074,6 +1104,7 @@ func tick(delta: float) -> void:
 	for i in players.size():
 		if is_instance_valid(players[i]):
 			var keg: Keg = carried_by(i)
+			_reach_out(i).tick(players[i], delta)
 			_arms(i).tick(players[i], delta, _keg_part() if keg != null else [], _world(keg.from) - _feet_of(players[i]) if keg != null else Vector2.ZERO)
 	if ok():
 		_tick_left(delta)
