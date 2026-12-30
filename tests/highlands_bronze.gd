@@ -93,7 +93,7 @@ func _pieces() -> void:
 		_check(Armour.make_of(id) == "bronze" and Armour.MADE.has(id) and not Armour.ORDER.has(id) and ItemArt.icon(id) != null
 			and ItemArt.size("item_" + id) == Vector2(16, 16) and ItemArt.size("drop_" + id) == Vector2(12, 12), "%s: made, not found, with its three pictures" % Armour.name_of(id))
 	_check(by == {"head": 5, "body": 1, "legs": 1} and Armour.PIECES.keys().filter(func(id): return Armour.make_of(id) == "bronze") == BRONZE, "five helms, one body, one for the legs")
-	_check(Armour.defence_of("bronze_cuirass") == 5 and Armour.defence_of("bronze_legplates") == 3 and Armour.defence_of("copper_mail") == 4 and Armour.defence_of("copper_boots") == 2, "the cuirass guards 5 and the legplates 3, one more than copper's")
+	_check(Armour.defence_of("bronze_cuirass") == 18 and Armour.defence_of("bronze_legplates") == 10 and Armour.defence_of("copper_mail") == 10 and Armour.defence_of("copper_boots") == 4, "the cuirass guards 18 and the legplates 10, well over copper's (in thirds of a point since version 173)")
 	for id in HELMS.values():
 		_check(Armour.defence_of(id) > Armour.defence_of("copper_helm") and Armour.defence_of(id) < Armour.defence_of("bronze_guard_helm"), "%s: more than copper's, less than the guard helm" % Armour.name_of(id))
 	# (Version 159: some fifteen sets are to come, so the first ones only take a little off a hit.)
@@ -104,8 +104,8 @@ func _pieces() -> void:
 	var less := {}
 	for named in sets:
 		less[named] = Armour.less((sets[named] as Array).reduce(func(n, id): return n + Armour.defence_of(id), 0))
-	_check(less == {"scrap": 7, "tin": 11, "copper": 15, "bronze, sword": 19, "bronze, hammer": 19, "bronze, bow": 19, "bronze, staff": 19, "bronze, guard": 22}, "a whole set takes so much off a hit, the same with every weapon: %s" % str(less))
-	_check(is_equal_approx(Armour.through(75), 0.4) and Armour.through(74) > 0.4 and is_equal_approx(Armour.through(400), 0.4), "75 defence, about fifteen sets up, comes to the most armour can take off (%d%%)" % roundi(Armour.DEFENCE_MOST * 100.0))
+	_check(less == {"scrap": 7, "tin": 11, "copper": 12, "bronze, sword": 22, "bronze, hammer": 22, "bronze, bow": 22, "bronze, staff": 22, "bronze, guard": 24}, "a whole set takes so much off a hit, the same with every weapon: %s" % str(less))
+	_check(is_equal_approx(Armour.through(225), 0.4) and Armour.through(224) > 0.4 and is_equal_approx(Armour.through(1200), 0.4), "225 defence, about fifteen sets up, comes to the most armour can take off (%d%%)" % roundi(Armour.DEFENCE_MOST * 100.0))
 	_check(ArmourGifts.row_of("bronze_sword_helm") == ["Sword crit", "+5%"] and ArmourGifts.row_of("bronze_legplates").is_empty()
 		and ArmourGifts.row_of("bronze_cuirass").is_empty() and ArmourGifts.GIVES.keys() == HELMS.values(), "a helm's card says what it gives, and only the four weapons' helms give anything")
 
@@ -156,7 +156,7 @@ func _helms() -> void:
 		_check(g.gear.gift(p, {"crit": "crit", "knock": "knock", "reload": "reload", "mana": "mana_regen"}[what]) == 0.0, "  with a %s in hand it only guards" % other)
 	await _hold("sword")
 	_wear(["bronze_guard_helm", "bronze_cuirass", "bronze_legplates"])
-	_check(g.gear.defence(0) == 14, "the whole of it guards 14 (%d)" % g.gear.defence(0))
+	_check(g.gear.defence(0) == 48, "the whole of it guards 48 (%d)" % g.gear.defence(0))
 
 
 ## What a player's numbers are now: crit, knock, a reload's length, mana a second.

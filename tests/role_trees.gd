@@ -605,7 +605,7 @@ func _warden() -> void:
 	_check(e.hp == MANY and other.hp == MANY, "Payback: two hits of one enemy and one of another do nothing yet, and a stone does not count")
 	p.weapon["crit"] = 1.0
 	_struck(p, 5.0, e)
-	_check(_near(MANY - e.hp, guard * 0.5) and other.hp == MANY, "the third of the same enemy's, up close, costs it half your defence, and never as a crit (%.2f of %.0f)" % [MANY - e.hp, guard])
+	_check(_near(MANY - e.hp, guard * Warden.PAYBACK_SHARE) and other.hp == MANY, "the third of the same enemy's, up close, costs it a sixth of your defence (in thirds of a point since version 173), and never as a crit (%.2f of %.0f)" % [MANY - e.hp, guard])
 	p.weapon["crit"] = 0.0
 	e.hp = MANY
 	_struck(p, 5.0, e)
