@@ -198,12 +198,15 @@ def cut(sheet, book, name):
     return Image.open(f'{GAME}/{sheet}').convert('RGBA').crop((x, y, x + w, y + h))
 
 
+SILVER = hexs("16181e 3a3e48 5a606c 868c9a aeb4c2 dfe3ec")
+
+
 def lump(stone, ramp, seed):
-    """The game's stone with bands of rust-red iron through it."""
-    a, red = np.array(stone), np.array(toned(stone, ramp))
+    """The game's stone, silvery as the iron in the hills' rock is, with a little rust on it."""
+    a, red = np.array(toned(stone, SILVER)), np.array(toned(stone, ramp))
     n = noise(a.shape[1], a.shape[0], 2.6, 1.1, seed)
     yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    band = n + .9 * np.sin((xx * .5 + yy) * .95) > .1
+    band = n + .9 * np.sin((xx * .5 + yy) * .95) > .95
     a[band] = red[band]
     return Image.fromarray(a)
 
@@ -221,9 +224,9 @@ def toned(im, ramp):
 def items(made):
     wood, wood_low = (cut('tools/tools.png', 'tools/tools.json', n) for n in ('item_wood', 'drop_wood'))
     stone, stone_low = (cut('tools/lumps.png', 'tools/lumps.json', n) for n in ('item_stone', 'drop_stone'))
-    rust, black = hexs("5a3626 7a4a30 98603a b87a4a d8a070"), hexs("0c0b0e 17161b 26252c 3c3b46 62616e 9a99a6")
+    rust, black = hexs("3a2620 5a3a2c 744a34 8a5a3c a8704a"), hexs("0c0b0e 17161b 26252c 3c3b46 62616e 9a99a6")
     oak = hexs("1c1712 372a1e 55432f 776043 9a8058 bba274 d8c496")
-    return {'iron_ore': (lump(stone, rust, 3), lump(stone_low, rust, 5)), 'coal': (toned(stone, black), toned(stone_low, black)), 'oak_wood': (toned(wood, oak), toned(wood_low, oak)),
+    return {'iron_ore': (lump(stone, rust, 0), lump(stone_low, rust, 3)), 'coal': (toned(stone, black), toned(stone_low, black)), 'oak_wood': (toned(wood, oak), toned(wood_low, oak)),
             **{n: (fit(look(made, n), 16), fit(look(made, n), 12)) for n in PLANTS}}
 
 
