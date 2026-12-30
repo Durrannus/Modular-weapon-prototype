@@ -17,6 +17,7 @@ const KINDS := ["log", "roost", "honey", "ring"]
 const ROOM := {"log": 7.6, "roost": 7.0, "honey": 5.0, "ring": 5.2}       # half a glade's width it opens at least, tiles
 const CORE := {"log": 6.2, "roost": 5.0, "honey": 3.6, "ring": 4.2}       # and how much of that is sure
 const NEAREST := 3
+const LOG_DEEP := 2.65                # how far behind the great log's foot its far side stands, tiles
 
 var gen
 var kinds := {}                       # a glade (its node) -> which site it holds
@@ -105,8 +106,10 @@ func _stand(piece: String, at: Vector2, flip: bool) -> Dictionary:
 ## The great log, trodden from end to end so that nothing grows in it, and a chest in there.
 func _log(at: Vector2, flip: bool) -> void:
 	var foot := at + Vector2(0.5, 1.6)
-	gen.stand_piece("log_great", foot, flip)
 	_stand("log_great_in", foot, flip)
+	_stand("log_great_far", foot + Vector2(0, -LOG_DEEP), flip)
+	gen.stand_piece("log_great_rim", foot, flip)
+	_stand("log_great", foot + Vector2(0, 0.02), flip)              # (over its rim)
 	for x in range(-4, 6):
 		for y in [-1, 0]:
 			gen.map.set_kind(int(at.x) + x + O.x, int(at.y) + y + O.y, ForestMap.PATH)

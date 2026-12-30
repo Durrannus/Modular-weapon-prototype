@@ -35,6 +35,7 @@ var _shade := PackedFloat32Array()     # 0 to 1, how deep the shade on each tile
 var _shadows := {}                     # how wide a thing is -> its shadow on the ground
 var _crowns: Image
 var _cover: Cover
+var _one := Mutex.new()
 
 
 func _init(map_: ForestMap) -> void:
@@ -196,9 +197,12 @@ func _thick(x: int, y: int) -> int:
 	return map.thick[y * ForestMap.SIZE + x] if map.region.has_point(Vector2i(x, y)) else ForestMap.TREES
 
 
-## Everything that grows in a chunk: [{name, at (world units, its foot), flip}].
+## Everything that grows in a chunk: [{name, at (world units, its foot), flip}]. (Asked from a thread too, one at a time.)
 func things_in(chunk: Vector2i) -> Array:
-	return _cover.things_in(chunk) + _grown(chunk, false)
+	_one.lock()
+	var out := _cover.things_in(chunk) + _grown(chunk, false)
+	_one.unlock()
+	return out
 
 
 ## The tall trees and great thorns of a chunk, which stand before anything is filled in between them.
@@ -340,7 +344,7 @@ func stand(t: Dictionary) -> Node2D:
 	var body := _cut("forest/trees.png", p["rect"], -foot, tint)
 	if p.get("flat", false):
 		body.z_index = -6
-	elif not p.get("wet", false) and not t.get("inside", false):
+	elif not p.get("wet", false) and not p.get("bare", false) and not t.get("inside", false):
 		var under := Sprite2D.new()
 		under.texture = _shadow(t["name"])
 		under.z_index = -5
@@ -381,6 +385,13 @@ func hides(tree: Node2D, part: String, where: Vector2) -> bool:
 	if not Rect2i(0, 0, l[2], l[3]).has_point(at):
 		return false
 	return _crowns.get_pixel(int(l[0]) + at.x, int(l[1]) + at.y).a > 0.5
+
+
+## Every shadow there is, before anybody walks: a wide one takes longer to draw than a frame.
+func make_shadows() -> void:
+	for name: String in book:
+		if not book[name].get("flat", false):
+			_shadow(name)
 
 
 func _shadow(name: String) -> Texture2D:

@@ -162,13 +162,14 @@ def main():
         wet = n == 'shrine'
         if wet:
             sink(layers[0], bot, cols, k)
-        for g in BLADES if not info.get('flat') and not wet else ():
+        still = info.get('flat') or info.get('bare') or wet          # (nothing grows over its foot)
+        for g in BLADES if not still else ():
             strip = grown(w, h, bot, cols, g, k * 31 + 7)
             rows = np.nonzero(strip[..., 3].any(1))[0]
             if len(rows):
                 feet.append((f'{n}:{g}', strip[rows[0]:rows[-1] + 1]))
                 told.setdefault(n, {})[g] = int(rows[0])
-        if not info.get('flat') and not wet:
+        if not still:
             fray(layers, bot, cols, k * 17 + 3)
         pics += list(zip(parts, layers))
     sheet, at = shelf(pics, 2048)
@@ -182,7 +183,7 @@ def main():
             its.update(rect=at[f'{n}_wood'], leaves=at[f'{n}_leaves'])
         else:
             its['rect'] = at[n]
-        its.update({k: info[k] for k in ('solid', 'door', 'flat') if k in info})
+        its.update({k: info[k] for k in ('solid', 'door', 'flat', 'bare') if k in info})
         if n == 'shrine':
             its['wet'] = True
         if n == 'hut_herb':                                # (its chimney is what stands highest)

@@ -256,6 +256,16 @@ func _held() -> int:
 	return n
 
 
+## The great log's pieces that are on the screen: how solid each is drawn.
+func _log_parts() -> Dictionary:
+	var out := {}
+	for c in g.land.chunks.values():
+		for n in c["node"].get_children():
+			if str(n.get_meta("piece", "")).begins_with("log_great"):
+				out[n.get_meta("piece")] = snappedf(n.get_node("Body").modulate.a, 0.01)
+	return out
+
+
 func _taken_once() -> void:
 	var q := _site("roost")
 	await _put(q["stands"]["at"] + Vector2(0, 0.7))
@@ -266,6 +276,14 @@ func _taken_once() -> void:
 	var log_chest: Dictionary = g.map.spots.filter(func(s): return s["kind"] == "chest" and s["where"] == "log")[0]
 	await _put(Vector2(log_chest["at"]) + Vector2(-0.8, 0.6))
 	check("a chest lies in the great log %s" % [_prompts()], _prompts() == ["Open"])
+	await _frames(30)
+	var over := _log_parts()
+	check("only its roof is gone over them: its far side and its near rim stay %s" % [over], over.get("log_great", 1.0) < 0.05 and over.get("log_great_far", 0.0) == 1.0 and over.get("log_great_rim", 0.0) == 1.0)
+	await _put(Vector2(log_chest["at"]) + Vector2(0.0, 4.6))
+	await _frames(40)
+	check("and it is whole again from outside", _log_parts().get("log_great", 0.0) == 1.0)
+	var known: Array = g.land._known.keys().filter(func(c): return not g.land.chunks.has(c))
+	check("what grows ahead of them is worked out before it is stood (%d chunks), the same as when it is asked for" % known.size(), known.size() > 4 and known.slice(0, 6).all(func(c): return str(g.land._known[c]) == str(g.land.looks.things_in(c))))
 	for s in g.map.spots.filter(func(c): return c["kind"] == "chest"):
 		had = _held()
 		var t: Vector2i = s["at"]

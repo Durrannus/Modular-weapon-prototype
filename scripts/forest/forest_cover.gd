@@ -16,6 +16,11 @@ const OVER := 4.0                      # how much worse a half tile of open grou
 const LEFT := 9.0                      # and how much worse one of this tile's own left bare
 const TALL := {"ancient": 80, "elf_post": 80, "honey_tree": 60, "owl_tree": 80}    # one that stands alone hides nothing past its lowest rows (picture pixels)
 const TWIN := 5.0                      # and how much worse the same thing again right beside itself: no wood is a hedge
+const PUSH := 0.9                      # how much a knot of thorn at the edge of open ground is moved out over it, tiles ...
+const PULL := 0.2                      # ... less this
+const WIDE := 5                        # (only where the open ground is this wide: a narrow way stays as wide as it is)
+const STRAY := 0.40                    # of the tiles along there, how many have a runner creep out
+const SPRAY := 0.25                    # and how many of the others a bramble
 const ANY := 2.5                       # how far chance may turn the choice
 
 ## What may fill in, for each kind of wood; the last ones are low, for the edge below a way. (No stump and no thin young tree:
@@ -28,17 +33,24 @@ const WITH := {
 	ForestMap.THORNS: ["thorn_c", "bramble_a", "bramble_b"],
 	ForestMap.HILLS: ["hazel", "holly", "bramble_a", "bramble_b"], ForestMap.MOOR: ["bramble_a", "bramble_b"]}
 const WITH_THORNS := ["thorn_c", "thorn_b", "bramble_a", "bramble_b"]
+const STRAYS := ["thorn_stray_a", "thorn_stray_b", "thorn_stray_c"]
 const WITH_BURNT := ["burnt_b", "thorn_c", "log_b", "bramble_a", "bramble_b", "log_a"]
 
 var looks
 var map: ForestMap
 var _masks := {}                       # piece, mirrored or not -> its half tiles that are drawn on, from its foot
+var _stood: Array = []                 # what the map has stand there, as it was at the start: [piece, at, flip]
 var _firsts := {}                      # chunk -> what stands there first
 
 
 func _init(looks_) -> void:
 	looks = looks_
 	map = looks.map
+	for t in map.stood:
+		var its := cut_look(t["piece"])
+		if not looks.book[its].get("flat", false):
+			_stood.append([its, t["at"], t["flip"]])
+			_mask(its, t["flip"])
 	for names: Array in WITH.values() + [WITH_THORNS, WITH_BURNT] + looks.BIG.values():
 		for name: String in names:                 # (before anybody walks: a picture takes a moment to read)
 			_mask(name, false)
@@ -54,10 +66,9 @@ func things_in(chunk: Vector2i) -> Array:
 		for cx in range(-1, 2):
 			for t in _first_in(chunk + Vector2i(cx, cy)):
 				_lay(covered, from, t["name"], t["flip"], Vector2i((t["at"] / 16.0).round()))
-	for t in map.stood:
-		var its := cut_look(t["piece"])
-		if Rect2(chunk * CHUNK, Vector2(CHUNK, CHUNK)).grow(REACH + 8).has_point(t["at"]) and not looks.book[its].get("flat", false):
-			_lay(covered, from, its, t["flip"], Vector2i((t["at"] * 2.0).round()))
+	for t: Array in _stood:
+		if Rect2(chunk * CHUNK, Vector2(CHUNK, CHUNK)).grow(REACH + 8).has_point(t[1]):
+			_lay(covered, from, t[0], t[2], Vector2i((t[1] * 2.0).round()))
 	var open := _open(from)
 	var out: Array = _first_in(chunk).duplicate()
 	for y in range(chunk.y * CHUNK + CHUNK - 1, chunk.y * CHUNK - 1, -1):
@@ -68,7 +79,46 @@ func things_in(chunk: Vector2i) -> Array:
 				if t.is_empty():
 					break
 				out.append(t)
+	return _ragged(chunk, out)
+
+
+## A wall of thorn has no straight side, however straight the land's own line runs there: the knots along open ground stand
+## out over it, each as far as it likes, and runners and brambles creep out from between them.
+func _ragged(chunk: Vector2i, out: Array) -> Array:
+	for i in out.size():
+		var t: Dictionary = out[i]
+		if not (t["name"] as String).begins_with("thorn"):
+			continue
+		var at: Vector2 = t["at"] / 32.0
+		var half: float = looks.book[t["name"]]["rect"][2] / 80.0
+		var x := floori(at.x)
+		var y := floori(at.y - 0.5)
+		for side in [-1, 1]:
+			if _wide(floori(at.x + side * (half + 0.4)), y, side) and not _clear(floori(at.x - side * (half + 0.4)), y):
+				out[i] = t.merged({"at": t["at"] + Vector2(side * (looks.chance(x, y, 61) * PUSH - PULL) * 32.0, 0).round()}, true)
+	for y in range(chunk.y * CHUNK, (chunk.y + 1) * CHUNK):
+		for x in range(chunk.x * CHUNK, (chunk.x + 1) * CHUNK):
+			if not map.region.has_point(Vector2i(x, y)) or looks._thick(x, y) != ForestMap.BRAMBLES or looks.chance(x, y, 62) > STRAY + SPRAY:
+				continue
+			for side in [-1, 1]:
+				if _wide(x + side, y, side):
+					var at := Vector2(x + 0.5 + side * 0.75, y + 0.2 + 0.6 * looks.chance(x, y, 63))
+					var runs: bool = looks.chance(x, y, 62) <= STRAY
+					out.append({"name": STRAYS[int(looks.chance(x, y, 64) * 2.99)] if runs else "bramble_b", "at": (at * 32.0).round(), "flip": side < 0})
 	return out
+
+
+## Is it open ground from here on, wide enough to be stood out over?
+func _wide(x: int, y: int, side: int) -> bool:
+	for v in [-1, 0, 1]:
+		for u in WIDE:
+			if not _clear(x + side * u, y + v):
+				return false
+	return true
+
+
+func _clear(x: int, y: int) -> bool:
+	return map.region.has_point(Vector2i(x, y)) and looks._thick(x, y) == ForestMap.CLEAR and not ForestMap.rocky(map.kind(x, y))
 
 
 ## Ancient roots are looked at as they are once they are cut: the way through them is a way, whatever lies over it now.

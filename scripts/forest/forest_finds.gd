@@ -37,7 +37,6 @@ const NEVER_KILLS := 0.1              # poison stops at this share of full healt
 const HARD := "These roots are as hard as iron."
 const HARD_FOR := 4.0                 # seconds those words stay
 const REACH := 54.0                   # world units from a thing you can take
-const GOLD := Color("f2c24e")
 const SICK := Color("9ec05a")
 ## What is found, each line as likely as it is long: [thing, fewest, most]. Stand-ins until the forest has things of its own.
 const CHEST := [[["bronze_bar", 1, 2], ["swiftfoot", 1, 1]], [["bronze_bar", 1, 2], ["ironhide", 1, 1]], [["bronze_bar", 2, 3]], [["mending", 1, 2], ["copper_ore", 3, 5]]]
@@ -202,10 +201,8 @@ func _mushroom(i: int, q: Dictionary) -> void:
 	if Sim.rng.randf() < MUSH_GOOD:
 		good[i] = MUSH_LASTS
 		ill[i] = 0.0
-		p._label("LIGHT FEET", GOLD)
 	else:
 		ill[i] = MUSH_ILL
-		p._label("POISON", SICK)
 
 
 func _feel(i: int, delta: float) -> void:

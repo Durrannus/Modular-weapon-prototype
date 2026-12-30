@@ -993,7 +993,9 @@ Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting 
 
 **Four small sites**, 17 to a forest, never the same as any of the three nearest: a **honey tree** (take the honey to heal), a **great hollow log** you walk through, with a chest in it, a **mushroom ring** (eat the big odd one: quick feet and slow mending for three minutes, or poison that never kills), and an **owl's roost** (whatever shines, lying under the tree). The hornets and the owl come with the forest's enemies, and nothing there speaks of them.
 
-**The rock faces draw quicker**: 15 to 27 in 100 less time for a whole picture at the ten slowest spots, and fewer than 1 pixel in 900 is different.
+The mushroom says nothing over your head (Darren's rule of 30 December, less help text): the mushroom and its time stand by the bar, sickly green when it was a bad one. Inside the great log only its roof goes; the hollow's far side and a low near rim stay, so you are seen to stand in it. A wall of thorns has a ragged side with runners and brambles creeping out of it, where the open ground beside it is wide enough.
+
+**The rock faces draw quicker**: 15 to 27 in 100 less time for a whole picture at the ten slowest spots, and fewer than 1 pixel in 900 is different. What grows ahead of you is worked out beside the game, so a long run through the forest has about half the hitches version 172's had (19 frames in two runs that took 12 ms or more longer than those round them, against 38).
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many roots and where; three swings; what lies behind them (five kinds of small secret place); the words when an axe is too weak; how many blows an oak, a thin tree and a stump take and the wood they give; how many sites and in which clearings; what the honey heals (half) and that it is back after a day and a night; the mushroom's even odds, what it does, for how long, and that poison stops at a tenth of your health; what is in the chests and the hoard, which are Highlands things until the forest has its own. ALL the new pictures are STAND-INS.
 

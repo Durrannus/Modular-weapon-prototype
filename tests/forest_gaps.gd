@@ -47,11 +47,11 @@ func _init(map_: ForestMap) -> void:
 
 func _lay(name: String, at: Vector2, flip: bool) -> void:
 	var p: Dictionary = looks.book[name]
-	if name == "log_great":                          # (walked through from end to end: its two sides)
+	if name == "log_great_rim":                          # (walked through from end to end: its two sides)
 		for b: Array in p["solid"]:
 			drawn.fill_rect(Rect2i(Vector2i(((at - Vector2(map.region.position)) * Q + Vector2(b[0], b[1]) * Q / 40.0).round()), Vector2i((Vector2(b[2] - b[0], b[3] - b[1]) * Q / 40.0).round())), Color.WHITE)
 		return
-	if p.get("flat", false) or name.begins_with("mush") or name.begins_with("owl_hoard") or name in ["fern_a", "fern_b"]:      # (low: stepped over)
+	if p.get("flat", false) or name in ["log_great", "log_great_far"] or name.begins_with("mush") or name.begins_with("owl_hoard") or name in ["fern_a", "fern_b"]:      # (low: stepped over)
 		return
 	var m := _mask(name, flip)
 	var foot := Vector2(p["foot"][0], p["foot"][1])

@@ -49,6 +49,18 @@ func _init(map_: ForestMap, looks_: Looks) -> void:
 		_spot(s)
 
 
+## One of each is made and let go before anybody walks: the first one of a sheet reads its picture, which takes too long for
+## a frame.
+func make_ready() -> void:
+	var seen := {}
+	for all: Array in chunks.values():
+		for t: Dictionary in all:
+			var one := str(t.get("book", "")) + str(t.get("piece", "")) + str(t.get("stone", ""))
+			if not seen.has(one):
+				seen[one] = true
+				stand(t).free()
+
+
 func _put(at: Vector2, what: Dictionary) -> void:
 	what["at"] = at
 	var t := Vector2i(at.floor())

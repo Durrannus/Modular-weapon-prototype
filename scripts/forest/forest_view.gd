@@ -21,7 +21,7 @@ const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", 
 const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]
 const THIN := 0.24                              # the leaves over somebody behind them ...
 const THIN_WOOD := 0.5                          # ... and a trunk or a wall over them
-const THIN_LOG := 0.14                          # ... and the great log over whoever is inside it: its floor and far side show
+const THIN_LOG := 0.0                           # ... and the great log over whoever is inside it: its far side and a low near rim are pieces of their own, and stay
 const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
@@ -35,6 +35,9 @@ var players: Array = []
 var looks: Looks
 var things: Things
 var ground: Polygon2D
+var _known := {}                                # chunk -> what grows there (forest_looks.gd `things_in`), once it is worked out
+var _asked := {}                                # the chunks the thread is at, and ...
+var _task := -1                                 # ... its number (-1: none)
 var chunks := {}                                # chunk -> {node, tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
 
 
@@ -50,7 +53,15 @@ func _ready() -> void:
 	ground.texture = white
 	ground.material = _material()
 	add_child(ground)
+	looks.make_shadows()
+	things.make_ready()
 	stand_round(1 << 30)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 func _material() -> ShaderMaterial:
@@ -87,25 +98,60 @@ func _process(delta: float) -> void:
 			p.modulate = Color(k, k, k)
 
 
-## Stands the chunks the camera is near, at most `most` of them that were not there, and takes down the far ones.
+## Stands the chunks the camera is near, at most `most` of them that were not there, and takes down the far ones. What grows
+## in a chunk takes longer to work out than a frame can spare, so a thread does it, before the chunk is wanted; only one that
+## is on the screen already is not waited for.
 func stand_round(most: int) -> void:
 	var see: Rect2 = rig.view_rect() if rig != null and rig.is_inside_tree() else Rect2(map.spawn * TILE - Vector2(512, 288), Vector2(1024, 576))
-	see = Rect2(see.position + AHEAD.position, see.size + AHEAD.size)
-	var side := TILE * CHUNK
-	var want := {}
-	for cy in range(floori(see.position.y / side), floori(see.end.y / side) + 1):
-		for cx in range(floori(see.position.x / side), floori(see.end.x / side) + 1):
-			want[Vector2i(cx, cy)] = true
+	var far := Rect2(see.position + AHEAD.position, see.size + AHEAD.size)
+	var want := _chunks_of(far)
 	for c: Vector2i in chunks.keys():
 		if not want.has(c):
 			chunks[c]["node"].queue_free()
 			chunks.erase(c)
+	_take()
+	var now := _chunks_of(see)
 	for c: Vector2i in want:
 		if most <= 0:
 			break
-		if not chunks.has(c):
+		if not chunks.has(c) and (_known.has(c) or now.has(c) or most > A_FRAME):
 			chunks[c] = _stand(c)
 			most -= 1
+	_ask(_chunks_of(far.grow(TILE * CHUNK)))
+
+
+static func _chunks_of(see: Rect2) -> Dictionary:
+	var side := TILE * CHUNK
+	var out := {}
+	for cy in range(floori(see.position.y / side), floori(see.end.y / side) + 1):
+		for cx in range(floori(see.position.x / side), floori(see.end.x / side) + 1):
+			out[Vector2i(cx, cy)] = true
+	return out
+
+
+## The thread is asked for what grows in the chunks that are not known yet, all of them at one go.
+func _ask(want: Dictionary) -> void:
+	if _task >= 0:
+		return
+	for c: Vector2i in want:
+		if not _known.has(c):
+			_asked[c] = []
+	if not _asked.is_empty():
+		_task = WorkerThreadPool.add_task(_work_out.bind(looks, _asked))
+
+
+static func _work_out(looks_: Looks, asked: Dictionary) -> void:
+	for c: Vector2i in asked:
+		(asked[c] as Array).assign(looks_.things_in(c))
+
+
+func _take() -> void:
+	if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_known.merge(_asked)
+	_asked = {}
 
 
 ## The squad has been put down somewhere else (the map's click): what stands there is stood at once.
@@ -117,7 +163,9 @@ func _stand(c: Vector2i) -> Dictionary:
 	var node := Node2D.new()
 	node.y_sort_enabled = true
 	var out := {"node": node, "tall": []}
-	for t in looks.things_in(c):
+	if not _known.has(c):
+		_known[c] = looks.things_in(c)
+	for t in _known[c]:
 		_add(out, looks.stand(t))
 	for t in things.chunks.get(c, []):
 		_add(out, _thing(t))
