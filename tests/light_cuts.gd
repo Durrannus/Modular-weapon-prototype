@@ -147,6 +147,58 @@ func _look(g, name: String, stand: Vector2) -> void:
 	# (What was hidden stays hidden: only the land is looked at from here on.)
 
 
+## A lit house at night (30 December): the lantern beside its wall lights the floor right up to it, nothing at all on the
+## grass outside, and through a gap in the wall it spills out as softly as any other light.
+func _house(g) -> void:
+	var s := Vector2i(-1, -1)
+	for ty in range(20, LandMap.SIZE - 20):
+		for tx in range(20, LandMap.SIZE - 20):
+			if s.x >= 0 or g.map.kind(tx, ty) != LandMap.GRASS:
+				continue
+			var clear := true
+			for y in range(-1, 7):
+				for x in range(-4, 8):
+					if clear and (not g.map.walkable(tx + x, ty + y) or g.homes.why_not("wall_wood", Vector2i(tx + x, ty + y), Vector2i(-1, -1)) != ""):
+						clear = false
+			for l in g.map.lamps + LandLight.extra:
+				clear = clear and Vector2(float(l["x"]) / 16.0 - tx, float(l["y"]) / 16.0 - ty).length() > 24.0
+			if clear:
+				s = Vector2i(tx, ty)
+	_check(s.x >= 0, "there is room for a house")
+	if s.x < 0:
+		return
+	for y in 5:
+		for x in 7:
+			if (x == 0 or y == 0 or x == 6 or y == 4) and Vector2i(x, y) != Vector2i(0, 2):
+				g.homes.put("wall_wood", s + Vector2i(x, y), Vector2i(-1, -1), 0, -1, true)
+			elif x > 0:
+				g.homes.put("floor_plank", s + Vector2i(x, y), Vector2i(-1, -1), 0, -1, true)
+	g.homes.put("tin_lantern", s + Vector2i(5, 2), Vector2i(-1, -1), 0, -1, true)
+	g.homes.put("tin_lantern", s + Vector2i(1, 2), Vector2i(-1, -1), 0, -1, true)
+	await _look(g, "a house with a gap in its wall", (Vector2(s) + Vector2(3.5, 2.5)) * 32.0)
+	_only_land(g, true)
+	await _frames(4)
+	var img := root.get_texture().get_image()
+	img.convert(Image.FORMAT_L8)
+	var lit := {"in": 0, "out": 0, "gap": 0}
+	var to: Transform2D = root.get_final_transform() * root.get_canvas_transform()
+	for y in range(s.y * 16 - 24, (s.y + 5) * 16 + 24):
+		for x in range((s.x - 3) * 16, (s.x + 10) * 16):
+			var p := Vector2(x - s.x * 16, y - s.y * 16) + Vector2(0.5, 0.5)
+			var px := Vector2i(to * ((Vector2(s) * 16.0 + p) * 2.0))
+			if px.x < 0 or px.y < 0 or px.x >= img.get_width() or px.y >= img.get_height():
+				continue
+			var v := int(img.get_pixelv(px).r * 255.0)
+			if p.x > 5.0 * 16.0 and p.x < 6.0 * 16.0 and absf(p.y - 40.0) < 8.0:
+				lit["in"] = maxi(lit["in"], v)
+			elif p.x < 0.0 and absf(p.y - 40.0) < 8.0:
+				lit["gap"] = maxi(lit["gap"], v)
+			elif p.x > 6.0 * 16.0 + 11.0 or p.y < 5.0 or p.y > 4.0 * 16.0 + 11.0:
+				lit["out"] = maxi(lit["out"], v)
+	_check(lit["in"] > 60 and lit["gap"] > 60, "a house's lantern lights its floor (%d of 255) and the grass outside a gap (%d)" % [lit["in"], lit["gap"]])
+	_check(lit["out"] <= 1, "and nothing of it shows outside its walls (the brightest %d)" % lit["out"])
+
+
 func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
@@ -270,5 +322,7 @@ func _run() -> void:
 				most = maxi(most, int(img.get_pixel(x, y).r * 255.0))
 		_check(most <= 1, "standing on the open moor %s, no light goes with you (the brightest round you %d of 255)" % ["by night" if held > 0.0 else "by day", most])
 		_only_land(g, false)
+	LandLight.fixed = 1.0
+	await _house(g)
 	print("\n%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

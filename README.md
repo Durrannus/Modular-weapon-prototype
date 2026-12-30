@@ -659,6 +659,14 @@ On six new worlds the walk to the nearest thing the map marks, from anywhere, wa
 
 **How it is built.** `scripts/highlands/map_marks.gd` (`known`, `pins`, `tick`, `cleared`; the world's save keeps "camps", and a save without it has none crossed out) and `map_hills.gd` (`work`: a picture of the land, a pixel a tile, made on a thread as the world opens and again after digging; the shader in `charts.gd` colours it). Hollowoak Forest's map has neither (`hilly`). Checks: `tests/highlands_map.gd`.
 
+## No light outside a wall (the base building thread, 30 December, for version 173)
+
+Darren, 22 December: *"we don't want it to be cut off like the lantern was. We want to keep that for all lighting"*. A lantern beside a wall still lit a thin strip of the grass outside. Now a built wall (or a shut door) takes a light across its own width: the floor is lit up to it, fading over the last few pixels, and nothing shows outside. Through a gap or an open door it spills out as softly as before. Rock is as it was.
+
+**How it is built.** `shaders/highlands_light.gdshader` (`stops`, `WALL_FREE`, `WALL_FADE`, `past_rock`) and `land_light.gd` (the same two numbers, `past_rock`) for what stands on the land. Checks: `tests/light_cuts.gd` (a lit house at night) and `tests/highlands_build.gd` (light).
+
+**What is Claude's here:** where in the wall the light ends.
+
 ## Joining a friend through Steam (version 171, 28 December)
 
 Darren, 28 December: *"Yes to both"* (to Steam for joining a friend, and to crash reports). A friend who could not get in with the code (a router or Windows turning them away) can now come in through **Steam**, whose own relay finds the way: no code, no router, no firewall.

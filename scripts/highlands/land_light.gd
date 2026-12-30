@@ -48,6 +48,8 @@ const FADE := 0.85                  # (it fades a touch under a straight line, s
 const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]   # the 4 x 4 ordered dither
 const BLOCK_FREE := 3.0             # a light goes through this much rock (map pixels) on its way untouched ...
+const WALL_FREE := 5.0              # a built wall's bar stands in the middle of its tile: a light comes to it whole ...
+const WALL_FADE := 5.5              # ... and dies away across it (the shader's own numbers)
 const BLOCK_FADE := 14.0            # ... and dies away over this much more (the shader's own numbers)
 const BLOCK_OUT := 8.0              # a point this far inside a tile of rock is taken as the open tile's beside it
 const ACTOR_MIN := 0.72             # nobody is drawn darker than this (readability first; the concept's 0.7)
@@ -416,8 +418,8 @@ static func _rock_tile(rock: PackedByteArray, i: int, j: int) -> bool:
 
 
 ## How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels), walked tile by tile: the
-## shader's `rock_between`. `walls`: the tiles with a built wall or shut door, which stop light as rock does (none: empty).
-static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2, walls := PackedByteArray()) -> float:
+## shader's `rock_between`. (Asked for the tiles with a built wall or shut door, it says how much of those.)
+static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2) -> float:
 	var d := b - a
 	var far := d.length()
 	if far < 0.01:
@@ -435,7 +437,7 @@ static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2, walls :=
 	var sum := 0.0
 	for n in 28:
 		var to := minf(minf(next_x, next_y), far)
-		if _rock_tile(rock, ti, tj) or (not walls.is_empty() and _rock_tile(walls, ti, tj)):
+		if _rock_tile(rock, ti, tj):
 			sum += to - at
 		if to >= far:
 			break
@@ -478,6 +480,10 @@ static func _out_of_rock(rock: PackedByteArray, q: Vector2) -> Vector2:
 ## How much of a light gets past the rock on its way from `from` to `to` (1 all of it, 0 none): all of it through
 ## BLOCK_FREE map pixels of rock, less and less through the next BLOCK_FADE. The shader's `past_rock`, so somebody's
 ## tint dies away behind a wall as the ground under them does (version 138, Darren: "we don't want it to be cut off
-## like the lantern was. We want to keep that for all lighting"; before, a tint was lit or not).
+## like the lantern was. We want to keep that for all lighting"; before, a tint was lit or not). `walls`: the tiles with a
+## built wall or shut door (none: empty), which take it all in one tile, across the wall's own bar.
 static func past_rock(rock: PackedByteArray, from: Vector2, to: Vector2, walls := PackedByteArray()) -> float:
-	return clampf(1.0 - maxf(rock_between(rock, from, to, walls) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)
+	var past := clampf(1.0 - maxf(rock_between(rock, from, to) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)
+	if past <= 0.0 or walls.is_empty():
+		return past
+	return past * clampf(1.0 - (rock_between(walls, from, to) - WALL_FREE) / WALL_FADE, 0.0, 1.0)

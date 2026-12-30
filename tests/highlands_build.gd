@@ -854,6 +854,15 @@ func _closed_house() -> void:
 	b._light_kept()
 	_check((c["light"]["stops"] as PackedByteArray).count(1) > 0 and is_equal_approx((c["light"]["tiles"] as Image).get_pixel(8 + posmod(s.x, 16), 8 + posmod(s.y + 3, 16)).a, 0.0 if c["at"] == s / 16 else (c["light"]["tiles"] as Image).get_pixel(8 + posmod(s.x, 16), 8 + posmod(s.y + 3, 16)).a), "a chunk painted again is given its walls at once")
 	LandLight.fixed = -1.0
+	# A built wall takes a light whole across its own 5.5 pixel bar (30 December): all of it reaches the bar, none gets past.
+	var one := PackedByteArray()
+	one.resize(LandLight.W * LandLight.W)
+	for j in LandLight.W:
+		one[j * LandLight.W + LandLight.PADT + 6] = 1
+	var none := PackedByteArray()
+	none.resize(one.size())
+	var way := func(x: float) -> float: return LandLight.past_rock(none, Vector2(40, 40), Vector2(x, 40), one)
+	_check(is_equal_approx(way.call(100.9), 1.0) and way.call(104.0) > 0.3 and way.call(104.0) < 0.7 and way.call(106.6) == 0.0 and way.call(120.0) == 0.0, "a wall takes a light across its own width (%.2f, %.2f, %.2f)" % [way.call(100.9), way.call(104.0), way.call(106.6)])
 	# Behind the south wall: it fades, with nobody there it is whole.
 	var south := Build.key(s + Vector2i(2, 7))
 	var far := Build.key(s + Vector2i(7, 7))
