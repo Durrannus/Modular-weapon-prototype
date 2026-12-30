@@ -292,7 +292,7 @@ func _held_out(g) -> void:
 				look = look or (not p.tool_look.is_empty() and p.tool_look["tex"] != null and p.tool_look["col"] == 1)
 			seen += int(look)
 			caught += int(q._burns(keg))
-			let_go += int(p.tool_look.is_empty() and p.tool_dir == Vector2.ZERO)
+			let_go += int((p.tool_look.is_empty() or p.tool_look.has("carry")) and p.tool_dir == Vector2.ZERO)      # (a torch at the side has a picture of its own)
 			where.append((q._feet_of(p) - home).round())
 	_check(seen == 8 and caught == 8 and let_go == 8, "from all four sides, torch and lantern, the flame is held out, the fuse catches and the player is free again (%d, %d, %d; feet %s)" % [seen, caught, let_go, where])
 	# Shoved, dodging, struck down or sent away before the flame is there: it is lit all the same, once.
@@ -311,7 +311,7 @@ func _held_out(g) -> void:
 			"away": _stand(p, home + Vector2(-400, 0))
 		await _frames(45)
 		p.is_down = false
-		var ok: bool = q._burns(keg) and p.tool_look.is_empty() and p.tool_dir == Vector2.ZERO
+		var ok: bool = q._burns(keg) and (p.tool_look.is_empty() or p.tool_look.has("carry")) and p.tool_dir == Vector2.ZERO
 		well += int(ok)
 		if not ok:
 			print("  ", how, " ", keg.state, " ", keg.fuse, " ", p.tool_look.is_empty())

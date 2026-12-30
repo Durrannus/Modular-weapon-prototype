@@ -49,7 +49,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"page_gorge": "Page from the gorge", "page_fault": "Page from the Fault", "page_body": "Keeper's last page",
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
-	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
+	"wall_torch": "Torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
 	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil",
 	# Getting around: granite, and what Pip sells besides.
 	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
@@ -113,8 +113,8 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"floor_plank": "Put it on the bar and use it: planks laid on open ground. It changes only the look.",
 	"floor_stone": "Put it on the bar and use it: flagstones laid on open ground. It changes only the look.",
 	"door_wood": "Built in a gap with wall or rock on both sides. Use it to open and shut it: enemies cannot.",
-	"wall_torch": "Hangs on a built wall or on rock and lights the tile you put it up from. It lights a cave you dug.",
-	"tin_lantern": "Stands on any floor, dug or laid, and lights the room.",
+	"wall_torch": "Stands in open ground, or hangs on a wall or on rock. It lights a dark cave. Any tool takes it back up.",
+	"tin_lantern": "Stands on open ground, on a floor or on a table. Any tool takes it back up.",
 	"table": "Two tiles wide. A room is more of a home with one.", "chair": "Stands on one tile.",
 	"bed": "Two tiles long. In a finished room (closed, a door, a light, 6 by 6 inside) you can sleep in it: full health and Rested.",
 	"bedroll": "Lies on the floor, two tiles long. In a finished room you can sleep on it: full health and Rested for a while.",

@@ -12,6 +12,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const LiveLight := preload("res://scripts/highlands/live_light.gd")
 const LIGHT_SHADER := preload("res://shaders/highlands_light.gdshader")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
@@ -29,6 +30,9 @@ const AHEAD := 1.0                      # how far past the screen's edge chunks 
 const VEIL_FADE := 0.35                 # seconds the cover takes to fade once the land on screen is painted (version 137)
 const VEIL_MOST := 8.0                  # the cover never stays longer than this
 const JUMP_FAR := 300.0                 # world units: a view that moves this far in one frame has jumped, not walked (version 145)
+const RELIGHT_BY_HAND := 4              # ... and while somebody goes about with a torch or a lantern in their hand (version 173)
+const BURN := 0.15                      # seconds a light in the hand takes to brighten, or to die away
+const CHUNK_UNITS := LandLight.PX * 2.0
 const RELIGHT_EVERY := 12               # frames between two tints of somebody who is not a player or a foe (chests, folk)
 
 var map: LandMap
@@ -107,6 +111,9 @@ func _ready() -> void:
 	ground.name = "Ground"
 	ground.z_index = -10
 	add_child(ground)
+	var live := LiveLight.new()
+	live.land = self
+	add_child(live)
 	_no_glow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RG8))
 
 
@@ -943,8 +950,45 @@ func _lamps_of(c: Dictionary) -> void:
 	c["lamps"] = lamps
 	if c["sprite"] != null and c["sprite"].material != null:
 		var mat: ShaderMaterial = c["sprite"].material
-		mat.set_shader_parameter("lamps", lamps)
-		mat.set_shader_parameter("lamp_n", LandLight.lamp_count(lamps))
+		var n := LandLight.lamp_count(lamps)
+		c["lit"] = n
+		mat.set_shader_parameter("faint", c["light"].get("faint", Vector4.ZERO))
+		_flicker(c, mat)
+		mat.set_shader_parameter("lamp_n", n)
+		_near_of(c, mat, lamps, n)
+
+
+## Tells chunk c's shader how bright each of its lights burns now: a flame's own soft flicker (live_light.gd). Only the light
+## on the ground: `c["lamps"]`, which everybody's tint goes by, stays steady.
+func _flicker(c: Dictionary, mat: ShaderMaterial) -> void:
+	var now: PackedVector4Array = c["lamps"].duplicate()
+	for k in int(c["lit"]):
+		var l := now[k]
+		var s := l.w - 2.0 if l.w >= 2.0 else l.w
+		now[k].w += s * (LiveLight.flicker(Vector2(l.x, l.y) + c["light"]["origin"]) - 1.0)
+	mat.set_shader_parameter("lamps", now)
+
+
+## The chunk a point (the map's pixels) is in, if its light is there, or {}.
+func chunk_at(art: Vector2) -> Dictionary:
+	var c: Dictionary = chunks.get(LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX)), {})
+	return c if c.has("light") and c.has("lamps") else {}
+
+
+## The lists of which light reaches where (LandLight.near_lists), worked out afresh only when a light came, went or moved:
+## not as the evening brightens them.
+func _near_of(c: Dictionary, mat: ShaderMaterial, lamps: PackedVector4Array, n: int) -> void:
+	var where := PackedVector3Array()
+	if n > LandLight.NEAR_FROM:
+		for k in n:
+			where.append(Vector3(lamps[k].x, lamps[k].y, lamps[k].z))
+	if c.get("near_at") == where:
+		return
+	c["near_at"] = where
+	var lists := LandLight.near_lists(lamps, n)
+	mat.set_shader_parameter("sorted", not lists.is_empty())
+	if not lists.is_empty():
+		mat.set_shader_parameter("near", lists)
 
 
 ## The game's own lights (LandLight.extra) changed: every chunk shown takes them at once (events.gd's embers, version 74).
@@ -962,6 +1006,8 @@ var _sky := []            # [night, how dark the deep is, the ring's softness, i
 var _sky_n := 0           # how often it has changed
 var _walk := []           # [where everybody is, how many]
 var _walk_n := 0
+var _burning := {}        # player -> (the reach, how bright by now) of what burns in their hand
+var _by_hand := {}        # the land's things somebody's carried light is on
 
 func _share() -> void:
 	var sky := [LandLight.night if LandLight.on else 0.0, LandLight.deep_col() if LandLight.on else Vector3.ONE,
@@ -977,7 +1023,9 @@ func _share() -> void:
 			var at: Vector2 = p.global_position / MAP_UNIT
 			carried[k] = Vector4(at.x, at.y, 0, 0)
 			k += 1
-	var walk := [carried, k if LandLight.on else 0]
+	var burning := LandLight.carried.duplicate()
+	burning.resize(4)
+	var walk := [carried, k if LandLight.on else 0, burning, mini(LandLight.carried.size(), 4) if LandLight.on else 0]
 	if walk != _walk:
 		_walk = walk
 		_walk_n += 1
@@ -986,7 +1034,7 @@ func _share() -> void:
 ## Tells chunk c's shader.
 func _shared(c: Dictionary) -> void:
 	var mat: ShaderMaterial = c["sprite"].material
-	var told: Array = c.get("told", [null, 0, 0])
+	var told: Array = c.get("told", [null, 0, 0, 0])
 	var new_mat: bool = told[0] != mat
 	if new_mat or told[1] != _sky_n:
 		mat.set_shader_parameter("night", _sky[0])
@@ -996,19 +1044,74 @@ func _shared(c: Dictionary) -> void:
 	if new_mat or told[2] != _walk_n:
 		mat.set_shader_parameter("players", _walk[0])
 		mat.set_shader_parameter("player_n", _walk[1])
+		if new_mat or _walk[3] > 0 or int(told[3]) > 0:
+			hand_to(mat)
 	if new_mat or told[1] != _sky_n or told[2] != _walk_n:
-		c["told"] = [mat, _sky_n, _walk_n]
+		c["told"] = [mat, _sky_n, _walk_n, _walk[3]]
+
+
+## Tells a shader (this land's, or that of something laid over it: den_floor.gd) which lights people carry, and how a pool fades.
+func hand_to(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("carried", _walk[2])
+	mat.set_shader_parameter("carried_n", _walk[3])
+
+
+## The torches and lanterns in people's hands: each brightens as it is taken out and dies away as it goes back (BURN
+## seconds), at its bearer's feet.
+func _burn(delta: float) -> void:
+	var now := PackedVector4Array()
+	for i in players.size():
+		var p = players[i]
+		var reach := LandLight.in_hand[i] if i < LandLight.in_hand.size() else 0.0
+		var was: Vector2 = _burning.get(i, Vector2.ZERO)      # (reach, strength)
+		if not is_instance_valid(p) or not p.visible:
+			reach = 0.0
+		var s := move_toward(was.y, 1.0 if reach > 0.0 else 0.0, delta / BURN)
+		_burning[i] = Vector2(reach if reach > 0.0 else was.x, s)
+		if s > 0.0 and is_instance_valid(p):
+			var at: Vector2 = p.global_position / MAP_UNIT
+			now.append(Vector4(at.x, at.y, _burning[i].x, s))
+	LandLight.carried = now
+
+
+## What stands about where somebody comes by with a light is tinted as they pass: the land's own things in reach, and what
+## has just been left behind. A third of them a frame.
+func _tint_by_hand() -> void:
+	var near := {}
+	for l in LandLight.carried:
+		var at := Vector2(l.x, l.y) * MAP_UNIT
+		var r := l.z * MAP_UNIT * LandLight.RIM + 32.0
+		var box := Rect2(at - Vector2(r, r * 0.8), Vector2(r, r * 0.8) * 2.0)
+		for key in chunks:
+			var c: Dictionary = chunks[key]
+			if not c.has("light") or not Rect2(Vector2(c["at"]) * CHUNK_UNITS, Vector2(CHUNK_UNITS, CHUNK_UNITS)).grow(32.0).intersects(box):
+				continue
+			for s in c["things"]:
+				if is_instance_valid(s) and box.has_point(s.position):
+					near[s] = true
+	for s in near.keys() + _by_hand.keys():
+		if is_instance_valid(s) and (not near.has(s) or posmod(s.get_instance_id() / 2 + _frame, 3) == 0):
+			_tint_thing(s)
+	_by_hand = near
+
+
+## How much of a torch's or a lantern's own light there is at a point (world units), 0 to 1: the lamps on the land.
+func lamp_at(at: Vector2) -> float:
+	var art := at / MAP_UNIT
+	var c: Dictionary = chunks.get(LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX)), {})
+	return LandLight.lamp_share(c["light"], art) if c.has("light") else 0.0
 
 
 ## The light at a point (world units) as a tint. (What a player makes out round them in the dark is on the ground only,
 ## never on anybody: version 142.)
-func light_at(at: Vector2) -> Color:
+## `hands` false: without the torches and lanterns people carry.
+func light_at(at: Vector2, hands := true) -> Color:
 	var art := at / MAP_UNIT
 	var key := LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX))
 	var c: Dictionary = chunks.get(key, {})
 	if c.is_empty() or not c.has("light"):
 		return LandLight.sample(null, PackedVector4Array(), art)
-	return LandLight.sample(c["light"], c["lamps"], art)
+	return LandLight.sample(c["light"], c["lamps"], art, hands)
 
 
 ## Tints chunk c's things for the light they stand in (a lantern is a light itself: never).
@@ -1019,18 +1122,23 @@ func _tint_things(c: Dictionary) -> void:
 	for s: Sprite2D in c["things"]:
 		if not is_instance_valid(s):
 			continue
-		var tint := Color.WHITE if UNLIT.has(str(s.get_meta("land", ""))) or s.get_meta("glows", false) else light_at(s.position + Vector2(0, SORT_BIAS))
-		s.modulate = Color(tint.r, tint.g, tint.b, s.modulate.a)
+		_tint_thing(s)
+
+
+func _tint_thing(s: Sprite2D) -> void:
+	var tint := Color.WHITE if UNLIT.has(str(s.get_meta("land", ""))) or s.get_meta("glows", false) else light_at(s.position + Vector2(0, SORT_BIAS))
+	s.modulate = Color(tint.r, tint.g, tint.b, s.modulate.a)
 
 
 ## Every frame: the day moves on, the shaders hear where everybody is, and those who move take the light they are in.
 ## (Others standing in the world, such as chests and Pip, every RELIGHT_EVERY frames; the land's own things when the
 ## night changes.)
-func _light(_delta: float) -> void:
+func _light(delta: float) -> void:
 	_frame += 1
 	var night_moved := absf(LandLight.night - _night_shown) > 0.001
 	_night_shown = LandLight.night
 	var redo := 0
+	_burn(delta)
 	_share()
 	for key in chunks:
 		var c: Dictionary = chunks[key]
@@ -1038,17 +1146,22 @@ func _light(_delta: float) -> void:
 			continue
 		if night_moved:
 			_lamps_of(c)
+		elif int(c.get("lit", 0)) > 0 and _frame % LiveLight.EVERY == 0 and _wanted().has_point(c["at"]):
+			_flicker(c, c["sprite"].material)
 		_shared(c)
 		if redo < 2 and absf(float(c.get("night", 0.0)) - LandLight.night) > 0.001:
 			_tint_things(c)
 			redo += 1
+	if not LandLight.carried.is_empty() or not _by_hand.is_empty():
+		_tint_by_hand()
 	if world == null:
 		return
 	var view: Rect2 = rig.view_rect().grow(96.0) if rig != null else Rect2()
 	_hear_movers()
 	for n in _movers:
 		_tint_actor(n, view)
-	for k in range(posmod(-_frame - 1, RELIGHT_EVERY), world.get_child_count(), RELIGHT_EVERY):
+	var every := RELIGHT_EVERY if LandLight.carried.is_empty() else RELIGHT_BY_HAND
+	for k in range(posmod(-_frame - 1, every), world.get_child_count(), every):
 		var n := world.get_child(k)
 		if n is CanvasItem and not (n is CharacterBody2D):
 			_tint_actor(n, view)
@@ -1065,6 +1178,15 @@ func _hear_movers() -> void:
 	world.child_exiting_tree.connect(func(n): _movers.erase(n))
 
 
+## How far a point is from the nearest player (world units).
+func _off(at: Vector2) -> float:
+	var least := INF
+	for p in players:
+		if is_instance_valid(p) and p.visible:
+			least = minf(least, at.distance_to(p.global_position))
+	return least
+
+
 func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
 	if ci.has_meta("land"):
 		return
@@ -1078,5 +1200,5 @@ func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
 	var at: Vector2 = (ci as Node2D).global_position if ci is Node2D else Vector2.ZERO
 	if rig != null and not view.has_point(at):
 		return
-	var tint := LandLight.actor_tint(light_at(at)) if LandLight.on else Color.WHITE
+	var tint := Color.WHITE if not LandLight.on else (LandLight.actor_tint(light_at(at)) if ci is CharacterBody2D else LandLight.thing_tint(light_at(at), _off(at)))
 	ci.self_modulate = Color(tint.r, tint.g, tint.b, ci.self_modulate.a)

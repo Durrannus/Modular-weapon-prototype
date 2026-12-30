@@ -91,6 +91,7 @@ var added: Array = []
 ## if it has none)}. Made by world_gen.gd; `opened` (which have been lifted) is saved with the world.
 var veils: Array = []
 var veil_of := {}                # tile index -> the number of the veil over it (only while it is veiled)
+var round_at := Vector2i(-1, -1) # the middle of the Shale Wyrm's round, for its light (land_dark.gd; not saved)
 var opened: Array = []           # the veils lifted since the land was made, in the order they were lifted
 ## Rock that came down on open ground after the land was made (version 74: a rockslide, events.gd): tile index -> what
 ## it is (ROCK, TIN or COPPER). Saved with the world as "filled"; digging one takes it out again.
@@ -212,6 +213,7 @@ func frozen(same = null) -> RefCounted:
 	f.walled = walled
 	f.trodden = trodden
 	f.granite = granite
+	f.round_at = round_at
 	f.tidy = tidy
 	f.dug = dug.duplicate() if same == null else same.dug
 	f.filled = filled.duplicate() if same == null else same.filled

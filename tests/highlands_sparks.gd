@@ -270,7 +270,8 @@ func _pocket() -> void:
 	var steep := 0.0
 	for d in 6:
 		steep = maxf(steep, absf(rows[d + 1] - rows[d]))
-	_check(middle.get_luminance() > 0.8 and steep < 0.35, "bright in the middle and fading outwards %s" % str(rows))
+	# (The step where the light sinks into the rock's top; the dark beyond it is deeper since the caves went dark in version 173.)
+	_check(middle.get_luminance() > 0.8 and steep < 0.4, "bright in the middle and fading outwards %s" % str(rows))
 	LandLight.fixed = 0.0
 	_check(sp.holds(s.tile) and g.homes._of_places(s.tile), "nothing can be built on it")
 	# Taken: into the inventory, the light fades out.

@@ -44,6 +44,7 @@ const Rebind := preload("res://tests/bot/rebind.gd")
 const Places := preload("res://tests/bot/places.gd")
 const Looks := preload("res://tests/bot/looks.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const Torches := preload("res://tests/bot/torches.gd")
 const Lab := preload("res://scripts/lab.gd")
 
 const TILE := 32.0
@@ -257,6 +258,8 @@ func _copy_dir(from: String, to: String) -> void:
 		DirAccess.copy_absolute(from + "/" + f, to + "/" + f)
 
 
+var _frames_seen := 0
+
 func _on_frame() -> void:
 	var now := Time.get_ticks_usec()
 	if _skip > 0:
@@ -267,6 +270,8 @@ func _on_frame() -> void:
 	_last_us = now
 	_slept_us = 0
 	game_seconds += 1.0 / 60.0
+	_frames_seen += 1
+	Torches.keep(_game() if boot != null else null, _frames_seen)
 
 
 # --- Steps -------------------------------------------------------------------------------------
@@ -2244,6 +2249,8 @@ func _finish() -> void:
 	var lines: Array = []
 	lines.append("TEST BOT REPORT  version %s  world number %d" % [_version(), seed_value])
 	lines.append("%s: %d of %d steps went fine, %d error(s), %d time(s) stuck." % ["PASSED" if passed else "FAILED", steps.size() - failed, steps.size(), script_errors.size(), stuck_events.size()])
+	if Torches.put > 0:
+		lines.append("%d torch(es) put down to see by under the hill, %d of them given." % [Torches.put, Torches.given])
 	lines.append("")
 	for s in steps:
 		var f: Dictionary = s["frames"]

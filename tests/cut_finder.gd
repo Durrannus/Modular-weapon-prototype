@@ -120,6 +120,42 @@ static func steepest(d: PackedByteArray, w: int, h: int) -> float:
 	return float(most) / 4080.0
 
 
+## A faint straight edge in the dark (version 173, the Overseer, 30 December: judged "as a share of the light there, not
+## only its size"): the biggest jump of the light across a row's or a column's line between two 8 x 8 blocks, as a share of
+## the dimmer of the two, that keeps on along RUN pixels of that line. `d`: the light, a byte a pixel (0 the deepest
+## dark, 255 the open); `deepest`: how much light the deepest dark still has (LandLight.DEEP). FAINT is the most let through:
+## a soft fade comes to about 0.16, and the end of the straight ramp of version 172 to 0.4.
+const FAINT := 0.28
+
+static func faint(d: PackedByteArray, w: int, h: int, deepest: float) -> Array:
+	var bw := w / 8
+	var bh := h / 8
+	var B := PackedFloat32Array()
+	B.resize(bw * bh)
+	for by in bh:
+		for bx in bw:
+			var sum := 0
+			for y in range(by * 8, by * 8 + 8):
+				for x in range(bx * 8, bx * 8 + 8):
+					sum += d[y * w + x]
+			B[by * bw + bx] = deepest + (1.0 - deepest) * float(sum) / 16320.0
+	var worst := [0.0, 0, 0, ""]
+	for down in [false, true]:
+		for by in bh - (1 if down else 3):
+			for bx in bw - (3 if down else 1):
+				var least := INF
+				var way := 0.0
+				for k in 3:          # (three blocks along the line: RUN pixels)
+					var a := B[(by + (0 if down else k)) * bw + bx + (k if down else 0)]
+					var b := B[(by + (1 if down else k)) * bw + bx + (k if down else 1)]
+					var s := (b - a) / minf(a, b)
+					least = minf(least, absf(s) if way == 0.0 or signf(s) == way else 0.0)
+					way = signf(s)
+				if least > worst[0]:
+					worst = [least, bx * 8 + (0 if down else 8), by * 8 + (8 if down else 0), "row" if down else "column"]
+	return worst
+
+
 ## The straightest line in a painting laid edge to edge (the 512 px rock tops, version 139; the Overseer, 22 December:
 ## a level step in the rock "dead straight and at exactly the same height in the rock on BOTH sides of the tunnel",
 ## which was the grey top's four pieces not meeting along its middle row and column). For every row and every column:
