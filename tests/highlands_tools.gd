@@ -1516,8 +1516,10 @@ func _no_loose_hand() -> void:
 				wrong += 1
 	var books: Array = ["body/tools/stride.json", "body/hand/stride.json"].map(func(f): return str(Art.json(f)["bodies"]["man"]["legs"]["file"]).get_file())
 	_check(out == 17 and wrong == 0 and books == ["man_legs_clean.png", "man_legs_clean.png"], "the walking legs are without the %d loose pixels by the hip, and no other pixel changed (%d)" % [out, wrong])
-	# Walking down with a tool, the far arm is behind the body on these steps: no scrap of its hand by the hip.
+	# Walking down with a tool, the far arm is behind the body on these steps: no scrap of its hand by the hip. (A handle
+	# may lie across that spot, so it is his own skin's colours that are looked for.)
 	var steps := {"man": [2, 3, 6], "woman": [2, 6]}
+	var skin := {"man": ["b98767", "8c6750", "785745"], "woman": ["d8a078", "b07850", "7f5a46"]}
 	var scraps: Array = []
 	var sheets := 0
 	for who in steps:
@@ -1525,8 +1527,11 @@ func _no_loose_hand() -> void:
 			var img := Art.texture("body/tools/%s_%s_carry.png" % [who, tool]).get_image()
 			sheets += 1
 			for step in steps[who]:
-				if not img.get_region(Rect2i(step * 128 + 71, 3 * 122 + 74, 5, 6)).is_invisible():
-					scraps.append("%s %s step %d" % [who, tool, step])
+				for k in 5 * 11:
+					var px := img.get_pixel(step * 128 + 71 + k % 5, 3 * 122 + 73 + k / 5)
+					if px.a > 0.0 and px.to_html(false) in skin[who]:
+						scraps.append("%s %s step %d" % [who, tool, step])
+						break
 	_check(sheets == 20 and scraps.is_empty(), "walking down with a tool, no scrap of a hand beside the hip on any step (%d sheets; %s)" % [sheets, ", ".join(scraps)])
 
 

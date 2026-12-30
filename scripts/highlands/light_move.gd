@@ -66,8 +66,7 @@ func tick(p, delta: float) -> void:
 			or p.global_position.distance_to(to) > LOST:
 		t = -1.0
 		p.tool_dir = Vector2.ZERO
-		p.tool_move = 1.0
-		p.tool_look = {}
+		p.tool_move = 1.0      # (`tool_look` stays what tools.gd has just said, so what is in the hand never blinks out)
 		return
 	if left > 0.0:
 		p.move_and_collide((to - p.global_position) * minf(delta / left, 1.0))

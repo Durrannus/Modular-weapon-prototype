@@ -35,6 +35,9 @@ const Look := preload("res://scripts/look.gd")
 
 const DIR := "body/hand/"
 const PARTS := "swing/new/"
+## The walks drawn from a cleaned copy of their approved sheet (a scrap of the far hand by the hip, walking down, taken out:
+## tools/new_art/clean_carry.py). [] draws every approved sheet as it is.
+const CLEANED := ["man_sword", "woman_sword", "man_bow", "woman_bow"]
 const CUT := 3.0       # a sword: the grip's rows down to this many above its hold are its guard: the blade's foot
 
 
@@ -137,7 +140,7 @@ static func look(body: String, weapon: Dictionary, blow := "", dress := {}) -> D
 		_:
 			return {}
 	var name := "%s_%s" % [body, kind] if blow == "" else "%s_%s_%s" % [body, kind, blow]
-	out["under"] = Look.texture(DIR + name + "_under.png", dress)
+	out["under"] = Look.texture(DIR + under_sheet(name), dress)
 	out["over"] = Look.texture(DIR + name + "_over.png", dress)
 	# (A blow's streak may be drawn again for a type that reaches further or less far: "fx_shapes" names those types.)
 	var shape := HeldArt.head_shape(weapon)
@@ -152,6 +155,11 @@ static func look(body: String, weapon: Dictionary, blow := "", dress := {}) -> D
 	return out
 
 
+## The body's sheet under the weapon: a cleaned copy for the kinds in `CLEANED`, else the approved one.
+static func under_sheet(name: String) -> String:
+	return name + ("_under_clean.png" if name in CLEANED else "_under.png")
+
+
 ## The sheets `look` and `_stride_look` take for one blow of a weapon ("" is the kind's own): [those with the body on them,
 ## those without (the streak)]. scripts/look_ahead.gd gets them ready before the fight.
 static func sheets(body: String, weapon: Dictionary, blow: String) -> Array:
@@ -160,7 +168,7 @@ static func sheets(body: String, weapon: Dictionary, blow: String) -> Array:
 	if rig.is_empty():
 		return [[], []]
 	var name := "%s_%s" % [body, kind] if blow == "" else "%s_%s_%s" % [body, kind, blow]
-	var out: Array = [DIR + name + "_under.png", DIR + name + "_over.png"]
+	var out: Array = [DIR + under_sheet(name), DIR + name + "_over.png"]
 	if rig.get("top", false):
 		out.append(DIR + name + "_top.png")
 	var who: Dictionary = stride_book().get("bodies", {}).get(body, {})
