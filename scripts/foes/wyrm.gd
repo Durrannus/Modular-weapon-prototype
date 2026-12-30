@@ -26,10 +26,11 @@ static var HP_MORE := 0.7            # more for each player past the first, as R
 # bronze: its head from 0.40 and the breach from 0.42. In whole bronze a breach takes 30% of your health and its head a
 # bit less, as the Bible has it; in whole tin about a third. No blow of it may take over half in whole tin or over a third
 # in bronze: highlands_deep.gd. Older numbers: 0.55 and 0.58 in 158, when armour took off more.)
-static var TOUCH := 0.52             # what its head does to whoever it runs into, of their whole health
+static var TOUCH := 0.535            # what its head does to whoever it runs into, of their whole health (0.52 until 30 Dec 2026: three bites in whole tin left you on 1 health)
 static var BODY_TOUCH := 0.26        # ... what a ring of its body does ...
 static var TAIL_TOUCH := 0.18        # ... and its tail
 static var QUICKER := 0.5            # how much faster it is with no health left, growing evenly from none at full health
+static var WARN_QUICKER := 0.5       # its warnings shorten by only this share of that, so a fast Wyrm stays fair (30 Dec 2026)
 static var BREACH := 0.54            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
@@ -304,6 +305,12 @@ func haste() -> float:
 	return 1.0 + float(QUICKER) * (1.0 - clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0))
 
 
+## How much shorter its warnings are than at full health (the crack, rearing up to spit, a gob's shadow): only
+## WARN_QUICKER of `haste`, so that it moves quicker as it weakens but there is still time to get out.
+func warned() -> float:
+	return 1.0 + (haste() - 1.0) * float(WARN_QUICKER)
+
+
 func _go(speed_now: float, delta: float) -> bool:
 	gone = minf(gone + speed_now * haste() * delta, goal)
 	return gone >= goal - 0.01
@@ -345,7 +352,7 @@ func _act(delta: float) -> void:
 		"follow":
 			_follow(delta)
 		"crack":
-			if mode_t >= CRACK_TIME / haste():
+			if mode_t >= CRACK_TIME / warned():
 				_burst()
 		"burst":
 			if _go(BURST_SPEED, delta):
@@ -358,8 +365,8 @@ func _act(delta: float) -> void:
 				look = "roar"
 				_do("tell")
 		"tell":
-			mouth = clampf(mode_t * haste() / SPIT_TELL, 0.0, 1.0)
-			if mode_t >= SPIT_TELL / haste():
+			mouth = clampf(mode_t * warned() / SPIT_TELL, 0.0, 1.0)
+			if mode_t >= SPIT_TELL / warned():
 				_spit()
 				_do("open")
 		"open":
@@ -466,11 +473,11 @@ func _follow(delta: float) -> void:
 	if mode_t >= FOLLOW / haste() and next.distance_to(to) < 14.0:
 		spot = next
 		var c := WyrmFx.Crack.new()
-		c.time = CRACK_TIME / haste()
+		c.time = CRACK_TIME / warned()
 		_put(c, spot)
 		var m := WyrmFx.Mark.new()
 		m.reach = BURST_REACH
-		m.time = CRACK_TIME / haste()
+		m.time = CRACK_TIME / warned()
 		_put(m, spot)
 		marks = [c, m]
 		Sfx.play(self, "rumble", -4.0, 1.15)
@@ -556,7 +563,7 @@ func _spit() -> void:
 			b.from = foot + dir * 20.0
 			b.up = z + 4.0
 			b.wait = 0.5 + (float(k) * float(BLOB_EVERY) + 0.12 * float(i)) / haste()
-			b.fall = float(BLOB_FALL) / haste()
+			b.fall = float(BLOB_FALL) / warned()
 			b.slant = float(k - 1) * 10.0
 			b.damage = BLOB_HURT
 			b.pool = {"life": POOL_LIFE, "damage": POOL_HURT}

@@ -2,9 +2,10 @@ extends SceneTree
 ## The computer fights the Shale Wyrm in its own round, with whole weapons of one metal and the best armour the anvil
 ## makes, and says how long each fight took and what it cost. (The Bible: "tuned around full bronze".) Not a check: it
 ## measures. A line for each fight, then a table: the middle of the fights of each weapon.
-##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all] [meters=off] [armour=copper]
-## It plays as somebody who knows the fight a little: it stays at its weapon's distance, steps out of the red rings and
-## the acid and away from the head (and not always at once: SLOW_TO), dodges now and then, and uses its rune when ready.
+##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all] [meters=off] [armour=copper] [why=1]
+## (`why=1`: a hit by its head is counted by what the Wyrm was doing then.)
+## It plays as somebody who knows the fight a little: it stays at its weapon's distance, steps out of the cracks, the
+## gobs' shadows, the acid and the way of its moving rings, and away from the head (and not always at once: SLOW_TO), dodges now and then, and uses its rune when ready.
 ## Without `fair` its health is filled up whenever it falls under half, so that every fight runs to its end.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -16,6 +17,7 @@ const Debug := preload("res://tests/bot/debug.gd")
 const Save := preload("res://scripts/save.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
 const AiMind := preload("res://tests/bot/ai_mind.gd")
+const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 
 ## For the AI player (ai_mind.gd asks these of whoever runs the fight).
 const WINDUPS := ["crack", "tell", "to_spit", "rise", "to_weave"]
@@ -182,7 +184,7 @@ func _run() -> void:
 			r["kind"] = w["kind"]
 			all.append(r)
 			found.append(r)
-			print("%-22s %s in %5.0f s, lost %4.0f health (%d hits) %s, used its rune %d times, dodged %d, wanted a dodge with none %d" % [w["name"], r["end"], r["time"], r["lost"], r["hits"], r["by"], r["runes"], r["dodges"], r["empty"]])
+			print("%-22s %s in %5.0f s, lost %4.0f health (%d hits) %s, the Wyrm had %d%% left, used its rune %d times, dodged %d, wanted a dodge with none %d" % [w["name"], r["end"], r["time"], r["lost"], r["hits"], r["by"], roundi(float(r["wyrm_left"]) * 100.0), r["runes"], r["dodges"], r["empty"]])
 		rows.append({"kind": w["kind"], "name": w["name"], "all": all})
 	if opt.has("out"):
 		var f := FileAccess.open(opt["out"], FileAccess.WRITE)
@@ -277,14 +279,16 @@ func _duel(kind: String) -> Dictionary:
 			ai_took = 0.0
 		else:
 			_play(w, kind, ticks)
+		var landing := _gob_lands()
 		await physics_frame
 		if p.hp < last - 0.01:
 			lost += last - p.hp
 			hits += 1
-			var how := "acid" if last - p.hp < 8.0 else ("breach" if w.mode == "burst" else "head")
+			var how := _what_hit(w, landing)
 			by[how] = roundi(float(by.get(how, 0)) + last - p.hp)
 			ai_took += last - p.hp
-			ai_how = {"acid": "acid", "breach": "its burst from under the floor", "head": "its head running into you"}[how]
+			ai_how = {"gob": "a gob of acid landing on you", "pool": "acid on the floor", "breach": "its burst from under the floor",
+				"head": "its head running into you", "ring": "its body running into you", "tail": "its tail running into you"}.get(how, how)
 		if p.dodge_started != seen_dodge:
 			seen_dodge = p.dodge_started
 			dodges += 1
@@ -313,11 +317,11 @@ func _duel(kind: String) -> Dictionary:
 		pad.release(JOY_BUTTON_X)
 		pad.release(JOY_BUTTON_RIGHT_SHOULDER)
 		ai.finish(end, "after %.0f s; you took %.0f in all; %d potions drunk" % [ticks / 60.0, lost, drunk])
-	_rest()
-	await _frames(300)
 	var left := 0.0
 	if is_instance_valid(w) and not w.dead:
 		left = float(w.hp) / maxf(float(w.max_hp), 1.0)
+	_rest()
+	await _frames(300)
 	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by, "dodges": dodges, "empty": empty,
 		"potions": drunk, "wyrm_left": left, "blows": blows.stop(), "perks": PerkWatch.Perks.clean(g.levels.perks[0]) if g.levels.perks.size() > 0 else []}
 
@@ -329,6 +333,31 @@ func _rest() -> void:
 	p.input.dash_pressed = false
 	p.input.ability_pressed[0] = false
 	p.input.ability_held[0] = false
+
+
+## Is a gob about to land on the player this tick? (Asked before the tick: a gob is gone once it has landed.)
+func _gob_lands() -> bool:
+	for q in get_nodes_in_group("acid_gobs"):
+		if q.to != Vector2.INF and q.t + 1.5 / 60.0 >= q.wait + q.fall and p.global_position.distance_to(q.to - Vector2(0, WyrmFx.SORT)) < WyrmFx.Blob.REACH + 2.0:
+			return true
+	return false
+
+
+## What took the health it lost this tick: a gob, the burst, its head, a ring or its tail, or acid on the floor.
+func _what_hit(w, landing: bool) -> String:
+	if landing:
+		return "gob"
+	if w.mode == "burst":
+		return "breach"
+	var on = w._runs_into(p.global_position + Vector2(0, 8))
+	if on == w:
+		return "head" if opt.get("why", "") == "" else "head while " + str(w.mode)
+	if on != null:
+		return "tail" if on.look == "tail" else "ring"
+	for q in get_nodes_in_group("acid_pools"):
+		if q.global_position.distance_to(p.global_position + Vector2(0, 8)) < 46.0:
+			return "pool"
+	return "other"
 
 
 ## Has it had time to see this?
@@ -384,6 +413,22 @@ func _play(w, kind: String, i: int) -> void:
 	for q in get_nodes_in_group("acid_pools"):
 		if q.global_position.distance_to(me) < 46.0 and _minds(q.get_instance_id(), i):
 			go += (me - q.global_position).normalized() * 1.4
+	# (A gob's shadow: it comes down where the player stood when the shadow showed, so stepping off is enough.)
+	for q in get_nodes_in_group("acid_gobs"):
+		if q.to == Vector2.INF:
+			continue
+		var c: Vector2 = q.to - Vector2(0, WyrmFx.SORT)
+		var dd: float = c.distance_to(p.global_position)
+		if dd < WyrmFx.Blob.REACH + 14.0 and _minds(q.get_instance_id(), i):
+			go += ((p.global_position - c) / dd if dd > 1.0 else Vector2.RIGHT) * 1.8
+	# (A ring of its body that is up and moving, about to run into the player: step back off its way.)
+	if w.mode in ["to_weave", "weave", "burst", "off", "under", "rise", "to_spit", "follow"]:
+		for q in w.parts:
+			if not is_instance_valid(q) or q.z < -6.0 or q.z > 40.0:
+				continue
+			var dd: float = q.foot.distance_to(me)
+			if dd < float(q.radius) + float(w.BODY_MORE) + 14.0 and _minds("ring%d.%d.%d" % [q.get_instance_id(), w.step, w.hops], i):
+				go += ((me - q.foot) / dd if dd > 1.0 else Vector2.RIGHT) * 1.2
 	p.input.move = go.limit_length(1.0)
 	# (In real danger it lets go of everything and dodges, but not more often than about once a second.)
 	if danger and opt.get("style", "") == "careful":
