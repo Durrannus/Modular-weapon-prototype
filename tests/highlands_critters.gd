@@ -336,13 +336,19 @@ func _night() -> void:
 	_check(c.lights.filter(func(x): return x["at"].distance_to(here * 2.0) < 20.0).size() == 1, "a torch put down is one light to a moth, not two")
 	g.homes.torches.erase(0)
 	# In the dark under the hill they are as dark as the floor they stand on.
-	var dark := _find(g, "woodlouse", func(s): return s["on"] == "ground" and g.map.lamps.all(func(q): return (Vector2(q["x"], q["y"]) * 2.0).distance_to(s["at"]) > 400.0))
-	if not dark.is_empty():
+	# (Several places are tried: some of the floors found are by a cave's mouth, where it is still half light.)
+	var unlit := func(s): return s["on"] == "ground" and g.map.lamps.all(func(q): return (Vector2(q["x"], q["y"]) * 2.0).distance_to(s["at"]) > 400.0)
+	for k in 12:
+		var dark := _find(g, "woodlouse", unlit)
+		if dark.is_empty():
+			break
 		var w = await _put(g, "woodlouse", dark, Vector2(200, 40))
 		g.land.settle()
 		w.take_light()
 		var floor_light: Color = g.land.light_at(w.feet)
-		_check(w.self_modulate.is_equal_approx(floor_light) and floor_light.v < 0.6, "a woodlouse in an unlit cave is as dark as the floor (%.2f)" % floor_light.v)
+		if floor_light.v < 0.6 or k == 11:
+			_check(w.self_modulate.is_equal_approx(floor_light) and floor_light.v < 0.6, "a woodlouse in an unlit cave is as dark as the floor (%.2f)" % floor_light.v)
+			break
 	await _end(g)
 
 

@@ -283,7 +283,10 @@ func _put(kind: String, spot: Dictionary, anywhere: bool) -> void:
 	var more := {"bird": 3, "woodlouse": 2}
 	if not more.has(kind) or spot["on"] != "ground":
 		return
-	for k in _dice.randi_range(1, more[kind]):
+	var want := 1 + _dice.randi_range(1, more[kind])
+	for k in 12:                             # (rock, a chest or the like may be in the way of some)
+		if ones.size() >= want:
+			break
 		var at: Vector2 = spot["at"] + Vector2(_dice.randf_range(16.0, 34.0) * (1.0 if kind == "bird" else 0.7), 0).rotated(_dice.randf() * TAU) * Vector2(1.0, 0.7)
 		if spots.open_way(at, spot["at"]) and not spots.by_something_to_use(at) and (anywhere or not _view.grow(16.0).has_point(at)):
 			ones.append(make(kind, {"on": "ground", "at": at}))
