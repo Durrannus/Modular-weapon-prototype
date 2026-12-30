@@ -751,7 +751,7 @@ func _found() -> void:
 	_check(str(loot.left_in(k, 0)).contains(gift) and bag.count(gift) == 0, "opened: the accessory waits in the chest's inventory (version 60)")
 	loot.take_all(k, 0)
 	_check(bag.count(gift) == 1 and not gear.has(0, gift), "opened: the accessory is in your inventory, not in use")
-	_check(loot.said == "Found: %s" % Accessories.name_of(gift) and _fits(g, loot.said), "and the screen says so (\"%s\")" % loot.said)
+	_check(not str(loot.said).begins_with("Found"), "and the screen says nothing of it (30 December: no words for a find) (\"%s\")" % loot.said)
 	_check(is_equal_approx(gear.kits[0].nudged, gear.clock), "(and for a few seconds which button opens the inventory)")
 	_check(Gear.key_words(false) == "Tab" and Gear.key_words(true) == "Click the left stick", "(Tab, or a click of the left stick)")
 	# One you have already: coins in its place.
@@ -768,7 +768,7 @@ func _found() -> void:
 	loot.gift("stone", p.global_position)
 	_check(purse.coins == coins + int(Loot.GIFT_COINS) and bag.count("stone") == 0, "(a chest with no accessory gives none)")
 	for id in Accessories.POOL:
-		_check(_fits(g, "Found: %s" % Accessories.name_of(id)) and _fits(g, "%s again: %d coins instead" % [Accessories.name_of(id), int(Loot.GIFT_COINS)]), "the lines for the %s end short of the quests" % Accessories.name_of(id))
+		_check(_fits(g, "%s again: %d coins instead" % [Accessories.name_of(id), int(Loot.GIFT_COINS)]), "the lines for the %s end short of the quests" % Accessories.name_of(id))
 	# Version 120: an accessory the squad lacks lies on the ground in its beam, ONE for the squad, until somebody picks
 	# it up with the interact button. Nothing with a rarity is picked up by walking over it. With a full inventory it
 	# stays where it is.
@@ -789,7 +789,7 @@ func _found() -> void:
 	_check(drops.lying.size() == 1, "(room alone does not pick it up either)")
 	await _press(p, "interact_pressed")
 	_check(bag.count(other) == 1 and drops.lying.is_empty() and not gear.has(0, other), "and the interact button picks it up once there is room: in the inventory, not in use")
-	_check(loot.said == "Found: %s" % Accessories.name_of(other), "and the screen says so (\"%s\")" % loot.said)
+	_check(not str(loot.said).begins_with("Found"), "and the screen says nothing of it (\"%s\")" % loot.said)
 	bag.take("stone", bag.count("stone"))
 	bag.take("wood", bag.count("wood"))
 	# Elites: the accessory lies where the elite fell.

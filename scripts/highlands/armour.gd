@@ -37,25 +37,25 @@ const SLOT_NAMES := {"head": "Head", "body": "Body", "legs": "Legs"}
 const MAKES := ["scrap", "tin", "copper"]
 
 const PIECES := {
-	"scrap_helm": {"name": "Scrap helm", "slot": "head", "make": "scrap", "text": ""},
-	"scrap_jerkin": {"name": "Scrap jerkin", "slot": "body", "make": "scrap", "text": ""},
-	"scrap_boots": {"name": "Scrap leg guards", "slot": "legs", "make": "scrap", "text": ""},
+	"scrap_helm": {"name": "Scrap helm", "slot": "head", "make": "scrap", "text": "A dented goblin pot helm with a spike."},
+	"scrap_jerkin": {"name": "Scrap jerkin", "slot": "body", "make": "scrap", "text": "Leather with goblin iron plates on it."},
+	"scrap_boots": {"name": "Scrap leg guards", "slot": "legs", "make": "scrap", "text": "Leather leggings with rusty knee and shin plates."},
 	# Made at the anvil (version 86, stations.gd): the Items doc's "tin and copper: generic armour only, just a bit of
 	# defence". Polished plate since version 95 (Darren: "its not chain male its plate"). Texts: Claude's.
-	"tin_helm": {"name": "Tin helm", "slot": "head", "make": "tin", "text": ""},
-	"tin_mail": {"name": "Tin breastplate", "slot": "body", "make": "tin", "text": ""},
-	"tin_boots": {"name": "Tin leg plates", "slot": "legs", "make": "tin", "text": ""},
-	"copper_helm": {"name": "Copper helm", "slot": "head", "make": "copper", "text": ""},
-	"copper_mail": {"name": "Copper breastplate", "slot": "body", "make": "copper", "text": ""},
-	"copper_boots": {"name": "Copper leg plates", "slot": "legs", "make": "copper", "text": ""},
+	"tin_helm": {"name": "Tin helm", "slot": "head", "make": "tin", "text": "A polished tin helm with a nose bar."},
+	"tin_mail": {"name": "Tin breastplate", "slot": "body", "make": "tin", "text": "Polished tin plate with shoulder plates."},
+	"tin_boots": {"name": "Tin leg plates", "slot": "legs", "make": "tin", "text": "Polished tin thigh, knee and shin plates."},
+	"copper_helm": {"name": "Copper helm", "slot": "head", "make": "copper", "text": "A polished copper helm with an engraved brow."},
+	"copper_mail": {"name": "Copper breastplate", "slot": "body", "make": "copper", "text": "Polished copper plate with shoulder plates."},
+	"copper_boots": {"name": "Copper leg plates", "slot": "legs", "make": "copper", "text": "Polished copper thigh, knee and shin plates."},
 	# Bronze: the Bible's names. Texts: Claude's.
 	"bronze_sword_helm": {"name": "Bronze sword helm", "slot": "head", "make": "bronze", "text": "With a sword in hand you crit a little more."},
 	"bronze_hammer_helm": {"name": "Bronze hammer helm", "slot": "head", "make": "bronze", "text": "With a hammer in hand your blows shove a little harder."},
 	"bronze_bow_helm": {"name": "Bronze bow helm", "slot": "head", "make": "bronze", "text": "With a bow in hand you reload a little faster."},
 	"bronze_staff_helm": {"name": "Bronze staff helm", "slot": "head", "make": "bronze", "text": "With a staff in hand your mana comes back a little faster."},
 	"bronze_guard_helm": {"name": "Bronze guard helm", "slot": "head", "make": "bronze", "text": "More defence than the other helms, whatever you fight with."},
-	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": ""},
-	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": ""},
+	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate."},
+	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze thigh, knee and shin plates."},
 }
 ## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
 ## list, so it stays as it is: the anvil's pieces are MADE.)

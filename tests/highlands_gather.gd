@@ -29,7 +29,7 @@ func _items() -> void:
 		_check(Bag.ORDER.has(id) and Bag.NAMES.has(id) and Bag.TEXTS.has(id) and Bag.stack_of(id) == 99, "%s is a material that stacks to 99 (%s)" % [id, Bag.name_of(id)])
 		_check(ItemArt.size("item_" + id) == Vector2(16, 16) and ItemArt.size("drop_" + id) == Vector2(12, 12), "%s has the Art builder's inventory and ground pictures" % id)
 	for id in WildPlants.ITEMS:
-		_check(ItemArt.icon(id) != null and str(Bag.TEXTS[id]).contains("Nothing is made with"), "%s has an icon, and says it is for later (\"%s\")" % [id, Bag.TEXTS[id]])
+		_check(ItemArt.icon(id) != null and str(Bag.TEXTS[id]).length() > 5 and not str(Bag.TEXTS[id]).contains("Nothing is made"), "%s has an icon, and a few words on what it is (30 December) (\"%s\")" % [id, Bag.TEXTS[id]])
 	for k in 6:
 		_check(Tools.flower_of("flower_%d" % k) == Tools.FLOWERS[k] and Painter.things.has("flower_%d" % k), "flower_%d in the beds gives %s" % [k, Tools.FLOWERS[k]])
 	for kind in ["heath", "flower"]:

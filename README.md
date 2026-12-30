@@ -690,11 +690,14 @@ Darren, 30 December: *"I noticed a lot of help text in the game which is good fo
 - **Tips taught once, per character** (`scripts/highlands/taught.gd`): a line that only teaches shows until it has been up about 4 seconds in all, then never comes back; one already up stays until it goes out of sight. Which button opens the inventory when an accessory comes, "worn while in the satchel", "Carry what one needs to see it" on a station, "What you leave stays in the chest", and "take it to the forge to keep it" when a part is found (then just "Found the ..."). Kept in the character's save as "taught" ({tip: seconds}). Only what draws asks it, never `net_state()`: online each computer shows its own player's.
 - **On the way:** two forge guardian hints still spoke of red marks (gone since 172): "Slam: get out of the shadow." The tutorial said "drag the rune", mouse only: "Put the rune on a seat." An armour tag said its defence twice. "You need 3 tin bar" is "bars".
 
+- **Darren's rule, later the same day:** *"Items don't need to say anything when u pick them up unless it's quest like item ... Obviously they have a tiny description in inventory like. Heather 'plant grown, in the moor'"* and *"I want the player to have to use the wiki like terraria so it's exciting discovering but if your stuck u can easily look it up."* So every plain material, plant, tool-made piece and plain armour says in a few words what it IS ("A plant grown on the moor.", "A bar of smelted tin."), never what it is for or how to use it. Finding a part or an accessory says nothing; a part says "take it to the forge to keep it" once a character, because nobody could guess it. Quest things (the Warhorn's pieces, Rattlecrown's rings, the Blank stone, the keepers' finds and pages) keep their words, and so does what a potion or boots do.
+
 ### Choices made here that nobody has confirmed
 
 - Every line's new words, and which went (Claude's, from the Overseer's rule).
+- Every plain thing's few words of what it is (`bag.gd` `TEXTS`, `armour.gd`).
 - Four seconds before a tip counts as taught; which lines are tips.
-- Plain armour has no words of its own, only where it is worn and its Defence.
+- Plain armour says only what it looks like, where it is worn and its Defence.
 
 ## Copper armour less, bronze more (the abilities builder, 30 December, for version 173)
 

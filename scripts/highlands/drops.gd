@@ -284,7 +284,8 @@ func take(d: Dictionary, i: int) -> bool:
 			loot.say("Your inventory is full")
 			Sfx.play(game, "click", -14.0, 0.7)
 			return false
-		loot.say(("Found the %s: take it to the forge to keep it" if Taught.once(i, "part_to_forge") else "Found the %s") % Rarity.name_of(item))
+		if Taught.once(i, "part_to_forge"):      # (30 December, Darren: a find says nothing unless it is a quest thing; the rule once)
+			loot.say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
 	elif Bag.is_boss(item):
 		if item in loot.KEPT:
 			if loot.holds_piece(i, item):
@@ -307,7 +308,6 @@ func take(d: Dictionary, i: int) -> bool:
 		if Accessories.has(item):
 			if loot._gear() != null:
 				loot._gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
-			loot.say("Found: %s" % Accessories.name_of(item))
 	if i < tools.hands.size():
 		tools.hands[i].gained[item] = tools.clock
 	Sfx.play(game, "pickup", -8.0, 1.2 if Rarity.of(item) != "" else 1.0)
