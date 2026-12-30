@@ -62,6 +62,7 @@ extends Node
 ##
 ## The rules run on the game's tick (tick()); nothing here asks any dice.
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -229,8 +230,6 @@ class Actor extends Node2D:
 	var shadow_at := Vector2(3, 1) # that shadow's middle from the feet, in its pictures' pixels
 	var shadow_k := 1.0            # how dark that shadow is (the hanging cage's darker: CAGE_SHADOW)
 	var under := ""                # a shadow piece under the feet, as a player's (Art's "shadow_m"; version 132)
-	var feet_tex: Texture2D        # the moor's grass over its foot (painted_land.gd feet_for), drawn over the picture
-	var feet_at := Vector2.ZERO    # where that overlay's foot is in it
 	var _shown := -1
 
 	func play(name: String, loop_ := true, again := false) -> void:
@@ -278,8 +277,6 @@ class Actor extends Node2D:
 			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13 * shadow_k))
 		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
-		if feet_tex != null:
-			draw_texture(feet_tex, -feet_at)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	func _ellipse(r: Vector2, c: Color) -> void:
@@ -566,9 +563,7 @@ func stand_stone(feet: Vector2, tile: Vector2i) -> Array:
 		pic = pic.get_region(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])))
 		pic.convert(Image.FORMAT_RGBA8)
 		var f := PaintedLand.feet_for(pic, Vector2i(int(foot[0]), int(foot[1])), (int(feet.x) * 7 + int(feet.y) * 13) & 0xffff, false, map, feet / Art.NEW_PX, true)
-		if not f.is_empty():
-			a.feet_tex = ImageTexture.create_from_image(f["img"])
-			a.feet_at = Vector2(float(f["fx"]), float(f["fy"]))
+		GrownFoot.over(a, f, Vector2(0, Actor.LIFT), Actor.PX * a.size)
 	var solid: Array = sbook.get("solid", [18, 5])
 	_solid(feet, Vector2(float(solid[0]), float(solid[1])) * UNIT)
 	_block(tile)
@@ -710,10 +705,7 @@ func _grow_in(a: Actor, who: String, strip: String) -> void:
 	var snowy := map != null and Snow.snowy_px(map, feet / UNIT)
 	var o := _vec(info["origin_feet"])
 	var f := PaintedLand.feet_for(img, Vector2i(o), (int(feet.x) * 7 + int(feet.y) * 13) & 0xffff, snowy, map, feet / Art.NEW_PX)
-	if f.is_empty():
-		return
-	a.feet_tex = ImageTexture.create_from_image(f["img"])
-	a.feet_at = Vector2(float(f["fx"]), float(f["fy"]))
+	GrownFoot.over(a, f, Vector2(0, Actor.LIFT), Actor.PX * a.size)
 
 
 func _solid(feet: Vector2, size: Vector2) -> CollisionShape2D:

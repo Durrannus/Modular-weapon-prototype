@@ -109,6 +109,7 @@ extends Node
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what you hold changes at once, on the tick (give(),
 ## open(), tick()); the things that hop out and fly to you are looks only, with dice of their own.
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -386,14 +387,7 @@ func _in_earth(s: Sprite2D, foot: Vector2, f: Array) -> void:
 		pic.decompress()
 	pic.convert(Image.FORMAT_RGBA8)
 	var e := PaintedLand.feet_for(pic, Vector2i(int(f[0]), int(f[1])), (int(foot.x) * 7 + int(foot.y) * 13) & 0xffff, false, map, at, true)
-	if e.is_empty():
-		return
-	var over := Sprite2D.new()
-	over.name = "Feet"
-	over.texture = ImageTexture.create_from_image(e["img"])
-	over.centered = false
-	over.offset = Vector2(-float(e["fx"]), -float(e["fy"]) + SORT_BIAS / _chest_px())
-	s.add_child(over)
+	GrownFoot.over(s, e, Vector2(0, SORT_BIAS / _chest_px()), 1.0)
 
 
 ## The chests whose hidden room has been found since (its veil lifted: highlands.gd) are there now. Returns how many.

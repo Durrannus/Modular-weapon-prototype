@@ -8,7 +8,7 @@ extends Node2D
 ##
 ## What the Bible does not say, and is Claude's (all of it in the README as Claude's choices):
 ##   - four bells, each rung once. Nobody needs a musical ear, or the sound on: each bell has its own size and its own
-##     sign cut in the stone at its foot, the same four signs are on the great bell's beam, and as the great bell plays
+##     sign cut in the rock it stands in, the same four signs are on the rock under the great bell, and as the great bell plays
 ##     each note its sign lights. The bell that has that note stirs and lights with it, wherever it hangs.
 ##   - the great bell plays as often as you ask it to. A bell rung in its turn stays lit; a wrong one puts them all out.
 ##   - three hounds lie asleep in the gorge from the start, so you see what a wrong bell will wake. Nothing else but a
@@ -21,6 +21,7 @@ extends Node2D
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/gorge/, tools/new_art/make_gorge.py). The bells' voice is a recorded one (sounds.gd).
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
@@ -44,7 +45,7 @@ static var ECHO_AFTER := 0.36        # and how long after (seconds)
 static var COME_AGAIN := 40.0        # seconds before a wrong bell can bring new hounds again
 
 const SAYS := {
-	"first": "An old bell taller than you. Four signs are cut in its beam.",
+	"first": "An old bell taller than you. Four signs are cut in the rock under it.",
 	"tune": "Four notes. The gorge gives them back.",
 	"wrong": "The wrong bell. The gorge falls silent, and something wakes.",
 	"wrong_quiet": "The wrong bell. The gorge falls silent.",
@@ -158,7 +159,7 @@ func _make_great() -> void:
 	great.foot = Vector2(float(great.tile.x) + 0.5, float(great.tile.y) + 0.75) * TILE
 	var hang := _in("great", book["great"]["hang"]) + Vector2(0, SORT_BIAS)
 	great.node = _piece(great.foot, func(n: Piece) -> void:
-		_oval(n, Vector2(0, SORT_BIAS - 1.0), Vector2(46, 7), Color(0.03, 0.03, 0.05, 0.28))
+		_oval(n, Vector2(0, SORT_BIAS - 1.0), Vector2(54, 7), Color(0.03, 0.03, 0.05, 0.28))
 		_put(n, "great", Vector2(0, SORT_BIAS))
 		_put(n, "great_bell_%d" % great.frame, hang))
 	_grow_in(great.node, "great", great.foot)
@@ -169,10 +170,10 @@ func _make_great() -> void:
 				_put(n, "lit_" + sign_of(b.size), _in("great", book["great"]["signs"][b.size]) + Vector2(0, SORT_BIAS - 0.2), Color(1, 1, 1, a)))
 	great.lights.add_to_group("unlit")
 	# The frame stops you all along (nobody walks through the bell), and what finds a way by the tiles goes round it.
-	_solid(great.foot + Vector2(-37, -10), Vector2(74, 11))
+	_solid(great.foot + Vector2(-49, -13), Vector2(98, 14))
 	for i in range(-1, 2):
 		_block(great.tile + Vector2i(i, 0))
-	_use(great.foot + Vector2(0, 6), REACH + 22.0, 86.0, "Listen to the great bell", func(_i): return tune_t < 0.0 and open_t < 0.0 and great.t > BUSY,
+	_use(great.foot + Vector2(0, 6), REACH + 22.0, 104.0, "Listen to the great bell", func(_i): return tune_t < 0.0 and open_t < 0.0 and great.t > BUSY,
 			func(i): play_tune(i), func(_i): return "Ring the great bell" if is_open() else "Listen to the great bell")
 
 
@@ -183,13 +184,13 @@ func _make_bell(k: int) -> void:
 	b.side = int(row["side"])
 	b.size = clampi(int(row["size"]), 0, NOTES.size() - 1)
 	b.note = float(NOTES[b.size])
-	b.foot = Vector2(float(b.tile.x) * TILE + (11.0 if b.side < 0 else TILE - 11.0), (float(b.tile.y) + 0.72) * TILE)
+	b.foot = Vector2(float(b.tile.x) * TILE + (20.0 if b.side < 0 else TILE - 20.0), (float(b.tile.y) + 0.72) * TILE)
 	var post := "post" if b.side < 0 else "post_r"
 	var sign_ := "sign_" if b.side < 0 else "sign_r_"
 	var hang := _in(post, book[post]["hang"]) + Vector2(0, SORT_BIAS)
 	var mark := _in(post, book[post]["sign"]) + Vector2(0, SORT_BIAS)
 	b.node = _piece(b.foot, func(n: Piece) -> void:
-		_oval(n, Vector2(-4.0 * float(b.side), SORT_BIAS - 1.0), Vector2(20, 5), Color(0.03, 0.03, 0.05, 0.28))
+		_oval(n, Vector2(0, SORT_BIAS - 1.0), Vector2(26, 6), Color(0.03, 0.03, 0.05, 0.28))
 		_put(n, post, Vector2(0, SORT_BIAS))
 		_put(n, sign_ + sign_of(b.size), mark)
 		_put(n, "bell_%d_%d" % [b.size, b.frame], hang))
@@ -199,10 +200,10 @@ func _make_bell(k: int) -> void:
 		if a > 0.02:
 			_put(n, "lit_" + sign_of(b.size), mark - Vector2(PX, PX + 0.2), Color(1, 1, 1, a)))
 	b.lights.add_to_group("unlit")
-	_solid(b.foot + Vector2(-9.0 if b.side < 0 else -15.0, -8), Vector2(24, 9))
+	_solid(b.foot + Vector2(-19, -12), Vector2(38, 13))
 	_block(b.tile)
 	bells.append(b)
-	_use(b.foot + Vector2(-8.0 * float(b.side), 4), REACH, 62.0, "Ring the bell", func(_i): return b.t > BUSY and open_t < 0.0, func(i): ring(k, i))
+	_use(b.foot + Vector2(0, 4), REACH, 74.0, "Ring the bell", func(_i): return b.t > BUSY and open_t < 0.0, func(i): ring(k, i))
 
 
 func _make_slab() -> void:
@@ -266,14 +267,7 @@ func _grow_in(n: Piece, name: String, foot: Vector2) -> void:
 	img = img.get_region(Rect2i(b[0], b[1], b[2], b[3]))
 	img.convert(Image.FORMAT_RGBA8)
 	var f := PaintedLand.feet_for(img, Vector2i(o[0], o[1]), (int(foot.x) * 7 + int(foot.y) * 13) & 0xffff, false, map, foot / PX)
-	if f.is_empty():
-		return
-	var s := Sprite2D.new()
-	s.texture = ImageTexture.create_from_image(f["img"])
-	s.centered = false
-	s.scale = Vector2(PX, PX)
-	s.position = Vector2(-float(f["fx"]), -float(f["fy"])) * PX + Vector2(0, SORT_BIAS)
-	n.add_child(s)
+	GrownFoot.over(n, f, Vector2(0, SORT_BIAS), PX)
 
 
 # --- The bells' voice --------------------------------------------------------------------------------------------

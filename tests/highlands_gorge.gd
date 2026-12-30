@@ -4,6 +4,7 @@ extends SceneTree
 ## hounds it wakes, the alcove opened with its chest and its find, the echo, two players, and what the save keeps.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_gorge.gd [-- only=plans|tune|wrong|open|two|saved]
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -208,6 +209,33 @@ func _by(q, k: int) -> Vector2:
 	return b.foot + Vector2(-20.0 * float(b.side), 16)
 
 
+## The grass over whatever stands on the land takes the ground's own light: none by day, all of it by night (30 December).
+func _feet_by_night(g) -> void:
+	var was := LandLight.fixed
+	var want := []
+	for night: float in [0.0, 1.0]:
+		LandLight.fixed = night
+		_stand(g.players[0], _great_foot(g) + Vector2(40, 20))
+		await _frames(30)
+		var ground: Color = g.land.light_at(_great_foot(g))
+		var foot: Sprite2D = g.gorge.great.node.get_node_or_null("Feet")
+		var same: bool = foot != null and foot.material == GrownFoot.material() and foot.self_modulate.is_equal_approx(Color(ground.r, ground.g, ground.b))
+		want.append(same and (ground.is_equal_approx(Color.WHITE) if night == 0.0 else ground.g < 0.6))
+	var marked := 0
+	var loose := 0
+	for n in g.world.get_children():
+		if n is CanvasItem and n.has_node("Feet"):
+			marked += 1
+			loose += int((n.get_node("Feet") as Sprite2D).material != GrownFoot.material() or not (n.has_meta(GrownFoot.MARK) or n.has_meta("land")))
+	LandLight.fixed = was
+	await _frames(8)
+	_check(want == [true, true] and marked > 20 and loose == 0, "the grass at a foot has the ground's own light, by day and by night, and so has every other thing's (%s; %d of them, %d without)" % [want, marked, loose])
+
+
+func _great_foot(g) -> Vector2:
+	return g.gorge.great.foot
+
+
 func _tune() -> void:
 	var g = _game(WORLD, 1, false)
 	await _frames(8)
@@ -221,7 +249,7 @@ func _tune() -> void:
 	_check(q.echo == 0.0, "outside the gorge nothing echoes")
 	_stand(p, q.great.foot + Vector2(0, 34))
 	await _frames(120)
-	_check(g.loot.said == Gorge.SAYS["first"], "whoever first comes to the great bell is told of the signs on its beam")
+	_check(g.loot.said == Gorge.SAYS["first"], "whoever first comes to the great bell is told of the signs in the rock")
 	_check(q.echo == 1.0 and range(AudioServer.get_bus_effect_count(bus)).any(func(e): return AudioServer.get_bus_effect(bus, e) is AudioEffectDelay and AudioServer.get_bus_effect(bus, e).tap1_active), "in the gorge every sound comes back")
 	_check(_prompt(g, "Listen to the great bell"), "it can be listened to")
 	p.input.interact_pressed = true
@@ -244,6 +272,7 @@ func _tune() -> void:
 	_stand(p, Vector2(g.map.spawn) * 32.0)
 	await _frames(150)
 	_check(q.echo == 0.0, "the echo stays behind in the gorge")
+	await _feet_by_night(g)
 	await _end(g)
 	_check(not range(AudioServer.get_bus_effect_count(bus)).any(func(e): return AudioServer.get_bus_effect(bus, e) is AudioEffectDelay), "and is off the sounds once the land is shut")
 

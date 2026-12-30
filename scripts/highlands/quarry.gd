@@ -49,6 +49,7 @@ extends Node2D
 ## timbers, the hook and the key are drawn by code, and nobody has a picture for carrying or dragging a keg (it is
 ## drawn in front of whoever carries it, and behind them when they face away).
 
+const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const LightMove := preload("res://scripts/highlands/light_move.gd")
 const CarryLook := preload("res://scripts/highlands/carry_look.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
@@ -123,7 +124,7 @@ class Keg extends RefCounted:
 	var node: Piece
 	var ring: Piece                  # the danger ring's node while its fuse burns (nothing is drawn since version 172: fx/warn.gd)
 	var it := {}                     # its entry in the game's interactables
-	var earth := {}                  # the way's earth over its foot where it stands now ({} none), ...
+	var earth: Sprite2D              # the way's earth over its foot where it stands now (null: none), ...
 	var earth_at := Vector2.INF      # ... worked out for this place
 	var from := Vector2.ZERO         # picked up: where it stood (the map's pixels), ...
 	var roll := 0.0                  # ... and the seconds its way up into your arms still takes
@@ -464,6 +465,7 @@ func _place(keg: Keg) -> void:
 	keg.ring.visible = keg.state == "lit"
 	keg.ring.queue_redraw()
 	keg.node.queue_redraw()
+	_in_earth(keg)
 
 
 ## How much of its way up into the arms a keg has still to go (1 at the start, 0 there).
@@ -629,8 +631,6 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 		at.x += roundf(sin(clock * 14.0))
 	Art.saw(n, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
-	if keg.state in ["ground", "lit"]:
-		_draw_earth(n, keg, at, b, foot)
 	if _burns(keg):
 		# The spark on the fuse: two or three bright pixels that flicker, and a wisp of smoke.
 		var sp: Array = e.get("spark", [24, 10])
@@ -651,10 +651,15 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 
 
 ## A keg standing on a way or a yard is in its earth, as every other thing there (painted_land.gd `_on_way`).
-func _draw_earth(n: Piece, keg: Keg, at: Vector2, b: Array, foot: Array) -> void:
-	if keg.earth_at != keg.at:
+func _in_earth(keg: Keg) -> void:
+	var stands: bool = keg.state in ["ground", "lit"]
+	if stands and keg.earth_at != keg.at and not book.is_empty() and sheet != null:
 		keg.earth_at = keg.at
-		keg.earth = {}
+		if keg.earth != null:
+			keg.earth.free()
+			keg.earth = null
+		var b: Array = book["keg"]["box"]
+		var foot: Array = book["keg"]["foot"]
 		var where := _world(keg.at) / PX
 		if PaintedLand.ON and PaintedLand.near_way(map, where):
 			var img := sheet.get_image()
@@ -665,10 +670,9 @@ func _draw_earth(n: Piece, keg: Keg, at: Vector2, b: Array, foot: Array) -> void
 			img = img.get_region(Rect2i(b[0], b[1], b[2], b[3]))
 			img.convert(Image.FORMAT_RGBA8)
 			var f := PaintedLand.feet_for(img, Vector2i(int(foot[0]), int(foot[1])), (int(keg.at.x) * 7 + int(keg.at.y) * 13) & 0xffff, false, map, where, true)
-			if not f.is_empty():
-				keg.earth = {"tex": ImageTexture.create_from_image(f["img"]), "from": Vector2(float(f["fx"]), float(f["fy"]))}
-	if not keg.earth.is_empty():
-		n.draw_texture_rect(keg.earth["tex"], Rect2(at - (keg.earth["from"] as Vector2) * PX, (keg.earth["tex"] as Texture2D).get_size() * PX), false)
+			keg.earth = GrownFoot.over(keg.node, f, Vector2(0, SORT_BIAS), PX)
+	if keg.earth != null:
+		keg.earth.visible = stands
 
 
 ## On the ground under everything: each keg's shadow. (A lit one's danger ring is its own node: `Keg.ring`.)

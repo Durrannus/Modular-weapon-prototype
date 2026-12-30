@@ -620,6 +620,15 @@ Darren, 30 December: *"Also don't snap kegs into place from 6 tiles away, the ra
 
 **What is Claude's here:** the step before you; the step up to the keg, its four places, and walking off cutting the rest of the reach short; that a wall or a shut door stops a blast; every word; that a keg tells you once, when you first put one near enough, to light it and get back.
 
+## Echo Gorge's bells in the rock, and the ground at things' feet by night (the places builder, 30 December, for version 173)
+
+Darren, 29 December: *"cant really see symbol on bell"*, and on 30 December of the bell stones, *"not good"*. Of three new ways drawn for them this is the third, passed by them on 30 December (*"Bells fine"*, as the Overseer has it).
+
+- **Each bell hangs over a boulder of the land's own rock**, its sign cut large into the rock's front, clear of the grass. The great bell hangs from a timber frame on a broad rock with all four signs. Lit signs shine pale gold and fade out softly, as before. How the puzzle works has not changed. The rocks are bigger than the old stones, so they stop you a little further out, and no way through the gorge is shut.
+- **The grass, earth and snow over the foot of anything that stands on the land now takes the ground's own light.** At night, and under the hill, it stood bright green round every bell, cairn, beacon, chest, cage and barrel, because the night's tint never reached it; round trees and boulders it was a little too green as well. The bare earth under Cairn Field's loose stones had the same fault. By day nothing looks different, but in the snow, where a snow bank now has the same faint cool tint as the snow it lies in.
+
+**What is Claude's here:** the art thread's sizes and places for the rocks and signs, the words "Four signs are cut in the rock under it." **Stand-ins:** the bells' pictures (`art/gorge/`). `tools/new_art/make_gorge.py` would bring the old frames back: do not run it again. Checks: `tests/highlands_gorge.gd`.
+
 ## Beacons, grottos and little scenes on the long walks (the places builder, 30 December, for version 173)
 
 Darren, 29 December, of the smaller Highlands: *"felt much better but give me ideas too"*, and of the list of ideas that followed: *"Do your picks etc"*. Three of the picks are here. All of them lie where the walk from one thing worth remembering to the next was longest, on every world, old and new: an older world gets them the next time it is opened, clear of every place in it and of whatever anybody has dug or built there. The land itself is made exactly as before.
@@ -2670,7 +2679,7 @@ It is the Game Bible's Cairn Field (Highlands doc, "Places and quests").
 It is the Game Bible's Echo Gorge (Highlands doc, "Places and quests").
 
 - **The great bell.** A bronze bell taller than you hangs in a stone frame near the gorge's entrance. Use it and it plays four notes, as often as you ask.
-- **You need no musical ear, and no sound.** Four signs are cut in its beam: hill, moon, water and pine. Each note lights its sign. The same sign is cut at the foot of the bell that has that note, and that bell stirs and lights with it. Each bell is also its own size: the bigger, the lower.
+- **You need no musical ear, and no sound.** Four signs are cut in the rock under it: hill, moon, water and pine. Each note lights its sign. The same sign is cut in the rock of the bell that has that note, and that bell stirs and lights with it. Each bell is also its own size: the bigger, the lower.
 - **Four bells along the walls.** Ring them in the tune's order. A bell rung in its turn stays lit. A wrong one puts them all out.
 - **The hounds.** Three lie asleep half way in. Walking past does not wake them, by day or night; a wrong bell or a blow does. With hardly any left, a wrong bell brings others running from out of sight, once in 40 seconds at most.
 - **The sealed alcove.** A great stone with a bell cut in it stands in the wall at the far end, and no pickaxe marks the rock round it. After the last bell they all ring together and the stone gives. Inside, by lantern light, stands a chest with a hidden room's loot. This is one of the places a unique weapon can lie.
