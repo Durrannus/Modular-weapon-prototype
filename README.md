@@ -640,6 +640,12 @@ The same rule of Darren's: *"we don't want it to be cut off like the lantern was
 
 **What is Claude's here:** how the two sides are mixed (the nearer a side, the more it counts).
 
+## The keg in both arms, and new tongs (the art thread and the places builder, 30 December, for version 173)
+
+Darren, 29 December: *"no pick up animation for keg and tongs need new art."* The first new pictures looked stuck on, so they were drawn again, and he gave them a thumbs up on 30 December. In the Old Quarry you now bend, lift the big keg and carry it on both arms, held from underneath, and put it down the same way; the keepers' tongs on their stone and in the bag are bigger and lie on the stone. They are stand-ins like everything drawn here, until the proper art is made.
+
+**How it is built.** The pictures and `keg.json` are in `art/body/tools/`, the keg and the tongs in `art/quarry/` and `art/sites/` (`tools/new_art/make_quarry.py`, `make_sites.py`: laid in from the art thread's pieces). `scripts/highlands/carry_look.gd` was in 172 already and waited for them.
+
 ## The time of day is kept when you leave (30 December, for version 173)
 
 Going "Back to title" at night and opening the same world again gave you morning. The game put its light back to morning for the title first and wrote the world's save after, so the save always said morning. (Closing the window or "Quit game" kept the time.) It had been so since version 73, when day and night came. The save is written first now, and the check leaves a world at night and opens it at night.
@@ -2780,7 +2786,6 @@ What Darren found in the places on 29 December, in Darren's words, and what was 
 
 ### Not in yet
 
-- *"no pick up animation for keg and tongs need new art."*: the first new pictures looked stuck on, so they are being drawn again. The keg is held before you as it was. The game is ready for them (`scripts/highlands/carry_look.gd`): with the pictures in `art/body/tools/` (`keg.json`) you bend, lift the keg and walk with it on both arms.
 - *"cant really see symbol on bell"*: the first new stones were turned down (*"Nah bell stones not good"*), so Echo Gorge has its old ones until Darren has picked.
 
 **What is Claude's here:** every number; the islet's chest and what the larder holds; that no weapon or dodge works in the icy water; how far she is heard before she comes; the size of the pools; the counts, shares and limits of the burning rocks; the smith's stone and the lines of words.
