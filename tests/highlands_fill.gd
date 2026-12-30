@@ -379,24 +379,6 @@ func _scenes() -> void:
 	g.scenes.end()
 	await _frames(3)
 	_check(g.interactables.size() < its and g.scenes.now == null and is_equal_approx(g.scenes.wait, Scenes.EVERY - 3.0 / 60.0) or absf(g.scenes.wait - Scenes.EVERY) < 0.2, "over, it takes everything of its own away, and the next waits %d seconds" % int(Scenes.EVERY))
-	# The stuck goat.
-	t = _spot(g, "goat")
-	g.scenes.begin("goat", t)
-	now = g.scenes.now
-	await _frames(2)
-	_stand(p, now.at + Vector2(0, 200))
-	for k in 3:
-		now._strike(now.heaps[2], 1.0)
-	await _frames(20)
-	_check(now.free and g.loot.drops.lying.any(func(d): return d["item"] == "goat_horn"), "a stuck goat: three blows on the stones let it out, and a horn lies there")
-	var rock := 0
-	for k in 480:
-		await physics_frame
-		var gt := Vector2i((now.goat.position / TILE).floor())
-		rock += 1 if k > 60 and not g.map.walkable(gt.x, gt.y) else 0
-	_check(now.over and now.step == now.road.size() and p.global_position.distance_to(now.goat.position) > Scenes.UNSEEN and rock == 0, "and it is off over the moor, round the rocks, %d away" % int(p.global_position.distance_to(now.goat.position)))
-	g.scenes.end()
-	await _frames(3)
 	await _rivals(g)
 	await _thief(g)
 	await _end(g)
@@ -609,16 +591,12 @@ func _gone() -> void:
 	g.scenes.on = false
 	var p = g.players[0]
 	p.unhurt = true
-	for kind in ["kill", "goat", "thief", "rivals"]:
+	for kind in ["kill", "thief", "rivals"]:
 		var t := _spot(g, kind)
 		g.scenes.begin(kind, t)
 		var now = g.scenes.now
 		_stand(p, now.at + Vector2(0, 260))
-		if kind == "goat":
-			for k in 3:
-				now._strike(now.heaps[2], 1.0)
-			await _wait(func(): return now.step == now.road.size(), 900)
-		elif kind == "kill":
+		if kind == "kill":
 			now._search(0)
 		else:
 			for pack in g.foes.packs.values().filter(func(q): return q.id <= -200000 and q.id > -210000):
@@ -683,12 +661,12 @@ func _when() -> void:
 		came.append(s.what)
 		if p.global_position.distance_to(s.now.at) < Scenes.UNSEEN:
 			seen += 1
-		if not s.lonely(Vector2i((s.now.at / TILE).floor())) and s.what != "goat":
+		if not s.lonely(Vector2i((s.now.at / TILE).floor())):
 			close += 1
 		s.end()
 	var twice := range(1, came.size()).filter(func(k): return came[k] == came[k - 1])
 	_check(came.size() >= 3 and came.size() <= 8 and seen == 0 and close == 0, "out on the moor %d come in a day, all out of sight and away from everything: %s (%.0f s to find a place on average)" % [came.size(), ", ".join(came), waits.reduce(func(a, b): return a + b, 0.0) / maxf(waits.size(), 1.0)])
-	_check(twice.is_empty() and Scenes.KINDS.keys().all(func(k): return came.count(k) in range(1, Scenes.A_DAY + 1)), "never the same twice running, all four kinds, none more than twice a day")
+	_check(twice.is_empty() and Scenes.KINDS.keys().all(func(k): return came.count(k) in range(1, Scenes.A_DAY + 1)), "never the same twice running, all three kinds, none more than twice a day")
 	s.today.clear()
 	# Not at night, in a fight, with somebody down, under the hill, at a boss.
 	var may := func() -> bool: return s._quiet()
@@ -779,7 +757,7 @@ func _saved() -> void:
 		if s != null:
 			await _open(g, s)
 			s.taken = kind != "cache"
-	g.scenes.last = "goat"
+	g.scenes.last = "thief"
 	await _frames(5)
 	var was: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
 	var kinds: PackedByteArray = g.map.kinds.duplicate()
@@ -793,16 +771,18 @@ func _saved() -> void:
 	_check(g.beacons.spots[1].lit and g.beacons.spots.filter(func(x): return x.lit).size() == 1, "the beacon still burns")
 	_check(g.map.kinds == kinds, "and the land is the same tile for tile, the crystals' ore with it")
 	_check(LandLight.extra.filter(func(l): return l.has("grotto") or l.has("beacon")).size() == lights, "with the same lights (%d)" % lights)
-	_check(g.scenes.last == "goat", "and it knows which scene came last")
+	_check(g.scenes.last == "thief", "and it knows which scene came last")
 	await _end(g)
 	# What is not ours in a save harms nothing.
 	var odd := was.duplicate(true)
+	odd["scenes"] = "goat"               # (a world left while the trapped goat was still among the scenes)
 	odd["beacons"] = [[1], "x", [99999, 3, 0], [5, "a", 1]]
 	odd["cracks"] = {"no": 1}
-	odd["scenes"] = 7
 	g = _game(WORLD, 1, odd, true)
 	await _frames(4)
-	_check(g.beacons.spots.is_empty() and g.scenes.last == "", "a save with nonsense in it opens")
+	_check(g.beacons.spots.is_empty() and g.scenes.last == "" and g.scenes.now == null, "a save with nonsense in it opens, and so does one whose last scene was the trapped goat")
+	g.scenes.setup(7)
+	_check(g.scenes.last == "", "and one with a number for it")
 	await _end(g)
 
 

@@ -1,8 +1,7 @@
 extends Node2D
 ## LITTLE SCENES ON THE LONG WAYS (the Game Bible, Highlands doc, "Filling the empty stretches"; Darren's pick of 29
 ## December 2026): now and then something is going on ahead of you on a stretch with nothing else on it. Goblins and hounds at
-## each other; a dead goat with the crows at it; a goat shut in by fallen stones; a goblin making off with a sack. Each
-## is a script of its own in scenes/.
+## each other; a dead goat with the crows at it; a goblin making off with a sack. Each is a script of its own in scenes/.
 ##
 ## One at a time, and no other for EVERY seconds after it. It starts out of everybody's sight, ahead of where somebody
 ## is going, by day, on the open moor well away from every place, camp and grotto; never while anybody is in a fight, at
@@ -20,7 +19,6 @@ const Sim := preload("res://scripts/sim.gd")
 const KINDS := {
 	"rivals": preload("res://scripts/highlands/scenes/rivals.gd"),
 	"kill": preload("res://scripts/highlands/scenes/kill.gd"),
-	"goat": preload("res://scripts/highlands/scenes/stuck_goat.gd"),
 	"thief": preload("res://scripts/highlands/scenes/thief.gd"),
 }
 
@@ -81,7 +79,8 @@ func tick(delta: float) -> void:
 	_look = LOOK
 	if not _quiet():
 		return
-	# (What it is to be comes first, so that one that suits few places comes as often as the others.)
+	# (What it is to be comes first, so that one that suits few places comes as often as the others. A goat shut in by fallen stones
+	# was the fourth until Darren, 30 December: "The goat trapped by rocks I don't like".)
 	var may := KINDS.keys().filter(func(k): return k != last and int(today.get(k, 0)) < A_DAY)
 	if may.is_empty():
 		return
@@ -147,7 +146,7 @@ func _ahead_of(p, kind: String) -> Vector2i:
 	for n in TRIES:
 		var a := Sim.between(-0.9, 0.9) + going.angle() if going.length() > 40.0 else Sim.between(0.0, TAU)
 		var at: Vector2 = p.global_position + Vector2.from_angle(a) * Sim.between(FAR[0], FAR[1]) * TILE
-		var t: Vector2i = KINDS[kind].by(self, Nav.tile_of(at))
+		var t := Nav.tile_of(at)
 		at = Nav.middle_of(t)
 		if not lonely(t) or not KINDS[kind].fits(self, t) or players.any(func(q): return is_instance_valid(q) and q.global_position.distance_to(at) < UNSEEN):
 			continue
@@ -199,17 +198,6 @@ func open_round(t: Vector2i, r: int) -> bool:
 			if not game.foes.nav.is_free(t + Vector2i(x, y)):
 				return false
 	return true
-
-
-## The foot of a rock face three wide, with open ground before it.
-func foot_of_rock(t: Vector2i) -> bool:
-	for x in range(-1, 2):
-		if map.kind(t.x + x, t.y - 1) != LandMap.ROCK or map.kind(t.x + x, t.y - 2) != LandMap.ROCK:
-			return false
-		for y in range(0, 3):
-			if not game.foes.nav.is_free(t + Vector2i(x, y)):
-				return false
-	return Snow.depth(map, float(t.x), float(t.y)) < -1.0
 
 
 ## The goblins' camp a thief at `t` would run for: not too near, not too far, and away from the players (world units; INF:
