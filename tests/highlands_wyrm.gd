@@ -285,6 +285,8 @@ func _moves() -> void:
 		await _frames(10)
 		took.append((w.gone - from) * 6.0)
 	_check(took[0] < took[1] - 20.0 and took[1] < took[2] - 20.0 and absf(took[0] - Wyrm.WEAVE_SPEED) < 4.0, "it weaves faster the lower its health gets (%.0f, %.0f, %.0f)" % took)
+	# ... but its warnings shorten by only part of that, so there is still time to get out (30 December 2026).
+	_check(w.warned() > 1.05 and w.warned() < w.haste() - 0.05, "its warnings shorten by less than it speeds up (%.2f against %.2f)" % [w.warned(), w.haste()])
 	await _close(g)
 
 
