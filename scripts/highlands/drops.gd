@@ -39,6 +39,7 @@ const Rarity := preload("res://scripts/highlands/rarity.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 const UNIT := Art.PIXEL
@@ -51,6 +52,8 @@ const LET_GO := 44.0               # how far in front of you a thing you drop li
 const OVER_HEAD := 56.0            # the prompt of a thing lying right in front of you stands this far over your feet
 const OVER_W := 70.0               # ... when you are no further to its side than this
 const APART := 38.0                # two drops lie at least this far apart (their beams stand clear of each other)
+const PILE := 104.0                # a material that did not fit joins what lies within this of it (world units)
+const BODY := Vector2(18, 20)      # what must be seen of a thing on the ground
 const HOP := 0.3                   # looks: it hops out to where it lies
 const HOVER := 5.0                 # looks: a thing in a beam hovers this far over the beam's foot, in our pixels
 const GROUND_PX := 2.0             # looks: a pixel of a picture made for the ground ("drop_<it>") is this many of ours
@@ -85,13 +88,48 @@ func drop(item: String, n: int, where: Vector2, walk := false, from = null) -> D
 	return d
 
 
-## A clear place for a drop at or near `where`: on open ground (no rock, no water) and APART from every other drop.
-## Round where it fell, each in a place of its own (no dice: where it lies is part of the rules).
+## A material somebody won with a full inventory (tools.gd `won`): it joins what lies there of the same thing, so that a
+## long dig leaves a pile and not a carpet. `after`: it is not there yet (a tree still falling).
+func pile(item: String, n: int, where: Vector2, after := 0.0) -> void:
+	for d in lying:
+		if bool(d["walk"]) and str(d["item"]) == item and (d["at"] as Vector2).distance_to(where) < PILE:
+			d["n"] = int(d["n"]) + n
+			return
+	var made := drop(item, n, where, true, where)
+	if not made.is_empty() and after > 0.0:
+		made["born"] = clock + after
+
+
+## Something solid was built on these tiles: what lay there lies beside it from now on.
+func move_off(tiles: Array) -> void:
+	for d in lying.duplicate():
+		var at: Vector2 = d["at"]
+		var t := Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+		if not t in tiles and not t + Vector2i(0, 1) in tiles:
+			continue
+		lying.erase(d)                 # (its own place is free while it looks for one)
+		var to := _spot(at)
+		lying.append(d)
+		if to == at:
+			continue
+		d["at"] = to
+		if d.has("node") and is_instance_valid(d["node"]):
+			(d["node"] as Node2D).position = to - Vector2(0, SORT_BIAS)
+		if d.has("it"):
+			d["it"]["at"] = to + Vector2(0, -6)
+
+
+## A clear place for a drop at or near `where`: on open ground and APART from every other drop; not in anything solid,
+## nor out of sight behind it (Darren, 29 December 2026: "cant pick upm pommel behind lectern"). Where there is no such
+## place near, one that is only not solid. Round where it fell, each in a place of its own (no dice: where it lies is
+## part of the rules).
 func _spot(where: Vector2) -> Vector2:
-	for k in 40:
-		var at := where if k == 0 else where + Vector2.from_angle(0.5 + float(k) * 2.4) * (APART * (1.1 + floorf(float(k - 1) / 6.0) * 0.9)) * Vector2(1.0, 0.8)
-		if _clear(at):
-			return at
+	var near: Array = Landing._things(game, where) if game != null and "map" in game and game.map != null and map != null else []
+	for strict in [true, false]:
+		for k in 40:
+			var at := where if k == 0 else where + Vector2.from_angle(0.5 + float(k) * 2.4) * (APART * (1.1 + floorf(float(k - 1) / 6.0) * 0.9)) * Vector2(1.0, 0.8)
+			if _clear(at) and _in_reach(at, near) and not (strict and _hidden(at, near)) and _same_side(where, at):
+				return at
 	return where
 
 
@@ -102,6 +140,54 @@ func _clear(at: Vector2) -> bool:
 			return false
 	for d in lying:
 		if (d["at"] as Vector2).distance_to(at) < APART:
+			return false
+	return true
+
+
+## Is this spot clear of everything solid that stands there (the land's things, what the squad built, a station)?
+func _in_reach(at: Vector2, near: Array) -> bool:
+	var t := Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+	var homes = game.homes if game != null and "homes" in game else null
+	if homes != null and homes.stands(t):
+		return false
+	var nav = Landing._nav(game) if game != null else null
+	if nav != null and nav.blocked.has(t.y * LandMap.SIZE + t.x):
+		return false
+	if game != null and "stations" in game and game.stations != null:
+		for spot in game.stations.spots:
+			if spot["tile"].y == t.y and absi(spot["tile"].x - t.x) <= 1:
+				return false
+	for row in near:
+		if (row["solid"] as Rect2).size.x > 0.0 and (row["solid"] as Rect2).grow(6.0).has_point(at):
+			return false
+	return true
+
+
+## Would something that stands in front hide a small thing lying here?
+func _hidden(at: Vector2, near: Array) -> bool:
+	var body := Rect2(at - Vector2(BODY.x * 0.5, BODY.y), BODY)
+	for row in near:
+		if float(row["foot"].y) > at.y and body.intersects((row["picture"] as Rect2).grow_individual(-4.0, 0.0, -4.0, 0.0)):
+			return true
+	var t := Vector2i(floori(at.x / TILE), floori(at.y / TILE) + 1)
+	var homes = game.homes if game != null and "homes" in game else null
+	if homes != null and homes.stands(t):
+		return true
+	var nav = Landing._nav(game) if game != null else null
+	return nav != null and nav.blocked.has(t.y * LandMap.SIZE + t.x)
+
+
+## No rock and no wall between the two (a thing that falls in a room stays in the room). A place that is itself in
+## something solid has no side.
+func _same_side(a: Vector2, b: Vector2) -> bool:
+	var homes = game.homes if game != null and "homes" in game else null
+	var n := int(ceilf(a.distance_to(b) / 12.0))
+	for k in range(1, n):
+		var at := a.lerp(b, float(k) / float(n))
+		var t := Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+		if t == Vector2i(floori(a.x / TILE), floori(a.y / TILE)):
+			continue
+		if map != null and LandMap.rocky(map.kind(t.x, t.y)) or homes != null and (homes.walls.has(homes.key(t)) or homes.doors.has(homes.key(t))):
 			return false
 	return true
 
@@ -120,9 +206,21 @@ func _stand(d: Dictionary) -> void:
 		var it := {"at": (d["at"] as Vector2) + Vector2(0, -6), "radius": REACH, "lift": 30.0 if rarity == "" else 44.0, "text": words(d),
 			"ink": Rarity.ink_of(rarity) if rarity != "" else INK,
 			"lift_for": func(i): return lift_for(d, i),
+			"first": func(i): return may_take(d, i),
 			"can": func(_i): return lying.has(d), "use": func(i): take(d, i)}
 		game.interactables.append(it)
 		d["it"] = it
+
+
+## Would the button pick it up for player i? Then it comes before whoever and whatever else is in reach (Darren, 29
+## December 2026: "cant pick this up", of a thing between the smith and the smelter); with no room for it, it comes after.
+func may_take(d: Dictionary, i: int) -> bool:
+	if tools == null or not lying.has(d) or bool(d["walk"]):
+		return false
+	var item := str(d["item"])
+	if Bag.is_boss(item):
+		return not (item in loot.KEPT and loot.holds_piece(i, item))
+	return tools.bag_of(i).room(item) > 0
 
 
 ## How far over a drop its prompt stands for player i: just over the thing, or, when they stand right behind it (up
@@ -254,7 +352,7 @@ func tick(delta: float) -> void:
 	if tools == null:
 		return
 	for d in lying.duplicate():
-		if not bool(d["walk"]):
+		if not bool(d["walk"]) or clock < float(d["born"]):
 			continue
 		var best := -1
 		var best_d := WALK
@@ -294,13 +392,13 @@ func set_data(d) -> void:
 	if not (d is Array):
 		return
 	for e in d:
-		if lying.size() >= MOST:
-			break
 		if not (e is Dictionary) or not (e.get("item") is String) or not Rarity.known(e["item"]) or str(e["item"]) == "coins":
 			continue
 		var n := int(e.get("n", 1)) if (e.get("n", 1) is int or e.get("n", 1) is float) else 1
 		if n <= 0 or not ((e.get("x") is int or e.get("x") is float) and (e.get("y") is int or e.get("y") is float)):
 			continue
+		if lying.size() >= MOST and bool(e.get("walk", false)):
+			continue                   # (materials only: a part or a boss's thing is never lost)
 		var made := drop(str(e["item"]), mini(n, 9999), Vector2(float(e["x"]), float(e["y"])), bool(e.get("walk", false)))
 		if not made.is_empty():
 			made["born"] = -9.0        # (it has lain there a while: no hop)
@@ -320,6 +418,8 @@ func _draw_drop(n: Node2D, d: Dictionary) -> void:
 	var item := str(d["item"])
 	var rarity := Rarity.of(item)
 	var age := clock - float(d["born"])
+	if age < 0.0:
+		return                         # (a tree still falling: its wood is not there yet)
 	var phase := float(int(d["id"]) % 17) * 0.61
 	var off := Vector2.ZERO
 	if age < HOP:

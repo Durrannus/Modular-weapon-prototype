@@ -601,7 +601,7 @@ func _hotbar() -> void:
 	_check(_word_over(p, "AT FULL HEALTH"), "and AT FULL HEALTH floats up, a potion's words too")
 	# Moved, taken off, put on again.
 	_check(tools.put_on(0, "potion", 6) == 6 and tools.slot_of(0, 4) == "" and tools.slot_of(0, 6) == "potion", "a potion moved to slot 7 leaves slot 5")
-	_check(tools.put_on(0, "potion", 0) == -1 and tools.put_on(0, "potion", 2) == -1 and tools.put_on(0, "stone", 5) == -1 and tools.slot_of(0, 2) == "axe" and tools.slot_of(0, 0) == "weapon", "the weapon's and the tools' slots, and stone, are not for the bar")
+	_check(tools.put_on(0, "potion", 0) == -1 and tools.put_on(0, "potion", 2) == -1 and tools.put_on(0, "wood", 5) == -1 and tools.slot_of(0, 2) == "axe" and tools.slot_of(0, 0) == "weapon", "the weapon's and the tools' slots, and stone, are not for the bar")
 	_check(tools.take_off(0, "potion") and tools.hotbar_slot(0, "potion") == -1, "taken off, the slot is empty")
 	await _frames(3)
 	_check(tools.hotbar_slot(0, "potion") == -1 and bag.count("potion") == 1, "and it stays off (the potion is still in the inventory)")
@@ -631,11 +631,23 @@ func _hotbar() -> void:
 	await _frames(2)
 	_check(tools.hotbar_slot(0, "potion") == 4 and tools.hotbar_slot(0, "chest") == 6, "unless something else has it by then: the first free slot")
 	bag.take("chest", 1)
+	# Stone goes on the bar only by hand; put there and all used up, the next that comes in goes back.
+	bag.add("stone", 2)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "stone") == -1, "stone does not go on the bar by itself")
+	tools.put_on(0, "stone", 5)
+	bag.take("stone", 2)
+	await _frames(2)
+	bag.add("stone", 1)
+	await _frames(2)
+	_check(tools.hotbar_slot(0, "stone") == 5, "once somebody has put it there, it comes back to its slot after it ran out")
+	tools.take_off(0, "stone")
+	bag.take("stone", 1)
 	await _slot(p, 3)
 	# Saved with the character.
 	var d: Dictionary = tools.hand_data(0)
 	_check(d.get("hotbar") == ["potion", "", "", ""] and int(d.get("tool", -1)) == 3 and int(d.get("bar", 0)) == Tools.BAR_FORM, "the bar is saved with the character (%s, slot %d)" % [str(d.get("hotbar")), int(d.get("tool", -1))])
-	d["hotbar"] = ["", "stone", "potion", 5]
+	d["hotbar"] = ["", "wood", "potion", 5]
 	d["tool"] = 12
 	tools.set_hand_data(0, d)
 	_check(h.items == ["", "", "potion", ""] and h.slot == 7, "and comes back; what cannot go on the bar is left off (%s, slot %d)" % [str(h.items), h.slot])
@@ -1969,20 +1981,22 @@ func _limits() -> void:
 		await _stand(g, p, hill[0], hill[1])
 		await _work(p, 5)
 		_check(m.is_rock(hill[0].x, hill[0].y) and tools.wear.is_empty() and tools.bag_of(0).slots.is_empty(), "fixed rock takes no mark and gives nothing")
-	# A full bag: ore stays in the rock, plain rock can still be dug (the stone is left).
+	# A full bag: ore and rock still break, and what does not fit lies there (version 172).
 	tools.bag_of(0).add("stone", 99 * Bag.SLOTS)
 	var ore := _face(m, LandMap.TIN)
 	await _stand(g, p, ore[0], ore[1])
 	await _work(p, 6)
-	_check(m.kind(ore[0].x, ore[0].y) == LandMap.TIN, "with a full bag the ore stays in the rock")
+	var there := func(id: String) -> int: return g.loot.drops.lying.reduce(func(n, d): return n + (int(d["n"]) if str(d["item"]) == id else 0), 0)
+	_check(m.kind(ore[0].x, ore[0].y) == LandMap.FLOOR and tools.bag_of(0).count("tin_ore") == 0 and there.call("tin_ore") == 1, "with a full bag the ore breaks all the same, and lies there")
+	_check(str(g.loot.said).begins_with("Your inventory is full"), "and the screen says why (\"%s\")" % g.loot.said)
 	var rock := _face(m, LandMap.ROCK)
 	await _stand(g, p, rock[0], rock[1])
 	await _work(p, 3)
-	_check(m.kind(rock[0].x, rock[0].y) == LandMap.FLOOR and tools.bag_of(0).count("stone") == 99 * Bag.SLOTS, "but rock can still be dug: the stone is left behind")
-	_check(tools.bag_of(0).take("stone", 99) and tools.bag_of(0).room("tin_ore") == 99, "taking a stack out makes room again")
+	_check(m.kind(rock[0].x, rock[0].y) == LandMap.FLOOR and tools.bag_of(0).count("stone") == 99 * Bag.SLOTS, "rock too")
+	_check(tools.bag_of(0).take("stone", 99) and tools.bag_of(0).room("tin_ore") > 0, "taking a stack out makes room again")
 	await _stand(g, p, ore[0], ore[1])
-	await _work(p, 4)
-	_check(m.kind(ore[0].x, ore[0].y) == LandMap.FLOOR and tools.bag_of(0).count("tin_ore") == 1, "and then the ore can be mined")
+	await _work(p, 1)
+	_check(tools.bag_of(0).count("tin_ore") == 1 and there.call("tin_ore") == 0, "and what lay there comes to you")
 	g.queue_free()
 	await _frames(3)
 

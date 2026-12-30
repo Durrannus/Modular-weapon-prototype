@@ -68,6 +68,25 @@ static func pic(name: String) -> Texture2D:
 	return t
 
 
+## Lays one wall tile into the window: its top, 56 px up, and its face under it where the wall does not go on below.
+static func _stand(km: PackedByteArray, own: PackedByteArray, n: int, X: int, Y0: int, form: Array, on: Array, face: bool) -> void:
+	var t1 := Y0 + T - FH
+	for cx in T:
+		var side := Pieces.part(cx)
+		var a := int(form[side])
+		if a >= T:
+			continue
+		var code := 5 if a < T - TH and side == 1 else 1
+		for gy in range(maxi(Y0 + a - FH, 0), mini(t1, H)):
+			km[gy * W + X + cx] = code
+			own[gy * W + X + cx] = n
+		if bool(on[side]):
+			continue              # the run goes on south: no end to see
+		for gy in range(maxi(t1, 0), mini(Y0 + T, H)):
+			km[gy * W + X + cx] = 2 if face else 3
+			own[gy * W + X + cx] = n if face else 0
+
+
 static func _is_top(k: int) -> bool:
 	return k == 1 or k == 5
 
@@ -87,34 +106,17 @@ static func tile_image(walled: Dictionary, x: int, y: int, grass: bool) -> Image
 	var oy := y * T - UP
 	var n := 0
 	var mine := 0
+	var mats: Array = [0]             # each wall tile's material, by its number in `own`
 	for ty in range(y - 1, y + 3):
 		for tx in range(x - 1, x + 2):
-			var c := int(walled.get(ty * Pieces.SIZE + tx, 0))
+			var c := Pieces.piece(walled, tx, ty)
 			if c < Pieces.WOOD or c > Pieces.DOOR:
 				continue
 			n += 1
+			mats.append(Pieces.mat_of(walled, tx, ty))
 			if tx == x and ty == y:
 				mine = n
-			var b := Pieces.bars(walled, tx, ty)
-			var X := tx * T - ox
-			var Y0 := ty * T - oy
-			var Yb := Y0 + T
-			var t1 := Yb - FH
-			for cx in T:
-				var a := Pieces.first_row(b, cx)
-				if a >= T:
-					continue
-				var gx := X + cx
-				var code := 5 if a < T - TH else 1
-				for gy in range(maxi(Y0 + a - FH, 0), mini(t1, H)):
-					km[gy * W + gx] = code
-					own[gy * W + gx] = n
-				if bool(b[5]) and cx >= Pieces.BX0 and cx < Pieces.BX1:
-					continue              # the run goes on south: no end to see
-				var face := c != Pieces.DOOR
-				for gy in range(maxi(t1, 0), mini(Yb, H)):
-					km[gy * W + gx] = 2 if face else 3
-					own[gy * W + gx] = n if face else 0
+			_stand(km, own, n, tx * T - ox, ty * T - oy, Pieces.shape(walled, tx, ty), Pieces.goes_on(walled, tx, ty), c != Pieces.DOOR)
 	if mine == 0:
 		return null
 	var mat := Pieces.mat_of(walled, x, y)
@@ -138,7 +140,9 @@ static func tile_image(walled: Dictionary, x: int, y: int, grass: bool) -> Image
 			var wx := ox + gx
 			var o := (r * T + cx) * 4
 			var rgb: Array = INK
-			if _is_top(k):
+			if _seam(km, own, mats, i, mat):
+				pass                      # (wood meets stone: a line between them)
+			elif _is_top(k):
 				if _is_top(km[i - 1]) and _is_top(km[i + 1]) and _is_top(km[i - W]) and _is_top(km[i + W]):
 					var j := i + W
 					var ink_under := not (_is_top(km[j - 1]) and _is_top(km[j + 1]) and _is_top(km[j + W]))
@@ -162,19 +166,31 @@ static func tile_image(walled: Dictionary, x: int, y: int, grass: bool) -> Image
 	if not seen:
 		return null
 	if grass:
-		# Grass comes over the foot of a face that stands on bare ground: notches of 1 to 4 px, every 3 to 8.
-		var s := Pieces.hash3(x, y, 91)
-		var foot := (T + FH - 1 + 2) * W + T
-		var nxt := s % 5
-		for cx in T:
-			if own[foot + cx] != mine or km[foot + cx] != 2 or cx < nxt:
-				continue
-			s = (s * 1103515245 + 12345) & 0x7fffffff
-			var hh := [1, 2, 2, 3, 4][(s >> 8) % 5] as int
-			for up in hh:
-				out[((T + FH - 1 - up) * T + cx) * 4 + 3] = 0
-			if (s >> 14) % 2 == 0 and cx + 1 < T and own[foot + cx + 1] == mine:
-				for up in maxi(1, hh - 1):
-					out[((T + FH - 1 - up) * T + cx + 1) * 4 + 3] = 0
-			nxt = cx + 3 + (s >> 18) % 6
+		_notch(out, km, own, mine, Pieces.hash3(x, y, 91))
 	return Image.create_from_data(T, T + FH, false, Image.FORMAT_RGBA8, out)
+
+
+## Is the pixel left of this one, or over it, the same kind of thing in the other material?
+static func _seam(km: PackedByteArray, own: PackedByteArray, mats: Array, i: int, mat: int) -> bool:
+	for j in [i - 1, i - W]:
+		if own[j] > 0 and int(mats[own[j]]) != mat and _is_top(km[j]) == _is_top(km[i]):
+			return true
+	return false
+
+
+## Grass comes over the foot of a face that stands on bare ground: notches of 1 to 4 px, every 3 to 8.
+static func _notch(out: PackedByteArray, km: PackedByteArray, own: PackedByteArray, mine: int, dice: int) -> void:
+	var s := dice
+	var foot := (T + FH - 1 + 2) * W + T
+	var nxt := s % 5
+	for cx in T:
+		if own[foot + cx] != mine or km[foot + cx] != 2 or cx < nxt:
+			continue
+		s = (s * 1103515245 + 12345) & 0x7fffffff
+		var hh := [1, 2, 2, 3, 4][(s >> 8) % 5] as int
+		for up in hh:
+			out[((T + FH - 1 - up) * T + cx) * 4 + 3] = 0
+		if (s >> 14) % 2 == 0 and cx + 1 < T and own[foot + cx + 1] == mine:
+			for up in maxi(1, hh - 1):
+				out[((T + FH - 1 - up) * T + cx + 1) * 4 + 3] = 0
+		nxt = cx + 3 + (s >> 18) % 6

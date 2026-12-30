@@ -27,7 +27,7 @@ ITEMS = "art/items/"
 
 PIECES = [
     "wood_wall_face", "wood_wall_top", "wood_wall_top_upright", "stone_wall_face", "stone_wall_top",
-    "plank_floor", "stone_floor", "wood_cover_face", "stone_cover_face",
+    "plank_floor", "stone_floor",
     "table", "chair_front", "chair_back", "bed", "builders_tool",
     "wall_torch_0", "wall_torch_1", "wall_torch_2", "wall_torch_3", "wall_torch_cold",
 ]

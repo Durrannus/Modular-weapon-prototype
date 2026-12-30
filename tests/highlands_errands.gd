@@ -312,15 +312,15 @@ func _shiny() -> void:
 	_pad(shop, JOY_BUTTON_X)
 	_check(shop.selling and shop.items().size() == 4 and not str(shop.items()).contains(worn) and not str(shop.items()).contains("cairn") and not str(shop.items()).contains("tin_blade"),
 		"X turns the shop round: spare found parts, kept or carried; none that a weapon or a preset has, no unique, nothing crafted (%s)" % [shop.items()])
-	_check(shop.items().map(func(x): return Trade.price(g.folk, x)) == [8, 8, 20, 45], "8 coins for a common part, 20 for a rare one, 45 for an epic one")
+	_check(shop.items().map(func(x): return Trade.price(g.folk, x)) == [3, 3, 8, 20], "3 coins for a common part, 8 for a rare one, 20 for an epic one")
 	var coins: int = g.loot.purses[0].coins
 	_pad(shop, JOY_BUTTON_A)
 	_pad(shop, JOY_BUTTON_A)
-	_check(g.loot.purses[0].coins - coins == 16 and e.sold == 2 and shop.line == Errands.PIP["shiny_2"] and g.tools.bag_of(0).count("part:cliffbone_grip~common~tin~3:0") == 0 and not g.owned[0].has(spare[0]),
+	_check(g.loot.purses[0].coins - coins == 6 and e.sold == 2 and shop.line == Errands.PIP["shiny_2"] and g.tools.bag_of(0).count("part:cliffbone_grip~common~tin~3:0") == 0 and not g.owned[0].has(spare[0]),
 		"two sold: the coins are yours, the parts are gone (%s)" % shop.line)
 	var had: int = g.loot.purses[0].memory
 	_press(shop, KEY_ENTER)
-	_check(e.partners() and shop.line == Errands.PIP["shiny_done"] and Trade.price(g.folk, Rarity.part_thing(spare[2])) == 56, "three sold: partners, and he pays a quarter more")
+	_check(e.partners() and shop.line == Errands.PIP["shiny_done"] and Trade.price(g.folk, Rarity.part_thing(spare[2])) == 25, "three sold: partners, and he pays a quarter more")
 	_pad(shop, JOY_BUTTON_A)
 	_check(g.owned[0].has(spare[2]) and shop.note.contains("Press E again"), "an epic part asks to be pressed twice, and says which button")
 	_pad(shop, JOY_BUTTON_A)

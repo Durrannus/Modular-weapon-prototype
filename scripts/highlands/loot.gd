@@ -157,8 +157,8 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
 static var FANG_CHANCE := 0.25     # how often a hound has a fang to leave (every one until 26 December 2026; Darren: "hound fangs too common i have 33"). An elite always has
 static var ELITE_MEMORY := 40
-static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
-static var ELITE_COINS_MAX := 10
+static var ELITE_COINS_MIN := 3     # (5 to 10 until version 172, 15 to 30 until 93: every coin number was cut both times)
+static var ELITE_COINS_MAX := 6
 static var ELITE_ORE_MIN := 3       # an elite leaves a little ore (since version 60; bars before)
 static var ELITE_ORE_MAX := 5
 static var WORK_MEMORY := {"tin_ore": 1, "copper_ore": 1, "wood": 1}
@@ -171,7 +171,7 @@ static var ENEMY_PART := 0.03
 ## The ordinary enemies that can leave one: the goblins and the hounds. The moor's creatures and the wildlife are
 ## animals, not enemies, and leave none (Claude's reading of the plan's "enemy").
 const PART_KINDS := ["hound", "scrap_hound", "slinger", "goblin", "scrap_brute", "shaman"]
-static var GIFT_COINS := 7         # what you get in place of an accessory you already have (20 until version 93)
+static var GIFT_COINS := 3         # what you get in place of an accessory you already have (7 until version 172, 20 until 93)
 static var BLANK_CAP := 12         # the passive blanks a world's chests give at most, played solo ...
 static var BLANK_CAP_MORE := 4     # ... and how many more for each extra player
 static var BLANK_MEMORY := 100     # breaking a passive blank down at the forge
@@ -1417,7 +1417,7 @@ func strike_chest(k: int, i: int, _where: Vector2, worth := 1.0) -> void:
 		return
 	if tools.bag_of(i).room("chest") < 1:
 		ch["hits"] = maxf(float(int(CHEST_BLOWS)) - worth, 0.0)
-		tools._tell(p, tools.hands[i], "Inventory full")
+		tools.full(i, "Your inventory is full: no room for the chest")
 		return
 	take_up(k, i)
 
@@ -1482,16 +1482,8 @@ func put_down(i: int) -> String:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or map == null:
 		return "Nowhere to put it"
 	var p = players[i]
-	var dir: Vector2 = p.face_dir if p.face_dir.length() > 0.1 else Vector2.DOWN
-	if absf(dir.x) > absf(dir.y):
-		dir = Vector2(signf(dir.x), 0)
-	else:
-		dir = Vector2(0, signf(dir.y))
-	var here := Vector2i(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE))
-	var tile := here + Vector2i(dir)
-	if Vector2(tile - map.mouth).length() > float(STORE_REACH) and not map.laid.has(tile.y * LandMap.SIZE + tile.x):
-		return "Only at your base"            # (its hills, or any floor somebody has laid: base building)
-	var why := _room_for(tile)
+	var tile := store_tile(i)
+	var why := no_store(tile)
 	if why != "":
 		return why
 	_store_at(tile)
@@ -1502,10 +1494,32 @@ func put_down(i: int) -> String:
 	return ""
 
 
+## Where player i would put a chest down: the tile beside them that they aim at, as everything they build (version 172;
+## without base building, the one they face).
+func store_tile(i: int) -> Vector2i:
+	var p = players[i]
+	if game != null and "homes" in game and game.homes != null:
+		return game.homes.aim_tile(i)
+	var dir: Vector2 = p.face_dir if p.face_dir.length() > 0.1 else Vector2.DOWN
+	dir = Vector2(signf(dir.x), 0) if absf(dir.x) > absf(dir.y) else Vector2(0, signf(dir.y))
+	return Vector2i(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE)) + Vector2i(dir)
+
+
+## Why a chest cannot be put down on this tile ("" if it can).
+func no_store(tile: Vector2i) -> String:
+	if Vector2(tile - map.mouth).length() > float(STORE_REACH) and not map.laid.has(tile.y * LandMap.SIZE + tile.x):
+		return "Only at your base"            # (its hills, or any floor somebody has laid: base building)
+	if game != null and "homes" in game and game.homes != null and game.homes._under_torch(tile):
+		return "A torch hangs here"
+	return _room_for(tile)
+
+
 ## An empty chest for storage stands on this tile now.
 func _store_at(tile: Vector2i) -> void:
 	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0})
 	next_store += 1
+	if drops != null:
+		drops.move_off([tile])
 
 
 ## Puts a chest down on the nearest free tile to the cave's mouth with these stacks in it ([item, how many]). How many

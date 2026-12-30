@@ -39,6 +39,14 @@ const SavePick := preload("res://scripts/ui/save_pick.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
+const Folk := preload("res://scripts/highlands/folk.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const Trade := preload("res://scripts/highlands/pips_trade.gd")
+const Nib := preload("res://scripts/highlands/nib.gd")
+const Den := preload("res://scripts/highlands/den.gd")
+const DenRooms := preload("res://scripts/highlands/den_rooms.gd")
+const Sites := preload("res://scripts/highlands/sites.gd")
+const Crown := preload("res://scripts/highlands/crown.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const TILE := 32.0
@@ -92,6 +100,10 @@ func _run() -> void:
 		quit()
 		return
 	_art()
+	_whole_run()
+	if "coins" in OS.get_cmdline_user_args():
+		quit()
+		return
 	_plans()
 	await _chest()
 	await _two_players()
@@ -184,6 +196,42 @@ func _art() -> void:
 	_check(ItemArt.size("item_nothing") == Vector2.ZERO, "a picture nobody drew has no size")
 	for piece in Loot.HORN.values():
 		_check(piece in Loot.KEPT and Loot.KEPT_NAMES.has(piece), "%s is a kept thing with a name" % piece)
+
+
+# --- A whole run's coins ---------------------------------------------------------------------
+
+## Darren, 29 December 2026: "feel like coins are still too pleny/plenty". Everything a player who misses nothing gets out
+## of one land, added up, against what Pip sells once: enough for the lot and some potions, never so much that nobody has
+## to choose. (Before version 172 it was about 3000 coins against 368.)
+func _whole_run() -> void:
+	var goods := 3 * int(Folk.ACCESSORY_PRICE) + int(Folk.SHOVEL_PRICE) + int(Wares.BOOTS_PRICE)
+	for id in Armour.PRICE:
+		goods += int(Armour.PRICE[id])
+	for seed_value in [1, 2]:
+		var land := WholeLand.make(seed_value)
+		var sum := {"chests": 0, "accessories twice": 0, "parts sold": 0, "elites": 0.0}
+		var had := {}
+		for c in land["chests"]:
+			sum["chests"] += int(c["coins"])
+			if had.has(c["gift"]) and str(c["gift"]) != "":
+				sum["accessories twice"] += int(Loot.GIFT_COINS)
+			had[c["gift"]] = true
+			if str(c.get("part", "")) != "":
+				sum["parts sold"] += int(Trade.WORTH.get(SwingBuild.rarity(str(c["part"])), 0))
+		for group in land["groups"]:
+			for member in group["members"]:
+				if bool(member[1]):
+					sum["elites"] += (int(Loot.ELITE_COINS_MIN) + int(Loot.ELITE_COINS_MAX)) / 2.0
+		sum["caches"] = (land["den"].get("caches", []) as Array).size() * (int(Nib.CACHE_COINS_MIN) + int(Nib.CACHE_COINS_MAX)) / 2.0
+		sum["Den"] = DenRooms.PRESENT.values().reduce(func(a, b): return a + b) + int(Den.LAID_COINS)
+		sum["small places"] = Sites.COINS + 2 * int(Sites.GIVES["chest"][0][1])
+		sum["Rattlecrown, three times"] = int(Crown.FIRST_COINS) + 2 * int(Crown.AGAIN_COINS)
+		var all := 0.0
+		for k in sum:
+			all += float(sum[k])
+		if "coins" in OS.get_cmdline_user_args():
+			print("land %d: %d coins against %d of goods: %s" % [seed_value, roundi(all), goods, sum])
+		_check(all > goods * 1.8 and all < goods * 3.4, "land %d: a whole run gives %d coins, Pip's one-time goods cost %d: he has to be chosen from (%s)" % [seed_value, roundi(all), goods, sum])
 
 
 # --- Where the chests stand ----------------------------------------------------------------

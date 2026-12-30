@@ -24,7 +24,7 @@ const HELPERS := {
 }
 ## What the list of a room's parts calls each of them, and how a sentence does.
 const WORDS := {
-	"closed": ["Rock or walls all round", "rock or walls all round"], "big": ["Six tiles by six inside", "to be six steps by six inside"],
+	"closed": ["Rock or joined walls all round", "rock or joined walls all round"], "big": ["Six tiles by six inside", "to be six steps by six inside"],
 	"door": ["Wooden door", "a wooden door"], "tin_lantern": ["Tin lantern", "a tin lantern"], "bedroll": ["Hare-hide bedroll", "a bedroll"],
 	"table": ["Table", "a table"], "chair": ["Chair", "a chair"],
 }
@@ -47,8 +47,9 @@ static func look(homes, who: String, tile: Vector2i, outside := {}) -> Dictionar
 	if (room["tiles"] as Dictionary).is_empty() or not bool(room["closed"]):
 		outside.merge(room["tiles"])
 		# Not shut in yet: what stands near is listed as there already, so that the list fills up as it is built.
-		for k in homes.things:
-			var id := str(homes.things[k]["id"])
+		for one in _standing(homes):
+			var k: int = one[0]
+			var id: String = one[1]
 			if (HELPERS[who]["needs"] as Array).has(id) and _near(homes.tile_at(int(k)), tile):
 				done[id] = true
 		for k in homes.doors:
@@ -62,10 +63,11 @@ static func look(homes, who: String, tile: Vector2i, outside := {}) -> Dictionar
 	if bool(room["door"]):
 		done["door"] = true
 	var info: Dictionary = HELPERS[who]
-	for k in homes.things:
+	for one in _standing(homes):
+		var k: int = one[0]
+		var id: String = one[1]
 		if not (room["tiles"] as Dictionary).has(k):
 			continue
-		var id := str(homes.things[k]["id"])
 		if (info["needs"] as Array).has(id):
 			done[id] = true
 		if id == str(info["bed"]) and (int(out["bed"]) < 0 or int(k) < int(out["bed"])):
@@ -76,6 +78,12 @@ static func look(homes, who: String, tile: Vector2i, outside := {}) -> Dictionar
 			out["own"] = true
 	out["ok"] = done.size() == parts(who).size()
 	return out
+
+
+## All the furniture as [tile number, piece], the small things that stand on tables too (version 172).
+static func _standing(homes) -> Array:
+	var out: Array = homes.things.keys().map(func(k): return [int(k), str(homes.things[k]["id"])])
+	return out + homes.tops.keys().map(func(k): return [int(k), str(homes.tops[k]["id"])])
 
 
 static func _near(a: Vector2i, b: Vector2i) -> bool:

@@ -195,6 +195,7 @@ class View:
 	var page := 0                # 0 the inventory, 1 the Character page (version 92)
 	var eq := 0                  # on the Character page: 0 the weapon, 1 to 3 the head, body and legs, 4 the boots
 	var bar := 3                 # with `side` 2 the cursor is on the equipment bar: which of its slots (0 to 7)
+	var grabbed := Vector2.INF   # where the mouse's button went down on what is in hand now, while it is held (dragging)
 
 
 var game                         # the Highlands scene
@@ -1523,7 +1524,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_pressed() and Pad.is_pad(event, "pause"):
 		close(i)
 		return
-	if not event.is_pressed() or t - v.opened_at < 0.12:
+	if _let_go(i, event) or t - v.opened_at < 0.12:
 		return
 	if event is InputEventKey:
 		var code := (event as InputEventKey).physical_keycode
@@ -1581,6 +1582,7 @@ func _click(i: int, b: int, m: Vector2) -> void:
 	if not _point(i, m):
 		return
 	if b == MOUSE_BUTTON_LEFT:
+		v.grabbed = m if v.held.is_empty() else Vector2.INF
 		press(i)
 	elif b == MOUSE_BUTTON_RIGHT:
 		if v.held.is_empty():
@@ -1589,6 +1591,25 @@ func _click(i: int, b: int, m: Vector2) -> void:
 			turn(i)
 	elif b == MOUSE_BUTTON_MIDDLE:      # (version 172: the hand on the mouse needs no key to drop what it points at)
 		drop(i)
+
+
+## Was this a button or a key coming up? If it was the mouse's left one: what was picked up as it went down, and pulled somewhere else meanwhile, is put down
+## there (version 172; Darren, 29 December: "can seem to drag thing onto hotbar like rock anymore"). Let go where it was
+## picked up, or beside every slot, it stays in hand and the next click puts it down, as before.
+func _let_go(i: int, event: InputEvent) -> bool:
+	if event.is_pressed():
+		return false
+	if not (event is InputEventMouseButton) or (event as InputEventMouseButton).button_index != MOUSE_BUTTON_LEFT:
+		return true
+	var v: View = views[i]
+	var m := root.get_local_mouse_position()
+	var from := v.grabbed
+	v.grabbed = Vector2.INF
+	if from == Vector2.INF or v.held.is_empty() or v.chest >= 0 or v.page != 0 or m.distance_to(from) < slot_rect(i, 0).size.x * 0.7:
+		return true
+	if _point(i, m):
+		press(i)
+	return true
 
 
 ## One of the buttons' words was clicked (version 166): what its button does.

@@ -76,7 +76,9 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID] # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const FULL_AGAIN := 4.0             # seconds between two lines that say the inventory is full
+const BY_HAND := ["stone"]           # goes on the hotbar too, but only when somebody puts it there (version 172)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -244,6 +246,7 @@ class Hand:
 	var put := PutMove.new()      # the move of putting a thing down
 	var shovel := Shovel.new()    # and of digging with the shovel
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
+	var full_at := -9.0           # when the screen last said that the inventory is full
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
 
 
@@ -333,6 +336,7 @@ func _add_hand(i: int) -> void:
 	players[i].tool_draw = _draw_hand.bind(i)
 	# A rune's button with a tool in the hand puts the weapon back (version 96).
 	players[i].unstow = hold_weapon.bind(i)
+	players[i].turns_it = func(b: int) -> bool: return b != 1 and BuildPieces.kind_of(slot_of(i, hands[i].slot)) == "wall"
 	players[i].stowed = false
 
 
@@ -519,7 +523,7 @@ func tick(delta: float, busy: bool) -> void:
 		# Something for the hotbar that comes into the inventory goes on by itself, in the first free slot (unless it
 		# was taken off by hand).
 		for id in USABLE:
-			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id):
+			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id) and (not id in BY_HAND or h.places.has(id)):
 				if put_on(i, id, _place_for(h, id), false) >= 0 and clock > 1.0:
 					news.add(i, id, clock)
 		# Along the bar: the next or the one before (C, the wheel, Select, the cross's left and right), the weapon (the
@@ -1114,12 +1118,7 @@ func _strike(i: int) -> void:
 		h.pause = HIT_STOP
 		return
 	var gives: Array = gives_of(t)
-	# Ore and wood are never thrown away: with no room for them the tool stays its blow. Stone is only rubble,
-	# and digging must always be possible, so a full inventory just leaves it lying.
-	if not str(gives[0]) in RUBBLE and h.bag.room(str(gives[0])) < int(gives[1]):
-		_tell(p, h, "Inventory full")
-		Sfx.play(game, "click", -10.0, 0.6)
-		return
+	# (A full inventory never stays the blow: what does not fit lies on the ground. Darren, 29 December: `won`.)
 	var key := _wear_key(t)
 	var need := need_of(t)
 	var w: Dictionary = wear.get(key, {"hits": 0.0})
@@ -1178,7 +1177,7 @@ func _go_on(i: int, from: Vector2i, left: float) -> void:
 		var t := {"tile": o, "kind": map.kind(o.x, o.y), "fixed": false}
 		_granite(t, h)
 		var gives: Array = gives_of(t)
-		if t["fixed"] or need_of(t) > left + 0.001 or h.bag.room(str(gives[0])) < int(gives[1]):
+		if t["fixed"] or need_of(t) > left + 0.001:
 			continue
 		var way := Vector2(d).dot(h.dir)
 		if way > best_way:
@@ -1288,7 +1287,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 	var more := 0
 	if t.has("tile") and game != null and "gear" in game and game.gear != null:
 		more = game.gear.extra_ore(i, str(gives[0]))
-	var got: int = h.bag.add(str(gives[0]), int(gives[1]) + more)
+	var got := won(i, str(gives[0]), int(gives[1]) + more, at, after)
 	# What was won jumps out, lies a moment, and flies to whoever won it. It lies on the far side of where it came
 	# from: dug from right against the rock, the near side is behind your own head.
 	var away: Vector2 = (at - p.global_position).normalized()
@@ -1296,9 +1295,31 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		var spot := at + away * dice.randf_range(5.0, 9.0) + away.rotated(PI * 0.5) * dice.randf_range(4.0, 10.0) * (1.0 if n % 2 == 0 else -1.0)
 		flies.append({"from": at, "spot": spot, "i": i, "t": -after, "wait": LIE + 0.08 * float(n), "item": str(gives[0])})
 	# Mining ore and felling a pine are worth a little Memory (loot.gd says how much).
-	if got > 0 and game != null and "loot" in game and game.loot != null:
+	if game != null and "loot" in game and game.loot != null:
 		game.loot.worked(i, str(gives[0]), at, after)
 	h.target = {}
+
+
+## What player i's tool has won goes into their inventory; what does not fit lies on the ground where it was, for
+## whoever comes with room, and the screen says so (Darren, 29 December 2026: "make ore still mineable when inventory full
+## and it drops you just wont pick up", "same with all resource"). `after`: it is won this much later (a tree's crown is
+## still falling). How many went in.
+func won(i: int, item: String, n: int, at: Vector2, after := 0.0) -> int:
+	var got: int = bag_of(i).add(item, n)
+	if got < n and game != null and "loot" in game and game.loot != null and game.loot.drops != null:
+		game.loot.drops.pile(item, n - got, at, after)
+		full(i, "Your inventory is full: it stays on the ground")
+	return got
+
+
+## The screen of player i says that their inventory is full.
+func full(i: int, words := "Your inventory is full") -> void:
+	if clock - float(hands[i].full_at) < FULL_AGAIN:
+		return
+	hands[i].full_at = clock
+	if game != null and "loot" in game and game.loot != null and (not Net.online() or i == Net.me()):
+		game.loot.say(words)
+	Sfx.play(game, "click", -10.0, 0.6)
 
 
 ## A heather bush or a flower is gathered (version 84): it goes in the inventory and flies to you, a few sprigs or
@@ -1309,10 +1330,6 @@ func _gather(i: int, t: Dictionary) -> void:
 	var g: Dictionary = t["plant"]
 	var item := str(g["item"])
 	h.pause = HIT_STOP * 0.6
-	if h.bag.room(item) < int(GATHER_EACH):
-		_tell(p, h, "Inventory full")
-		Sfx.play(game, "click", -10.0, 0.6)
-		return
 	map.pick(int(g["x"]), int(g["y"]), REGROW)
 	var foot := Vector2(float(g["x"]), float(g["y"]))
 	land.changed(Vector2i(int(g["x"]) / LandMap.TILE_PX, int(g["y"]) / LandMap.TILE_PX))
@@ -1323,7 +1340,7 @@ func _gather(i: int, t: Dictionary) -> void:
 	Sfx.play(game, "swing", -12.0, 1.6)
 	Sfx.play(game, "pickup", -14.0, 1.4)
 	p.squash = Vector2(1.03, 0.97)
-	var got: int = h.bag.add(item, int(GATHER_EACH))
+	var got := won(i, item, int(GATHER_EACH), at)
 	var away: Vector2 = (at - p.global_position).normalized()
 	for n in got:
 		var spot := at + away * dice.randf_range(4.0, 7.0) + away.rotated(PI * 0.5) * dice.randf_range(3.0, 7.0) * (1.0 if n % 2 == 0 else -1.0)
