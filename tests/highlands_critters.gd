@@ -254,7 +254,8 @@ func _rock() -> void:
 # --- Clearing off --------------------------------------------------------------------------------------------------------
 
 func _off() -> void:
-	var g = _game(true)
+	# (No enemies on the land for this: a pack hunting near by sends them off too, and the place is found by chance.)
+	var g = _game()
 	await _frames(3)
 	var c = g.critters
 	var spot := _find(g, "bird")
@@ -276,7 +277,11 @@ func _off() -> void:
 	_stand(g, frog.feet + Vector2(40, 0))
 	await _frames(90)
 	_check(c.all.is_empty() or frog.leaving, "come near and it hops for the water")
+	await _end(g)
 	# A fight: whoever is near it leaves.
+	g = _game(true)
+	await _frames(3)
+	c = g.critters
 	var group: Dictionary = g.foes.plan.filter(func(q): return q["what"] == "goblins")[0]
 	_stand(g, group["home"] * TILE + Vector2(150, 0))
 	for i in 600:
