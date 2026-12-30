@@ -12,7 +12,9 @@ extends RefCounted
 ## Per character: what each character has been shown is kept in its own save, "taught" ({id: seconds}), through
 ## hints.gd `data`/`set_data`. Outside the Highlands (the cave, the arena, the forest) there is no store and every tip
 ## shows. It is only ever asked by what draws, on the computer whose screen it is, and is never part of `net_state()`:
-## two computers online may differ here and that is right (each shows its own player's tips).
+## two computers online may differ here and that is right (each shows its own player's tips). So the online saves'
+## fingerprint (net/online_save.gd `_dump`) leaves "taught" out, as it does the clock: each computer writes only its own
+## character, with what that computer showed it.
 
 const LONG := 4.0          # seconds a tip has to have been up, in all, to count as taught
 const AWAY := 0.5          # seconds without being asked after which a tip is out of sight (its screen shut, the cursor moved)
