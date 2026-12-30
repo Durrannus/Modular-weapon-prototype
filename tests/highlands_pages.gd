@@ -191,7 +191,39 @@ func _quest() -> void:
 	g.watchpost.take_journal(0)
 	_check(q.journal and q.read_so_far() == 2 and g.ui.card_body == Pages.JOURNAL, "the Watchpost's journal is one of the four, and can be read")
 	g.ui.card_title = ""
-	_check(_entry(g, 0, "Show the smith the keepers' pages").is_empty() and not q.give(0), "the smith is not asked before all are read")
+	# The smith takes what you have, however few (Darren, 29 December: "dont want the lore pages in inventory all the time").
+	var bag = g.tools.bag_of(0)
+	var before: int = g.loot.purses[0].memory
+	_stand(p, g.folk.smith_home() + Vector2(0, 26))
+	await _frames(3)
+	var hand := _entry(g, 0, "Give the smith the keepers' pages")
+	_check(not hand.is_empty() and q.kept().is_empty() and not q._shelf.visible, "with one page and the journal in your bag, the smith asks for them")
+	hand["use"].call(0)
+	_check(bag.count("page_body") == 0 and bag.count("keeper_journal") == 0 and g.watchpost.journal == "given" and q.kept() == ["journal", "body"], "one press and he has both: nothing of them is left in the inventory")
+	_check(not q.done() and not q.paid and g.loot.purses[0].memory == before and _entry(g, 0, "Give the smith the keepers' pages").is_empty(), "the Memory waits for the last of them")
+	# What he has can be read again, on the stone beside him.
+	g.ui.card_title = ""
+	_stand(p, q._shelf.position + Vector2(0, 16))
+	await _frames(70)
+	for n in 12:                         # (the smith has his line about the journal to say first)
+		if not g.ui.busy():
+			break
+		p.input.interact_pressed = true
+		await _frames(2)
+		p.input.interact_pressed = false
+		await _frames(30)
+	var again := _entry(g, 0, "Read the keepers' pages")
+	_check(q._shelf.visible and not again.is_empty(), "they lie on a stone beside him, to be read")
+	again["use"].call(0)
+	var seen := [g.ui.card_body]
+	for n in 2:
+		await _frames(40)
+		p.input.interact_pressed = true
+		await _frames(1)
+		p.input.interact_pressed = false
+		await _frames(2)
+		seen.append(g.ui.card_body if g.ui.card_title != "" else "")
+	_check(seen == [Pages.JOURNAL, q.words("body"), ""], "one after another, a press each")
 	# With a fight about, no card.
 	g.find_room(int(g.gorge_plan["alcove"]["veil"]))
 	await _frames(70)
@@ -217,11 +249,11 @@ func _quest() -> void:
 	var had: int = g.loot.purses[0].memory
 	_stand(p, g.folk.smith_home() + Vector2(0, 26))
 	await _frames(3)
-	it = _entry(g, 0, "Show the smith the keepers' pages")
+	it = _entry(g, 0, "Give the smith the keepers' pages")
 	_check(not it.is_empty(), "the smith can be shown them")
 	it["use"].call(0)
-	_check(q.done() and g.loot.purses[0].memory == had + Pages.REWARD and Pages.KINDS.all(func(k): return g.tools.bag_of(0).count(Pages.item(k)) == 0), "he takes all three, and the fire gives %d Memory for them" % Pages.REWARD)
-	_check(g.loot.said == Pages.SAYS["fire"] and _entry(g, 0, "Show the smith the keepers' pages").is_empty() and not q.give(0), "once")
+	_check(q.done() and g.loot.purses[0].memory == had + Pages.REWARD and Pages.KINDS.all(func(k): return g.tools.bag_of(0).count(Pages.item(k)) == 0), "he takes the last two, and the fire gives %d Memory for them" % Pages.REWARD)
+	_check(g.loot.said == Pages.SAYS["fire"] and _entry(g, 0, "Give the smith the keepers' pages").is_empty() and not q.give(0), "once")
 	_check(str(q.quest()["text"]).contains("Hollowoak Forest"), "the quest points on to Hollowoak Forest")
 	await _frames(70)
 	_check(q.done() and not q.spots["gorge"].has_meta("x") and q.state["gorge"] == "given", "what was given does not come back")
@@ -243,7 +275,7 @@ func _two() -> void:
 	g.ui.card_title = ""
 	_check(q.all_read() and g.tools.bag_of(0).count("page_gorge") == 1 and g.tools.bag_of(1).count("page_fault") == 1, "two players: each carries what they found, and all count for both")
 	var had := [g.loot.purses[0].memory, g.loot.purses[1].memory]
-	_check(q.give(0) and not q.done() and g.loot.said == Pages.SAYS["more"] and g.loot.purses[0].memory == had[0], "one hands theirs over: the smith waits for the rest")
+	_check(q.give(0) and not q.done() and g.loot.said == Pages.SAYS["more"] % [1, 4] and g.loot.purses[0].memory == had[0], "one hands theirs over: the smith waits for the rest")
 	_check(q.give(1) and q.done() and g.loot.purses[0].memory == had[0] + Pages.REWARD and g.loot.purses[1].memory == had[1] + Pages.REWARD, "the other hands over the rest: Memory for both")
 	await _end(g)
 
@@ -269,6 +301,22 @@ func _saved() -> void:
 	g = _game(WORLD, 1, w.duplicate(true))
 	await _frames(6)
 	_check(g.pages.journal and g.pages.read_so_far() == 1 and g.pages.state["body"] == "", "an older world: its journal counts, and the pages lie there to be found")
+	await _end(g)
+	# One of version 171, with all of them carried, or all given.
+	for how in ["taken", "given"]:
+		w["pages"] = {"journal": true, "state": {"gorge": how, "fault": how, "body": how}}
+		g = _game(WORLD, 1, w.duplicate(true))
+		for kind in Pages.KINDS:
+			if how == "taken":
+				g.tools.bag_of(0).put_back(Pages.item(kind))
+		await _frames(6)
+		var memory: int = g.loot.purses[0].memory
+		if how == "taken":
+			_check(not g.pages.paid and g.pages.give(0) and g.loot.purses[0].memory == memory + Pages.REWARD, "a world of version 171 with every page in the bag: handed in, and paid for")
+		else:
+			_check(g.pages.paid and g.pages.kept().size() == 4 and g.loot.purses[0].memory == memory, "one that had handed them all in: they lie by the smith, and nothing is paid twice")
+		if how == "taken":
+			await _end(g)
 	await _end(g)
 
 

@@ -592,7 +592,8 @@ func _snow() -> void:
 	var d = g.den
 	var r = d.rooms
 	var p = g.players[0]
-	var behind: Vector2 = _middle(d.plan["things"]["snow"])
+	var heap: Vector2 = _middle(d.plan["things"]["snow"])
+	var behind: Vector2 = _middle(d.plan["rooms"]["store"].filter(func(t): return g.foes.nav.is_free(t) and maxi(absi(t.x - d.plan["things"]["snow"].x), absi(t.y - d.plan["things"]["snow"].y)) == 1)[0])
 	_check(not r.snow_open and not g.foes.nav.joined(r._tile(behind), d.plan["mouth"]), "the store is shut")
 	var front: Vector2 = r.snow_front(_middle(d.plan["mouth"]))
 	_check(front != Vector2.INF, "and can be stood before")
@@ -609,11 +610,15 @@ func _snow() -> void:
 	_check(not r.snow_open and r.snow_hits == 4.0, "not in one blow")
 	x["strike"].call(0, front, 4.0)
 	_check(r.snow_open and g.foes.nav.joined(r._tile(behind), d.plan["mouth"]) and not x["can"].call(), "but then it is open, for good")
-	_stand(p, behind + Vector2(0, 24))
+	# (Darren, 29 December: "nothing showed but i could take a frozen larder or something".)
+	_check(r._larder != null and r._larder.visible, "the pack's frozen larder stands there, to be seen")
+	_stand(p, heap + Vector2(0, 26))
 	await _frames(8)
-	_check(_prompt(g, "Take what is worth taking"), "what the pack kept can be taken")
+	_check(_prompt(g, "Break the ice open"), "and can be broken open")
+	var lay: int = g.loot.drops.lying.size()
 	r._take_store(0)
-	_check(r.found.has("store") and not _prompt(g, "Take what is worth taking"), "once")
+	_check(r.found.has("store") and not _prompt(g, "Break the ice open"), "once")
+	_check(g.loot.drops.lying.size() >= lay + Rooms.LARDER.size() + 1, "what was in it lies round it, a weapon's part with it (%d things)" % (g.loot.drops.lying.size() - lay))
 	await _end(g)
 	# Nib does it too, for whoever he follows.
 	g = _game(WORLD)

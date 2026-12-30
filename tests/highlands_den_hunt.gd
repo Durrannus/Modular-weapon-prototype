@@ -278,8 +278,8 @@ func _always_back() -> void:
 		h.rest = 0.0
 		return there
 	for way in ["left", "fell", "saved", "alone", "off", "asleep"]:
-		_stand(g.players[1], h.middle("hall") + Vector2(20, 40))
-		_check(await _come_unseen(g, "hall"), "(%s) she comes" % way)
+		_stand(g.players[1], h.middle(h.at[0]) + Vector2(20, 40))
+		_check(await _come_unseen(g, h.at[0]), "(%s) she comes" % way)
 		h.she.take_hit(5.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		match way:
 			"left":

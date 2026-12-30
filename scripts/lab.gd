@@ -81,7 +81,7 @@ const SCRIPTS := {
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
-	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
+	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "cold_water": "res://scripts/highlands/cold_water.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
 	"gorge": "res://scripts/highlands/gorge.gd",
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
@@ -1052,6 +1052,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Thin ice gives way after", "den_rooms:BREAK", "s", 0.05, 0.1, 20.0)
 	_add(p, g, "The hole freezes over after", "den_rooms:MEND", "s", 1.0, 0.5, 600.0)
 	_add(p, g, "Falling in costs, in health", "den_rooms:COLD", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Each further second in the water costs", "cold_water:AGAIN", "", 1.0, 0.0, 100.0)
+	_add(p, g, "The pace in the icy water, against walking", "cold_water:PACE", "%", 0.02, 0.1, 1.0)
 	_add(p, g, "Quick blows for the packed snow", "den_rooms:SNOW_BLOWS", "n", 1.0, 1.0, 60.0)
 	_add(p, g, "A strike costs the leader, of its health", "den_hunt:SHARE", "%", 0.05, 0.05, 0.5)
 	_add(p, g, "The leader's health out in the tunnels", "den_hunt:MORE", "%", 0.25, 0.25, 10.0)

@@ -472,6 +472,7 @@ func _chest() -> void:
 	g.map.granite = granite
 	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
 	ChestsAside.step(g.map, planned, [], [], {}, ChestsAside.data(g.chests_moved))      # (and one that a cairn hid: tests/highlands_reach.gd)
+	planned.append_array(g.chest_plan.filter(func(c): return int(c["id"]) == 9206))     # (the Den's islet's: tests/highlands_den_small.gd)
 	planned.append_array(QuarryPlan.chests(g.map, g.quarry_plan))     # (and the room behind the Quarry's rockfall)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
