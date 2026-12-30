@@ -197,6 +197,25 @@ def patch(a, legs, arm):
     return out
 
 
+HIP = 62          # rows of a legs cell above the thighs' middle, where the walk's hand hung
+BIT = 6           # pixels: a loose piece this small up there is what was left of that hand's outline
+
+
+def without_bits(sheet):
+    """The sheet without what was left of the hand beside the hip: a few dark pixels that hung there loose under a blow
+    or a tool's swing while walking (Darren, 30 December 2026: "that little hand dot is still there randomly")."""
+    out = sheet.copy()
+    for y in range(0, sheet.shape[0], BASE):
+        for x in range(0, sheet.shape[1], BASE):
+            cell = out[y:y + BASE, x:x + BASE]
+            marks, n = ndimage.label(cell[..., 3] > 0)
+            for i in range(1, n + 1):
+                bit = marks == i
+                if bit.sum() <= BIT and np.nonzero(bit)[0].max() < HIP:
+                    cell[bit] = 0
+    return out
+
+
 def bake(preview=""):
     s = Sheets()
     book = {"note": "Legs that keep walking under a blow (version 126), baked by tools/new_art/cut_stride.py from the "
@@ -231,6 +250,10 @@ def bake(preview=""):
             ground.append(max(low))
         Image.fromarray(sheet).save(os.path.join(HAND, "%s_legs.png" % body))
         entry["legs"] = {"file": "%s_legs.png" % body, "cell": [BASE, BASE], "at": at}
+        clean = without_bits(sheet)
+        if (clean != sheet).any():      # (the first sheet stays as it was approved; the game draws this one)
+            entry["legs"]["file"] = "%s_legs_clean.png" % body
+            Image.fromarray(clean).save(os.path.join(HAND, entry["legs"]["file"]))
         for kind in KINDS:
             w, h = s.cell_size(body, kind)
             bx, by = s.box(kind)

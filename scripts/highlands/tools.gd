@@ -2236,11 +2236,6 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var pivot: Array = info["pivot"]
 	layer.draw_set_transform(hand, a + PI * 0.5, Vector2(-UNIT if side < 0.0 else UNIT, UNIT))
 	layer.draw_texture_rect_region(_tex(info), Rect2(-float(pivot[0]), -float(pivot[1]), float(box[2]), float(box[3])), Rect2(box[0], box[1], box[2], box[3]))
-	# The fist sits on the haft, upright, as it does on a weapon.
-	var fist := Art.texture("body/hand.png")
-	if fist != null:
-		layer.draw_set_transform(hand, 0.0, Vector2(UNIT, UNIT))
-		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

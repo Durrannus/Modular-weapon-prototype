@@ -640,6 +640,16 @@ The same rule of Darren's: *"we don't want it to be cut off like the lantern was
 
 **What is Claude's here:** how the two sides are mixed (the nearer a side, the more it counts).
 
+## The loose hand is gone (30 December, for version 173)
+
+Darren, 30 December: *"I noticed on some of the animations for carrying tooold and shovel that little hand dot is still there randomly on some fix it"*. Three things drew it.
+
+- **A scrap of the far hand by the hip.** Walking down with a tool, the far arm swings back behind the body. On three steps of the man's walk and two of the woman's, 4 to 12 pixels of its hand still showed beside the hip with no arm to it, so it came and went. Those steps now leave the arm out of sight, as the steps between already did, with every tool, for both characters and every haircut (`tools/new_art/clean_carry.py`; the drawn hand-offs are not changed).
+- **An old loose hand.** The game still drew a small fist of its own beside the body whenever nothing was held in the drawn hands: with a torch, a potion, a building piece or an empty slot picked, with the weapon taken off, and for a moment as you switched to a tool. The bodies have their own two hands, so that fist is no longer drawn anywhere (`player.gd` `_draw_weapon_on`, `tools.gd` `_draw_hand`).
+- **Loose pixels by the man's hip**, facing you, on four steps of the walk while he swings a tool or a weapon: what was left of a hand when the walking legs were cut out for version 126. The game draws a cleaned copy (`art/body/hand/man_legs_clean.png`, 17 pixels fewer, from `cut_stride.py`); the sheet it was made from stays as it was approved.
+
+A tool picked while a keg was still going down also blinked out of the hand for one moment. It no longer does.
+
 ## The keg in both arms, and new tongs (the art thread and the places builder, 30 December, for version 173)
 
 Darren, 29 December: *"no pick up animation for keg and tongs need new art."* The first new pictures looked stuck on, so they were drawn again, and he gave them a thumbs up on 30 December. In the Old Quarry you now bend, lift the big keg and carry it on both arms, held from underneath, and put it down the same way; the keepers' tongs on their stone and in the bag are bigger and lie on the stone. They are stand-ins like everything drawn here, until the proper art is made.

@@ -65,8 +65,7 @@ func tick(p, delta: float) -> void:
 	if t >= length() or p.is_down or p.frozen or p.dodge_timer > 0.0 or p.current_step >= 0 or (t > down and p.input.move.length() > 0.3):
 		t = -1.0
 		p.tool_dir = Vector2.ZERO
-		p.tool_move = 1.0
-		p.tool_look = {}
+		p.tool_move = 1.0      # (its picture stays what tools.gd has just said: emptied here, a tool in the hand blinked out for a tick)
 		return
 	var book: Dictionary = Art.json(BOOK)
 	p.tool_dir = dir

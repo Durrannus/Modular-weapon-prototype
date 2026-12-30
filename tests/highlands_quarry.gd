@@ -326,6 +326,22 @@ func _job() -> void:
 	_check(keg.state == "ground" and q.carried_by(0) == null and not bool(p.hands_full) and float(p.burden) == 1.0, "it puts the keg down beside you, and your hands are free")
 	await _frames(40)
 	_check((p.tool_look as Dictionary).is_empty() and p.tool_dir == Vector2.ZERO and p.tool_move == 1.0, "and you straighten up again")
+	# A tool picked while the keg is still going down never blinks out of the hand (Darren, 30 December 2026: "that
+	# little hand dot is still there randomly"). Taking a keg up puts the weapon back in the hand first.
+	_stand(p, keg.at * 2.0 + Vector2(-26, 0))
+	await _frames(3)
+	q._use_keg(keg, 0)
+	await _frames(40)
+	q.put_down(0)
+	await _frames(2)
+	_check(g.tools.hold_tool(0, "pickaxe"), "while it goes down you can pick the pickaxe")
+	var bare := 0
+	for k in 40:
+		await physics_frame
+		bare += 0 if str(p._body_now().get("anim", "")) == "tool" else 1
+	_check(bare == 0 and p.tool_look.has("carry") and p.tool_dir == Vector2.ZERO, "and you straighten up with it in your hand, and it is never gone for a moment (%d of 40)" % bare)
+	g.tools.hold_weapon(0)
+	await _frames(2)
 	p.input.move = Vector2.LEFT
 	await _frames(20)
 	var fast: float = p.velocity.length()
