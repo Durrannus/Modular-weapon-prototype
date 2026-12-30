@@ -3138,9 +3138,9 @@ static func _num(n: int) -> String:
 ## many times. Saved Up makes the recharge three times as long. Every Hit gives
 ## a refund: seconds off the recharge for each swing that lands.
 ## How many turns a hold rune has with `count` (Twice: 2). Each more of a Whirlwind adds WHIRL_TWICE of its turns, not
-## all of them: 10 turns with Twice, not 12 (the Overseer, 30 December 2026; measured in a pack, `tools/rune_measure.gd
-## -- pack thread=twice`: all 12 made it 75, 2.6 times its 28 alone; 10 make it 59, about twice, as Twice is meant to;
-## 9 made it 31). Every other hold rune: all of them.
+## all of them: 10 turns with Twice, not 12 (version 172, point 39, Darren: "whirlwind is way too much"; with
+## WHIRLWIND_DAMAGE 0.5 and 7 s it is below 170 alone and with Twice, measured in a pack: `tools/rune_measure.gd -- pack`).
+## Every other hold rune: all of them.
 static var WHIRL_TWICE := 0.65
 static func spin_turns(id: String, count: int) -> int:
 	var base := int(FITTINGS.get(id, {}).get("turns", 1))

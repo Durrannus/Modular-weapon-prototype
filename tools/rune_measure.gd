@@ -35,6 +35,7 @@ var only: Array = []
 var out := "/tmp/runes.json"
 var thread := ""        # thread=twice: every rune measured with that thread on it too (it stands in front of the rune)
 var pack := false       # pack: the sword's runes as a player uses them in a pack (below, `_pack_bout`)
+var also: Array = []    # also=shards: these runes are fitted too, after the one measured, and in the "nothing fitted" bout
 
 
 func _init() -> void:
@@ -49,6 +50,8 @@ func _init() -> void:
 			out = a.substr(4)
 		elif a == "pack":
 			pack = true
+		elif a.begins_with("also="):
+			also = Array(a.substr(5).split(","))
 		elif a.begins_with("set="):
 			# set=res://scripts/player.gd:WHIRLWIND_DAMAGE:0.9 (a static var tried at another number)
 			var bits := a.substr(4).rsplit(":", true, 2)
@@ -104,6 +107,8 @@ func _arm(kind: String, rune: String) -> void:
 	await _clear()
 	_quiet()
 	var line := ([thread, rune, "", ""] if thread != "" else [rune, "", "", ""]) if rune != "" else ["", "", "", ""]
+	for k in also.size():
+		line[(2 if thread != "" else 1) + k] = also[k]
 	var data: Array = (BASE[kind][0] as Array).duplicate()
 	data.append(line)
 	if BASE[kind][1] != "":
@@ -332,7 +337,7 @@ func _pack_table() -> void:
 	var runes: Array = only if not only.is_empty() else ["whirlwind"]
 	var base := await _pack_bout("")
 	var hit := float(p.weapon.get("damage", 1.0))
-	print("in a pack of %d (thread %s): a plain hit %.1f; with nothing fitted %.1f hits a minute by the rule" % [PACK, thread if thread != "" else "none", hit, base / hit * 60.0 / window])
+	print("in a pack of %d (thread %s, also %s): a plain hit %.1f; with nothing fitted %.1f hits a minute by the rule" % [PACK, thread if thread != "" else "none", str(also), hit, base / hit * 60.0 / window])
 	var table := {}
 	for id in runes:
 		var got := await _pack_bout(str(id))
