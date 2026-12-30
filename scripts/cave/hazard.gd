@@ -122,6 +122,9 @@ func _land_lane() -> void:
 
 func _draw() -> void:
 	var k := clampf(t / delay, 0.0, 1.0)
+	if not Warn.marks():
+		_draw_real(k)
+		return
 	var hot := Warn.HOT
 	var pulse := 0.75 + 0.25 * sin(t * 26.0)
 	if shape == "circle":
@@ -147,3 +150,17 @@ func _draw() -> void:
 			var c := dir * x
 			draw_polyline(PackedVector2Array([c - n * 0.5 - dir * 12.0, c, c + n * 0.5 - dir * 12.0]), Color(hot.r, hot.g, hot.b, 0.55), 3.0)
 			x += step
+
+
+## No red mark (Darren, 29 December 2026: "all red marks gone"): what really happens warns. Where the hammer or a
+## rock comes down, its shadow grows on the floor and grit falls; a crack of the quake runs open along the floor;
+## the charge's lane shows nothing ahead, only the guardian digging in (his wind-up shows which way he faces).
+func _draw_real(k: float) -> void:
+	var sd := get_instance_id() % 997
+	if shape == "circle":
+		Warn.shadow(self, Vector2.ZERO, radius, k, t, sd)
+	elif damage > 0.0:
+		Warn.cracks(self, Vector2.ZERO, dir, length, width, k, t, sd)
+	else:
+		var body := width * 0.5
+		Warn.scuff(self, Vector2.ZERO, dir, body, k, t, sd)

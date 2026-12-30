@@ -167,9 +167,9 @@ func _chests() -> void:
 	_check(st.why_not(0, "tin_helm") == "There is no room in your inventory." and _in_chest(g, k2, "tin_bar") == 4, "with a full bag nothing is made, and the chest keeps its bars")
 	# Blank stones for the forge.
 	bag.set_data([])
-	g.loot.chests[k2]["slots"] = [["active_blank", 1]]
+	g.loot.chests[k2]["slots"] = [["blank_stone", 1]]
 	var given: int = g.loot.forge_given
-	_check(g.loot.blanks(0, "active_blank") == 1 and g.loot.hand_in_stone(0) == "" and g.loot.forge_given == given + 1 and g.loot.chests[k2]["slots"].is_empty(), "a blank stone in the chest can be handed in at the forge")
+	_check(g.loot.blanks(0) == 1 and g.loot.hand_in_stone(0) == "" and g.loot.forge_given == given + 1 and g.loot.chests[k2]["slots"].is_empty(), "a blank stone in the chest can be handed in at the forge")
 	_check(g.loot.hand_in_stone(0) != "" and g.loot.forge_given == given + 1, "once")
 	# Breaking down stays with what is carried.
 	g.loot.chests[k2]["slots"] = [["tin_helm", 1]]

@@ -26,6 +26,7 @@ const Wyrm := preload("res://scripts/foes/wyrm.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
 const PerkLights := preload("res://scripts/ui/perk_lights.gd")
 const Art := preload("res://scripts/art.gd")
+const FoeHarm := preload("res://scripts/foes/foe_harm.gd")
 const MANY := 99999.0
 
 
@@ -493,7 +494,8 @@ func _struck(p, amount: float, by = null, afar := false) -> float:
 	p.invuln = 0.0
 	p.hurt_vel = Vector2.ZERO
 	var was: float = p.hp
-	p.take_damage(amount / PlayerScript.HURT_SHARE, p.global_position + Vector2(30, 0), by, afar)
+	# (`amount` as it lands: an ordinary enemy's blow is made FoeHarm.HARDER as hard, version 172)
+	p.take_damage(amount / PlayerScript.HURT_SHARE / FoeHarm.of(1.0, by), p.global_position + Vector2(30, 0), by, afar)
 	return was - p.hp
 
 

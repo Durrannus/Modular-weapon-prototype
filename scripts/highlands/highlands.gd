@@ -1777,11 +1777,9 @@ func forge_words(i: int, door := "") -> String:
 	if loot != null and loot.carries_thread(i):
 		return door + ": the Twice thread to hand in"
 	if loot != null and loot.picks(i) > 0:
-		return door + ": an active rune to choose"
-	if loot != null and loot.blanks(i, "active_blank") > 0:
-		return door + ": an active stone to hand in"
+		return door + ": a rune to choose"
 	if loot != null and loot.any_blank(i):
-		return door + ": a blank stone to infuse"
+		return door + ": a Blank stone to hand in"
 	if sparks != null and sparks.at_forge(i):
 		return door + ": %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
 	return door

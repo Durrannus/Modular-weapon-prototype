@@ -28,7 +28,7 @@ const SCRIPTS := {
 	"words": "res://scripts/fx/words.gd",
 	"range": "res://scripts/weapon/range_ring.gd",
 	"enemy": "res://scripts/enemy.gd", "threat": "res://scripts/foes/threat.gd",
-	"crawler": "res://scripts/cave/crawler.gd",
+	"crawler": "res://scripts/cave/crawler.gd", "warn": "res://scripts/fx/warn.gd", "foe_harm": "res://scripts/foes/foe_harm.gd",
 	"burrower": "res://scripts/cave/burrower.gd",
 	"guardian": "res://scripts/cave/guardian.gd",
 	"arena": "res://scripts/main.gd",
@@ -397,6 +397,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A mark lasts", "enemy:WEAK_LIFE", "s", 0.5, 1.0, 60.0)
 	g = "Whirlwind"
 	_add(p, g, "Each turn, against a sword hit", "player:WHIRLWIND_DAMAGE", "%")
+	_add(p, g, "With Twice, a share of its turns more", "build:WHIRL_TWICE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Turns on a full meter", "build:FITTINGS/whirlwind/turns", "n", 1.0, 1.0, 12.0)
 	_add(p, g, "One turn takes", "build:FITTINGS/whirlwind/turn", "s", 0.02, 0.1, 1.0)
 	_recharge(p, g, "whirlwind")
@@ -657,8 +658,14 @@ static func _build_rows() -> void:
 	_add(p, g, "Lunge speed", "burrower:LUNGE_SPEED", "d", 10.0, 100.0, 2000.0)
 	_add(p, g, "Warning before it lunges", "burrower:WARN_TIME", "s", 0.05, 0.25, 5.0)
 	_add(p, g, "Stunned after a miss for", "burrower:STUN_MISS", "s", 0.1, 0.0, 10.0)
+	g = "Warnings before an attack"
+	_add(p, g, "The old red marks on the floor (1 = on)", "warn:MARKS", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "A falling shadow, as it first shows", "warn:SHADOW_MIN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A falling shadow, as it comes down", "warn:SHADOW_MOST", "%", 0.05, 0.0, 1.0)
 
 	p = "Highlands enemies"
+	g = "Every enemy"
+	_add(p, g, "How hard their blows land", "foe_harm:HARDER", "%", 0.05, 0.5, 3.0)
 	g = "When your weapon hits them"
 	_add(p, g, "A blow holds it at least", "enemy:HIT_HOLD", "s", 0.05, 0.0, 3.0)
 	_add(p, g, "A blow pushes it (finisher: the whole way)", "enemy:HIT_PUSH", "%", 0.05, 0.0, 1.0)
@@ -858,7 +865,8 @@ static func _build_rows() -> void:
 	g = "Chests"
 	_add(p, g, "Places with enemies that have a chest", "loot_plan:GUARDED_SHARE", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Empty places that have a chest", "loot_plan:EMPTY_SHARE", "%", 0.01, 0.0, 1.0)
-	_add(p, g, "Chests that hold a passive blank", "loot_plan:BLANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Chests that hold a Blank stone", "loot_plan:BLANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Blank stones a world's chests give", "loot:BLANK_CAP", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Fewest coins in a chest", "loot_plan:COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins in a chest", "loot_plan:COINS_MAX", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Least ore in a chest", "loot_plan:ORE_MIN", "n", 1.0, 1.0, 20.0)
@@ -878,7 +886,11 @@ static func _build_rows() -> void:
 	_add(p, g, "An epic grip's seat quirk is worth", "build:QUIRK", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A quick grip: attack speed", "build:LEANS/fast/speed", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A light-footed grip: walk speed, attacking", "build:LEANS/move/swing_move", "%", 0.01, 0.0, 1.0)
-	_add(p, g, "A two-seat grip: damage", "build:LEANS/heavy/damage", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A heavy grip: damage", "build:LEANS/heavy/damage", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Seats, a rare main part (tin to bronze)", "build:HEAD_SEATS/rare", "n", 1.0, 0.0, 4.0)
+	_add(p, g, "Seats, an epic main part (tin to bronze)", "build:HEAD_SEATS/epic", "n", 1.0, 0.0, 4.0)
+	_add(p, g, "Seats, a rare grip (tin to bronze)", "build:GRIP_SEATS/rare", "n", 1.0, 0.0, 4.0)
+	_add(p, g, "Seats, an epic grip (tin to bronze)", "build:GRIP_SEATS/epic", "n", 1.0, 0.0, 4.0)
 	g = "Memory for a kill"
 	_add(p, g, "Snow hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Pebble Slinger", "loot:MEMORY_FOR/slinger", "", 1.0, 0.0, 10000.0)

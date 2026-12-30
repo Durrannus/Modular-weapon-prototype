@@ -79,7 +79,7 @@ static var ORE_MIN := 2             # a little ore (Darren, 25 November: "a smal
 static var ORE_MAX := 4
 static var COPPER_MOST := 2          # a chest's copper ore is only 1 to this (version 130, Darren: "cut it down to a small amount in chests")
 static var MEMORY := 40
-static var BLANK := 0.04           # how often a chest holds a passive blank stone (Darren: "about 4% per chest")
+static var BLANK := 0.04           # how often a chest holds a Blank stone (Darren: "about 4% per chest", of the passive blanks; one stone since version 172)
 static var RICH := 2.5             # a named place's chest holds this many times the coins and Memory ...
 static var HIDDEN := 3.5           # ... and a hidden room's (version 72) this many
 static var FIRST := 0.6            # and the first one, by the cave, this share
@@ -289,8 +289,10 @@ static func roll_part(source: String, dice: Array) -> String:
 	var base := str(_one_of(SwingBuild.BASE_ORDER, float(dice[1])))
 	var metal := str(_one_of(SwingBuild.FOUND_METALS[rarity], float(dice[2])))
 	var most := roundi(float(SwingBuild.ROLL) * 100.0)
-	var roll := clampi(roundi(lerpf(-float(most), float(most), float(dice[3]))), -most, most)
-	var effect := str(_one_of(SwingBuild.effects_for(base), float(dice[4]))) if rarity == "epic" else ""
+	# (A rare or an epic rolls 0 to +ROLL since version 172, point 12: with no seat more than a common one it is never
+	# weaker than its metal made. A common one still rolls either way.)
+	var roll := clampi(roundi(lerpf(0.0 if rarity != "common" else -float(most), float(most), float(dice[3]))), -most, most)
+	var effect := SwingBuild.effect_rolled(base, metal, float(dice[4])) if rarity == "epic" else ""
 	return SwingBuild.found_id(base, rarity, metal, roll, effect)
 
 

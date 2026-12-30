@@ -80,7 +80,7 @@ static func of(item: String) -> String:
 		return "quest"
 	if is_part(item):
 		return str(OF_PART.get(SwingBuild.rarity(part_of(item)), "common"))
-	if item == "active_blank":
+	if item == "active_blank" or item == "blank_stone":
 		return "epic"
 	if item == "passive_blank":
 		return "rare"

@@ -12,6 +12,12 @@ const BowArt := preload("res://scripts/weapon/bow_art.gd")
 
 ## One iron arrow from the shortbow, read from the game (4.9 since Darren's lab in version 57; 7.7 before).
 var ARROW: float = float(SwingBuild.limb_info("iron_shortbow", "iron_arrows")["damage"])
+## The bow runes' own numbers (point 39, 30 December 2026, measured by tools/rune_measure.gd: Volley 0.6 an arrow,
+## Snipe 1.5 to 3.5, Arrow Rain 0.2 a fall, Steady Aim up to +25%).
+var V: float = SwingBuild.VOLLEY_DAMAGE
+var SN: float = SwingBuild.SNIPE_FAR
+var RD: float = SwingBuild.RAIN_DAMAGE
+var SC: float = SwingBuild.STEADY_CAP
 var HEAVY: float = ARROW     # the chain's third shot (a plain one too since version 34: no heavy last arrow on a shortbow)
 const RUNES := ["pierce", "ricochet", "steady_aim", "volley", "snipe", "arrow_rain"]
 
@@ -205,10 +211,10 @@ func _run() -> void:
 	var got: Array = []
 	for a in test_abilities:
 		got.append([a["id"], a["use"], a["recharge"]])
-	_check(got == [["volley", "press", 4.0], ["snipe", "charge", 6.0], ["arrow_rain", "press", 8.0]], "the arena's bow has Volley, Snipe and Arrow Rain on its three buttons: %s" % [got])
+	_check(got == [["volley", "press", 4.0], ["snipe", "charge", 6.0], ["arrow_rain", "press", 10.0]], "the arena's bow has Volley, Snipe and Arrow Rain on its three buttons: %s" % [got])
 	_check(SwingBuild.pierce_count(_effect(["pierce"])) == 1 and SwingBuild.pierce_count(_effect(["twice", "pierce"])) == 2 and SwingBuild.pierce_count(_effect(["saved_up", "pierce"])) == 3, "Pierce goes through one enemy, two with Twice, three with Saved Up")
-	_check(_near(SwingBuild.steady_rate(_effect(["steady_aim"])), 0.1) and _near(SwingBuild.steady_cap(_effect(["steady_aim"])), 0.5), "Steady Aim: a tenth a second, up to half")
-	_check(_near(SwingBuild.steady_rate(_effect(["twice", "steady_aim"])), 0.2) and _near(SwingBuild.steady_cap(_effect(["wider", "steady_aim"])), 0.8), "Twice builds it twice as fast, Wider takes it to +80%")
+	_check(_near(SwingBuild.steady_rate(_effect(["steady_aim"])), 0.1) and _near(SwingBuild.steady_cap(_effect(["steady_aim"])), SC), "Steady Aim: a tenth a second, up to a quarter (half until point 39, 30 Dec 2026)")
+	_check(_near(SwingBuild.steady_rate(_effect(["twice", "steady_aim"])), 0.2) and _near(SwingBuild.steady_cap(_effect(["wider", "steady_aim"])), SC * 1.6), "Twice builds it twice as fast, Wider takes it to +40%")
 	_check(SwingBuild.volley_arrows(1.0) == 3 and SwingBuild.volley_arrows(SwingBuild.wider_size(1)) == 5 and SwingBuild.volley_arrows(SwingBuild.wider_size(3)) == 7, "Volley: three arrows, five with Wider, seven at the most")
 	var says := {
 		["pierce"]: "Your finisher's arrow goes on through the enemy it hits.",
@@ -220,16 +226,16 @@ func _run() -> void:
 		["twice", "ricochet"]: "An arrow that hits jumps on twice, from enemy to enemy, for half its damage.",
 		["every_hit", "ricochet"]: "An arrow that hits jumps on to the nearest other enemy, splitting in two, for a quarter of its damage.",
 		["saved_up", "ricochet"]: "Every third arrow that hits jumps on to the nearest other enemy, for 1.5 times its damage.",
-		["steady_aim"]: "Stand still while you shoot and you shoot faster and faster, up to +50%. Moving resets it.",
-		["wider", "on_dodge", "steady_aim"]: "Stand still while you shoot and you shoot faster and faster, up to +80%. Walking resets it, dodging doesn't.",
-		["saved_up", "steady_aim"]: "Stand still while you shoot and you shoot faster and faster slowly, up to +50%. Once it is full, every third arrow hits three times as hard. Moving resets it.",
+		["steady_aim"]: "Stand still while you shoot and you shoot faster and faster, up to +25%. Moving resets it.",
+		["wider", "on_dodge", "steady_aim"]: "Stand still while you shoot and you shoot faster and faster, up to +40%. Walking resets it, dodging doesn't.",
+		["saved_up", "steady_aim"]: "Stand still while you shoot and you shoot faster and faster slowly, up to +25%. Once it is full, every third arrow hits three times as hard. Moving resets it.",
 		["volley"]: "Looses three arrows in a spread. Recharges in 4 seconds.",
 		["wider", "twice", "volley"]: "Looses five arrows in a spread, twice. Recharges in 4 seconds.",
 		["snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds.",
 		["on_dodge", "snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds. Dodging looses a quick, weak one too.",
-		["arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds. Recharges in 8 seconds.",
-		["saved_up", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, three times as strong and pinning enemies. Recharges in 24 seconds.",
-		["every_hit", "twice", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, then again. Recharges in 8 seconds. Each hit you land takes half a second off.",
+		["arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds. Recharges in 10 seconds.",
+		["saved_up", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, three times as strong and pinning enemies. Recharges in 30 seconds.",
+		["every_hit", "twice", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, then again. Recharges in 10 seconds. Each hit you land takes half a second off.",
 	}
 	for line in says:
 		var said: String = SwingBuild.sentence(_effect(line))
@@ -380,9 +386,9 @@ func _run() -> void:
 	p.input.attack_pressed = false
 	await _frames(120)
 	_check(p.steady > 0.17 and p.steady <= 0.205, "two seconds of standing and shooting: about +20%% (%.3f)" % p.steady)
-	_check(p.steady_step() == 2, "two of the ring's five steps are lit")
+	_check(p.steady_step() == 4, "four of the ring's five steps are lit")
 	await _frames(240)
-	_check(_near(p.steady, 0.5) and _near(p._speed(), 1.5) and p.steady_step() == 5, "it stops at +50%%: the bow shoots half as fast again (%.3f)" % p.steady)
+	_check(_near(p.steady, SC) and _near(p._speed(), 1.0 + SC) and p.steady_step() == 5, "it stops at +25%%: the bow shoots a quarter as fast again (%.3f)" % p.steady)
 	p.input.move = Vector2.RIGHT
 	await _frames(2)
 	_check(p.steady == 0.0, "a step to the side and it is gone")
@@ -446,7 +452,7 @@ func _run() -> void:
 	await _frames(1)
 	p.input.attack_pressed = false
 	await _frames(30)
-	_check(_near(p.steady, 0.8), "Wider: up to +80%% (%.3f)" % p.steady)
+	_check(_near(p.steady, SC * 1.6), "Wider: up to +40%% (%.3f)" % p.steady)
 	await _still()
 
 	await _bow(["every_hit", "steady_aim"], home)
@@ -493,7 +499,7 @@ func _run() -> void:
 	var full_dps: float = (_lost(post) - d0) / 10.0
 	p.input.attack_held = false
 	var plain_dps: float = ARROW * 2.545   # a plain shortbow looses about two and a half arrows a second (19.6 with the 7.7 arrows before version 57)
-	_check(full_dps > plain_dps * 1.4 and full_dps < plain_dps * 1.6, "at +50%% the bow does about half as much again a second: %.1f against %.1f" % [full_dps, plain_dps])
+	_check(full_dps > plain_dps * (0.9 + SC) and full_dps < plain_dps * (1.1 + SC), "at +25%% the bow does about a quarter as much again a second: %.1f against %.1f" % [full_dps, plain_dps])
 	await _still()
 
 	# --- Volley ---------------------------------------------------------------------------------
@@ -504,10 +510,10 @@ func _run() -> void:
 	_check(_arrows("volley").size() + (3 if _lost(close) > 0.0 else 0) >= 3, "Volley looses three arrows")
 	_check(p.ability_charge[0] < 0.05, "and its button is spent")
 	await _frames(30)
-	_check(_near(_lost(close), ARROW * 3.0), "up close all three hit the same enemy (%.3f)" % _lost(close))
+	_check(_near(_lost(close), ARROW * 3.0 * V), "up close all three hit the same enemy (%.3f)" % _lost(close))
 	await _press(0)
 	await _frames(30)
-	_check(_near(_lost(close), ARROW * 3.0) and p.game_time - float(p.ability_denied[0]) < 1.0, "pressed again too soon, nothing leaves")
+	_check(_near(_lost(close), ARROW * 3.0 * V) and p.game_time - float(p.ability_denied[0]) < 1.0, "pressed again too soon, nothing leaves")
 	await _frames(200)
 	_check(p.ability_ready(0), "four seconds later it is back")
 	await _clear()
@@ -515,7 +521,7 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _frames(40)
-	_check(_near(_lost(far), ARROW), "from far only the middle one hits (%.3f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * V), "from far only the middle one hits (%.3f)" % _lost(far))
 
 	await _bow(["wider", "volley"], home)
 	await _press(0)
@@ -525,20 +531,20 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _frames(40)
-	_check(_near(_lost(close), ARROW * 6.0), "Twice: two volleys (%.3f)" % _lost(close))
+	_check(_near(_lost(close), ARROW * 6.0 * V), "Twice: two volleys (%.3f)" % _lost(close))
 	await _bow(["saved_up", "volley"], home)
 	close = _slime(Vector2(50, 0))
 	await _frames(2)
 	await _press(0)
 	await _frames(40)
-	_check(_near(_lost(close), ARROW * 9.0) and _near(float(p.weapon["abilities"][0]["recharge"]), 12.0), "Saved Up: three times as strong, three times the recharge (%.3f)" % _lost(close))
+	_check(_near(_lost(close), ARROW * 9.0 * V) and _near(float(p.weapon["abilities"][0]["recharge"]), 12.0), "Saved Up: three times as strong, three times the recharge (%.3f)" % _lost(close))
 	await _bow(["on_dodge", "volley"], home)
 	close = _slime(Vector2(60, 0))
 	await _frames(2)
 	p.ability_charge[0] = 0.0
 	await _dodge(Vector2.LEFT)
 	await _frames(30)
-	_check(_near(_lost(close), ARROW * 1.5), "On Dodge: a dodge looses one too, at half strength, button or no button (%.3f)" % _lost(close))
+	_check(_near(_lost(close), ARROW * 1.5 * V), "On Dodge: a dodge looses one too, at half strength, button or no button (%.3f)" % _lost(close))
 	p.global_position = home
 	await _bow(["every_hit", "volley"], home)
 	far = _slime(Vector2(200, 0))
@@ -561,7 +567,7 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _frames(40)
-	_check(_near(_lost(close), ARROW * 3.0) and _lost(bystander) == 0.0, "a Volley's arrows don't ricochet: a rune's arrow sets no other rune off")
+	_check(_near(_lost(close), ARROW * 3.0 * V) and _lost(bystander) == 0.0, "a Volley's arrows don't ricochet: a rune's arrow sets no other rune off")
 
 	# --- Snipe ----------------------------------------------------------------------------------
 	await _bow(["snipe"], home)
@@ -589,27 +595,27 @@ func _run() -> void:
 	_check(p.snipe_button < 0 and _arrows("snipe").size() == 1 and p.snipe_perfect, "let go as the ring closes: a perfect shot leaves")
 	_check(p.ability_charge[0] < 0.05, "and the button is spent")
 	await _frames(40)
-	_check(_lost(far) > ARROW * 6.0 * 1.5 * 0.97 and _lost(far) <= ARROW * 6.0 * 1.5 + 0.01, "from far away a perfect Snipe is nine arrows' worth (%.2f of %.2f)" % [_lost(far), ARROW * 9.0])
+	_check(_lost(far) > ARROW * SN * 1.5 * 0.97 and _lost(far) <= ARROW * SN * 1.5 + 0.01, "from far away a perfect Snipe is about five arrows' worth (%.2f of %.2f)" % [_lost(far), ARROW * SN * 1.5])
 
 	await _bow(["snipe"], home)
 	far = _slime(Vector2(500, 0))
 	await _frames(2)
 	await _press(0, 10)
 	await _frames(40)
-	_check(_near(_lost(far), ARROW * 6.0 * 0.5), "let go too early: half strength (%.2f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * SN * 0.5), "let go too early: half strength (%.2f)" % _lost(far))
 	await _bow(["snipe"], home)
 	far = _slime(Vector2(500, 0))
 	await _frames(2)
 	await _press(0, 70)
 	await _frames(40)
-	_check(_near(_lost(far), ARROW * 6.0) and not p.snipe_perfect, "held past the moment: a plain full shot (%.2f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * SN) and not p.snipe_perfect, "held past the moment: a plain full shot (%.2f)" % _lost(far))
 	await _bow(["snipe"], home)
 	close = _slime(Vector2(40, 0))
 	await _frames(2)
 	await _press(0, 45)
 	await _frames(40)
-	var want_near: float = ARROW * lerpf(2.0, 6.0, 22.0 / 480.0) * 1.5
-	_check(_near(_lost(close), want_near, 0.05), "up close even a perfect one is little more than three arrows (%.2f, want %.2f)" % [_lost(close), want_near])
+	var want_near: float = ARROW * lerpf(SwingBuild.SNIPE_NEAR, SN, 22.0 / 480.0) * 1.5
+	_check(_near(_lost(close), want_near, 0.05), "up close even a perfect one is little more than two arrows (%.2f, want %.2f)" % [_lost(close), want_near])
 	await _bow(["snipe"], home)
 	far = _slime(Vector2(500, 0))
 	await _frames(2)
@@ -640,19 +646,19 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0, 62)
 	await _frames(40)
-	_check(_near(_lost(far), ARROW * 9.0), "Wider: a longer perfect moment (let go after a second: %.2f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * SN * 1.5), "Wider: a longer perfect moment (let go after a second: %.2f)" % _lost(far))
 	await _bow(["twice", "snipe"], home)
 	far = _slime(Vector2(500, 0))
 	await _frames(2)
 	await _press(0, 70)
 	await _frames(60)
-	_check(_near(_lost(far), ARROW * 12.0), "Twice: two shots (%.2f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * SN * 2.0), "Twice: two shots (%.2f)" % _lost(far))
 	await _bow(["saved_up", "snipe"], home)
 	far = _slime(Vector2(500, 0))
 	await _frames(2)
 	await _press(0, 70)
 	await _frames(40)
-	_check(_near(_lost(far), ARROW * 18.0) and _near(float(p.weapon["abilities"][0]["recharge"]), 18.0), "Saved Up: three times as strong, three times the recharge (%.2f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * SN * 3.0) and _near(float(p.weapon["abilities"][0]["recharge"]), 18.0), "Saved Up: three times as strong, three times the recharge (%.2f)" % _lost(far))
 	await _bow(["on_dodge", "snipe"], home)
 	far = _slime(Vector2(500, 0))
 	await _frames(2)
@@ -670,13 +676,13 @@ func _run() -> void:
 	await _press(0)
 	_check(p.rains.size() == 1 and (p.rains[0]["at"] as Vector2).distance_to(mid.global_position) < 1.0, "Arrow Rain marks the ground under the enemy you aim at")
 	await _frames(30)
-	_check(_near(_lost(mid), ARROW * 0.35), "its arrows start to fall: the first after 0.3 s (%.3f)" % _lost(mid))
+	_check(_near(_lost(mid), ARROW * RD), "its arrows start to fall: the first after 0.3 s (%.3f)" % _lost(mid))
 	await _frames(170)
-	_check(_near(_lost(mid), ARROW * 3.5) and p.rains.is_empty(), "three seconds of rain is ten falls: three and a half arrows' worth (%.3f)" % _lost(mid))
-	_check(_near(_lost(edge), ARROW * 3.5), "to everyone standing on the marked ground")
+	_check(_near(_lost(mid), ARROW * RD * 10.0) and p.rains.is_empty(), "three seconds of rain is ten falls: two arrows' worth (%.3f)" % _lost(mid))
+	_check(_near(_lost(edge), ARROW * RD * 10.0), "to everyone standing on the marked ground")
 	_check(_lost(outside) == 0.0, "and nobody outside it")
 	await _clear()
-	await _frames(300)
+	await _frames(420)   # (Arrow Rain recharges in 10 seconds since point 39)
 	await _press(0)
 	_check(p.rains.size() == 1 and (p.rains[0]["at"] as Vector2).distance_to(home + Vector2(200, 0)) < 1.0, "with nobody near your aim it lands 200 px ahead")
 	await _frames(200)
@@ -709,23 +715,23 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _frames(200)
-	_check(_near(_lost(edge), ARROW * 3.5), "Wider: a bigger area reaches it")
+	_check(_near(_lost(edge), ARROW * RD * 10.0), "Wider: a bigger area reaches it")
 	await _bow(["twice", "arrow_rain"], home)
 	mid = _slime(Vector2(250, 0))
 	await _frames(2)
 	await _press(0)
 	await _frames(200)
-	_check(p.rains.size() == 1 and _lost(mid) > ARROW * 3.5, "Twice: a second shower comes as the first ends")
+	_check(p.rains.size() == 1 and _lost(mid) > ARROW * RD * 10.0, "Twice: a second shower comes as the first ends")
 	await _frames(200)
-	_check(_near(_lost(mid), ARROW * 7.0) and p.rains.is_empty(), "twenty falls in all (%.3f)" % _lost(mid))
+	_check(_near(_lost(mid), ARROW * RD * 20.0) and p.rains.is_empty(), "twenty falls in all (%.3f)" % _lost(mid))
 	await _bow(["saved_up", "arrow_rain"], home)
 	mid = _slime(Vector2(250, 0))
 	mid.knock_resist = 1.0
 	await _frames(2)
 	await _press(0)
 	await _frames(30)
-	_check(_near(_lost(mid), ARROW * 0.35 * 3.0) and mid.stun_time > 0.0, "Saved Up: each fall is three times as heavy and pins what it hits (%.3f)" % _lost(mid))
-	_check(_near(float(p.weapon["abilities"][0]["recharge"]), 24.0), "for three times the recharge")
+	_check(_near(_lost(mid), ARROW * RD * 3.0) and mid.stun_time > 0.0, "Saved Up: each fall is three times as heavy and pins what it hits (%.3f)" % _lost(mid))
+	_check(_near(float(p.weapon["abilities"][0]["recharge"]), 30.0), "for three times the recharge")
 	await _frames(170)
 	await _bow(["on_dodge", "arrow_rain"], home)
 	mid = _slime(Vector2(0, 40))
@@ -734,7 +740,7 @@ func _run() -> void:
 	await _dodge(Vector2.LEFT)
 	_check(p.rains.size() == 1 and (p.rains[0]["at"] as Vector2).distance_to(home) < 1.0, "On Dodge: a small shower falls where you dodged from")
 	await _frames(80)
-	_check(_near(_lost(mid), ARROW * 0.35 * 3.0) and p.rains.is_empty(), "one second of it: three falls (%.3f)" % _lost(mid))
+	_check(_near(_lost(mid), ARROW * RD * 3.0) and p.rains.is_empty(), "one second of it: three falls (%.3f)" % _lost(mid))
 	p.global_position = home
 
 	# The rain belongs to the ground, not the hand: it goes on after a swap.
@@ -745,7 +751,7 @@ func _run() -> void:
 	await _frames(20)
 	m.swap_weapon(0, "sword")
 	await _frames(180)
-	_check(m.build.weapon() == "sword" and _near(_lost(mid), ARROW * 3.5), "swap to the sword and the rain keeps falling (%.3f)" % _lost(mid))
+	_check(m.build.weapon() == "sword" and _near(_lost(mid), ARROW * RD * 10.0), "swap to the sword and the rain keeps falling (%.3f)" % _lost(mid))
 	m.swap_weapon(0, "bow")
 	await _frames(2)
 

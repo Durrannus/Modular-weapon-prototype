@@ -642,7 +642,7 @@ func _drop_thread(where: Vector2) -> void:
 
 ## What the card says when the first hoard is opened. (Stand-in words: the story is Darren's to write.)
 func won_text() -> String:
-	return "One active blank stone lies in front of the hoard. Carry it to the forge and hand it in: it upgrades this world's forge, and every player may then choose a new active rune for their weapon here.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too: with them, everyone in this world can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
+	return "One Blank stone lies in front of the hoard. Carry it to the forge and hand it in: it upgrades this world's forge, and every player may then choose a new rune for their weapon here.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too: with them, everyone in this world can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -1159,7 +1159,7 @@ func open_hoard(_by := -1) -> bool:
 		loot.give(who, "tin_bar", int(FIRST_BARS) if first else int(AGAIN_BARS), from, HOARD_OUT + 0.05, true)
 		loot.give(who, "copper_bar", int(FIRST_BARS) if first else int(AGAIN_BARS), from, HOARD_OUT + 0.1, true)
 	if first:
-		loot.drops.drop("active_blank", 1, hoard_feet() + Vector2(0, 34), false, from)
+		loot.drops.drop("blank_stone", 1, hoard_feet() + Vector2(0, 34), false, from)
 	for i in players.size():
 		if not is_instance_valid(players[i]):
 			continue

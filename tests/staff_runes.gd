@@ -16,6 +16,12 @@ const BowArt := preload("res://scripts/weapon/bow_art.gd")
 ## (4.2 and 12.6 since Darren's lab in version 57; 6.6 and 19.8 before).
 var BOLT: float = float(SwingBuild.staff_info("iron_apprentice", "iron_crystal")["damage"])
 var CHAIN: float = BOLT * 3.0
+## The staff runes' own numbers (point 39, 30 December 2026, measured by tools/rune_measure.gd: Overflow +40%, an
+## Orbit orb half a bolt, a Lance pulse 0.95, the Spectre's copies 70%).
+var OV: float = 1.0 + SwingBuild.OVERFLOW_DAMAGE
+var OR: float = SwingBuild.ORBIT_DAMAGE
+var LA: float = SwingBuild.LANCE_DAMAGE
+var SP: float = SwingBuild.SPECTRE_POWER
 const PASSIVE := 5.0         # mana a passive rune costs each time it goes off
 const RUNES := ["orbit", "chain", "overflow", "nova", "lance", "spectre"]
 
@@ -251,7 +257,7 @@ func _run() -> void:
 		got.append([a["id"], a["use"], a["recharge"]])
 	_check(got == [["nova", "press", 6.0], ["lance", "hold", 8.0], ["spectre", "press", 30.0]], "the arena's staff has Nova, Lance and Spectre on its three buttons: %s" % [got])
 	_check(_near(SwingBuild.spectre_time(1.0), 6.0) and _near(SwingBuild.spectre_time(SwingBuild.wider_size(1)), 9.0), "Spectre: 6 seconds, 9 with Wider")
-	_check(_near(SwingBuild.spectre_power(1.0), 0.5) and _near(SwingBuild.spectre_power(3.0), 1.0), "its copies are half an attack; Saved Up makes them whole ones, never more")
+	_check(_near(SwingBuild.spectre_power(1.0), SP) and _near(SwingBuild.spectre_power(3.0), 1.0), "its copies are 70% of an attack; Saved Up makes them whole ones, never more")
 	_check(SwingBuild.lance_stage(1, 12) == 1 and SwingBuild.lance_stage(4, 12) == 1 and SwingBuild.lance_stage(5, 12) == 2 and SwingBuild.lance_stage(9, 12) == 3 and SwingBuild.lance_stage(12, 12) == 3,
 		"Lance grows a step for each third of a full hold: four pulses at each strength")
 	_check(SwingBuild.lance_stage(8, 24) == 1 and SwingBuild.lance_stage(9, 24) == 2 and SwingBuild.lance_stage(17, 24) == 3, "with Twice the hold is twice as long, and so is each step")
@@ -269,13 +275,13 @@ func _run() -> void:
 		["every_hit", "chain"]: "Every bolt that hits sends lightning jumping to three more enemies, at half strength. Costs 5 mana each time.",
 		["saved_up", "chain"]: "Every third finisher's bolt sends lightning jumping to three more enemies, three times as strong. Costs 5 mana each time.",
 		["on_dodge", "chain"]: "Your finisher's bolt sends lightning jumping to three more enemies. A dodge sends it out from you too. Costs 5 mana each time.",
-		["overflow"]: "On full mana your next bolt is bigger and hits 30% harder. Costs 5 mana each time.",
-		["twice", "overflow"]: "On full mana your next bolt is bigger and hits 30% harder. Every other one is cast twice. Costs 5 mana each time.",
-		["wider", "overflow"]: "On full mana your next bolt hits 30% harder and bursts wide where it lands. Costs 5 mana each time.",
-		["every_hit", "overflow"]: "On full mana your next bolt is bigger and hits 30% harder. Each bolt that lands gives back 3 mana. Costs 5 mana each time.",
+		["overflow"]: "On full mana your next bolt is bigger and hits 40% harder. Costs 5 mana each time.",
+		["twice", "overflow"]: "On full mana your next bolt is bigger and hits 40% harder. Every other one is cast twice. Costs 5 mana each time.",
+		["wider", "overflow"]: "On full mana your next bolt hits 40% harder and bursts wide where it lands. Costs 5 mana each time.",
+		["every_hit", "overflow"]: "On full mana your next bolt is bigger and hits 40% harder. Each bolt that lands gives back 3 mana. Costs 5 mana each time.",
 		["saved_up", "overflow"]: "After three seconds on full mana, your next bolt is a huge blast, three times as strong. Costs 5 mana each time.",
 		["wider", "saved_up", "overflow"]: "After three seconds on full mana, your next bolt is a huge, wider blast, three times as strong. Costs 5 mana each time.",
-		["on_dodge", "overflow"]: "On full mana your next bolt is bigger and hits 30% harder. A dodge gives back 10 mana. Costs 5 mana each time.",
+		["on_dodge", "overflow"]: "On full mana your next bolt is bigger and hits 40% harder. A dodge gives back 10 mana. Costs 5 mana each time.",
 		["nova"]: "A ring bursts out from you and shoves the crowd back. Costs 25 mana and recharges in 6 seconds.",
 		["twice", "nova"]: "Two rings burst out from you and shove the crowd back. Costs 25 mana and recharges in 6 seconds.",
 		["wider", "nova"]: "A big ring bursts out from you and shoves the crowd back. Costs 25 mana and recharges in 6 seconds.",
@@ -287,11 +293,11 @@ func _run() -> void:
 		["wider", "lance"]: "A thick beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar. Costs 8 mana a pulse and recharges in 8 seconds.",
 		["saved_up", "lance"]: "A beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar, three times as strong. Costs 8 mana a pulse and recharges in 24 seconds.",
 		["on_dodge", "lance"]: "A beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar. Costs 8 mana a pulse and recharges in 8 seconds. Dodging fires one flash of it.",
-		["spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 6 seconds, at half strength. Costs 40 mana and recharges in 30 seconds.",
-		["twice", "spectre"]: "Two ghosts of you, or of the teammate you aim at, copy their basic attacks for 6 seconds, at half strength. Costs 40 mana and recharges in 30 seconds.",
-		["wider", "spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 9 seconds, at half strength. Costs 40 mana and recharges in 30 seconds.",
+		["spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 6 seconds, at 70% strength. Costs 40 mana and recharges in 30 seconds.",
+		["twice", "spectre"]: "Two ghosts of you, or of the teammate you aim at, copy their basic attacks for 6 seconds, at 70% strength. Costs 40 mana and recharges in 30 seconds.",
+		["wider", "spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 9 seconds, at 70% strength. Costs 40 mana and recharges in 30 seconds.",
 		["saved_up", "spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 6 seconds, at full strength. Costs 40 mana and recharges in 90 seconds.",
-		["on_dodge", "spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 6 seconds, at half strength. Costs 40 mana and recharges in 30 seconds. When they dodge, it bursts where it stood.",
+		["on_dodge", "spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 6 seconds, at 70% strength. Costs 40 mana and recharges in 30 seconds. When they dodge, it bursts where it stood.",
 	}
 	for line in says:
 		var said: String = SwingBuild.sentence(_effect(line))
@@ -325,17 +331,17 @@ func _run() -> void:
 	await _frames(3)
 	_check(p.mana_full() and is_instance_valid(p.overflow_aura), "Overflow: with mana full the crystal shows its sign")
 	var bolt = await _first_bolt()
-	_check(bolt != null and bolt.halo == "overflow_glow" and _near(bolt.big, 1.25) and _near(bolt.half_width, SwingBuild.BOLT_WIDTH * 1.25) and _near(bolt.damage, BOLT * 1.3),
-		"a bolt cast on full mana is a quarter bigger, has its halo and hits 30% harder (8.58)")
+	_check(bolt != null and bolt.halo == "overflow_glow" and _near(bolt.big, 1.25) and _near(bolt.half_width, SwingBuild.BOLT_WIDTH * 1.25) and _near(bolt.damage, BOLT * OV),
+		"a bolt cast on full mana is a quarter bigger, has its halo and hits 40% harder")
 	_check(_near(p.mana, 100.0 - PASSIVE, 0.3), "it costs 5 mana, like every passive rune of the staff's (%.1f left)" % p.mana)
 	await _frames(3)
 	_check(not p.mana_full() and not is_instance_valid(p.overflow_aura), "so the bar isn't full any more, and the sign goes")
 	await _frames(45)
-	_check(_near(_lost(post), BOLT * 1.3), "it lands for 8.58 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * OV), "it lands for 8.58 (%.3f)" % _lost(post))
 	post.hp = post.max_hp
 	p.mana = SwingBuild.MANA
 	await _casts(3)
-	_check(_near(_lost(post), BOLT * 1.3 + BOLT + BOLT), "in a chain only the first cast is on full mana: 8.58, then 6.6 and 6.6 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * OV + BOLT + BOLT), "in a chain only the first cast is on full mana: 8.58, then 6.6 and 6.6 (%.3f)" % _lost(post))
 	post.hp = post.max_hp
 	p.mana = 50.0
 	bolt = await _first_bolt()
@@ -349,27 +355,27 @@ func _run() -> void:
 	var paid: float = p.mana
 	await _frames(9)
 	var pair := _bolts()
-	_check(pair.size() == 2 and pair[1].quiet and _near(float(pair[1].crit), 0.0) and pair[1].halo == "overflow_glow" and _near(float(pair[1].damage), BOLT * 1.3) and p.mana >= paid,
+	_check(pair.size() == 2 and pair[1].quiet and _near(float(pair[1].crit), 0.0) and pair[1].halo == "overflow_glow" and _near(float(pair[1].damage), BOLT * OV) and p.mana >= paid,
 		"Twice: the Overflow bolt is cast again a moment later, free of mana, and it can't crit")
 	await _frames(45)
-	_check(_near(_lost(post), BOLT * 1.3 * 2.0) and p.overflow_count == 1, "both land: 8.58 and 8.58 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * OV * 2.0) and p.overflow_count == 1, "both land: 8.58 and 8.58 (%.3f)" % _lost(post))
 	post.hp = post.max_hp
 	p.mana = SwingBuild.MANA
 	await _casts(1)
-	_check(_near(_lost(post), BOLT * 1.3) and p.overflow_count == 2, "every other one: the next Overflow bolt is cast once (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * OV) and p.overflow_count == 2, "every other one: the next Overflow bolt is cast once (%.3f)" % _lost(post))
 	post.hp = post.max_hp
 	p.mana = SwingBuild.MANA
 	await _casts(1)
-	_check(_near(_lost(post), BOLT * 1.3 * 2.0) and p.overflow_count == 3, "and the one after it twice again (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * OV * 2.0) and p.overflow_count == 3, "and the one after it twice again (%.3f)" % _lost(post))
 	await _staff(["wider", "overflow"], home)
 	post = _slime(Vector2(200, 0))
 	var beside = _slime(Vector2(200, 42))   # out of the bolt's path, inside its burst
 	var apart = _slime(Vector2(200, -90))
 	await _frames(2)
 	bolt = await _first_bolt()
-	_check(bolt != null and _near(bolt.splash, SwingBuild.OVERFLOW_SPLASH) and _near(bolt.damage, BOLT * 1.3), "Wider: an Overflow bolt bursts where it lands, 36 px wide")
+	_check(bolt != null and _near(bolt.splash, SwingBuild.OVERFLOW_SPLASH) and _near(bolt.damage, BOLT * OV), "Wider: an Overflow bolt bursts where it lands, 36 px wide")
 	await _frames(45)
-	_check(_near(_lost(post), BOLT * 1.3) and _near(_lost(beside), BOLT * 1.3) and _near(_lost(apart), 0.0), "so it hits the enemy beside the one it lands on too (%.3f, %.3f)" % [_lost(post), _lost(beside)])
+	_check(_near(_lost(post), BOLT * OV) and _near(_lost(beside), BOLT * OV) and _near(_lost(apart), 0.0), "so it hits the enemy beside the one it lands on too (%.3f, %.3f)" % [_lost(post), _lost(beside)])
 	post.hp = post.max_hp
 	beside.hp = beside.max_hp
 	p.mana = 50.0
@@ -397,7 +403,7 @@ func _run() -> void:
 	bolt = await _first_bolt()
 	paid = p.mana
 	await _frames(15)
-	_check(_near(_lost(post), BOLT * 1.3) and paid < 95.5 and _near(p.mana, paid + 15.0 / 12.0 + SwingBuild.OVERFLOW_REFUND, 0.4),
+	_check(_near(_lost(post), BOLT * OV) and paid < 95.5 and _near(p.mana, paid + 15.0 / 12.0 + SwingBuild.OVERFLOW_REFUND, 0.4),
 		"so an Overflow bolt that lands gets 3 of its 5 mana back, and the bar is full again sooner (%.2f from %.2f)" % [p.mana, paid])
 	await _staff(["saved_up", "overflow"], home)
 	post = _slime(Vector2(200, 0))
@@ -443,7 +449,7 @@ func _run() -> void:
 	await _casts(2)
 	_check(p.orbs.is_empty() and _near(low, 100.0), "Orbit: two bolts leave nothing, and cost nothing")
 	await _casts(3)
-	_check(p.orbs.size() == 1 and _near(float(p.orbs[0]["dmg"]), BOLT), "the finisher leaves an orb circling you, worth one bolt")
+	_check(p.orbs.size() == 1 and _near(float(p.orbs[0]["dmg"]), BOLT * OR), "the finisher leaves an orb circling you, worth one bolt")
 	_check(_near(low, 100.0 - PASSIVE, 0.05), "which costs 5 mana (down to %.1f)" % low)
 	_check(_near(_lost(post), BOLT * 2.0 + CHAIN), "it waits: an enemy 220 px away only takes the casts (%.3f)" % _lost(post))
 	var r: float = post.radius
@@ -452,15 +458,15 @@ func _run() -> void:
 	_check(_near(_lost(far), 0.0) and p.orbs.size() == 1, "one whose edge is just outside 62 px is left alone")
 	var close = _slime(Vector2(0, SwingBuild.ORBIT_REACH + r - 4.0))
 	await _frames(3)
-	_check(_near(_lost(close), BOLT) and p.orbs.is_empty() and _near(_lost(far), 0.0), "one that comes just inside is struck for 6.6, and the orb is spent (%.3f)" % _lost(close))
+	_check(_near(_lost(close), BOLT * OR) and p.orbs.is_empty() and _near(_lost(far), 0.0), "one that comes just inside is struck for 6.6, and the orb is spent (%.3f)" % _lost(close))
 	var col: Color = SwingBuild.FITTINGS["orbit"]["color"]
 	for i in 4:
 		p._orbit(1.0, float(i + 1), col)
-	_check(p.orbs.size() == SwingBuild.ORBIT_MAX and _near(float(p.orbs[0]["dmg"]), BOLT * 2.0), "three at the most: a fourth takes the oldest one's place")
+	_check(p.orbs.size() == SwingBuild.ORBIT_MAX and _near(float(p.orbs[0]["dmg"]), BOLT * 2.0 * OR), "three at the most: a fourth takes the oldest one's place")
 	await _frames(5)
-	_check(p.orbs.size() == 3 and _near(_lost(close), BOLT), "one strike every quarter of a second: the next orb waits its turn")
+	_check(p.orbs.size() == 3 and _near(_lost(close), BOLT * OR), "one strike every quarter of a second: the next orb waits its turn")
 	await _frames(12)
-	_check(p.orbs.size() == 2 and _near(_lost(close), BOLT * 3.0), "then the oldest strikes first (%.3f)" % _lost(close))
+	_check(p.orbs.size() == 2 and _near(_lost(close), BOLT * 3.0 * OR), "then the oldest strikes first (%.3f)" % _lost(close))
 	await _frames(5)
 	_check(p.orbs.size() == 2, "and the one after it waits again")
 	await _frames(12)
@@ -496,12 +502,12 @@ func _run() -> void:
 	await _casts(3)
 	far = _slime(Vector2(0, -(SwingBuild.ORBIT_REACH * SwingBuild.wider_size(1) + r - 4.0)))
 	await _frames(3)
-	_check(_near(_lost(far), BOLT), "Wider: it strikes from further off (%.3f)" % _lost(far))
+	_check(_near(_lost(far), BOLT * OR), "Wider: it strikes from further off (%.3f)" % _lost(far))
 	await _staff(["every_hit", "orbit"], home)
 	post = _slime(Vector2(220, 0))
 	await _frames(2)
 	await _casts(1)
-	_check(p.orbs.size() == 1 and _near(float(p.orbs[0]["dmg"]), BOLT * 0.5), "Every Hit: every bolt that hits leaves one, at half strength")
+	_check(p.orbs.size() == 1 and _near(float(p.orbs[0]["dmg"]), BOLT * 0.5 * OR), "Every Hit: every bolt that hits leaves one, at half strength")
 	await _staff(["saved_up", "orbit"], home)
 	post = _slime(Vector2(220, 0))
 	await _frames(2)
@@ -509,7 +515,7 @@ func _run() -> void:
 	await _casts(3)
 	_check(p.orbs.is_empty(), "Saved Up: nothing from the first two finishers")
 	await _casts(3)
-	_check(p.orbs.size() == 1 and _near(float(p.orbs[0]["dmg"]), BOLT * 3.0), "the third leaves one three times as strong")
+	_check(p.orbs.size() == 1 and _near(float(p.orbs[0]["dmg"]), BOLT * 3.0 * OR), "the third leaves one three times as strong")
 	await _staff(["on_dodge", "orbit"], home)
 	low = 100.0
 	await _dodge()
@@ -632,12 +638,12 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _frames(20)
-	_check(_near(_lost(post), BOLT * 0.75), "Lance: a tap is one pulse of the beam, three quarters of a bolt: 4.95 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA), "Lance: a tap is one pulse of the beam, three quarters of a bolt: 4.95 (%.3f)" % _lost(post))
 	_check(_near(p.mana, 92.0, 1.0), "a pulse costs 8 mana (%.1f left)" % p.mana)
 	_check(float(p.ability_charge[0]) < 0.05, "and once the beam stops, its whole 8 second recharge starts (%.2f)" % p.ability_charge[0])
 	await _press(0)
 	await _frames(20)
-	_check(_near(_lost(post), BOLT * 0.75), "so it can't be tapped again straight away")
+	_check(_near(_lost(post), BOLT * LA), "so it can't be tapped again straight away")
 	_check(_near(_lost(behind), 0.0), "it stops at the first enemy on your aim")
 	post.hp = post.max_hp
 	p.ability_charge = [1.0, 1.0, 1.0]
@@ -645,10 +651,10 @@ func _run() -> void:
 	p.mana = SwingBuild.MANA
 	await _hold(0, 30)
 	_check(p._beaming() and is_instance_valid(p.lance_fx) and p.lance_on == post, "held, the beam stays on it")
-	_check(_near(_lost(post), BOLT * 0.75 * 2.0), "a pulse every quarter of a second (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA * 2.0), "a pulse every quarter of a second (%.3f)" % _lost(post))
 	_check(_near(float(p.ability_charge[0]), 1.0) and _near(p.mana, 84.0, 0.05), "it burns mana and not its meter, and none comes back while it burns (%.1f)" % p.mana)
 	await _frames(200)
-	_check(_near(_lost(post), BOLT * 0.75 * (4.0 + 8.0 + 12.0)), "a full bar is twelve pulses, growing to twice and three times as strong: 118.8 in all (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA * (4.0 + 8.0 + 12.0)), "a full bar is twelve pulses, growing to twice and three times as strong: 118.8 in all (%.3f)" % _lost(post))
 	_check(p.lance_stage == 3 and not p._beaming() and not is_instance_valid(p.lance_fx) and p.mana < 12.0, "at full strength when the mana runs out, and then it stops by itself (%.1f mana left)" % p.mana)
 	_check(float(p.ability_charge[0]) < 0.3, "and goes on its recharge (%.2f)" % p.ability_charge[0])
 	await _let_go()
@@ -658,7 +664,7 @@ func _run() -> void:
 	await _frames(2)
 	p.mana = 20.0
 	await _hold(0, 90)
-	_check(_near(_lost(post), BOLT * 0.75 * 2.0) and not p._beaming(), "with 20 mana the beam is two pulses and stops (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA * 2.0) and not p._beaming(), "with 20 mana the beam is two pulses and stops (%.3f)" % _lost(post))
 	await _let_go()
 	await _staff(["lance"], home)
 	post = _slime(Vector2(200, 0))
@@ -690,24 +696,24 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _frames(20)
-	_check(_near(_lost(beside), BOLT * 0.75), "Wider: a thicker beam catches it (%.3f)" % _lost(beside))
+	_check(_near(_lost(beside), BOLT * LA), "Wider: a thicker beam catches it (%.3f)" % _lost(beside))
 	await _staff(["twice", "lance"], home)
 	post = _slime(Vector2(200, 0))
 	await _frames(2)
 	await _hold(0, 420)
-	_check(_near(_lost(post), BOLT * 0.75 * (9.0 + 16.0 + 24.0)), "Twice: a pulse costs half the mana, so a full bar is twenty-five of them: 242.55 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA * (9.0 + 16.0 + 24.0)), "Twice: a pulse costs half the mana, so a full bar is twenty-five of them: 242.55 (%.3f)" % _lost(post))
 	await _let_go()
 	await _staff(["saved_up", "lance"], home)
 	post = _slime(Vector2(200, 0))
 	await _frames(2)
 	await _press(0)
 	await _frames(20)
-	_check(_near(_lost(post), BOLT * 2.25) and _near(float(p.weapon["abilities"][0]["recharge"]), 24.0), "Saved Up: three times as strong (14.85 a pulse), back in 24 seconds (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA * 3.0) and _near(float(p.weapon["abilities"][0]["recharge"]), 24.0), "Saved Up: three times as strong (14.85 a pulse), back in 24 seconds (%.3f)" % _lost(post))
 	await _staff(["on_dodge", "lance"], home)
 	post = _slime(Vector2(200, 0))
 	await _frames(2)
 	await _dodge(Vector2.UP)
-	_check(_near(_lost(post), BOLT * 0.75 * 3.0 * 0.5) and float(p.ability_charge[0]) > 0.99 and p.mana_full(), "On Dodge: one flash at full strength, halved (7.43), free of mana, and the button isn't used (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * LA * 3.0 * 0.5) and float(p.ability_charge[0]) > 0.99 and p.mana_full(), "On Dodge: one flash at full strength, halved (7.43), free of mana, and the button isn't used (%.3f)" % _lost(post))
 
 	# --- Spectre -------------------------------------------------------------------------
 	await _staff(["spectre"], home)
@@ -722,14 +728,14 @@ func _run() -> void:
 	var had: float = p.mana
 	await _frames(11)
 	var flying := _bolts()
-	_check(flying.size() == 2 and _near(float(flying[1].copy), 0.5) and _near(float(flying[1].damage), BOLT * 0.5), "it casts your bolt again a moment later, at half strength")
+	_check(flying.size() == 2 and _near(float(flying[1].copy), SP) and _near(float(flying[1].damage), BOLT * SP), "it casts your bolt again a moment later, at half strength")
 	_check(p.mana >= had, "and its copy costs no mana (%.1f, was %.1f)" % [p.mana, had])
 	await _frames(45)
-	_check(_near(_lost(post), BOLT * 1.5), "6.6 and 3.3 land (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * (1.0 + SP)), "6.6 and 3.3 land (%.3f)" % _lost(post))
 	post.hp = post.max_hp
 	p.mana = SwingBuild.MANA
 	await _casts(3)
-	_check(_near(_lost(post), CHAIN * 1.5), "a whole chain is copied: 29.7 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), CHAIN * (1.0 + SP)), "a whole chain is copied: 29.7 (%.3f)" % _lost(post))
 	await _frames(300)
 	_check(p.spectre_left <= 0.0 and p.spectre_on == null and _near(p.spectre_out(), 0.0), "after 6 seconds it is gone")
 	post.hp = post.max_hp
@@ -740,7 +746,7 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _casts(1)
-	_check(_near(_lost(post), BOLT * 2.0) and p.spectre_count == 2 and p._spectre_places().size() == 2, "Twice: two ghosts, and each copies the attack (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * (1.0 + 2.0 * SP)) and p.spectre_count == 2 and p._spectre_places().size() == 2, "Twice: two ghosts, and each copies the attack (%.3f)" % _lost(post))
 	await _staff(["wider", "spectre"], home)
 	await _press(0)
 	_check(_near(p.spectre_left, 9.0, 0.1), "Wider: it stays 9 seconds")
@@ -766,7 +772,7 @@ func _run() -> void:
 	_check(_near(_lost(post), BOLT) and _near(_lost(outside), 0.0) and p.spectre_left > 5.0, "your dodge leaves it where you stood: 6.6 to everything within 56 px (%.3f)" % _lost(post))
 	await _staff(["saved_up", "on_dodge", "spectre"], home)
 	await _press(0)
-	_check(_near(p.spectre_burst, BOLT * 2.0), "a whole ghost's burst is worth two")
+	_check(_near(p.spectre_burst, BOLT * SwingBuild.spectre_power(3.0) / SP), "a whole ghost's burst is worth more, as its copies are whole")
 	await _staff(["spectre"], home)
 	post = _slime(Vector2(44, 0))
 	await _frames(2)
@@ -780,7 +786,7 @@ func _run() -> void:
 	await _press(0)
 	low = 100.0
 	await _casts(3)
-	_check(p.orbs.size() == 2 and _near(float(p.orbs[0]["dmg"]), BOLT) and _near(float(p.orbs[1]["dmg"]), BOLT * 0.5), "its finisher leaves an Orbit orb too, at half strength")
+	_check(p.orbs.size() == 2 and _near(float(p.orbs[0]["dmg"]), BOLT * OR) and _near(float(p.orbs[1]["dmg"]), BOLT * OR * SP), "its finisher leaves an Orbit orb too, at the ghost's strength")
 	# (The Spectre left 60; about 4 came back before the finisher. Two orbs paid for would be near 54.)
 	_check(low > 57.0 and low < 60.0, "your orb costs its 5 mana; the ghost's is free (down to %.1f after the Spectre's 40)" % low)
 	await _staff(["spectre", "chain"], home)
@@ -789,14 +795,14 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _casts(3)
-	_check(_near(_lost(far), BOLT * 0.75), "its bolt forks into a Chain at half strength: 3.3 and 1.65 (%.3f)" % _lost(far))
+	_check(_near(_lost(far), BOLT * SwingBuild.CHAIN_DAMAGE * (1.0 + SP)), "its bolt forks into a Chain at half strength: 3.3 and 1.65 (%.3f)" % _lost(far))
 	await _staff(["spectre", "overflow"], home)
 	post = _slime(Vector2(200, 0))
 	await _frames(2)
 	await _press(0)
 	p.mana = SwingBuild.MANA
 	await _casts(1)
-	_check(_near(_lost(post), BOLT * 1.3 * 1.5), "it copies an Overflow bolt as it is: 8.58 and 4.29 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * OV * (1.0 + SP)), "it copies an Overflow bolt as it is: 8.58 and 4.29 (%.3f)" % _lost(post))
 	# A second Spectre rune's On Dodge can't stack one on top of the other.
 	p._end_spectre(true)
 
@@ -816,7 +822,7 @@ func _run() -> void:
 	_check(p.spectre_on == mate and p.spectre_out() > 0.9, "and your button shows how long it has left")
 	var swing: float = float(mate.weapon["damage"])
 	await _casts(1, mate)
-	_check(_near(_lost(post), swing * 1.5), "it copies their swing at half strength: %.1f and %.1f (%.3f)" % [swing, swing * 0.5, _lost(post)])
+	_check(_near(_lost(post), swing * (1.0 + SP)), "it copies their swing at half strength: %.1f and %.1f (%.3f)" % [swing, swing * 0.5, _lost(post)])
 	m.build.changed.emit()   # your staff is changed: the ghost was its rune's
 	await _frames(3)
 	_check(mate.spectre_left <= 0.0 and p.spectre_on == null, "it goes when the staff it came from is changed")
@@ -835,7 +841,7 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	await _casts(1, mate)
-	_check(_near(_lost(post), float(mate.weapon["damage"]) * 1.5), "a teammate's arrow is loosed again at half strength (%.3f)" % _lost(post))
+	_check(_near(_lost(post), float(mate.weapon["damage"]) * (1.0 + SP)), "a teammate's arrow is loosed again at half strength (%.3f)" % _lost(post))
 	# On Dodge belongs to the ghost: the teammate who has it leaves the burst.
 	p._end_spectre(true)
 	mate._end_spectre(true)

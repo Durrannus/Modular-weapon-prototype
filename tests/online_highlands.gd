@@ -701,7 +701,7 @@ func _life() -> void:
 const KEYS := [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const GIFTS := {"coins": 400, "potion": 3, "tin_ore": 40, "copper_ore": 40, "wood": 60, "stone": 60, "tin_bar": 30, "copper_bar": 30, "bronze_bar": 20,
-	"scrap_helm": 1, "scrap_mail": 1, "scrap_boots": 1, "chest": 1, "memory": 60, "passive_blank": 1, "hide_small": 3, "hide_large": 2, "gut": 2}
+	"scrap_helm": 1, "scrap_mail": 1, "scrap_boots": 1, "chest": 1, "memory": 60, "blank_stone": 1, "hide_small": 3, "hide_large": 2, "gut": 2}
 const PARTS := ["cliffbone_grip~common~tin~-8", "recurve~rare~bronze~3", "dagger~common~tin~2", "sledge~common~copper~5"]
 var pressed_on := {}           # screen -> how many presses that ask something
 
@@ -946,7 +946,7 @@ func _screens() -> void:
 			Net.command(["test_give", item, GIFTS[item]])
 		Net.command(["test_give", Rarity.part_thing(PARTS[(rounds + me) % PARTS.size()]), 1])
 		if rounds == me:
-			Net.command(["test_give", "twice_thread" if me == 0 else "active_blank", 1])
+			Net.command(["test_give", "twice_thread" if me == 0 else "blank_stone", 1])
 		await _rest(20)
 		if g.packs.open(me):
 			await _fiddle(300)

@@ -1,0 +1,318 @@
+{
+	"added": [],
+	"age": 0.5,
+	"banked": 0.0,
+	"blanks": 0,
+	"built": {
+		"covers": [],
+		"doors": [],
+		"floors": [],
+		"stations": [],
+		"things": [],
+		"torches": [],
+		"v": 1,
+		"walls": []
+	},
+	"cairns": {
+		"stones": []
+	},
+	"chest_left": {},
+	"chests": [],
+	"crown": {
+		"beaten": 0,
+		"found": false,
+		"gate": false,
+		"hoard": "",
+		"horn": false,
+		"twice": false,
+		"yard": {
+			"crate": [
+				430.0,
+				2772.0
+			],
+			"opened": [],
+			"pose": 0,
+			"pulled": [],
+			"seen": [],
+			"stage": 0
+		}
+	},
+	"day": 0.5,
+	"deep": {
+		"beaten": false,
+		"seen": false
+	},
+	"den": {
+		"nib": {
+			"caches": [],
+			"won": false
+		},
+		"searched": false
+	},
+	"drops": [],
+	"dug": [],
+	"errands": {
+		"sewn": false,
+		"sold": 0,
+		"told": [],
+		"tongs": ""
+	},
+	"fault": {
+		"fell": []
+	},
+	"filled": [],
+	"folk": {
+		"found": [],
+		"kept_open": false,
+		"pip": 0,
+		"room": -1,
+		"stones": []
+	},
+	"forge": {
+		"had": {},
+		"runes": {},
+		"stones": 0,
+		"told": [],
+		"twice": false
+	},
+	"format": 1,
+	"game": 159,
+	"gone": [],
+	"home_trees": [
+		[
+			"pine_1",
+			6470,
+			6265,
+			0
+		],
+		[
+			"pine_5",
+			6123,
+			6573,
+			1
+		],
+		[
+			"pine_1",
+			6085,
+			6553,
+			0
+		],
+		[
+			"rowan_0",
+			6116,
+			6541,
+			0
+		]
+	],
+	"id": "world_2",
+	"kind": "world",
+	"land": 8,
+	"level": 0,
+	"light": {
+		"fired": false,
+		"followed": false
+	},
+	"made": 1798589635.59882,
+	"markers": [],
+	"mined": [],
+	"mites": {},
+	"name": "World 2",
+	"opened": [],
+	"pages": {
+		"journal": false,
+		"state": {
+			"body": "",
+			"fault": ""
+		}
+	},
+	"picked": [],
+	"played": 1798589641.18967,
+	"quarry": {
+		"kegs": [],
+		"key": false,
+		"spent": [],
+		"stage": 0
+	},
+	"regrow": [],
+	"seconds": 0.516666666666667,
+	"seed": 836382,
+	"seen": "eJzt07kRgEAQA0HyTxpcDJ6zoGqnOwIZo20DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAObYz/4eAx/ar/w9Cj5xWb8HkHBbvwcw3mP9HsBsr/k7AHMt5O8ATLWUvwMw02L+DsBEy/k7AAPpnzL9U6Z/yvRPmf4p0z9l+idN/pTpnzT5kyZ/0uRPmvxpUz9t6idO/NRpHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEg6AHWhm48=",
+	"seen_ore": [],
+	"sites": {
+		"sites": [
+			[
+				"hide",
+				482,
+				502,
+				0
+			],
+			[
+				"hide",
+				379,
+				571,
+				0
+			],
+			[
+				"hide",
+				387,
+				151,
+				0
+			],
+			[
+				"shelter",
+				356,
+				258,
+				1
+			],
+			[
+				"shelter",
+				507,
+				250,
+				0
+			],
+			[
+				"bothy",
+				355,
+				506,
+				1
+			],
+			[
+				"bothy",
+				375,
+				242,
+				0
+			],
+			[
+				"cart",
+				346,
+				393,
+				0
+			],
+			[
+				"cart",
+				358,
+				349,
+				1
+			]
+		],
+		"streams": [
+			[
+				0,
+				342,
+				434,
+				0
+			],
+			[
+				2,
+				465,
+				382,
+				1
+			],
+			[
+				1,
+				328,
+				354,
+				0
+			],
+			[
+				2,
+				522,
+				306,
+				0
+			],
+			[
+				0,
+				564,
+				404,
+				0
+			],
+			[
+				1,
+				356,
+				225,
+				1
+			]
+		],
+		"taken": []
+	},
+	"sparks": {
+		"boosts": {},
+		"given": 0,
+		"spent": 0,
+		"spots": [
+			[
+				309,
+				380,
+				0
+			],
+			[
+				449,
+				263,
+				0
+			],
+			[
+				552,
+				153,
+				0
+			],
+			[
+				276,
+				300,
+				0
+			],
+			[
+				489,
+				135,
+				0
+			]
+		],
+		"told": []
+	},
+	"stashes": [
+		[
+			298,
+			301,
+			"lucky_copper",
+			0
+		],
+		[
+			578,
+			265,
+			"iron_bracer",
+			0
+		],
+		[
+			359,
+			536,
+			"thorn_charm",
+			0
+		],
+		[
+			476,
+			484,
+			"banner_pin",
+			0
+		],
+		[
+			258,
+			501,
+			"bandolier",
+			0
+		]
+	],
+	"stations": 2,
+	"stores": [],
+	"uniques": {
+		"cairn_head": 9202,
+		"cliffstone_limbs": 339,
+		"faultline_blade": 461,
+		"geode_crystal": 305
+	},
+	"visited": [],
+	"watchpost": {
+		"beaten": false,
+		"door": false,
+		"journal": "",
+		"seen": false
+	}
+}

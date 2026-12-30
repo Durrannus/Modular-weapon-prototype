@@ -780,9 +780,17 @@ const BASE_ORDER := ["dagger", "rapier", "greatsword", "cliffbone_grip", "ochre_
 const RARITIES := ["common", "rare", "epic"]
 ## The hidden metal a rarity rolls (the plan: a common part tin or copper, a rare or an epic one the zone's best).
 const FOUND_METALS := {"common": ["tin", "copper"], "rare": ["bronze"], "epic": ["bronze"]}
-## Seats (the plan's table). A "heavy" grip and an epic grip's Extra seat each add one.
-static var HEAD_SEATS := {"common": 1, "rare": 2, "epic": 2}
-static var GRIP_SEATS := {"common": 1, "rare": 1, "epic": 2}
+## Seats a found part gives, head and grip (point 12, Darren 29 December 2026: "seats are added more into the lategame
+## and not really early as there isnt much u can pout in there till later anyway"; the numbers are Claude's, read by
+## the Overseer). The first biomes' metals (EARLY_METALS: tin, copper, bronze) give HEAD_SEATS and GRIP_SEATS; iron
+## and later the *_LATE ones, where a "heavy" grip and an epic grip "of Plenty" also add one. (Until version 172:
+## common 1 + 1, rare 2 + 1, epic 2 + 2, heavy +1, Plenty +1, in every metal. An "of Plenty" grip found before then
+## keeps its seat: new early ones no longer roll it, `effect_rolled`.)
+static var HEAD_SEATS := {"common": 1, "rare": 1, "epic": 2}
+static var GRIP_SEATS := {"common": 1, "rare": 1, "epic": 1}
+static var HEAD_SEATS_LATE := {"common": 1, "rare": 2, "epic": 2}
+static var GRIP_SEATS_LATE := {"common": 1, "rare": 1, "epic": 2}
+const EARLY_METALS := ["tin", "copper", "bronze"]
 const SEAT_CAP := 8
 ## How far a found part rolls either way (the plan: "±10%").
 static var ROLL := 0.1
@@ -884,6 +892,19 @@ static func effects_for(base: String) -> Array:
 	return []
 
 
+## The effect an epic of this base and metal rolls from `x` (0 to 1): one of effects_for(base), except that a grip of
+## the first biomes' metals rolls no "seat" (point 12): what would have been one is read again from the others.
+static func effect_rolled(base: String, metal: String, x: float) -> String:
+	var all := effects_for(base)
+	if all.is_empty():
+		return ""
+	var got := str(all[clampi(floori(x * float(all.size())), 0, all.size() - 1)])
+	if got == "seat" and metal in EARLY_METALS:
+		var rest := all.filter(func(f): return f != "seat")
+		got = str(rest[clampi(floori(x * float(rest.size())), 0, rest.size() - 1)])
+	return got
+
+
 static func _base_table(base: String) -> Dictionary:
 	var b: Dictionary = BASES[base]
 	match str(b["part"]):
@@ -932,13 +953,15 @@ static func _found_entry(bits: Dictionary) -> Dictionary:
 	var e := {"name": str(b["name"]) + ("" if effect == "" else " " + str(EFFECT_NAMES[effect])), "found": r, "base": base,
 		"metal": str(bits["metal"]), "roll": float(bits["roll"]), "effect": effect,
 		"art": base + "@" + found_look(str(b["part"]), r, effect)}
+	var early := str(bits["metal"]) in EARLY_METALS
 	match str(b["part"]):
 		"head":
 			e["shape"] = b["shape"]
-			e["slots"] = int(HEAD_SEATS[r])
+			e["slots"] = int((HEAD_SEATS if early else HEAD_SEATS_LATE)[r])
 			e["element"] = ""
 		"grip":
-			e["slots"] = int(GRIP_SEATS[r]) + (1 if str(b["lean"]) == "heavy" else 0) + (1 if effect == "seat" else 0)
+			var heavy := not early and str(b["lean"]) == "heavy"
+			e["slots"] = int((GRIP_SEATS if early else GRIP_SEATS_LATE)[r]) + (1 if heavy else 0) + (1 if effect == "seat" else 0)
 		"butt":
 			e["color"] = b["color"]
 	e["desc"] = found_desc(e)
@@ -1206,20 +1229,21 @@ static func _seats_then(id: String) -> int:
 ## A whole to_save() value with every weapon in it renewed (the one in the hand, the ones put away, every preset).
 static func renew_save(d: Dictionary, highlands := false) -> Dictionary:
 	var out: Dictionary = d.duplicate(true)
+	var t := int(d["trophy"]) if (d.get("trophy") is int or d.get("trophy") is float) else 0
 	if out.has("hand"):
-		out["hand"] = renew_data(out["hand"], highlands)
+		out["hand"] = renew_data(out["hand"], highlands, t)
 	if out.get("stowed") is Dictionary:
 		for kind in out["stowed"]:
-			out["stowed"][kind] = renew_data(out["stowed"][kind], highlands)
+			out["stowed"][kind] = renew_data(out["stowed"][kind], highlands, t)
 	if out.get("preset_data") is Array:
 		for i in (out["preset_data"] as Array).size():
-			out["preset_data"][i] = renew_data(out["preset_data"][i], highlands)
+			out["preset_data"][i] = renew_data(out["preset_data"][i], highlands, t)
 	if out.get("presets_away") is Dictionary:
 		for kind in out["presets_away"]:
 			var p = out["presets_away"][kind]
 			if p is Array and p.size() == 3 and p[1] is Array:
 				for i in (p[1] as Array).size():
-					p[1][i] = renew_data(p[1][i], highlands)
+					p[1][i] = renew_data(p[1][i], highlands, t)
 	return out
 
 
@@ -1236,7 +1260,9 @@ static func renew_owned(owned: Array, highlands := false) -> Array:
 
 ## A saved weapon (a get_data() value) with its parts renewed and its line fitted to the seats they give now: the
 ## grip's seats keep what was in them, then the head's, then the trophy's.
-static func renew_data(data, highlands := false):
+## `trophy`: the spirit's trophy seats on top of the line (the save's "trophy"). Since version 172 (point 12) parts may
+## give fewer seats than they did: whatever no longer has a seat is taken out by `_unseat` and noted in `gone`.
+static func renew_data(data, highlands := false, trophy := 0):
 	if not (data is Array) or data.size() < 4 or not (data[3] is Array):
 		return data
 	for i in [0, 1, 2]:
@@ -1248,21 +1274,84 @@ static func renew_data(data, highlands := false):
 	out[2] = renew(str(data[2]), highlands)
 	if data.size() > 4 and data[4] is String:
 		out[4] = renew(str(data[4]), highlands)
-	if out[0] == data[0] and out[1] == data[1]:
+	var same: bool = out[0] == data[0] and out[1] == data[1]
+	if part_entry(str(out[0])).is_empty() or part_entry(str(out[1])).is_empty():
 		return out
+	var was: Array = data[3]
+	var ng := int(grip_part(str(out[1]))["slots"])
+	var nh := head_seats(str(out[0]), str(out[4]) if out.size() > 4 and out[4] is String else "")
 	var og := _seats_then(str(data[1]))
 	var oh := _seats_then(str(data[0]))
-	var was: Array = data[3]
+	if same:      # (the same parts: what is under the trophy seats was theirs)
+		var body := maxi(was.size() - clampi(trophy, 0, TROPHY_MOST), 0)
+		og = mini(ng, body)
+		oh = body - og
 	var g: Array = was.slice(0, og)
 	var b: Array = was.slice(og, og + oh)
 	var e: Array = was.slice(og + oh)
-	g.resize(_seats_then(str(out[1])))
-	b.resize(_seats_then(str(out[0])))
+	var lost := false
+	for x in g.slice(ng) + b.slice(nh):
+		lost = lost or (x is String and x != "")
+	if same and not lost:
+		return out
+	var body: Array
+	if lost:
+		body = _unseat(g + b, ng + nh, gone)
+	else:
+		g.resize(ng)
+		b.resize(nh)
+		body = g + b
 	var line: Array = []
-	for x in g + b + e:
+	for x in body + e:
 		line.append("" if x == null else x)
 	out[3] = line
 	return out
+
+
+## What `renew_data` took out of seats that are no longer there (point 12), oldest call first; whoever renews a save
+## reads and clears it (`from_save` keeps them in `unseated` for the forge to tell).
+static var gone: Array = []
+
+
+## A line cut down to `seats` (point 12; the Overseer's rule, 29 December 2026): empty seats go first, the top ones;
+## then the last rune in, a passive before an active, with the threads under it; never the first rune of the line,
+## the one the weapon started with. What comes out is added to `out`: it stays the character's, to fit again.
+static func _unseat(line_in: Array, seats: int, out: Array) -> Array:
+	var line: Array = []
+	for x in line_in:
+		line.append(x if x is String else "")
+	while line.size() > seats:
+		var at := line.rfind("")
+		if at >= 0:
+			line.remove_at(at)
+			continue
+		at = _to_unseat(line)
+		var from := at
+		while str(FITTINGS.get(line[at], {}).get("kind", "")) == "rune" and from > 0 and str(FITTINGS.get(line[from - 1], {}).get("kind", "")) != "rune":
+			from -= 1
+		for k in range(at, from - 1, -1):
+			out.append(line[k])
+			line.remove_at(k)
+	while line.size() < seats:
+		line.append("")
+	return line
+
+
+## Which seat of a full line gives up its fitting first (`_unseat`): a thread with no rune above it, then the
+## topmost passive rune, then the topmost active one, never the first rune.
+static func _to_unseat(line: Array) -> int:
+	var kind := func(id): return str(FITTINGS.get(id, {}).get("kind", ""))
+	if kind.call(line[line.size() - 1]) != "rune":
+		return line.size() - 1
+	var first := -1
+	for k in line.size():
+		if first < 0 and kind.call(line[k]) == "rune":
+			first = k
+	for want_active in [false, true]:
+		for k in range(line.size() - 1, -1, -1):
+			if k != first and kind.call(line[k]) == "rune" and (str(FITTINGS[line[k]].get("trigger", "")) == "active") == want_active:
+				return k
+	return line.size() - 1 if line.size() - 1 != first else 0
 
 
 ## The parts of one weapon, by the place they take: its heads (a sword's blades, a
@@ -1439,10 +1528,10 @@ static var FITTINGS := {
 	# enemies glow all over. Big ones get a spot on one side that you have to reach.
 	"weak_point": {"kind": "rune", "weapon": "sword", "name": "Weak Point", "trigger": "finisher", "color": Color("#ffec98"),
 		"desc": "Your finisher marks an enemy, and your next hit on the mark is a big crit."},
-	"whirlwind": {"kind": "rune", "weapon": "sword", "name": "Whirlwind", "trigger": "active", "use": "hold", "recharge": 6.0, "turns": 6, "turn": 0.28, "color": Color("#d0dcd8"),
+	"whirlwind": {"kind": "rune", "weapon": "sword", "name": "Whirlwind", "trigger": "active", "use": "hold", "recharge": 7.0, "turns": 6, "turn": 0.28, "color": Color("#d0dcd8"),
 		"desc": "Hold its button to spin and cut everything around you."},
 	# Leap is active since 11 November (it was "attack straight after a dodge").
-	"leap": {"kind": "rune", "weapon": "sword", "name": "Leap", "trigger": "active", "use": "press", "recharge": 3.0, "color": Color("#f0c070"),
+	"leap": {"kind": "rune", "weapon": "sword", "name": "Leap", "trigger": "active", "use": "press", "recharge": 5.0, "color": Color("#f0c070"),
 		"desc": "Press its button to leap at the nearest enemy and strike it."},
 	# Ghostwield (Darren, 11 November afternoon): the sword's third active rune. A
 	# see-through copy of your sword appears in your other hand and copies every
@@ -1467,7 +1556,7 @@ static var FITTINGS := {
 	# "charge": hold the button to draw, let go to shoot.
 	"snipe": {"kind": "rune", "weapon": "bow", "name": "Snipe", "trigger": "active", "use": "charge", "recharge": 6.0, "color": Color("#d0dcd8"),
 		"desc": "Hold its button and let go as the ring closes: a heavy shot that does more the farther it flies."},
-	"arrow_rain": {"kind": "rune", "weapon": "bow", "name": "Arrow Rain", "trigger": "active", "use": "press", "recharge": 8.0, "time": 3.0, "color": Color("#dcd6b0"),
+	"arrow_rain": {"kind": "rune", "weapon": "bow", "name": "Arrow Rain", "trigger": "active", "use": "press", "recharge": 10.0, "time": 3.0, "color": Color("#dcd6b0"),
 		"desc": "Press its button to mark the ground where you aim. Arrows pour down on it."},
 	# The hammer's own runes (15 November). The Game Bible names them with a line
 	# each, and gives Aftershock its bands' rules (Darren, 11 November afternoon);
@@ -1565,15 +1654,15 @@ const PIERCE_WIDTH := 14.0       # Wider: how much thicker the arrow's path is, 
 static var RICOCHET_DAMAGE := 0.5     # a jump, as a share of the arrow that hit
 static var RICOCHET_RANGE := 150.0    # how far away the next enemy can be
 static var STEADY_RATE := 0.1         # attack speed gained each second you stand and shoot
-static var STEADY_CAP := 0.5          # the most it gives (Wider: 0.8)
+static var STEADY_CAP := 0.25          # the most it gives (Wider: 0.8) (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.5)
 static var STEADY_HIT := 0.05         # Every Hit: what each arrow that lands adds
 const VOLLEY_SPREAD := 0.2       # radians between one arrow of the fan and the next
-static var VOLLEY_DAMAGE := 1.0       # each arrow
+static var VOLLEY_DAMAGE := 0.6       # each arrow (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 1.0)
 static var SNIPE_CHARGE := 0.7        # seconds of holding until the ring closes
 const SNIPE_SWEET := 0.25        # how long after that the shot is a perfect one
 const SNIPE_HOLD := 2.5          # held this long, it goes by itself
-static var SNIPE_NEAR := 2.0          # its damage at no distance, in arrows...
-static var SNIPE_FAR := 6.0           # ...and after SNIPE_DISTANCE or more
+static var SNIPE_NEAR := 1.5          # its damage at no distance, in arrows... (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 2.0)
+static var SNIPE_FAR := 3.5           # ...and after SNIPE_DISTANCE or more (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 6.0)
 static var SNIPE_DISTANCE := 480.0
 const SNIPE_RANGE := 1.5         # how much further than an arrow it flies
 static var SNIPE_PERFECT := 1.5       # let go in the sweet spot
@@ -1581,7 +1670,7 @@ static var SNIPE_EARLY := 0.5         # let go before the ring closed
 static var SNIPE_SHIELD := 0.5        # a Snipe goes through a Scrap Brute's shield and does this share (Darren, 28 November:
                                       # "hit through the brutes shield for half damage"); a plain arrow is still blocked
 const SNIPE_MOVE := 0.5          # walking speed while drawing it
-static var RAIN_DAMAGE := 0.35        # each time the rain hits an enemy standing in it
+static var RAIN_DAMAGE := 0.2        # each time the rain hits an enemy standing in it (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.35)
 static var RAIN_TICK := 0.3           # how often that is
 const RAIN_RADIUS := Vector2(112, 80)   # the marked ground (an oval: the floor is seen from above)
 static var RAIN_REACH := 420.0        # how far away you can mark
@@ -1702,14 +1791,14 @@ const ORBIT_PERIOD := 1.2        # seconds for one turn
 static var ORBIT_REACH := 62.0        # an enemy whose edge comes this near you is struck (Wider: further)
 static var ORBIT_TIME := 8.0          # how long an orb waits for someone
 static var ORBIT_MAX := 3             # orbs at once: a new one takes the oldest one's place
-static var ORBIT_DAMAGE := 1.0        # its strike
+static var ORBIT_DAMAGE := 0.5        # its strike (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 1.0)
 const ORBIT_GAP := 0.25          # two orbs don't strike closer together than this
 const ORBIT_KNOCK := 240.0
 const ORBIT_STUN := 0.25
 static var CHAIN_JUMPS := 3           # how many enemies the lightning goes on to (Twice: six)
 static var CHAIN_RANGE := 150.0       # how far one jump reaches (Wider: further)
 static var CHAIN_DAMAGE := 0.5        # each jump
-static var OVERFLOW_DAMAGE := 0.3     # how much harder a bolt cast on full mana hits
+static var OVERFLOW_DAMAGE := 0.4     # how much harder a bolt cast on full mana hits (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.3)
 static var OVERFLOW_SIZE := 0.25      # and how much bigger it is
 # Its bands are Darren's (11 November, "Overflow bands" in the Game Bible); the numbers are a first pass.
 const OVERFLOW_ECHO := 0.12      # Twice: every other Overflow bolt is cast again this long after
@@ -1726,12 +1815,12 @@ static var NOVA_DAMAGE := 1.2
 static var NOVA_KNOCK := 430.0
 static var NOVA_STUN := 0.3
 const NOVA_GAP := 0.3            # Twice: the second ring comes this long after
-static var LANCE_DAMAGE := 0.75       # one pulse of the beam at its first strength
+static var LANCE_DAMAGE := 0.95       # one pulse of the beam at its first strength (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.75)
 const LANCE_STAGES := 3          # strengths: one, two and three times LANCE_DAMAGE a pulse; a third of a full hold at each
 const LANCE_WIDTH := 10.0        # how close the beam's line must pass to an enemy's edge (Wider: a thicker beam)
 static var LANCE_MOVE := 0.5          # walking speed while the beam is held
 const LANCE_DODGE := 0.5         # On Dodge: one pulse at full strength, at this share
-static var SPECTRE_POWER := 0.5       # what the ghost's copy does, as a share of the attack it copies
+static var SPECTRE_POWER := 0.7       # what the ghost's copy does, as a share of the attack it copies (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.5)
 const SPECTRE_DELAY := 0.15      # a copy comes this long after the attack
 const SPECTRE_GAP := 0.1         # Twice: the second copy comes this long after the first
 const SPECTRE_AIM := 320.0       # how far away a teammate can be to be given the ghost...
@@ -1890,6 +1979,9 @@ var line: Array = [""]
 ## line, after the head's seats, and a change of parts leaves what is in them alone.
 const TROPHY_MOST := 1
 var trophy := 0
+## Runes and threads a loaded save had in seats its parts no longer give (point 12, version 172: `_unseat`). They are
+## still the character's to fit; the forge says once which came out (forge_hall.gd `_tell_unseated`), then empties it.
+var unseated: Array = []
 ## A bow keeps its limbs in `blade` and its string in `pommel` (see "Bows"), and
 ## has one part more: its arrows ("" on a sword).
 var arrows := ""
@@ -2198,8 +2290,11 @@ func use_preset(i: int, owned = null) -> Array:
 
 ## Everything about this player's weapons, as plain values a save file can hold.
 func to_save() -> Dictionary:
-	return {"hand": get_data(), "stowed": stowed.duplicate(true), "preset": preset, "preset_data": preset_data.duplicate(true),
+	var d := {"hand": get_data(), "stowed": stowed.duplicate(true), "preset": preset, "preset_data": preset_data.duplicate(true),
 		"preset_names": preset_names.duplicate(), "presets_away": _presets_away.duplicate(true), "trophy": trophy}
+	if not unseated.is_empty():
+		d["unseated"] = unseated.duplicate()
+	return d
 
 
 ## One weapon's presets as a save gives them back: [chosen, [three weapons or null], [three names]]. Whatever in it
@@ -2226,7 +2321,13 @@ func from_save(d, highlands := false) -> Array:
 	var problems: Array = []
 	if not (d is Dictionary):
 		d = {}
-	d = renew_save(d, highlands)      # (parts from before the 9 December plan: version 121)
+	gone.clear()
+	d = renew_save(d, highlands)      # (parts from before the 9 December plan: version 121; seats gone: version 172)
+	unseated = []
+	for id in (d.get("unseated", []) as Array if d.get("unseated") is Array else []) + gone:
+		if id is String and FITTINGS.has(id) and not (id in unseated):
+			unseated.append(id)
+	gone.clear()
 	# Every weapon the save holds, and each one's presets, by the weapon it is.
 	var weapons := {}
 	var presets := {}
@@ -2724,7 +2825,7 @@ static func _active_sentence(e: Dictionary) -> String:
 				"" if n == 1 else (", then another" if n == 2 else ", then %s more" % _num(n - 1)),
 				", stunned for %s seconds" % str(snappedf(HOOK_SAVED_STUN, 0.1)).trim_suffix(".0") if int(e.get("every", 1)) > 1 else ""]
 		"whirlwind":
-			what = "spins for up to %s turns, cutting everything around you%s" % [_num(int(f["turns"]) * n), ", in a bigger circle" if big else ""]
+			what = "spins for up to %s turns, cutting everything around you%s" % [_num(spin_turns(str(e["id"]), n)), ", in a bigger circle" if big else ""]
 		"leap":
 			what = "leaps you to the nearest enemy%s and strikes it from your blade's reach%s" % [" from further away" if big else "",
 				"" if n == 1 else (", then the next one" if n == 2 else ", then %s more" % _num(n - 1))]
@@ -2869,7 +2970,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"shockwave": return "%s waves" % _num(n)
 				"shards": return "%s bursts of shards" % _num(n)
 				"weak_point": return "marks up to %s enemies" % _num(n)
-				"whirlwind": return "up to %s turns" % _num(int(f["turns"]) * n)
+				"whirlwind": return "up to %s turns" % _num(spin_turns(id, n))
 				"leap": return "then leaps to the next enemy" if n == 2 else "then %s more leaps" % _num(n - 1)
 				"ghostwield": return "the ghost copies each swing %s" % times
 				"hook": return "then a second chain, at another enemy" if n == 2 else "then %s more chains" % _num(n - 1)
@@ -3047,6 +3148,18 @@ static func _num(n: int) -> String:
 ## Twice gives a hold rune that many times the turns; a press rune fires that
 ## many times. Saved Up makes the recharge three times as long. Every Hit gives
 ## a refund: seconds off the recharge for each swing that lands.
+## How many turns a hold rune has with `count` (Twice: 2). Each more of a Whirlwind adds WHIRL_TWICE of its turns, not
+## all of them: 10 turns with Twice, not 12 (the Overseer, 30 December 2026; measured in a pack, `tools/rune_measure.gd
+## -- pack thread=twice`: all 12 made it 75, 2.6 times its 28 alone; 10 make it 59, about twice, as Twice is meant to;
+## 9 made it 31). Every other hold rune: all of them.
+static var WHIRL_TWICE := 0.65
+static func spin_turns(id: String, count: int) -> int:
+	var base := int(FITTINGS.get(id, {}).get("turns", 1))
+	if id == "whirlwind":
+		return int(round(float(base) * (1.0 + float(maxi(count, 1) - 1) * WHIRL_TWICE)))
+	return base * count
+
+
 static func abilities(effects: Array) -> Array:
 	var out: Array = []
 	for i in effects.size():
@@ -3056,7 +3169,7 @@ static func abilities(effects: Array) -> Array:
 		var f: Dictionary = FITTINGS[e["id"]]
 		var b := int(e["button"])
 		var recharge := float(f["recharge"]) * float(e.get("every", 1)) * ((1.0 - QUIRK) if str(e.get("quirk", "")) == "quickened" else 1.0)
-		var turns := int(f.get("turns", 1)) * int(e["count"])
+		var turns := spin_turns(str(e["id"]), int(e["count"]))
 		# A staff's active runes cost mana. Lance runs on mana and not on a meter
 		# ("drain"): each pulse costs some (Twice: half as much, so it lasts twice
 		# as long), and its "turns" are the pulses a full bar pays for.

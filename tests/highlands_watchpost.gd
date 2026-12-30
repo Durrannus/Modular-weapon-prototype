@@ -438,8 +438,8 @@ func _ghost() -> void:
 	_stand(p, g.folk.smith_home() + Vector2(0, 26))
 	await _frames(4)
 	_check(_prompt(g, "Give the smith the keeper's journal"), "beside the smith: give it to him")
-	var had: int = g.tools.bag_of(0).count("passive_blank")
-	_check(q.give_journal(0) and q.journal == "given" and g.tools.bag_of(0).count("keeper_journal") == 0 and g.tools.bag_of(0).count("passive_blank") == had + 1, "he takes it, and gives a passive blank rune stone")
+	var had: int = g.tools.bag_of(0).count("blank_stone")
+	_check(q.give_journal(0) and q.journal == "given" and g.tools.bag_of(0).count("keeper_journal") == 0 and g.tools.bag_of(0).count("blank_stone") == had + 1, "he takes it, and gives a Blank stone")
 	await _frames(10)
 	_check(g.ui.talking() and str(g.ui.lines).contains("my hand. They broke it"), "and says whose hand it is written in")
 	# Lost, it is back on the lectern.
@@ -510,7 +510,7 @@ func _two() -> void:
 	await _frames(20)
 	_check(q.ghost["on"], "the ghost comes for whoever is there, player two too")
 	_check(q.take_journal(1) and g.tools.bag_of(1).count("keeper_journal") == 1, "player two takes the journal")
-	_check(q.give_journal(1) and g.tools.bag_of(1).count("passive_blank") == 1 and g.tools.bag_of(0).count("passive_blank") == 0, "and has the smith's stone for it")
+	_check(q.give_journal(1) and g.tools.bag_of(1).count("blank_stone") == 1 and g.tools.bag_of(0).count("blank_stone") == 0, "and has the smith's stone for it")
 	q.door_found = true
 	g.tools.bag_of(0).put_back("cellar_key")
 	_check(not q.use_door(1) and q.use_door(0) and q.is_open(), "whoever has the key opens the cellar, for both")

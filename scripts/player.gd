@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+const FoeHarm := preload("res://scripts/foes/foe_harm.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
 const WeaponBuild := preload("res://scripts/weapon/weapon_build.gd")
 ## The player: movement, dodge, aiming, and running the combo the weapon build
@@ -396,7 +397,7 @@ var rune_counts := {}         # effect index -> triggers seen (Saved Up fires ev
 static var LEAP_RANGE := 260.0     # how far away an enemy can be
 const LEAP_TIME := 0.14       # the jump itself
 const LEAP_AIM := 1.0         # prefers an enemy within this many radians of the aim
-static var LEAP_DAMAGE := 1.0      # the landing strike, in blade hits
+static var LEAP_DAMAGE := 0.7      # the landing strike, in blade hits (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 1.0)
 static var LEAP_STUN := 0.3
 const LEAP_EMPTY := 130.0     # with nobody in range, it jumps this far the way you aim
 var leap_targets: Array = []  # enemies already leapt to in this burst
@@ -405,7 +406,7 @@ var leap_landing: Dictionary = {}   # the strike waiting for the jump to end: {a
 
 # Weak Point (passive, 11 November): the finisher marks the enemy it hit, and the
 # next sword hit on the mark is a big crit. Only so many marks at a time.
-static var WEAK_CRIT := 1.5        # a full-strength mark's hit, in normal hits (Darren's lab, version 57; was 2.5)
+static var WEAK_CRIT := 1.7        # a full-strength mark's hit, in normal hits (Darren's lab, version 57; was 2.5) (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 1.5)
 const WEAK_DODGE_REACH := 70.0  # On Dodge: how close the dodge must pass
 var weak_marks: Array = []    # this player's marks, oldest first: [[enemy, mark]]
 
@@ -4137,7 +4138,7 @@ func _flash_effect(effect: int) -> void:
 
 ## Shockwave is a light hit that shoves (Darren, 10 November: a strong wave would
 ## have everyone fighting from range). It was 1.1 times the blade's damage.
-static var SHOCKWAVE_DAMAGE := 0.4
+static var SHOCKWAVE_DAMAGE := 0.3   # (point 39, 30 Dec 2026: measured by tools/rune_measure.gd; was 0.4)
 static var HOOK_DAMAGE := 0.3
 static var HOOK_REACH := 260.0     # how far away its chain takes hold of an enemy
 static var HOOK_STUN := 0.5          # the enemy it drags can't act for this long: about as long as the drag takes
@@ -4146,7 +4147,7 @@ const HOOK_AIM := 300.0              # picking its enemy: being a radian off the
 const HOOK_STOP := 31.0              # the dragged enemy stops with its edge about this far from your middle
 const HOOK_KEEP := 34.0              # a tug never brings you nearer than this to the boss's edge
 const HOOK_TUG_TIME := 0.15          # how long a tug takes
-static var WHIRLWIND_DAMAGE := 0.6   # for each turn (Darren's lab, version 57; was 0.9)
+static var WHIRLWIND_DAMAGE := 1.0   # for each turn (Darren's lab, version 57; was 0.9) (point 39: 0.5 by dummies that stood still, 30 Dec 2026; then 1.0, measured in a pack from all sides, `tools/rune_measure.gd -- pack`: 28 against 0.5's -43; with Twice see SwingBuild.WHIRL_TWICE)
 
 
 func _fire_rune(q: Dictionary) -> void:
@@ -5590,6 +5591,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := 
 	if unhurt:
 		return
 	amount *= HURT_SHARE
+	amount = FoeHarm.of(amount, by)      # (ordinary enemies hit a fifth harder: point 38, 29 December 2026)
 	if night != null:
 		amount = night.harder(amount, by)      # (in the dark the land's enemies hit harder: version 73)
 	if roles != null:

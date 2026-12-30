@@ -1158,8 +1158,8 @@ func _fight() -> void:
 	await _frames(60)
 	_check(crown.hoard == "" and crown.chest.visible and purse.coins >= coins0 + Crown.FIRST_COINS and bag.count("tin_bar") == Crown.FIRST_BARS and bag.count("copper_bar") == Crown.FIRST_BARS, "opened: its coins and bars")
 	_check(not (g.owned[0] as Array).has("twice") and g.builds[0].trophy == 0, "no Twice out of the hoard, and no seat on anybody's spirit (version 124)")
-	var stone: Array = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "active_blank")
-	_check(stone.size() == 1 and (stone[0]["at"] as Vector2).distance_to(crown.hoard_feet()) < 120.0, "and ONE active blank stone on the ground in front of it")
+	var stone: Array = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "blank_stone")
+	_check(stone.size() == 1 and (stone[0]["at"] as Vector2).distance_to(crown.hoard_feet()) < 120.0, "and ONE Blank stone on the ground in front of it")
 	_check(not crown.open_hoard(0), "an empty hoard gives nothing more")
 	# His rings come to rest: the Twice thread, carried to the forge (version 124).
 	n = await _wait(func(): return crown.twice_out, 600)
