@@ -1007,7 +1007,7 @@ The forest's next piece after Darren's "let's get going with it". Still a test w
 
 **The hills can be dug.** The Bible: "iron near, coal deep". Iron lies in the rock on the near side of the iron hills and coal in the part round the great bear's cave. Both are dug like the Highlands' ore: four quick blows of a plain pickaxe for iron, three for coal, one piece from each. What you dig is open floor at once, on the ground and on the map.
 
-**A way you dig grows dark.** Two or three tiles in it is dim; eight tiles in it is as dark as the deepest shade under the trees. Another way out lets the light back in. It fades all the way, nothing is cut off. A torch does not light the forest yet: the Highlands' lights are the Highlands' own, and come over when the two lands are joined.
+**A way you dig grows dark.** Two or three tiles in it is dim; eight tiles in it is as dark as the deepest shade under the trees. Another way out lets the light back in. It fades all the way, nothing is cut off. Its sides wander by several pixels, and so do the sides of the ore in a wall, so none runs ruler-straight. A torch does not light the forest yet: the Highlands' lights are the Highlands' own, and come over when the two lands are joined.
 
 **What cannot be dug:** the walls of the bear's cave and of the other places in the hills (three tiles of rock round each), the rock round what lies behind ancient roots, and the forest's outer rim. So nobody digs round the roots. A check digs away every tile that can be dug and looks.
 

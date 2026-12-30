@@ -34,11 +34,29 @@ vec3 of(int k, vec2 p) {
 	return texture(ground, vec3((p + 0.5) / 512.0, float(k))).rgb;
 }
 
+// A smooth noise, -1 to 1: one number to every `cell` pixels, and between them eased.
+float eased(vec2 p, float cell) {
+	vec2 q = p / cell + 7.5;
+	vec2 i = floor(q);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), q - i);
+	float w = mix(mix(grain(i).a, grain(i + vec2(1.0, 0.0)).a, f.x), mix(grain(i + vec2(0.0, 1.0)).a, grain(i + vec2(1.0, 1.0)).a, f.x), f.y);
+	return clamp(w * 0.42, -1.0, 1.0);
+}
+
+// The sides of a way somebody has dug wander, up to WANDER pixels in and out, so that none is ruled: what is added to the
+// rock there. `dug` is how much of the ground is dug floor: half at such a side, and nothing is added away from one.
+const float WANDER = 8.5;
+
+float wander(vec2 p, float dug) {
+	return dug <= 0.0 || dug >= 1.0 ? 0.0 : eased(p, 19.0) * WANDER / T * 4.0 * dug * (1.0 - dug);
+}
+
 // Is a pixel rock (over 0.5)? The tiles' corners are rounded off, and the edge frayed; the noise is drawn out down the
 // screen, so that neither a face's foot nor its sides are a comb.
 float rock_at(vec2 p) {
 	vec4 n = grain(vec2(p.x, floor(p.y / 6.0)) + 91.0);
-	return texture(sharp, (p + 0.5) / (tiles * T)).a + n.r * 0.05 + n.g * 0.045;
+	vec4 s = texture(sharp, (p + 0.5) / (tiles * T));
+	return s.a + n.r * 0.05 + n.g * 0.045 + wander(p, s.b);
 }
 
 // Which kind of rock a pixel is of: 0, 1 iron, 2 coal, 3 the moor's grey.
@@ -87,9 +105,10 @@ void fragment() {
 		c = of(TRACK, p);
 		if (texture(sharp, at - vec2(0.0, 1.0) / size).r + rough(p - vec2(0.0, 1.0)) * 0.15 <= 0.42) { c *= 0.86; }
 	}
-	if (s.b + n * 0.16 > 0.5) {
+	// (Of what is not rock, more than half: so the floor goes with the rock's side, however that wanders.)
+	if (s.b > 0.0 && s.b / max(1.0 - s.a, 0.02) + n * 0.16 > 0.5) {
 		c = of(FLOOR_, p) * vec3(1.10, 1.03, 0.92);  // (warmer than the Highlands', as the hills' stone is)
-		c *= 1.0 - 0.42 * smoothstep(0.06, 0.5, s.a);  // (and dim along its walls)
+		c *= 1.0 - 0.42 * smoothstep(0.06, 0.5, s.a + wander(p, s.b));  // (and dim along its walls)
 	}
 	if (s.g > 0.05) {
 		float w = water_at(p);
@@ -118,8 +137,11 @@ void fragment() {
 			for (float by = 4.0; by >= 1.0; by *= 0.5) {      // (its very foot, halving)
 				if (rock_at(p + vec2(0.0, d - by)) <= 0.5) { d -= by; }
 			}
-			// (One ore the whole height of the wall.)
-			c = texture(face, vec3((p.x + 0.5) / 512.0, (FACE - d + 0.5) / FACE, kind_at(p + vec2(0.0, d - 1.0)))).rgb;
+			// (One ore the whole height of the wall, but for its sides, which wander a little: asked well inside the rock, for its foot wanders too.)
+			vec2 foot = p + vec2(0.0, d - 16.0);
+			vec2 ore = texture(ores, (foot + 0.5) / size).ba;
+			if (ore.x + ore.y > 0.0) { foot.x += eased(p + 500.0, 19.0) * 8.0; }
+			c = texture(face, vec3((p.x + 0.5) / 512.0, (FACE - d + 0.5) / FACE, kind_at(foot))).rgb;
 			// Its top eight rows, and as many beside rock that goes on, melt into the top behind (as the Highlands' do).
 			float lip = FACE - d;
 			for (int j = 6; j > 0; j -= 2) {
