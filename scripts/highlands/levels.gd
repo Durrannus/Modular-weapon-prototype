@@ -168,6 +168,8 @@ func _exit_tree() -> void:
 	for p in players:
 		if is_instance_valid(p) and p.roles == self:
 			p.roles = null
+	if hints.Taught.now == hints.taught:
+		hints.Taught.now = null      # (the world is gone: the cave, the arena or the forest opened next has no store)
 
 
 # --- The forge's levels -------------------------------------------------------------------

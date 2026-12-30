@@ -462,4 +462,5 @@ func _taught() -> void:
 	hints.set_data(0, {"taught": "nonsense"})
 	_check(hints.taught.data(0).is_empty(), "(a save with nonsense in it reads as nothing taught)")
 	await _end(g)
+	_check(Taught.now == null and Taught.shows(0, "satchel"), "the world gone, nothing asks its store: every tip shows again")
 

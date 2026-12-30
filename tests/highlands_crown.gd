@@ -1167,7 +1167,7 @@ func _fight() -> void:
 	var lies: float = (rings[0]["at"] as Vector2).distance_to(fell) if rings.size() == 1 else -1.0
 	_check(n >= 0 and rings.size() == 1 and lies > 30.0 and lies < 140.0, "his rings come to rest as the Twice thread, lying where his fall left them (%.0f from where he stood)" % lies)
 	_check(g.loot.drops.look_of(Loot.THREAD).get("size") == Vector2(25, 9) and Art.texture("items/twice_thread_icon.png") != null and Bag.is_boss(Loot.THREAD), "drawn as his own rings, and a boss thing in the inventory")
-	_check(str(_quest(g.folk, "twice").get("text", "")).contains("Pick them up"), "the quest says to pick them up")
+	_check(str(_quest(g.folk, "twice").get("text", "")).contains("Pick up Rattlecrown's rings"), "the quest says to pick them up")
 	_check(rings.size() == 1 and g.loot.drops.take(rings[0], 0) and bag.count(Loot.THREAD) == 1 and g.loot.thread_about() == "carried", "picked up: it is in their inventory")
 	_check(str(_quest(g.folk, "twice").get("text", "")).contains("forge") and (g.forge_words(0).contains("Twice thread") or g.levels.points(0) > 0 or g.levels.share(0) >= 1.0), "the quest and the cave mouth send it to the forge")
 	_check(not (g.owned[0] as Array).has("twice"), "(carrying it is not having it)")

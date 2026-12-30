@@ -1574,7 +1574,7 @@ func _equipment() -> void:
 		_check(silk.get_string_size(Armour.name_of(id).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0 + silk.get_string_size("DEFENCE 99", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= wide, "(its name and what it guards fit one line of the foot)")
 		# (Version 95: a worn piece's name is in the foot, not beside its place.)
 		_check(silk.get_string_size(Armour.name_of(id).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= wide * 0.6, "(its name leaves room in the foot for what it guards)")
-	for line in ["Taken off, your tools still work.", "Pip sells a pair."]:
+	for line in ["With it off, your tools still work.", "Pip sells a pair."]:
 		_check(PackScreen.lines_of(pix, line, Art.TEXT_SIZE, wide).size() <= 2, "\"%s\" fits its two lines" % line)
 	for line in ["Nothing is worn on your head.", "Q: wear or take off     C: character     Tab: close",
 			"Y: wear or take off     LB, RB: character     B: close", "Y: take off     LB, RB: inventory     B: close", "Y: put back in hand     LB, RB: inventory     B: close",

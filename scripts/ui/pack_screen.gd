@@ -2641,7 +2641,7 @@ func foot_of(i: int) -> Dictionary:
 	if v.chest < 0 and v.page == 1:
 		if u.has("weapon"):
 			return {"name": _weapon_name(i), "state": "in hand" if bool(u["worn"]) else "taken off",
-				"text": "Taken off, your tools still work."}
+				"text": "With it off, your tools still work."}
 		if u.has("boots"):
 			if str(u["id"]) != "":
 				return {"name": Bag.name_of(str(u["id"])), "state": "worn", "text": Bag.text_of(str(u["id"]))}
