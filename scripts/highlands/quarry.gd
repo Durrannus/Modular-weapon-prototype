@@ -1164,4 +1164,6 @@ func net_state() -> Array:
 	var out: Array = [stage, key_taken, hut_open, int(errand["keg"].id) if errand.get("keg") is Keg else -1]
 	for keg: Keg in kegs:
 		out.append_array([keg.at, keg.state, keg.who, keg.fuse, keg.alone, keg.far])
+	for l: LightMove in lighting:           # (it walks the player there)
+		out.append_array([snappedf(l.t, 0.001), l.to])
 	return out

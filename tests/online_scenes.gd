@@ -23,7 +23,7 @@ func _life() -> void:
 	await _feed()
 	await _grotto("bats")
 	await _grotto("frozen")
-	for kind in ["rivals", "thief", "goat", "kill"]:
+	for kind in ["rivals", "thief", "kill"]:
 		for both in [1, 0]:
 			if not over:
 				await _scene(kind, both)
@@ -161,11 +161,6 @@ func _scene(kind: String, both: int) -> void:
 		if kind == "thief" and not done_.call():          # (he is quick: this one is caught)
 			Net.command(["test_hurt", 0.6])
 			await _rest(30)
-	elif kind == "goat":
-		var heap: Vector2 = g.scenes.now.heaps[2]["at"]
-		await _tool("pickaxe")
-		await _walk_to(heap + Vector2(me * 24.0 - 12.0, 26.0), 10.0, 500)
-		await _work(heap - Vector2(0, 8), func(): return done_.call() or g.scenes.now.free, 700)
 	else:
 		await _walk_to(g.scenes.now.bag.position + Vector2(me * 30.0 - 10.0, 20.0), 10.0, 500)
 		for k in 120:

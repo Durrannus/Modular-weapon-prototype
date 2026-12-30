@@ -533,30 +533,6 @@ def sack():
     return outlined(im)
 
 
-def stones(k):
-    """What came down off the face and shuts the goat in: the approved boulders, split through."""
-    name = ("boulder_c", "boulder_b", "boulder_c")[k]
-    q = json.load(open(os.path.join(ART, "highlands/painted/painted.json")))["objects"][name]["rect"]
-    src = Image.open(os.path.join(ART, "highlands/painted/objects.png")).convert("RGBA").crop((q[0], q[1], q[0] + q[2], q[1] + q[3]))
-    if k == 2:
-        src = src.transpose(Image.FLIP_LEFT_RIGHT)
-    rnd = random.Random(31 + k)
-    im = Image.new("RGBA", (src.width + 8, src.height + 3))
-    im.paste(src, (4, 0))
-    px = im.load()
-    for start in ((0.42, 0.10), (0.66, 0.34)):                # the splits in it: dark, their far lip lit
-        x, y = 4 + src.width * start[0], src.height * start[1]
-        for n in range(int(src.height * 0.62)):
-            y += 1
-            x += rnd.choice([-1, 0, 0, 1])
-            i, j = int(x), int(y)
-            if 0 < i < im.width - 1 and j < im.height and px[i, j][3] and px[i + 1, j][3] and px[i - 1, j][3]:
-                px[i, j] = (28, 28, 36, 255)
-                if n % 3 and px[i + 1, j][0] > 60:
-                    px[i + 1, j] = ROCK[0]
-    return im
-
-
 def main():
     pieces, order = {}, []
 
@@ -603,9 +579,6 @@ def main():
     for name in CROWS:
         put(name, crow(name), (8, 11))
     put("pack_open", pack(True), (17, 23))
-    for k in range(3):
-        im = stones(k)
-        put("stones_%d" % k, im, (im.width // 2, im.height - 2))
 
     W, x, y, row = 512, 1, 1, 0
     where = {}
