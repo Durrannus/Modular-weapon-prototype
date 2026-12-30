@@ -1,5 +1,5 @@
 extends RefCounted
-## THE SMALL MARKS ON THE WHOLE MAP (version 172 or the one after): the small sites, the waterfalls, the tarns, the goblins'
+## THE SMALL MARKS ON THE WHOLE MAP (version 172): the small sites, the waterfalls, the tarns, the goblins'
 ## camps and the accessory stashes already opened, each once somebody has seen the ground it stands on. Darren, 29
 ## December 2026, of the map: "still seems quite empty like theres alot of space just with nothing really"; and of this
 ## pick: "Do your picks etc". They are not on the small map (Claude's choice).
