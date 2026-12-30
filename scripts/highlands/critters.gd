@@ -211,8 +211,9 @@ func _look_about() -> void:
 				_add_light(Vector2(l["x"], l["y"]) * 2.0, 28.0, area)
 
 
+## (A torch or a lantern somebody has put down is in the base's list and among the map's lamps: it is one light.)
 func _add_light(at: Vector2, lift: float, area: Rect2) -> void:
-	if area.has_point(at):
+	if area.has_point(at) and not lights.any(func(l): return l["at"].distance_to(at) < 12.0):
 		var t := tile_of(at)
 		lights.append({"at": at, "lift": lift, "under": map.kind(t.x, t.y) == LandMap.FLOOR})
 
@@ -282,7 +283,10 @@ func _put(kind: String, spot: Dictionary, anywhere: bool) -> void:
 	var more := {"bird": 3, "woodlouse": 2}
 	if not more.has(kind) or spot["on"] != "ground":
 		return
-	for k in _dice.randi_range(1, more[kind]):
+	var want := 1 + _dice.randi_range(1, more[kind])
+	for k in 12:                             # (rock, a chest or the like may be in the way of some)
+		if ones.size() >= want:
+			break
 		var at: Vector2 = spot["at"] + Vector2(_dice.randf_range(16.0, 34.0) * (1.0 if kind == "bird" else 0.7), 0).rotated(_dice.randf() * TAU) * Vector2(1.0, 0.7)
 		if spots.open_way(at, spot["at"]) and not spots.by_something_to_use(at) and (anywhere or not _view.grow(16.0).has_point(at)):
 			ones.append(make(kind, {"on": "ground", "at": at}))

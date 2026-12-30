@@ -156,6 +156,9 @@ func _rock(area: Rect2) -> Dictionary:
 		var b: Rect2 = side[0]
 		var xs := [foot_at.x + (b.position.x - float(foot[0])) * way, foot_at.x + (b.end.x - float(foot[0])) * way]
 		var box := Rect2(minf(xs[0], xs[1]), (float(foot[1]) - b.end.y) * PX, b.size.x * PX, b.size.y * PX)
+		# (All along it: one end of a boulder may stand over the edge of a boss's ground.)
+		if barred(tile_of(Vector2(box.position.x, foot_at.y))) or barred(tile_of(Vector2(box.end.x, foot_at.y))):
+			continue
 		var spot := {"on": "wall", "thing": t, "flat": side[1], "box": box, "lift": dice.randf_range(box.position.y, box.end.y),
 				"at": Vector2(dice.randf_range(box.position.x, box.end.x), foot_at.y)}
 		if r.has("edge"):
