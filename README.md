@@ -2696,7 +2696,6 @@ What Darren found in the places on 29 December, in Darren's words, and what was 
 ### The Old Quarry
 
 - *"ok it worked but was fiddly, kegs needed to be really specificall placed to be able to light"*. With a keg in your arms the free places show as faint kegs against the rocks, and anywhere within six tiles that can see one the button reads "Set the keg against the rocks": the keg rolls into place by itself. (It was two tiles, with nothing shown.) By the boulders with nothing in your arms, "Look at the boulders" says what they need.
-- *"no pick up animation for keg"*. You bend, lift it and walk with it on both arms, leaning back, and set it down again (`scripts/highlands/carry_look.gd`, from the art thread's stand-ins; a commit of their own, and without them the keg is held before you as it was).
 - Found on the way: a loose fist floated beside anybody who carried a tool (since version 142). It is gone.
 - *"can also see through the rock ruble and the thread behind it"*, *"room behind rocks has to be hidden"*. The room behind the boulders is now a hidden room as every other: solid dark rock until the third blast opens it.
 - *"we have split at the wyrm boss reward and just a decenmt chest in the other keg room"*. The Split thread lies beside the chest in the Shale Wyrm's hoard. The keg room has a chest of its own, as rich as a hidden room's, and never one of the four uniques. Whoever has the thread keeps it; a world whose boulders are open already has its room open and the chest in it.
@@ -2737,6 +2736,7 @@ What Darren found in the places on 29 December, in Darren's words, and what was 
 
 ### Not in yet
 
+- *"no pick up animation for keg and tongs need new art."*: the first new pictures looked stuck on, so they are being drawn again. The keg is held before you as it was. The game is ready for them (`scripts/highlands/carry_look.gd`): with the pictures in `art/body/tools/` (`keg.json`) you bend, lift the keg and walk with it on both arms.
 - *"cant really see symbol on bell"*: the first new stones were turned down (*"Nah bell stones not good"*), so Echo Gorge has its old ones until Darren has picked.
 
 **What is Claude's here:** every number; the islet's chest and what the larder holds; that no weapon or dodge works in the icy water; how far she is heard before she comes; the size of the pools; the counts, shares and limits of the burning rocks; the smith's stone and the lines of words.
