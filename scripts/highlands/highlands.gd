@@ -121,6 +121,7 @@ const Delver := preload("res://scripts/highlands/delver.gd")
 const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const LandDark := preload("res://scripts/highlands/land_dark.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
@@ -156,6 +157,7 @@ var downed                      # getting a knocked-out friend back up (downed.g
 var levels                      # Memory, the squad's level, the role trees' perks, what falling costs (levels.gd)
 var hall                        # the forge's screen: give your Memory, the role trees (scripts/ui/forge_hall.gd)
 var gear                        # the Accessory Satchel and what is worn in it (gear.gd)
+var posts: Array = []           # where the land's own lantern posts stood until version 173 (land_dark.gd; the checks light these)
 var packs                       # the inventory's screen (scripts/ui/pack_screen.gd)
 var folk                        # Pip, his cage, the quests and the waystone (folk.gd)
 var charts                      # the small map in the corner and the whole map on M (charts.gd)
@@ -417,6 +419,7 @@ func lay_land() -> void:
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
 	_clear_sight(fits)
 	_do_again()
+	posts = LandDark.put_out(map, fault_plan, deep_plan, crown_plan)     # (dark under the hill: whatever else is on the land by now)
 	SitesPlan.trample(map, sites_plan)
 	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
 	var kept := not world_save.is_empty() and not new_world and not relaid

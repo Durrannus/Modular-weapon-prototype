@@ -12,7 +12,7 @@ extends SceneTree
 ## (`only_dark`): it fades in dithered steps and draws no band's edge across a tunnel's floor (`Cuts.steepest`).
 ##
 ## It needs a window:
-##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd [-- all out=<folder>/]
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd [-- all out=<folder>/ only=<part of a name>]
 ## (`out=` keeps each place's picture and its light picture. `all`: every lantern post, beacon and grotto of the world,
 ## about ten minutes, for a change to the light itself.)
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -27,6 +27,7 @@ const CORNERS := [1, 13, 14, 21, 22, 28]
 
 var out := ""
 var all := false
+var only := ""              # only=<part of a name>: just those places
 var fails := 0
 var checks := 0
 
@@ -35,6 +36,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
+		elif a.begins_with("only="):
+			only = a.substr(5)
 		all = all or a == "all"
 	_run()
 
@@ -108,7 +111,10 @@ func _only_land(g, on: bool, kinds := false, dark := false) -> void:
 			todo.append(c)
 
 
-func _look(g, name: String, stand: Vector2) -> void:
+## Looks at one place. `lit` false: there is no light in it, only the dark is looked at.
+func _look(g, name: String, stand: Vector2, lit := true) -> void:
+	if only != "" and not only in name:
+		return
 	await _go(g, stand)
 	await _frames(6)
 	if out != "":
@@ -130,7 +136,7 @@ func _look(g, name: String, stand: Vector2) -> void:
 		kinds.save_png(out + name + "_kinds.png")
 	kinds.convert(Image.FORMAT_L8)
 	var cuts := Cuts.cuts(probe.get_data(), kinds.get_data(), probe.get_width(), probe.get_height())
-	_check(most > 60, "%s: there is light to look at (the brightest %d of 255)" % [name, most])
+	_check(most > 60 or not lit, "%s: there is light to look at (the brightest %d of 255)" % [name, most])
 	_check(cuts.is_empty(), "%s: no light is cut off in a straight line%s" % [name, Cuts.words(cuts)])
 	# The dark under the hill is light too: it comes on in dithered steps as a pool goes out, with no band's edge
 	# drawn across a tunnel's floor (the shader's third switch, `only_dark`).
@@ -147,6 +153,8 @@ func _look(g, name: String, stand: Vector2) -> void:
 		top = maxi(top, b)
 	if top - least > 60:
 		var steep := Cuts.steepest(shade.get_data(), shade.get_width(), shade.get_height())
+		var edge := Cuts.faint(shade.get_data(), shade.get_width(), shade.get_height(), 1.0 - LandLight.DEEP)
+		_check(edge[0] < Cuts.FAINT, "%s: and no faint edge where it ends (the light changes by %.2f of itself along a %s at %d, %d; under %.2f)" % [name, edge[0], edge[3], edge[1], edge[2], Cuts.FAINT])
 		_check(steep < Cuts.BAND, "%s: the dark under the hill fades in, with no band's edge (its steepest step %.3f of the whole, under %.2f)" % [name, steep, Cuts.BAND])
 	_only_land(g, false)
 	# (What was hidden stays hidden: only the land is looked at from here on.)
@@ -226,7 +234,24 @@ func _fillers(g) -> void:
 			await _look(g, "a grotto: %s %d" % [kind, k + 1], (Vector2(of[k].way[-1]) + Vector2(0.5, -0.4)) * 32.0)
 
 
-## Lantern posts beside a corner of rock, one side of it lit and the other in shadow (`CORNERS`: six of the 58 in this
+## A torch hung on the rock in a dug tunnel, and many torches close together.
+func _torches(g, lamps: Array) -> void:
+	for l in lamps:
+		var t := Vector2i(int(l["x"]) / 16, int(l["y"]) / 16)
+		for d in range(1, 9):
+			var up := t + Vector2i(0, -d)
+			if not g.map.is_rock(up.x, up.y):
+				continue
+			if d < 2 or g.homes.put("wall_torch", up, up + Vector2i(0, 1), 0, -1, true) != "":
+				break
+			await _look(g, "a torch hung on the rock", (Vector2(up) + Vector2(0.5, 1.6)) * 32.0)
+			for k in 12:
+				g.homes.put("wall_torch", t + Vector2i(k % 4 - 1, k / 4 - 1), Vector2i(-1, -1), 0, -1, true)
+			await _look(g, "a dozen torches together", (Vector2(t) + Vector2(0.5, 0.5)) * 32.0)
+			return
+
+
+## Torches and lanterns (lantern posts until version 173) beside a corner of rock, one side of it lit and the other in shadow (`CORNERS`: six of the 58 in this
 ## world, in the map's order, where until version 173 the light stopped along the tile's edge for 25 to 33 pixels, as it
 ## did at one of the six beacons and two of the fourteen grottos); with `all`, every post.
 func _corners(g, lamps: Array) -> void:
@@ -249,10 +274,11 @@ func _run() -> void:
 	LandLight.fixed = 1.0           # night: the fire, the cave mouth and embers burn
 	var m = g.map
 	g.players[0].unhurt = true
-	# The lantern posts: the one nearest open ground, the one furthest from it, the Old Quarry's.
+	# A torch or a lantern where each of the land's lantern posts stood until version 173 (land_dark.gd): the one nearest
+	# open ground, the one furthest from it, the Old Quarry's.
 	var lamps: Array = []
-	for t in m.things:
-		if str(t["n"]) == "lantern":
+	for t in g.posts:
+		if g.homes.put("tin_lantern" if lamps.size() % 3 == 2 else "wall_torch", Vector2i(int(t["x"]) / 16, int(t["y"]) / 16), Vector2i(-1, -1), 0, -1, true) == "":
 			lamps.append(t)
 	var quarry: Vector2 = Vector2(m.sites["quarry"]["at"]) * 32.0 if m.sites.has("quarry") else Vector2.ZERO
 	var near_open = null
@@ -279,7 +305,7 @@ func _run() -> void:
 		if near > deep_d:
 			deep_d = near
 			deep = t
-	_check(lamps.size() > 3, "the land has lantern posts (%d)" % lamps.size())
+	_check(lamps.size() > 3, "torches and lanterns stand where the land had lantern posts (%d of %d)" % [lamps.size(), g.posts.size()])
 	for pair in [["a lantern by open ground", near_open], ["a lantern deep in a tunnel", deep], ["the Old Quarry's lantern", at_quarry]]:
 		if pair[1] != null:
 			var foot := Vector2(float(pair[1]["x"]), float(pair[1]["y"])) * 2.0
@@ -307,6 +333,12 @@ func _run() -> void:
 		g.land.lights_changed()
 		await _look(g, "an ember under a cliff", at * 2.0 + Vector2(-70, 40) if m.walkable(spot.x - 2, spot.y + 1) else at * 2.0 + Vector2(0, 34))
 	await _corners(g, lamps)
+	await _torches(g, lamps)
+	# The daylight's end in a tunnel's mouth, with no lamp by it (the lights put down there are taken up again).
+	for k in [lamps.find(near_open), lamps.find(at_quarry)]:
+		var t := Vector2i(int(lamps[k]["x"]) / 16, int(lamps[k]["y"]) / 16)
+		g.homes.take_down({"what": "thing", "k": t.y * LandMap.SIZE + t.x, "tile": t})
+		await _look(g, "the daylight's end in a tunnel %d" % (k + 1), _beside(m, Vector2(float(lamps[k]["x"]), float(lamps[k]["y"])) * 2.0), false)
 	await _fillers(g)
 	# Somebody's own small light, in a dug tunnel no lamp reaches: beside a wall, and in a corner.
 	var dark := Vector2i(-1, -1)

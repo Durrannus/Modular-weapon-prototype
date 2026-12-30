@@ -482,7 +482,14 @@ func _cellar() -> void:
 	_stand(p, slab + Vector2(0, 18))
 	await _frames(4)
 	_check(g.finds.lies(k) and g.finds.spots[k]["node"].visible and _prompt(g, "Take the Wider thread") and g.finds.take(0, k) and "wider" in g.owned[0], "and the Wider thread lies there to be taken")
-	_check(g.map.lamps.any(func(l): return (q.plan["cellar"]["room"] as Rect2i).has_point(Vector2i(int(l["x"]) / 16, int(l["y"]) / 16))), "(a lantern lights it)")
+	_check(not g.map.lamps.any(func(l): return (q.plan["cellar"]["room"] as Rect2i).has_point(Vector2i(int(l["x"]) / 16, int(l["y"]) / 16))), "it is dark (version 173) ...")
+	var free: Array = []
+	var cellar: Rect2i = q.plan["cellar"]["room"]
+	for i in cellar.get_area():
+		var t := cellar.position + Vector2i(i % cellar.size.x, i / cellar.size.x)
+		if g.homes.why_not("wall_torch", t, Vector2i(-1, -1)) == "":
+			free.append(t)
+	_check(free.size() >= cellar.get_area() / 3 and g.homes.put("wall_torch", free[0], Vector2i(-1, -1), 0, -1, true) == "", "... until somebody puts a torch down in it (on %d of its %d tiles)" % [free.size(), cellar.get_area()])
 	# The key cannot be lost before the door is open.
 	var g2 = null
 	await _end(g)

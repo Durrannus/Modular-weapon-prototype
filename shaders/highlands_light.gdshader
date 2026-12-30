@@ -20,7 +20,9 @@ uniform sampler2D glow : filter_nearest;
 uniform bool has_glow = false;
 uniform vec2 origin;                    // the chunk's top left, art pixels on the map
 uniform int lamp_n = 0;
-uniform vec4 lamps[24];                 // x, y (art pixels from the chunk's top left), reach, strength (+2: a fire's light)
+uniform vec4 lamps[64];                 // x, y (art pixels from the chunk's top left), reach, strength (+2: a fire's light)
+uniform bool sorted = false;            // many lights: each two tiles square of the chunk has its own list of those that reach it (version 173)
+uniform ivec4 near[64];                 // LandLight.near_lists: at most 16 lights a square, the brightest there first, a byte each (255 none)
 uniform int player_n = 0;
 uniform vec4 players[4];                // where everybody carries their small light: x, y (art pixels on the map)
 uniform float night = 0.0;              // 0 day, 1 night
@@ -29,6 +31,7 @@ uniform vec3 night_col = vec3(0.46, 0.46, 0.72);
 uniform vec3 snow_day = vec3(0.90, 0.95, 1.0);
 uniform vec3 snow_night = vec3(1.3, 1.43, 1.19);
 uniform vec3 lamp_warm = vec3(1.0, 0.96, 0.88);
+const vec3 snow_lamp = vec3(0.86, 0.66, 0.44);
 uniform vec3 fire_warm = vec3(1.10, 0.90, 0.70);
 uniform float player_reach = 46.0;
 uniform float player_light = 0.42;
@@ -298,7 +301,14 @@ float pool(float dd, float full, vec2 w) {
 // than fading"): the bands' edges were straight lines across a tunnel's floor and through a lantern's pool, so the
 // dark now comes on like a pool goes out, in ring_steps steps dithered right into each other.
 float dark_steps(float v, vec2 w) {
-	return ring_soft > 0.0 ? in_steps(clamp(v, 0.0, 1.0), w) : steps3(v, w);
+	if (ring_soft <= 0.0) {
+		return steps3(v, w);
+	}
+	// (Version 173: the steps are laid in the light's square root, twice as many, so they grow finer toward the dark. The
+	// deep keeps a tenth of the light, and there one even step's first dots stood on it as a line.)
+	float left = sqrt(1.0 - clamp(v, 0.0, 1.0)) * 2.0;
+	left = (left < 1.0 ? in_steps(left, w) : 1.0 + in_steps(left - 1.0, w)) * 0.5;
+	return 1.0 - left * left;
 }
 
 varying flat float front;                    // 1: the rock in front of a built wall (build_front.gd), drawn over the wall
@@ -365,8 +375,20 @@ void fragment() {
 	float L = 0.0;
 	vec3 warm = lamp_warm;
 	if (painted || !top) {
-		for (int i = 0; i < lamp_n; i++) {
-			vec4 l = lamps[i];
+		ivec4 list = ivec4(-1);
+		if (sorted) {
+			ivec2 sq = clamp(ivec2(p) / 32, ivec2(0), ivec2(7));
+			list = near[sq.y * 8 + sq.x];
+		}
+		for (int i = 0; i < (sorted ? min(lamp_n, 16) : lamp_n); i++) {
+			int which = i;
+			if (sorted) {
+				which = (list[i >> 2] >> ((i & 3) * 8)) & 255;
+				if (which == 255) {
+					break;
+				}
+			}
+			vec4 l = lamps[which];
 			float s = l.w;
 			vec3 wc = lamp_warm;
 			if (s >= 2.0) {
@@ -412,6 +434,10 @@ void fragment() {
 				L = lv;
 				warm = wc;
 			}
+		}
+		// (Snow on the rocks under the hill takes the flame's own colour: white, it glared out of the deeper dark of version 173.)
+		if (top) {
+			warm *= mix(vec3(1.0), snow_lamp, snow * dark);
 		}
 		// Round a player, only where it is dark under the hill, the ground can be made out a little way (version 142,
 		// Darren: "player has some sort of glow on them too which shouldnt be there": until then a warm pool went with

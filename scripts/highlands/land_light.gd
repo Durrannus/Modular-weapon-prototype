@@ -33,8 +33,9 @@ const UP := 2.5
 const ART_PX := 640
 const PADT := 8                     # tiles looked at round a chunk (a fire's pool reaches about seven)
 const W := CH + PADT * 2            # the light's own picture of a chunk: W x W tiles
+const DARK_IN := 5.0                # tiles into the hill over which the daylight dies away (from the first)
 const SEE := 6                      # how far (tiles) the way out to open ground is looked for
-const MAX_LAMPS := 24               # (the shader's own limit)
+const MAX_LAMPS := 64               # (the shader's own limit; 24 until version 173, when torches came to stand anywhere)
 const GLOW_IN := 3                  # a shining pixel's halo: two steps, this far and ...
 const GLOW_OUT := 7                 # ... this far (art pixels)
 const PLANT_IN := 4                 # and a clump of glowing fungi's
@@ -43,6 +44,8 @@ const FIRE_REACH := 118.0           # the Roost's fire lights this far at night 
 const MOUTH_REACH := 60.0           # and the cave mouth, the forge's light spilling out of it
 const PLAYER_REACH := 46.0          # how far round a player the ground is made out in the dark under the hill (map pixels) ...
 const PLAYER_LIGHT := 0.42          # ... and how much of the dark that lifts, at their feet. Nowhere else, and never on the body (version 142)
+const NEAR := 16                    # lights a two tiles square of a chunk may have (`near_lists`) ...
+const NEAR_FROM := 6                # ... which only a chunk with more than this many asks for
 const RIM := 1.05                   # where a smooth pool's light runs out (a share of its reach; the hard rings ended at 1)
 const FADE := 0.85                  # (it fades a touch under a straight line, so it reaches about as far as the rings did)
 const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
@@ -54,6 +57,11 @@ const BLOCK_FADE := 14.0            # ... and dies away over this much more (the
 const BLOCK_OUT := 8.0              # a point this far inside a tile of rock is taken as the open tile's beside it
 const ACTOR_MIN := 0.72             # nobody is drawn darker than this (readability first; the concept's 0.7)
 const ACTOR_KEEP := 0.35            # and everybody keeps this much of their own colour whatever the light
+const THING_MIN := 0.36             # what stands about under the hill (a chest, bones, a heap of rock) goes darker, down to this ...
+const THING_KEEP := 0.2             # ... and keeps this much of its colour beside a player ...
+const THING_FAR := 0.16             # ... and down to this, keeping FAR_KEEP, away from them (version 173, or it shone in the deeper dark):
+const FAR_KEEP := 0.06
+const THING_NEAR := Vector2(48.0, 128.0)     # beside is up to the first, away from the second (world units, 32 to a tile)
 
 ## The light's colours (the concept's): what the open land takes at night (its dusk blue-violet), lamplight and a
 ## fire's warmer light, and the snow's cool.
@@ -67,7 +75,7 @@ const YARD_DIM := 0.34              # the Scrapyard's rooms grow no darker than 
 ## The lab's numbers ("Light in the Highlands").
 static var ALWAYS_DAY := 0          # 0: day and night go round (always since version 73, Darren's "add day and night cycle too"); 1: always day
 static var DAY_MINUTES := 12.0      # one whole day and night, in minutes
-static var DEEP := 0.7              # how dark the deepest tunnels get (0.7: 30% of the light is left)
+static var DEEP := 0.9              # how dark the deepest tunnels get (0.9: a tenth of the light is left; 0.7 until version 173)
 static var RING_SOFT := 1.0         # how smooth a pool of light is: 0 the hard rings of version 68, 1 its steps dithered right into each other (version 78), up to 2 further still
 static var RING_STEPS := 6          # how many steps a pool has when smooth (the hard rings had three)
 ## Version 137 (Darren, 19 December: "ore glows at night for some reason, only with delver perk it should sparkle a
@@ -145,7 +153,7 @@ static func night_at(t: float) -> float:
 ## The colour the deepest dark takes.
 static func deep_col() -> Vector3:
 	var d := clampf(DEEP, 0.0, 0.95)
-	return Vector3(1.0 - d, 1.0 - d, 1.0 - d * 0.8)
+	return Vector3(1.0 - d, 1.0 - d, 1.0 - d * 0.95)     # (0.8 until version 173: with less light left it was too blue)
 
 
 ## Starts the light for a new game: morning, and no lights of the last one.
@@ -225,7 +233,9 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 			var x := x0 + i
 			var y := y0 + j
 			var t := j * W + i
-			var dk := clampf((far[(j + SEE) * n + i + SEE] - 1.0) / 4.0, 0.0, 1.0)
+			# (Until version 173 a straight line down to the full dark, four tiles in. The deep is a tenth of the light now, and
+			# there the end of that line showed as an edge: the last of the daylight runs out softly instead.)
+			var dk := 1.0 - pow(1.0 - clampf((far[(j + SEE) * n + i + SEE] - 1.0) / DARK_IN, 0.0, 1.0), 2.0)
 			if yard.size.x > 0 and yard.has_point(Vector2i(x, y)):
 				dk = minf(dk, YARD_DIM)
 			var r := 0
@@ -297,7 +307,7 @@ static func _halo(lv: PackedByteArray, x: int, y: int, r: int, level: int, hue: 
 
 
 ## Every light that reaches chunk data `d` now: the map's own lamps and the game's own (`extra`), as the shader's
-## [x, y (the chunk's own pixels), reach, strength (+2 for a fire's warmer light)], nearest first, at most MAX_LAMPS.
+## [x, y (the chunk's own pixels), reach, strength (+2 for a fire's warmer light)], at most MAX_LAMPS (`_thinned`).
 static func lamps_now(d: Dictionary) -> PackedVector4Array:
 	var o: Vector2 = d["origin"]
 	var box := Rect2(o, Vector2(PX, PX))
@@ -312,14 +322,54 @@ static func lamps_now(d: Dictionary) -> PackedVector4Array:
 			continue
 		all.append(Vector4(at.x - o.x, at.y - o.y, r, s + (2.0 if bool(e.get("fire", false)) else 0.0)))
 	if all.size() > MAX_LAMPS:
-		var mid := Vector2(PX, PX) * 0.5
-		all.sort_custom(func(a: Vector4, b: Vector4): return Vector2(a.x, a.y).distance_to(mid) - a.z < Vector2(b.x, b.y).distance_to(mid) - b.z)
-		all.resize(MAX_LAMPS)
+		all = _thinned(all)
 	var out := PackedVector4Array()
 	out.resize(MAX_LAMPS)
 	for i in all.size():
 		out[i] = all[i]
 	return out
+
+
+## More lights than a chunk's shader takes: those that stand closest to another go first, as another lights their ground
+## already (version 173). The rule asks nothing of the chunk (only the lights' own places and a distance that grows half a
+## tile at a time), so two chunks side by side leave out the same ones and no line shows between them.
+static func _thinned(all: Array) -> Array:
+	var reach := func(l: Vector4) -> bool: return (Vector2(l.x, l.y) - Vector2(l.x, l.y).clamp(Vector2.ZERO, Vector2(PX, PX))).length() < l.z * RIM
+	all.sort_custom(func(a: Vector4, b: Vector4): return a.x < b.x if a.x != b.x else a.y < b.y)
+	var kept := all.filter(reach)
+	var apart := 0.0
+	while kept.size() > MAX_LAMPS and apart < 6.0 * T:
+		apart += T * 0.5
+		kept = []
+		for l: Vector4 in all:
+			if not kept.any(func(k: Vector4): return Vector2(k.x - l.x, k.y - l.y).length() < apart):
+				kept.append(l)
+		kept = kept.filter(reach)
+	return kept.slice(0, MAX_LAMPS)
+
+
+## Which of a chunk's lights reach each two tiles square of it, the brightest there first, at most NEAR of them (version
+## 173): with many torches about, a pixel then asks after the few by it and not all 64. As the shader's `near`: 16 bytes a
+## square (255: no more). Empty while the lights are few, when it is not worth it.
+static func near_lists(lamps: PackedVector4Array, n: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if n <= NEAR_FROM:
+		return out
+	var bytes := PackedByteArray()
+	bytes.resize(64 * NEAR)
+	bytes.fill(255)
+	for sq in 64:
+		var lo := Vector2(sq % 8, sq / 8) * 32.0
+		var found := []
+		for k in n:
+			var l := lamps[k]
+			var at := Vector2(l.x, l.y)
+			if ((at - at.clamp(lo, lo + Vector2(32, 32))) * Vector2(1.0, 1.3)).length() < l.z * RIM:
+				found.append([((at - lo - Vector2(16, 16)) * Vector2(1.0, 1.3)).length() / l.z, k])
+		found.sort()
+		for j in mini(found.size(), NEAR):
+			bytes[sq * NEAR + j] = found[j][1]
+	return bytes.to_int32_array()
 
 
 ## How many of `lamps_now`'s entries are lights.
@@ -395,11 +445,35 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
 	return Color(col.x, col.y, col.z)
 
 
+## How much of the land's own lamps' light (0 to 1, the brightest) reaches a point of chunk data `d` (the map's pixels):
+## what the painter lays into a dug floor there, for a floor that is no part of the land's picture (den_floor.gd).
+static func lamp_share(d: Dictionary, at: Vector2) -> float:
+	var o: Vector2 = d["origin"]
+	var most := 0.0
+	for l in d["lamps"]:
+		var from := Vector2(float(l[0]), float(l[1]))
+		var dd := Vector2(at.x - from.x, (at.y - from.y) * 1.3).length() / float(l[2])
+		var lv := pool(dd, LAMP_FULL, 0, 0, false) if dd < RIM else 0.0
+		if lv > most:
+			most = maxf(most, lv * past_rock(d["rock"], _out_of_rock(d["rock"], from - o), _out_of_rock(d["rock"], at - o), d.get("stops", PackedByteArray())))
+	return most
+
+
 ## The tint for somebody standing in light `c`: they keep some of their own colour, and never go darker than
 ## ACTOR_MIN.
 static func actor_tint(c: Color) -> Color:
 	var k := 1.0 - ACTOR_KEEP
 	return Color(maxf(lerpf(1.0, c.r, k), ACTOR_MIN), maxf(lerpf(1.0, c.g, k), ACTOR_MIN), maxf(lerpf(1.0, c.b, k), ACTOR_MIN))
+
+
+## The same for a thing that is nobody (a chest, bones on the floor): by night on the moor as `actor_tint`, and darker the
+## deeper it stands under the hill and the further from every player (`off`, world units).
+static func thing_tint(c: Color, off: float) -> Color:
+	var deep := clampf((NIGHT.z - maxf(c.r, maxf(c.g, c.b))) / (maxf(NIGHT.z - 1.0 + clampf(DEEP, 0.0, 0.95), 0.05)), 0.0, 1.0)
+	var far := smoothstep(THING_NEAR.x, THING_NEAR.y, off)
+	var k := 1.0 - lerpf(ACTOR_KEEP, lerpf(THING_KEEP, FAR_KEEP, far), deep)
+	var low := lerpf(ACTOR_MIN, lerpf(THING_MIN, THING_FAR, far), deep)
+	return Color(maxf(lerpf(1.0, c.r, k), low), maxf(lerpf(1.0, c.g, k), low), maxf(lerpf(1.0, c.b, k), low))
 
 
 static func _bilinear(a: PackedFloat32Array, q: Vector2) -> float:

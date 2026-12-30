@@ -942,7 +942,25 @@ func _lamps_of(c: Dictionary) -> void:
 	if c["sprite"] != null and c["sprite"].material != null:
 		var mat: ShaderMaterial = c["sprite"].material
 		mat.set_shader_parameter("lamps", lamps)
-		mat.set_shader_parameter("lamp_n", LandLight.lamp_count(lamps))
+		var n := LandLight.lamp_count(lamps)
+		mat.set_shader_parameter("lamp_n", n)
+		_near_of(c, mat, lamps, n)
+
+
+## The lists of which light reaches where (LandLight.near_lists), worked out afresh only when a light came, went or moved:
+## not as the evening brightens them.
+func _near_of(c: Dictionary, mat: ShaderMaterial, lamps: PackedVector4Array, n: int) -> void:
+	var where := PackedVector3Array()
+	if n > LandLight.NEAR_FROM:
+		for k in n:
+			where.append(Vector3(lamps[k].x, lamps[k].y, lamps[k].z))
+	if c.get("near_at") == where:
+		return
+	c["near_at"] = where
+	var lists := LandLight.near_lists(lamps, n)
+	mat.set_shader_parameter("sorted", not lists.is_empty())
+	if not lists.is_empty():
+		mat.set_shader_parameter("near", lists)
 
 
 ## The game's own lights (LandLight.extra) changed: every chunk shown takes them at once (events.gd's embers, version 74).
@@ -996,6 +1014,13 @@ func _shared(c: Dictionary) -> void:
 		mat.set_shader_parameter("player_n", _walk[1])
 	if new_mat or told[1] != _sky_n or told[2] != _walk_n:
 		c["told"] = [mat, _sky_n, _walk_n]
+
+
+## How much of a torch's or a lantern's own light there is at a point (world units), 0 to 1: the lamps on the land.
+func lamp_at(at: Vector2) -> float:
+	var art := at / MAP_UNIT
+	var c: Dictionary = chunks.get(LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX)), {})
+	return LandLight.lamp_share(c["light"], art) if c.has("light") else 0.0
 
 
 ## The light at a point (world units) as a tint. (What a player makes out round them in the dark is on the ground only,
@@ -1063,6 +1088,15 @@ func _hear_movers() -> void:
 	world.child_exiting_tree.connect(func(n): _movers.erase(n))
 
 
+## How far a point is from the nearest player (world units).
+func _off(at: Vector2) -> float:
+	var least := INF
+	for p in players:
+		if is_instance_valid(p) and p.visible:
+			least = minf(least, at.distance_to(p.global_position))
+	return least
+
+
 func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
 	if ci.has_meta("land"):
 		return
@@ -1073,5 +1107,5 @@ func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
 	var at: Vector2 = (ci as Node2D).global_position if ci is Node2D else Vector2.ZERO
 	if rig != null and not view.has_point(at):
 		return
-	var tint := LandLight.actor_tint(light_at(at)) if LandLight.on else Color.WHITE
+	var tint := Color.WHITE if not LandLight.on else (LandLight.actor_tint(light_at(at)) if ci is CharacterBody2D else LandLight.thing_tint(light_at(at), _off(at)))
 	ci.self_modulate = Color(tint.r, tint.g, tint.b, ci.self_modulate.a)

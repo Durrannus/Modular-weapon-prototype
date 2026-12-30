@@ -26,6 +26,7 @@ const DenFloor := preload("res://scripts/highlands/den_floor.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const ColdWater := preload("res://scripts/highlands/cold_water.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const LandDark := preload("res://scripts/highlands/land_dark.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 
@@ -147,8 +148,8 @@ func _floor(picture: String, tiles: Array, mid: Vector2, own := false):
 ## Each place has a soft light of its own; the tunnels between are dark. (The game's own lights, not the land's: they
 ## bring out the floor's colours and do not lay a lantern's glow over them.)
 func _make_light() -> void:
-	for l: Dictionary in plan["lamps"]:
-		LandLight.extra.append({"x": l["x"], "y": l["y"], "r": l["r"], "strength": STRENGTH[l["place"]], "den": true})
+	for l: Dictionary in LandDark.den_lamps(plan):      # (only what is seen to burn or glow: version 173)
+		LandLight.extra.append({"x": l["x"], "y": l["y"], "r": l["r"], "strength": STRENGTH[l["place"]], "fire": bool(l.get("fire", false)), "den": true})
 	if plan["rooms"].has("hall"):
 		var n := _stand(DenThings.middle(plan["rooms"]["hall"]) * TILE + Vector2(0, 30), func(p): _put(p, "beam", Vector2(0, SORT_BIAS)), true)
 		n.z_index = 20                   # (daylight, over whoever stands in it)

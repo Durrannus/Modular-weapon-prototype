@@ -34,6 +34,12 @@ float lump(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// A torch's or a lantern's warm light, painted into this floor as the land's painter paints it into a dug one
+// (land_painter.gd LAMP_GAIN, LAMP_WARM, LAMP_ADD, a little less of it, as these pictures are lighter: version 173; until then a torch here lit hardly anything).
+vec3 warmed(vec3 c, float much) {
+	return mix(c, c * 1.65 * vec3(1.26, 1.0, 0.72) + vec3(34.0, 16.0, 2.0) / 255.0, much);
+}
+
 void fragment() {
 	vec2 q = floor(at);
 	vec2 p = q - from;
@@ -46,6 +52,6 @@ void fragment() {
 		COLOR = vec4(0.0);
 	} else {
 		float foot = 0.74 + 0.26 * smoothstep(0.0, 1.0, s.g + (lump(p / 7.0) - 0.5) * 0.35);      // (darker in against the rock)
-		COLOR = vec4(c.rgb * lit.rgb * foot * (k < 0.53 ? 0.86 : 1.0), 1.0);
+		COLOR = vec4(warmed(c.rgb, clamp(lit.a, 0.0, 1.0)) * lit.rgb * foot * (k < 0.53 ? 0.86 : 1.0), 1.0);
 	}
 }

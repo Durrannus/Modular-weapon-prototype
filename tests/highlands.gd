@@ -1956,16 +1956,7 @@ func _light_in_game() -> void:
 			if str(s.get_meta("land", "")) == "lantern" and s.modulate.r < 0.999:
 				lantern_ok = false
 	_check(lantern_ok, "a lantern is a light itself and is never dimmed")
-	# Version 138: each lantern here is the approved post, with the floor's dust at its foot.
-	var posts := 0
-	var posts_ok := 0
-	for key in g.land.chunks:
-		for s in g.land.chunks[key]["things"]:
-			if str(s.get_meta("land", "")) == "lantern":
-				posts += 1
-				if s.texture is AtlasTexture and (s.texture as AtlasTexture).region.size == Vector2(23, 54) and s.get_node_or_null("Feet") != null:
-					posts_ok += 1
-	_check(posts > 0 and posts_ok == posts, "the lanterns down there are the approved posts, dust at their feet (%d of %d)" % [posts_ok, posts])
+	# (Version 138's lantern posts are gone from the land in version 173, but for the Wyrm's round: highlands_dark.gd.)
 	var there: Color = g.land.light_at(dark_at + Vector2(0, 40))
 	_check(there.r < 0.5, "what stands down there takes the dark (%.2f)" % there.r)
 	# Version 142 (Darren: "player has some sort of glow on them too which shouldnt be there"): the player takes the very

@@ -72,7 +72,7 @@ func setup(picture: String, tiles: Array, mid: Vector2, open: Callable, inside :
 			var i := y * w + x
 			by[c].append_array([i, i + 1, i + w, i + 1, i + w + 1, i + w])
 	_light.resize(_points.size())
-	_light.fill(Color(0.3, 0.3, 0.44))
+	_light.fill(Color(0.3, 0.3, 0.44, 0.0))
 	for c: Vector2i in by:
 		var p := Part.new()
 		p.of = self
@@ -232,6 +232,7 @@ func _look_at(i: int) -> bool:
 		var c := Vector2i((at / (LandMap.CHUNK * TILE)).floor())
 		if (land.chunks.get(LandMap.chunk_key(c.x, c.y), {}) as Dictionary).has("light"):
 			var col: Color = land.light_at(at)
+			col.a = land.lamp_at(at)              # (how much of a torch's or a lantern's own warm light: the shader paints it in)
 			if col.is_equal_approx(_light[i]):
 				return false
 			_light[i] = col

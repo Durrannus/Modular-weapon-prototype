@@ -872,7 +872,7 @@ func _walk_below(to: Vector2) -> bool:
 ## the door opened and shut, and then the Builder's Tool taking some of it down again.
 const PLAN := [["wall_wood", 0, 0], ["wall_stone", 2, 0], ["wall_stone", 3, 0], ["door_wood", 1, 0], ["floor_plank", 1, 1],
 	["floor_stone", 2, 1], ["wall_torch", 2, 0], ["tin_lantern", 3, 1], ["chair", 0, 1], ["table", 1, 3], ["bedroll", 3, 2],
-	["workbench", 5, 1], ["bed", 5, 2]]
+	["workbench", 5, 1], ["bed", 5, 2], ["wall_torch", 0, 2], ["tin_lantern", 4, 0]]
 
 func _build() -> void:
 	var corner := Vector2i(-1, -1)
@@ -903,6 +903,16 @@ func _build() -> void:
 			if k > 20 and g.tools.bag_of(me).count(id) == 0:
 				break
 		_count("placed " + id if g.tools.bag_of(me).count(id) == 0 else "not placed " + id)
+	# Torches made on the go, from the inventory.
+	Net.command(["test_give", "wood", 2])
+	await _rest(10)
+	if g.packs.open(me):
+		await _rest(16)
+		g.packs.make_torches(me)
+		await _rest(16)
+		_count("made torches" if g.tools.bag_of(me).count("wall_torch") >= 3 else "no torches made")
+		g.packs.close(me)
+		await _rest(6)
 	await _visit_at(Vector2(corner) * TILE + Vector2(1.5, 1.2) * TILE)        # the door
 	await _visit_at(Vector2(corner) * TILE + Vector2(5.5, 2.0) * TILE)        # the workbench
 	await _fiddle(60)
