@@ -704,11 +704,11 @@ The same rule of Darren's: *"we don't want it to be cut off like the lantern was
 
 ## A carried tool points the way you walk (the art thread, 30 December, for version 173)
 
-Darren, 30 December, of the tools as version 172 carries them: *"walking down animation with hammer isn't right. And the axe head is rotated back to front compared to other directions"*, and of the way they were drawn next: *"No walking down we need to see the top of the tool and the handle would be hidden"*.
+Darren, 30 December, of the tools as version 172 carries them: *"walking down animation with hammer isn't right. And the axe head is rotated back to front compared to other directions"*, and of the way they were drawn next: *"No walking down we need to see the top of the tool and the handle would be hidden"*. Of the pictures after that: *"Walking away the tool is too low doesn’t look like he’s holing some. Downward is fine"*, so walking away was drawn once more.
 
-It is one hold, turned with you. Walking right or left the tool lies level at the hip, as he liked it. Walking down it points at you: the head is in front of the fist and the handle runs straight back behind it, out of sight, with only its end showing in the head. Walking up it points away, with the body, the arm and the fist in front. Standing still is the same. All ten tools (the four pickaxes, the four axes, the mallet and the shovel), both characters and every haircut. Only the pictures changed (`art/body/tools/*_carry.png`, from `/mnt/project-files/art/tools-carried-v5/`): **stand-ins**, until the proper art is made.
+It is one hold, turned with you. Walking right or left the tool lies level at the hip, as he liked it. Walking down it points at you: the head is in front of the fist and the handle runs straight back behind it, out of sight, with only its end showing in the head. Walking up it points away: the head is up in front of you at the height of your forearm, the handle goes through the closed fist, and its end comes out below. Standing still is the same. All ten tools (the four pickaxes, the four axes, the mallet and the shovel), both characters and every haircut. Only the pictures changed (`art/body/tools/*_carry.png`, from `/mnt/project-files/art/tools-carried-v6/`): **stand-ins**, until the proper art is made.
 
-**What is Claude's here:** walking up, which follows from walking down; how far each head is turned outward so that it can be read (axe 35 degrees, pickaxe 25, mallet and shovel 15); gripping closer to the head walking down and up; the grey end of the handle in the head.
+**What is Claude's here:** how far each head is turned outward so that it can be read (15 to 35 degrees); gripping closer to the head walking down and up; the grey end of the handle in the head walking down.
 
 ## The loose hand is gone (30 December, for version 173)
 
