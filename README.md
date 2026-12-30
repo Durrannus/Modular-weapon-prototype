@@ -271,6 +271,9 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim at any of the eight tiles round you |
 | The Highlands, base building (version 172): turn the wall in your hand (joins by itself, across, up and down) | Right click or R | RB or B |
 | In your inventory (version 172): pull a thing onto the equipment bar | Hold the left button, pull, let go (or click it, then click the slot) | A on it, A on the slot |
+| The Highlands (version 172): dig with the shovel, picked on the equipment bar | Left click | X or right trigger |
+| Any list longer than its page (version 172): move it a line | Mouse wheel over it (pointing only picks) | Stick or d-pad past the last one shown |
+| A question on a sheet, as "Forget every perk?" (version 172): yes; no | E or click it; Esc or click it | A; B |
 | The Highlands (version 143): take down what you built, with the Builder's Tool (the mallet, slot 4) in your hand | Left click | X or right trigger |
 | The Highlands (version 143): make the workbench by hand, with the Builder's Tool in your hand | E, when the prompt shows | A (Y with enemies after you) |
 | The Highlands (version 143): open or shut a door, sleep in a bed or a bedroll in a finished room, dig a buried cache with the shovel, call Nib or tell him to stay, ring a bell | E, when the prompt shows | A (Y with enemies after you) |
@@ -297,7 +300,7 @@ Game code must follow these rules, or the two games drift apart:
 | In the inventory, on the equipment bar: take a thing off the bar (it stays in the bag) | Q or right click | Y |
 | In the inventory, on a thing in the bag that can go on the bar: put it on the bar or take it off the quick way | Q or right click | Y |
 | In the inventory, on a thing in the bag that can go on the bar: put it straight into a slot | 1 to 8 (1 to 4 are the weapon's and the tools' and refuse) | (pick it up and put it down) |
-| In the inventory: drop the thing under the cursor on the ground in front of you, the whole stack, for anyone to pick up (version 120) | G | Select |
+| In the inventory, and with a chest open (version 172): drop the thing under the cursor in your bag on the ground in front of you, the whole stack, for anyone to pick up (version 120) | G, a click of the mouse wheel, or click the word "drop" | Select |
 | The Highlands: pick up a thing lying on the ground in its beam (version 120) | E or F, when the prompt shows | Y |
 | In the inventory: turn it a quarter | R (right click while it is in your hand) | X |
 | In the inventory: wear it at the first place it fits, or take it off | Q or right click | Y |
@@ -601,6 +604,51 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Hammers, walking, tools in the hand, the bag, every list, the Mender's shield and accessories (29 and 30 December, for version 172)
+
+Darren's test of version 170, his points 8, 15, 16, 25, 27, 29, 33, 34, 37, 44, 45, 46, 47 and 48. Every new picture is a stand-in.
+
+**The hammer hits where it is drawn** (*"range on hammer seems a lot longer than it looks"*). A slam used to hurt everything within a round patch thrown out ahead of you, so it reached the same distance whichever way you faced while the head is drawn landing by your feet when you face up or down. The patch now lies where the head lands. From the middle of the body, in world units (32 to a tile):
+
+| Slam | Before, every way | Now to the sides | Now up and down |
+|---|---|---|---|
+| Maul | 69 | 59 | 46 |
+| Warhammer | 74 | 64 | 51 |
+
+**A circle round you shows the reach of the weapon in your hand** (*"add a range toggle to lab so i can see current weapons range in a cirle around player"*): in the lab, "Circle: your weapon's reach (1 = on)". It is the furthest anything in the weapon's own attacks can touch, `scripts/weapon/range_ring.gd`.
+
+**Walking** (*"i still think movement speed is too high, with feathered boots your way too fast"*). Claude's numbers:
+
+| | Before | Now |
+|---|---|---|
+| A plain walk | 165 world units a second (5.2 tiles) | 143 (4.5 tiles), 13% slower |
+| Wanderer's Boots | 5% faster | 3% |
+| Feathered Boots | 10% | 5% (150) |
+| A Swiftfoot potion | 10% | 5% |
+| Everything together | no limit (about 200) | never more than 10% (157) |
+
+The animals and the enemies that walk or run at you are slower by the same share, so nobody is harder to catch or to get away from.
+
+**The bar and the bag.** *"when your hotbar runs out of that resouce it should be removed not just say 0"*: what has run out leaves the bar, the weapon comes back to the hand, and the next one that comes in goes back to its slot. *"cant ad shovel to hotbar"*: the shovel goes on it; the attack button digs with it, anywhere, and a cache opens where Nib has scraped or the map has a cross (E at the prompt works as before). *"abilkity to drop while looking in chest"*, *"from inventory"*: with a chest open, a thing under the cursor in your own bag can be dropped with G, Select, a click of the wheel, or a click on the word "drop".
+
+**What you carry is seen.** The tools hang low at your side and swing with the walk, and the bow stays in the one hand (*"i want the tool holding when walking to look more natural"*, *"when howding a bow and walking left and right his standing idle animation holds in other hand and it magically swaps when moving"*). The pictures are the art thread's; Darren: *"Yeah they look fine"*. The keg and the tongs are being drawn again.
+
+**The axe out of the log** (*"i pulled axe oout of log and my invewntory was full where did it go ?"*). It comes up out of the wood, flies to its slot on the bar, and the slot stays lit a moment, so you see where it went, with a full bag as well. The first tools are called **Shoddy** (*"rename the basic tools to shoddy"*). Saves know them by their old id.
+
+**Lists.** *"scrolling through menus like building menu fights with mouse, make mouse unable to scroll and just scroll wheel"*, *"pips shop cant scroll eiother"*. One rule in every list, `scripts/ui/turns.gd`: the wheel moves what is shown, a line a click, and stops at both ends; pointing picks and never moves the list; by keys or a controller the list goes after the pick. The stations, the build page, Pip's shop, the forge's lists, the weapon forge's cards, and the characters and worlds at the start all go by it.
+
+**Questions show their buttons** (*"forget perk confirmation doest say which button to press"*): "Forget every perk?" and "Delete?" have both answers on the sheet itself, each in a frame with its key or button. A second press ("Press E again") names the button too.
+
+**The Mender's shield** (*"the shield over health when mender gives doest look like shield, it could be mistaken for missing hp"*): a silver piece past the END of your health, so that full health with a shield is more than full, with a small shield and its number. The same on your friend's bar and online. `scripts/ui/shield_piece.gd`.
+
+**Accessories have a colour of their own, rose** (*"give accessories thier own drop colour"*, *"and glow in inventory"*, *"somethinig subtle but growing as you combine them later in game"*): the beam on the ground, the name, and a soft light under them in the bag, the satchel, a chest and Pip's shop. No accessory can be combined yet; each has a step (`accessories.gd` `grade`, 1 today), and each further step makes the light stronger and the beam taller. The **Iron Bracer is the Moorguard Bracer** (*"iron bracer accessory cant be called that due to later armour types"*).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): where a slam lands (60% of its reach to the sides, 35% up and down); all the walking numbers, the limit of 10%, and slower animals and enemies; how the reach circle is drawn; digging anywhere with the shovel, and nothing happening where nothing is buried; a wheel click as a drop button; how the axe flies and how long its slot is lit; rose, how strong its light is, and that it grows by steps; the frames round the answers. The silver is the Overseer's.
+
+**In the lab:** "Every hammer" (a slam lands along its reach, sideways, up or down), "All gifts of speed together add at most", "Circle: your weapon's reach", "Their glow in a slot, as found", "... each step of combining adds (later)".
+
+Checks: `tests/hammer.gd`, `highlands_tools.gd`, `highlands_den.gd`, `highlands_sites.gd`, `highlands_chest.gd` (`_drops_by_it`), `menu_clicks.gd` (`_wheel`, `_spare_parts`, `_weapon_forge`), `highlands_levels.gd`, `role_trees.gd`, `highlands_loot.gd` (`_ground`), `hand_parts.gd`.
 
 ## Walls that join, placing beside you, drops, stations, dragging and coins (the base building thread, 29 December, for version 172)
 
@@ -4547,6 +4595,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Hammers, walking, tools, bag, lists, shield, accessories (30 December, version 172).** Darren's: a hammer that reaches as far as it looks and a circle that shows it; slower walking and smaller gifts of speed; what has run out leaves the bar; the shovel on it; dropping with a chest open; only the wheel moves a list; buttons on the questions; a shield that is no missing health; a colour and a growing glow for accessories; "Shoddy" for the first tools; Moorguard Bracer (his yes to Claude's name). Claude's: every number of these, the rose, the silver piece's shape, enemies and animals slowed by the same share, and the rest listed under its section.
 
 **Walls, placing, drops, stations and coins (29 December, version 172).** Darren's: walls join at the top in every way they can meet, a wall can be turned, a room needs its tops joined; one tile's reach for placing, nothing over anything, an outline of the true size; lanterns on tables; stone placed from the hotbar; mining goes on with a full inventory; stations show what you have the materials for and use chests nearby; fewer coins. Claude's: a wall on rock as a whole wall in the middle of its tile, with the rock left as it is; three ways to turn it (by itself, across, up and down) on right mouse, R, RB and B; free corner pieces for rooms in older worlds, and a tree on a corner counting as joined; four walls in a square filled in solid; the Builder's Tool still reaching 3.5 tiles; a long piece lying away from you; no wall over a hanging torch; only the tin lantern going on tables, one on each half; one stone for one rock both ways, only put on the bar by hand, and where it may not go; a chest going where you aim; drops kept out of hidden spots and moved aside by building; picking up before talking; what a full inventory leaves lying in one pile, still giving Memory; a recipe showing from its metal as ore or bar; chests lending from 12 tiles; every coin number (a run about 1,000 against 368 of one-time goods).
 

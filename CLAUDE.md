@@ -137,6 +137,11 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/folk.gd`, `folk_plan.gd` | Pip, his cage, the quests and their list, the waystone. The goal: `aim()` is the one line, `aim_lines`, `aim_rect` its plate under the small map and the day strip, `_draw_aim`; the old list (`track_at`; more in the notes. |
 | `scripts/highlands/bag.gd`, `gear.gd`, `accessories.gd` | The inventory, the Accessory Satchel, what each accessory does. |
 | `scripts/highlands/armour.gd` | Scrap armour: the pieces, where each is worn (`SLOTS`), `DEFENCE`, `cut`. |
+| `scripts/highlands/shovel.gd` | Digging with the shovel from the bar: one for each player, asked by `tools.gd` each tick. |
+| `scripts/highlands/new_on_bar.gd` | A new thing flies to its slot on the bar and the slot stays lit (`add`, `still`, `draw`). |
+| `scripts/weapon/range_ring.gd` | The lab's circle: how far the weapon in hand reaches. |
+| `scripts/ui/turns.gd` | THE WHEEL'S RULE for every list: the wheel moves it, pointing never does (`way`, `top`). A new list goes by it. |
+| `scripts/ui/shield_piece.gd` | The Mender's shield on a health bar: silver, past the end of the health; its mark and number. |
 | `scripts/highlands/tools.gd` | Pickaxe, axe, mallet: digging, mining, felling; blows by name (`NEED`) and by make (`POWER`). |
 | `scripts/highlands/stations.gd`, `scripts/ui/station_screen.gd` | The test smelter, workbench and anvil by the cave mouth: `stamp` puts them on the land as kit things every time it opens (`WANT`, `_fits`: clear of the door, chests, Pip's camp); `setup` adds their interactables; `RECIPES`, `NEEDS`; more in the notes. |
 | `scripts/forest/`, `shaders/forest_ground.gdshader` | HOLLOWOAK FOREST, A FIRST WALK: a land of its own, opened from the lab, NEVER saved. |
