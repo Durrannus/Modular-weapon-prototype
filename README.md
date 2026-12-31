@@ -253,10 +253,10 @@ Game code must follow these rules, or the two games drift apart:
 | Use (crate, rune, forge, talk) | E or F | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
 | The Highlands: use what is in your hand (version 96): the weapon swings, a tool works what you aim at (hold to keep working), the potion is drunk. The button is drawn under the picked slot | Left click | X or right trigger |
 | The Highlands: gather a heather bush or a flower (version 84), a thistle, toadstools, bog cotton, bracken or reeds (version 166): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
-| The wee farm (after version 177): work the framed tile with the hoe, the watering can or a seed in your hand; pick what is ripe with any of them or any tool (hold to go on along a row) | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or aim with the right stick |
+| The wee farm (version 177): work the framed tile with the hoe, the watering can or a seed in your hand; pick what is ripe with any of them or any tool (hold to go on along a row) | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or aim with the right stick |
 | The wee farm: with seeds in your hand, turn to the next kind | Right click or R | RB or B |
 | The wee farm: fill the watering can beside a well or open water | Left click, can in hand | X or right trigger, can in hand |
-| The brewing stand, with heather that a plant has touched (after version 177): go down from the potions to the heather, along it, and put one in | Down and along with WASD or the arrows, E or Enter; or click it. "Make" as always | Stick or d-pad, A; make it as always |
+| The brewing stand, with heather that a plant has touched (version 177): go down from the potions to the heather, along it, and put one in | Down and along with WASD or the arrows, E or Enter; or click it. "Make" as always | Stick or d-pad, A; make it as always |
 | The Highlands: pick the next slot of the equipment bar with something in it, or the one before | C or the mouse wheel down; the wheel up | Select or d-pad right; d-pad left |
 | The Highlands: put the weapon in your hand, or go back to the tool you last had (version 96) | 1; the tool's number | D-pad up; d-pad down |
 | The Highlands: use the smelter, the workbench or the anvil by the cave mouth (version 86) | E, when the prompt shows | A (Y with enemies after you: version 138) |
@@ -1052,7 +1052,7 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 ## Hollowoak Forest in its own shape: no square, no empty space (the places builder, 31 December)
 
-Darren, 31 December: *"Hollow oak is so square, have it more like an area like we did in the map, because what goes in between that and another biome? Don't want just empty space"* and *"The whole world is going to be explored but just with different biomes"*. He looked at the shapes of six worlds and said *"Yep good"*. Where an older section about the forest disagrees with this one, this one is right. **It is still switched off in the game** (`Biomes.ON`) until the version it goes out in.
+Darren, 31 December: *"Hollow oak is so square, have it more like an area like we did in the map, because what goes in between that and another biome? Don't want just empty space"* and *"The whole world is going to be explored but just with different biomes"*. He looked at the shapes of six worlds and said *"Yep good"*. Where an older section about the forest disagrees with this one, this one is right.
 
 **A ragged quarter of a ring.** The Highlands stay in the middle, exactly as they are. The forest lies round about a quarter of them, on the side opposite the market, from the Highlands' edge out to some 420 tiles from the cave (some 530 in the older, wider worlds). It is as much ground as before. Its edges wander: great bays, small nicks, a different outline in every world.
 
@@ -1110,7 +1110,7 @@ Until now the forest was a test land with rules of its own: a borrowed iron axe,
 
 ## Joining the forest to the world, step four, the land: the ways into Hollowoak Forest (the places builder, 31 December)
 
-Hollowoak Forest now lies beside the Highlands in every world, new or old. You walk in. **All of it is still switched off in the game** (`Biomes.ON`, one line) until the version it goes out in.
+Hollowoak Forest now lies beside the Highlands in every world, new or old. You walk in. (Since version 177; one line, `Biomes.ON`, takes it out again.)
 
 **Exactly opposite the market.** Darren, 31 December: *"I want it exact opposite to market"*. Draw a line on the map from the Scrapyard's gate through your cave and on: where it leaves the open land on the other side, the main way into the forest begins. If the Scrapyard is at the top of your map, the forest is at the bottom; if it is at the right, the forest is at the left. In 56 worlds that were counted (40 new ones and 16 of the older, wider kind) all have their forest on that line. In 50 the way begins within 10 tiles of it; in the other six a named place, a boss's ground or something hidden in the rock is right at the line's end, and the way begins beside it (31 tiles off at the most, about one screen).
 
