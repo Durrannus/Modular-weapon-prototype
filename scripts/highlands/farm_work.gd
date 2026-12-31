@@ -151,7 +151,7 @@ func _pour(tools, i: int, p) -> void:
 		tools.hands[i].water = maxi(int(tools.hands[i].water) - 1, 0)
 		tools.farm.pour(tile)
 		Sounds.say(p, "bottle_fill")
-		tools._burst(tools.farm.foot(tile) - Vector2(0, 10), 7, WATER, 0.3)
+		_splash(tools, tools.farm.foot(tile) - Vector2(0, 10))
 	if done and t >= _until(frames, first.size() + pour.size()) and p.input.attack_held:
 		var next: Vector2i = tools.farm.aim(i)
 		if next != tile and tools.farm.asks(i, CAN, next)[0] == "pour":
@@ -164,6 +164,14 @@ func _pour(tools, i: int, p) -> void:
 		stop(p)
 		return
 	p.tool_look = _look(p, n)
+
+
+## Drops as small as those at the can's spout, hopping on the wet earth.
+func _splash(tools, at: Vector2) -> void:
+	for k in 16:
+		var way := Vector2.RIGHT.rotated(TAU * (float(k) + tools.dice.randf()) / 16.0)
+		tools.chips.append({"at": at + way * Vector2(1.0, 0.6) * tools.dice.randf_range(1.0, 12.0), "vel": way * tools.dice.randf_range(6.0, 34.0) + Vector2(0, tools.dice.randf_range(-62.0, -26.0)),
+			"life": tools.dice.randf_range(0.16, 0.34), "col": WATER[k % WATER.size()], "size": Vector2(1 + k % 2, 1 + k / 2 % 2), "px": Art.NEW_PX})
 
 
 ## The can dipped where there is water, or tipped over thirsty earth with nothing in it.

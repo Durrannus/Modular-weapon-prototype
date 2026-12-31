@@ -286,7 +286,7 @@ var wear := {}                    # what has taken blows: key -> {hits, at, need
 var extras: Array = []            # what else a tool can strike (folk.gd's cage, loot.gd's chests): [{box: Rect2 (world units), can: Callable() -> bool, strike: Callable(i, at), tool: only that tool (optional)}]
 var clock := 0.0
 var dice := RandomNumberGenerator.new()
-var chips: Array = []             # [{at, vel, life, col, size}] in world units
+var chips: Array = []             # [{at, vel, life, col, size, and `px` if its pixels are the new pictures'}] in world units
 var news := NewOnBar.new()        # what has just come onto a bar by itself: it flies there, its slot lights up
 var flies: Array = []             # [{from, spot, i, t, wait, item}] something won, on its way to player i
 var jolts: Array = []             # [{tile, t, dir}] tiles that have just been struck
@@ -2278,7 +2278,8 @@ func _draw_corners(r: Rect2, col: Color, share: float, alpha: float) -> void:
 
 func _draw_over(ci: Node2D) -> void:
 	for c in chips:
-		ci.draw_rect(Rect2((c["at"] / UNIT).floor() * UNIT, (c["size"] as Vector2) * UNIT), c["col"])
+		var px: float = c.get("px", UNIT)
+		ci.draw_rect(Rect2((c["at"] / px).floor() * px, (c["size"] as Vector2) * px), c["col"])
 	for f in flies:
 		if int(f["i"]) >= players.size():
 			continue
