@@ -7,7 +7,7 @@ extends Node
 ## until somebody beats him. That gives the Memory back to whoever it was taken from, and a quarter more, and what an elite leaves.
 ##
 ## Fair: only what lies on the open land, never in the hills by the cave (foe_plan.gd SAFE), in the Scrapyard or under the ground, and
-## only where he can walk to; one rival for each player; the clock is the game's own. One thief, one fight, and then he is gone: he has
+## only where he can walk to (in Hollowoak nobody takes it until the wood elf who will is made: `open_at`); one rival for each player; the clock is the game's own. One thief, one fight, and then he is gone: he has
 ## no rank, learns nothing and remembers nobody (kept so on purpose).
 ##
 ## He walks the way there and back at his own pace wherever the players are (`way`, `at`), and is a goblin on the land while one of
@@ -15,7 +15,7 @@ extends Node
 ##
 ## Claude's choices: every number and name; that he takes at least SOONEST to get there; that on his way there he minds nobody who does
 ## not hit him; that one beaten on his way leaves the Memory lying until the next night; that a weapon with no active rune teaches
-## none; that a Memory whose owner is not playing is left on the ground where its thief fell.
+## none; that a Memory whose owner is not playing is left on the ground where its thief fell, and that he wears plain cloth till they are.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -35,7 +35,7 @@ static var FARTHEST := 360           # tiles he walks for one, at most
 static var BESIDE := 9               # tiles from his camp's middle he stands
 
 const NAMES := ["Snig", "Grubbik", "Mogget", "Yark", "Nubbin", "Skelk", "Wort", "Pog", "Gritch", "Fenk", "Drubble", "Oddle", "Snarl", "Tik", "Blort", "Hask"]
-const KEY := -400000                 # their groups' places among the land's (scene.gd's count down from -200000)
+const KEY := -400000                 # their groups' places among the land's, down from here by each one's number `n` (scene.gd's: from -200000)
 const TILE := 32.0
 const COMES := 1200.0                # he is on the land while somebody is this near ...
 const GOES := 1500.0                 # ... and put away again beyond this
@@ -50,7 +50,7 @@ var map
 var foes
 var levels
 var players: Array = []
-var out: Array = []                  # [{owner, who, name, rune, memory, step, state, at, marker, way, i, wait, pack, goblin}]
+var out: Array = []                  # [{n, owner, who, name, rune, memory, step, state, at, marker, way, i, wait, pack, goblin}]
 var _dark := false
 var _due := -1.0
 var _glows := {}                     # a Memory's light: whose it is -> where (world units) and how strong
@@ -68,12 +68,17 @@ func setup(saved) -> void:
 					break
 	for d in saved.get("out", []):
 		if d is Dictionary and d.has("at") and d.has("camp"):
-			var row := {"owner": int(d.get("owner", 0)), "who": str(d.get("who", "")), "name": str(d.get("name", NAMES[0])), "rune": str(d.get("rune", "")),
+			var row := {"n": int(d.get("n", _number())), "owner": int(d.get("owner", 0)), "who": str(d.get("who", "")), "name": str(d.get("name", NAMES[0])), "rune": str(d.get("rune", "")),
 				"memory": int(d.get("memory", 0)), "step": int(d.get("step", 0)), "state": str(d.get("state", "keep")), "at": _place(d["at"]), "camp": _place(d["camp"]),
 				"marker": _place(d.get("marker", d["at"])), "wait": float(d.get("wait", 0.0)), "way": PackedVector2Array(), "i": 0, "pack": null, "goblin": null}
 			if row["state"] != "keep":
 				_way(row, row["marker"] if row["state"] in ["smells", "goes", "takes"] else row["camp"])
 			out.append(row)
+
+
+## A number of his own for one more: two characters who play the world in turn are both player 1, so whose he is cannot tell them apart.
+func _number() -> int:
+	return out.reduce(func(most, r): return maxi(most, int(r["n"])), 0) + 1
 
 
 static func _place(v) -> Vector2:
@@ -123,10 +128,11 @@ func _smell() -> void:
 				break
 
 
-## Is this open land, where goblins go?
+## Is this open land, where goblins go? (Not Hollowoak, once it is joined to it: a wood elf is to do it there, and until he is made
+## nobody does.)
 func open_at(at: Vector2) -> bool:
 	var t := Nav.tile_of(at)
-	return Vector2(t).distance_to(Vector2(map.mouth)) >= FoePlan.SAFE and not foes.yard.has_point(at) and not foes.haven.has_point(at) \
+	return not (map.has_method("own_map") and map.own_map(t.x, t.y) != null) and Vector2(t).distance_to(Vector2(map.mouth)) >= FoePlan.SAFE and not foes.yard.has_point(at) and not foes.haven.has_point(at) \
 		and foes.nav.is_free(t) and map.kind(t.x, t.y) != LandMap.FLOOR
 
 
@@ -143,7 +149,7 @@ func _from_a_camp(to: Vector2) -> PackedVector2Array:
 	for b in bands.slice(0, 4):
 		var from: Vector2i = foes.nav.nearest_free(Nav.tile_of(b[1]), 6)
 		var goal := Nav.tile_of(to)
-		if from.x >= 0 and foes.nav.joined(from, goal):
+		if from != LandMap.NOWHERE and foes.nav.joined(from, goal):
 			var way: PackedVector2Array = foes.nav.path(Nav.middle_of(from), to)
 			if way.size() > 1 and way.size() <= FARTHEST:
 				return way
@@ -152,7 +158,7 @@ func _from_a_camp(to: Vector2) -> PackedVector2Array:
 
 func _set_out(i: int, m: Dictionary, way: PackedVector2Array) -> void:
 	var free: Array = NAMES.filter(func(n): return not out.any(func(r): return r["name"] == n))
-	var row := {"owner": i, "who": str(m["who"]), "name": str(free[mini(int(Sim.chance() * free.size()), free.size() - 1)]), "rune": str(m["rune"]), "memory": 0,
+	var row := {"n": _number(), "owner": i, "who": str(m["who"]), "name": str(free[mini(int(Sim.chance() * free.size()), free.size() - 1)]), "rune": str(m["rune"]), "memory": 0,
 		"step": int(game.split.step()) if game.split != null and game.split.on else 0, "state": "smells", "at": way[0], "camp": way[0], "marker": m["at"],
 		"wait": maxf(SOONEST - way.size() * TILE / float(Goblin.WALK), 2.0), "way": way, "i": 0, "pack": null, "goblin": null}
 	out.append(row)
@@ -242,7 +248,7 @@ func _walk(row: Dictionary, delta: float) -> bool:
 func _come(row: Dictionary) -> void:
 	var at: Vector2 = Nav.middle_of(foes.nav.nearest_free(Nav.tile_of(row["at"]), 6))
 	var pack := Pack.new()
-	pack.id = KEY - int(row["owner"])
+	pack.id = KEY - int(row["n"])
 	pack.plan = {"what": "goblins", "members": [], "home": at / TILE, "r": 3.0, "rival": true}
 	pack.nav = foes.nav
 	pack.home = at
@@ -260,7 +266,7 @@ func _come(row: Dictionary) -> void:
 	pack.members.append(g)
 	g.died.connect(func(e): _beaten(row, e))
 	if has_it(row):
-		g.holds(row["owner"], row["rune"])
+		g.holds(row["rune"], owner_of(row))
 	g.goal = Vector2.INF if row["state"] == "keep" else at
 	row["pack"] = pack
 	row["goblin"] = g
@@ -273,7 +279,7 @@ func has_it(row: Dictionary) -> bool:
 func _put_away(row: Dictionary) -> void:
 	if row["goblin"] != null and is_instance_valid(row["goblin"]):
 		row["goblin"].queue_free()
-	foes.packs.erase(KEY - int(row["owner"]))
+	foes.packs.erase(KEY - int(row["n"]))
 	row["pack"] = null
 	row["goblin"] = null
 	if row["state"] != "keep" and row["state"] != "smells":
@@ -310,7 +316,7 @@ func _take(row: Dictionary) -> void:
 	row["camp"] = row["way"][-1] if not row["way"].is_empty() else row["at"]
 	if row["goblin"] != null:
 		row["pack"].neutral = false
-		row["goblin"].holds(row["owner"], row["rune"])
+		row["goblin"].holds(row["rune"], owner_of(row), true)
 	game.loot.say("%s has %s Memory" % [row["name"], whose(owner_of(row), row["who"])])
 	Sfx.play(game, "pickup", -8.0, 0.6)
 
@@ -318,7 +324,7 @@ func _take(row: Dictionary) -> void:
 ## He is down. With no Memory yet he was a goblin like another, and it lies there for whoever comes.
 func _beaten(row: Dictionary, e) -> void:
 	out.erase(row)
-	foes.packs.erase(KEY - int(row["owner"]))
+	foes.packs.erase(KEY - int(row["n"]))
 	if e.threat.hurt_by.is_empty() and e.last_hit_by == null and not has_it(row):
 		return
 	game.loot.foe_died(e)
@@ -358,18 +364,19 @@ func whose(i: int, who := "") -> String:
 
 # --- What the map shows, his light, and what is kept -------------------------------------------------------------------------
 
-## For the map (map_marks.gd): [[what, where (tiles), the words, that player's place], ...]: what lies about, and the goblins.
+## For the map (map_marks.gd): [[what, where (tiles), the words, that player's place (-1: they are not playing)], ...]: what lies about, and the goblins.
 func marks() -> Array:
 	var all: Array = []
 	for m in levels.markers:
 		var i := owner_of({"owner": m["of"], "who": m["who"]}) if m.has("of") else -1
-		all.append(["memory", (m["at"] as Vector2) / TILE, "%s Memory" % whose(i, str(m.get("who", ""))).capitalize() if m.has("of") else "Memory", maxi(i, 0)])
+		all.append(["memory", (m["at"] as Vector2) / TILE, "%s Memory" % whose(i, str(m.get("who", ""))).capitalize() if m.has("of") else "Memory", i])
 	for r in out:
-		var of := whose(owner_of(r), r["who"])
+		var i := owner_of(r)
+		var of := whose(i, r["who"])
 		if has_it(r):
-			all.append(["rival", r["at"] / TILE, "%s, who has %s Memory" % [r["name"], of], int(r["owner"])])
+			all.append(["rival", r["at"] / TILE, "%s, who has %s Memory" % [r["name"], of], i])
 		elif r["state"] != "away":
-			all.append(["smeller", r["at"] / TILE, "A goblin after %s Memory" % of, int(r["owner"])])
+			all.append(["smeller", r["at"] / TILE, "A goblin after %s Memory" % of, i])
 	return all
 
 
@@ -382,6 +389,7 @@ func _process(delta: float) -> void:
 	for r in out:
 		if has_it(r) and is_instance_valid(r["goblin"]):
 			where[r["name"]] = r["goblin"].global_position
+			r["goblin"].wears(owner_of(r))      # (they may come to play, or leave)
 	for k in where:
 		_glows[k] = Vector3(where[k].x, where[k].y, _glows[k].z if _glows.has(k) else 0.0)
 	var now := PackedVector4Array()
@@ -402,10 +410,10 @@ func world_data() -> Dictionary:
 	var pair := func(v: Vector2): return [roundi(v.x), roundi(v.y)]
 	return {"rival": {
 		"marks": levels.markers.filter(func(m): return m.has("of")).map(func(m): return pair.call(m["at"]) + [m["of"], m["who"], m["rune"]]),
-		"out": out.filter(func(r): return r["state"] != "away").map(func(r): return {"owner": r["owner"], "who": r["who"], "name": r["name"], "rune": r["rune"], "memory": r["memory"],
+		"out": out.filter(func(r): return r["state"] != "away").map(func(r): return {"n": r["n"], "owner": r["owner"], "who": r["who"], "name": r["name"], "rune": r["rune"], "memory": r["memory"],
 			"step": r["step"], "state": r["state"], "at": pair.call(r["at"]), "camp": pair.call(r["camp"]), "marker": pair.call(r["marker"]), "wait": snappedf(r["wait"], 0.1)})}}
 
 
 ## Online: what must be the same on both computers.
 func net_state() -> Array:
-	return out.map(func(r): return [r["owner"], r["name"], r["rune"], r["memory"], r["state"], (r["at"] as Vector2).round(), snappedf(r["wait"], 0.01)])
+	return out.map(func(r): return [r["n"], r["owner"], r["name"], r["rune"], r["memory"], r["state"], (r["at"] as Vector2).round(), snappedf(r["wait"], 0.01)])

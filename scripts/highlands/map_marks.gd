@@ -23,6 +23,7 @@ const SIDE := 9                      # a mark's picture, its dark edge with it, 
 const WHOSE := ["memory", "smeller", "rival"]
 const FROM_WHOSE := 13.0             # dots between one of those and another mark, and how far it may be moved
 const WHOSE_ASIDE := 26.0
+const UNDYED := Color("#b4a88c")
 const REACH := 4.0                   # how near the cursor must be
 const FROM_ICON := 12.5              # dots between a small mark's middle and a place's icon's ...
 const FROM_MARK := 9.0               # ... a waystone's or another small mark's
@@ -86,7 +87,7 @@ var _key := []
 var _last: Array = []
 
 
-## A mark's picture (`of`: the player whose colour it has).
+## A mark's picture (`of`: the player whose colour it has; -1, who is not playing: undyed).
 func picture(what: String, of := 0) -> Texture2D:
 	var key := what if not what in WHOSE else "%s %d" % [what, of]
 	if not _pics.has(key):
@@ -96,7 +97,7 @@ func picture(what: String, of := 0) -> Texture2D:
 		var dots := {}                # a dot -> its ink
 		for y in rows.size():
 			for x in str(rows[y]).length():
-				var ink = {"#": INK, "+": DIM, "x": RED, "b": BLUE, "p": Art.PLAYER_COLORS[of % Art.PLAYER_COLORS.size()]}.get(rows[y][x])
+				var ink = {"#": INK, "+": DIM, "x": RED, "b": BLUE, "p": Art.PLAYER_COLORS[of % Art.PLAYER_COLORS.size()] if of >= 0 else UNDYED}.get(rows[y][x])
 				if ink != null:
 					dots[Vector2i(x + 1, y + 1)] = ink
 		for at: Vector2i in dots:

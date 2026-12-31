@@ -1132,6 +1132,289 @@
      "row": 26
     }
    }
+  },
+  "sash_4": {
+   "frame": [
+    67,
+    64
+   ],
+   "origin_feet": [
+    31,
+    60
+   ],
+   "origin_feet_back": [
+    31,
+    60
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": true,
+   "stand_w": 60,
+   "note": "Stand-in, 31 Dec 2026 (tools/new_art/cut_rival.py): the Goblin Warrior in undyed cloth.",
+   "strips": {
+    "idle": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 0
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 1
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 2
+    },
+    "move": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 3
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 4
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 5
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 6
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 7
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 8
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 6.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 9
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 6.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 10
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 6.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 11
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 8.0,
+     "loop": false,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 12
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8.0,
+     "loop": false,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 13
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8.0,
+     "loop": false,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 14
+    },
+    "windup": {
+     "frames": 4,
+     "ms": [
+      70,
+      70,
+      70,
+      190
+     ],
+     "fps": 10.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 15
+    },
+    "chop": {
+     "frames": 5,
+     "ms": [
+      67,
+      155,
+      134,
+      122,
+      122
+     ],
+     "fps": 8.3333,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 16
+    },
+    "hit": {
+     "frames": 4,
+     "ms": [
+      50,
+      65,
+      79,
+      86
+     ],
+     "fps": 14.2857,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 17
+    },
+    "death": {
+     "frames": 8,
+     "ms": [
+      100,
+      100,
+      110,
+      120,
+      130,
+      160,
+      200,
+      500
+     ],
+     "fps": 5.6338,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 18
+    },
+    "windup_back": {
+     "frames": 4,
+     "ms": [
+      70,
+      70,
+      70,
+      190
+     ],
+     "fps": 10.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 19
+    },
+    "chop_back": {
+     "frames": 7,
+     "ms": [
+      51,
+      59,
+      118,
+      93,
+      93,
+      93,
+      93
+     ],
+     "fps": 11.6667,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 20
+    },
+    "hit_back": {
+     "frames": 4,
+     "ms": [
+      50,
+      65,
+      79,
+      86
+     ],
+     "fps": 14.2857,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 21
+    },
+    "death_back": {
+     "frames": 8,
+     "ms": [
+      100,
+      100,
+      110,
+      120,
+      130,
+      160,
+      200,
+      500
+     ],
+     "fps": 5.6338,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 22
+    },
+    "windup_front": {
+     "frames": 4,
+     "ms": [
+      70,
+      70,
+      70,
+      190
+     ],
+     "fps": 10.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 23
+    },
+    "chop_front": {
+     "frames": 6,
+     "ms": [
+      60,
+      70,
+      140,
+      110,
+      110,
+      110
+     ],
+     "fps": 10.0,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 24
+    },
+    "hit_front": {
+     "frames": 4,
+     "ms": [
+      50,
+      65,
+      79,
+      86
+     ],
+     "fps": 14.2857,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 25
+    },
+    "death_front": {
+     "frames": 8,
+     "ms": [
+      100,
+      100,
+      110,
+      120,
+      130,
+      160,
+      200,
+      500
+     ],
+     "fps": 5.6338,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/goblin_sash_4.png",
+     "row": 26
+    }
+   }
   }
  }
 }

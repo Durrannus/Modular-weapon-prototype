@@ -1,7 +1,8 @@
 extends "res://scripts/foes/goblin.gd"
 ## The goblin who is after the Memory you dropped, and once he has it your RIVAL (highlands/memory_rival.gd, which says where he goes
 ## and keeps him). On his way to it he is a Goblin Warrior like any other, and minds nobody who does not hit him. With it he is an
-## elite: your colour in his sash and all his cloth, the Memory's glow about him, more health, and now and then one active rune of the
+## elite: your colour in his sash and all his cloth (undyed while you are not playing), the Memory itself over his shoulder, the same star
+## that lay on the ground, by day and by night, more health, and now and then one active rune of the
 ## weapon you fell with, a goblin's size of it (goblin_runes.gd). He never grows (Darren, 31 December 2026: "Don't make it get
 ## stronger over time"). Every number is Claude's.
 
@@ -16,8 +17,13 @@ static var RUNE_EVERY := 4.0         # ... and between one and the next
 static var WALK := 62.0              # going for a Memory, and home with it (you walk at 143)
 const SPRING := 0.34                 # seconds of springing back, for a rune that wants room
 const TAKE := 1.1                    # bending over it
+const PLAIN := 4                     # the look of one whose player is not playing: undyed cloth (tools/new_art/cut_rival.py)
+const UP := 0.45                     # seconds the star takes from the ground to his shoulder
+const STAR := Vector2(8, 19)         # its middle in its picture (levels.gd draws the one on the ground)
 
-var owner_ := -1                     # whose Memory: that player's colour (-1: he has none yet)
+var look := -1                       # whose colour he wears: that player's, or PLAIN (-1: he has no Memory yet)
+var _up := 1.0                       # the star on its way up to his shoulder
+var _behind: Node2D                  # what is seen past him: the star, when he faces you
 var rune := ""
 var goal := Vector2.INF              # where he goes while he fights nobody
 var taking := 0.0                    # he bends over it, for so long yet
@@ -38,8 +44,9 @@ func _stats() -> void:
 
 
 ## He has it: from now on he is that player's rival.
-func holds(whose: int, rune_: String) -> void:
-	owner_ = whose
+func holds(rune_: String, whose: int, now := false) -> void:
+	wears(whose)
+	_up = 0.0 if now else 1.0
 	rune = rune_ if Runes.knows(rune_) else ""
 	elite = true
 	_stats()
@@ -49,23 +56,29 @@ func holds(whose: int, rune_: String) -> void:
 	_rune_in = RUNE_FIRST
 
 
-## Not bigger than his kind: his colour and the glow mark him.
+## The colour of the player it was taken from (-1: they are not playing).
+func wears(whose: int) -> void:
+	look = whose % Art.PLAYER_COLORS.size() if whose >= 0 else PLAIN
+
+
+## Not bigger than his kind: his colour and the star mark him.
 func _grow() -> void:
 	art_scale = 1.0
 
 
 func _art_info() -> Dictionary:
-	return actors_of(LOOKS, "enemies").get(art_name(), {}) if owner_ >= 0 else super._art_info()
+	return actors_of(LOOKS, "enemies").get(art_name(), {}) if look >= 0 else super._art_info()
 
 
 func art_name() -> String:
-	return "sash_%d" % (owner_ % Art.PLAYER_COLORS.size()) if owner_ >= 0 else super.art_name()
+	return "sash_%d" % look if look >= 0 else super.art_name()
 
 
 func _physics_process(delta: float) -> void:
 	if mode == "rune" or mode == "rune_up" and _spoilt:
 		hit_stun = 0.0               # (nothing stops one he is in the middle of; a hit while the spear is up does, once)
 	super._physics_process(delta)
+	_up = minf(_up + delta / UP, 1.0)
 	_ghost = maxf(_ghost - delta, 0.0)
 	if _echo > 0.0 and not dead:
 		_echo -= delta
@@ -94,7 +107,7 @@ func _calm(delta: float) -> Vector2:
 
 func _fight(delta: float) -> Vector2:
 	taking = 0.0
-	if owner_ >= 0 and mode == "rest" and mode_t <= 0.0:
+	if look >= 0 and mode == "rest" and mode_t <= 0.0:
 		_set_mode("close")
 		wait = Sim.between(WAIT_MIN, WAIT_MAX) * RIVAL_WAIT
 	if rune == "":
@@ -267,7 +280,7 @@ func _chop() -> void:
 	for p in players():
 		var rel: Vector2 = p.global_position - global_position
 		if rel.length() < REACH + 8.0 and absf(facing.angle_to(rel)) <= CHOP_ARC:
-			p.take_damage(RIVAL_CHOP if owner_ >= 0 else CHOP, global_position, self)
+			p.take_damage(RIVAL_CHOP if look >= 0 else CHOP, global_position, self)
 	if _ghost > 0.0:
 		_echo = 0.32
 
@@ -328,17 +341,41 @@ func _draw_shadow() -> void:
 	_on_ground = false
 
 
-## The Memory he carries: its light over his shoulder, a few motes going up, and the rune's colour at his spear as he raises it.
+func _ready() -> void:
+	super._ready()
+	_behind = Node2D.new()
+	_behind.show_behind_parent = true
+	_behind.material = Art.unshaded()
+	add_child(_behind)
+	_behind.draw.connect(_draw_star.bind(_behind, true))
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_behind.queue_redraw()
+
+
+## Is the star past him, away from you? Only when he faces you: from the side and from behind it hangs on the near side of him.
+func _star_behind() -> bool:
+	return front_now
+
+
+## The Memory he carries over the shoulder that has no spear, as it lay on the ground: from there it comes up as he takes it.
+func _draw_star(ci: CanvasItem, behind: bool) -> void:
+	if look < 0 or dead or behind != _star_behind():
+		return
+	var at := Vector2(15.0 if front_now else -13.0 if back_now else 15.0 if left_now else -15.0, _head_y() + 17.0 + sin(anim_time * 3.0) * 1.5)
+	at = (_feet() - Vector2(0, 24.0)).lerp(at, ease(_up, 0.5)) if _up < 1.0 else at
+	ItemArt.draw(ci, "memory_marker", ((at / Art.PIXEL).round() - STAR) * Art.PIXEL, Art.PIXEL, Color.WHITE, int(anim_time * 6.0))
+
+
+## The star where he does not hide it, and the rune's colour at his spear as he raises it.
 func _draw_over(ci: CanvasItem) -> void:
+	_draw_star(ci, false)
 	super._draw_over(ci)
-	if owner_ < 0 or dead:
+	if look < 0 or dead:
 		return
 	var up := _head_y()
-	for k in 5:
-		var on := fposmod(anim_time * 0.45 + k * 0.2, 1.0)
-		var x := sin(k * 2.4 + anim_time * 0.8) * 11.0
-		var a := sin(on * PI) * 0.8
-		ci.draw_rect(Rect2(Vector2(roundf(x), roundf(lerpf(4.0, up - 8.0, on))), Vector2(2, 2)), Color(MOTE, a))
 	if mode == "rune_up":
 		var k := 1.0 - mode_t / maxf(float(Runes.FROM[rune]["warn"]), 0.01)
 		var at := Vector2(facing.x * 14.0, up + 4.0)
@@ -348,5 +385,3 @@ func _draw_over(ci: CanvasItem) -> void:
 			ci.draw_rect(Rect2((at + d * r).round() - Vector2.ONE, Vector2(2, 2)), Color(c, 0.4 + 0.6 * k))
 		ci.draw_rect(Rect2(at.round() - Vector2(2, 2), Vector2(4, 4)), Color(c, 0.4 + 0.6 * k))
 
-
-const MOTE := Color("#f0c070")

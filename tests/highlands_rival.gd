@@ -3,7 +3,7 @@ extends SceneTree
 ## goblin of a hostile band comes for it at his own pace, whoever is first has it, what he is once he has it, each rune a goblin's
 ## size, what beating him gives and to whom, where nobody comes, what the map shows and what a world keeps.
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_rival.gd [-- only=night|first|takes|runes|fair|two|kept|split]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_rival.gd [-- only=night|first|takes|runes|fair|two|turns|kept|split]
 
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -81,7 +81,7 @@ func _dark(on: bool) -> void:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["night", _night], ["first", _first], ["takes", _takes], ["runes", _runes], ["fair", _fair], ["two", _two], ["kept", _kept], ["split", _split]]:
+	for part in [["night", _night], ["first", _first], ["takes", _takes], ["runes", _runes], ["fair", _fair], ["two", _two], ["turns", _turns], ["kept", _kept], ["split", _split]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -221,7 +221,7 @@ func _rival_at(g, at: Vector2, rune := "", memory := 40) -> Dictionary:
 	for p in g.players:
 		_stand(p, at + Vector2(120, 0))
 	g.rival.out.clear()
-	var row := {"owner": 0, "who": g.players[0].called, "name": "Snig", "rune": rune, "memory": memory, "step": 0, "state": "keep", "at": at, "camp": at, "marker": at, "wait": 0.0,
+	var row := {"n": g.rival._number(), "owner": 0, "who": g.players[0].called, "name": "Snig", "rune": rune, "memory": memory, "step": 0, "state": "keep", "at": at, "camp": at, "marker": at, "wait": 0.0,
 		"way": PackedVector2Array(), "i": 0, "pack": null, "goblin": null}
 	g.rival.out.append(row)
 	await _frames(2)
@@ -358,7 +358,10 @@ func _fair() -> void:
 		for x in range(g.map.region.position.x, g.map.region.end.x, 3):
 			if floor_ == Vector2.INF and g.map.kind(x, y) == LandMap.FLOOR and Vector2(x, y).distance_to(Vector2(g.map.mouth)) > 45.0:
 				floor_ = Nav.middle_of(Vector2i(x, y))
-	for where in [["by the cave", p.spawn_point + Vector2(0, 300)], ["in the Scrapyard", yard], ["under the ground", floor_]]:
+	var places := [["by the cave", p.spawn_point + Vector2(0, 300)], ["in the Scrapyard", yard], ["under the ground", floor_]]
+	if g.map.has_method("own_map") and g.has_method("forest_mouth"):      # (once Hollowoak is joined to the land)
+		places.append(["in Hollowoak Forest", _in_the_forest(g)])
+	for where in places:
 		_fall(g, 0, where[1])
 		r._smell()
 		_check(r.out.is_empty() and g.levels.markers.size() == 1, "%s nobody comes for it" % where[0])
@@ -387,6 +390,16 @@ func _fair() -> void:
 	await _end(g)
 
 
+## Open ground of Hollowoak, where a goblin could walk to.
+func _in_the_forest(g) -> Vector2:
+	for y in range(-600, 600, 5):
+		for x in range(-600, 600, 5):
+			if g.map.own_map(x, y) != null and g.foes.nav.is_free(Vector2i(x, y)):
+				return Nav.middle_of(Vector2i(x, y))
+	_check(false, "there is open ground in Hollowoak")
+	return Vector2.ZERO
+
+
 func _two() -> void:
 	var g = _game({}, 2)
 	await _frames(5)
@@ -412,6 +425,52 @@ func _two() -> void:
 	row["goblin"].last_hit_by = g.players[0]
 	row["goblin"].take_hit(5000.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	_check(g.levels.markers.size() == 1 and int(g.levels.markers[0]["memory"]) == 50, "and if they are not playing it lies where he fell")
+	await _end(g)
+
+
+## Two characters who play one world in turn are both player 1: each has a rival of their own there, side by side.
+func _turns() -> void:
+	var g = _game()
+	await _frames(5)
+	g.foes.on = false
+	var at := _open(g)
+	var row: Dictionary = await _rival_at(g, at)
+	_check(row["goblin"].art_name() == "sash_0" and g.charts.marks.whose()[0][3] == 0, "he wears his player's colour, on the map too")
+	var save: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
+	await _end(g)
+	g = _game(save)
+	g.players[0].called = "Fern"
+	await _frames(5)
+	g.foes.on = false
+	var r = g.rival
+	_stand(g.players[0], at + Vector2(200, 0))
+	await _frames(5)
+	var hers = r.out[0]
+	_check(hers["goblin"] != null and hers["goblin"].art_name() == "sash_4" and not hers["goblin"]._sprite().is_empty() and g.charts.marks.whose()[0][3] == -1, "another plays the world: he is in undyed cloth, on the map too")
+	_check(g.charts.marks.picture("rival", -1).get_image().get_data() != g.charts.marks.picture("rival", 0).get_image().get_data(), "  and that is seen there")
+	_fall(g, 0, at + Vector2(64, 0))
+	r._smell()
+	_check(r.out.size() == 2 and r.out[1]["owner"] == 0 and r.out[1]["n"] != r.out[0]["n"], "they fall there too: a goblin comes for theirs as well")
+	var mine = r.out[1]
+	mine["at"] = at + Vector2(64, 0)
+	mine["wait"] = 0.0
+	mine["state"] = "goes"
+	mine["way"] = PackedVector2Array([mine["at"]])
+	await _until(func(): return mine["state"] in ["home", "keep"], 10.0)
+	mine["way"] = PackedVector2Array([mine["at"]])
+	await _frames(5)
+	var ids: Array = g.foes.packs.values().filter(func(k): return k.plan.has("rival"))
+	_check(ids.size() == 2 and ids[0] != ids[1] and mine["goblin"].art_name() == "sash_0" and hers["goblin"].art_name() == "sash_4", "both stand there, each a band of his own")
+	var had: int = g.loot.purses[0].memory
+	mine["goblin"].last_hit_by = g.players[0]
+	mine["goblin"].take_hit(5000.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	await _frames(3)
+	_check(r.out == [hers] and g.foes.packs.has(hers["pack"].id) and is_instance_valid(hers["goblin"]) and not hers["goblin"].dead and g.loot.purses[0].memory == had + ceili(mine["memory"] * 1.25) + 40, "one beaten, his Memory is back and the other still stands")
+	var hp: float = hers["goblin"].hp
+	hers["goblin"].last_hit_by = g.players[0]
+	hers["goblin"].take_hit(5000.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	await _frames(3)
+	_check(hp > 0.0 and r.out.is_empty() and g.levels.markers.size() == 1 and int(g.levels.markers[0]["memory"]) == 50, "then the other: his lies there for Darren")
 	await _end(g)
 
 
