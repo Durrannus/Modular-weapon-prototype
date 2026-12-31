@@ -22,6 +22,9 @@ const Scenes := preload("res://scripts/highlands/scenes.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Save := preload("res://scripts/save.gd")
+const Debug := preload("res://tests/bot/debug.gd")
+const Camp := preload("res://scripts/highlands/goblin_camp.gd")
+const Art := preload("res://scripts/art.gd")
 
 const WORLD := 1
 const TILE := 32.0
@@ -99,7 +102,7 @@ func _use_at(g, at: Vector2) -> String:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["gangs3", _gangs.bind(3)], ["marks", _marks], ["pip", _pip], ["market", _market], ["gate", _gate], ["trade", _trade], ["grow", _grow]]:
+	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["gangs3", _gangs.bind(3)], ["marks", _marks], ["pip", _pip], ["market", _market], ["dress", _dress], ["gate", _gate], ["trade", _trade], ["grow", _grow]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -297,7 +300,7 @@ func _moods() -> void:
 	_stand(p, g.crown.at(Vector2(775, 3560)))
 	await _frames(160)
 	pack = g.foes.packs.get(g.crown.group_of["gatehouse"])
-	_check(pack != null and pack.side == "trade" and pack._hello and not pack.alert and pack.living().any(func(e): return e.art_name().ends_with("_trade")), "at the market they wave")
+	_check(pack != null and pack.side == "trade" and pack._hello and not pack.alert and pack.living().any(func(e): return e.art_name().ends_with("_market")), "at the market they wave")
 	await _end(g)
 
 
@@ -575,7 +578,7 @@ func _peace(g) -> void:
 	_stand(p, g.crown.at(Vector2(775, 3450)))
 	await _frames(60)
 	var pack = g.foes.packs.get(i)
-	_check(pack != null and pack.living().size() == Deal.MARKET.size() and pack.living().all(func(e): return e.immune and "_trade" in e.art_name()), "the market's own goblins are about, in undyed cloth")
+	_check(pack != null and pack.living().size() == Deal.MARKET.size() and pack.living().all(func(e): return e.immune and e.art_name().ends_with("_market")), "the market's own goblins are about, in undyed cloth, with nothing to fight with")
 	if pack == null:
 		return
 	var one = pack.living()[1]
@@ -590,6 +593,114 @@ func _peace(g) -> void:
 	var wild = g.foes.packs.values().filter(func(q): return q != pack)
 	g.foes.haven = g.foes.haven
 	_check(g.foes.haven.has_point(p.global_position) and wild.all(func(q): return q.haven == g.foes.haven) and not g.foes.rooms.has_point(p.global_position), "  nobody else is after anybody in there")
+
+
+## What the market is dressed in: it grows with the traders, stops nobody on the way to a stall or the gate, and its goblins have nothing
+## to fight with and nothing that hurts them.
+func _dress() -> void:
+	var g = _game(_beaten(1, {"folk": {"pip": 3}}))
+	await _frames(20)
+	var m = g.split.market
+	var strings: Dictionary = Art.json(Camp.BOOK)["bunting"]
+	var hangs := func() -> Array:
+		var out: Array = m.dress.hung.keys()
+		out.sort()
+		return out
+	_check(hangs.call() == ["bunting_front_left", "bunting_front_right", "bunting_kegs_hides", "bunting_wall_left", "bunting_wall_right"], "with the first three traders the walls and one string between stalls are hung")
+	_check(m.dress.hung.values().all(func(n): return n[0].z_index > 20 and n[1].z_index < 0), "  over everybody's head, their shadow on the ground")
+	for row in Market.TRADERS:
+		_check(Camp.things()[row["stall"]]["land"] == row["land"], "%s has the mark of his own land on his roof (%s)" % [row["id"], row["land"]])
+	await _end(g)
+	Market.EVERYBODY = 1
+	g = _game(_beaten(1, {"folk": {"pip": 3}}))
+	await _frames(20)
+	m = g.split.market
+	_check(m.dress.hung.size() == strings.size() and m.dress.stands.size() == 7, "with all seven every string hangs (%d), and seven things stand about" % m.dress.hung.size())
+	await _ways(g, m)
+	await _safe(g)
+	await _end(g)
+	Market.EVERYBODY = 0
+
+
+## On foot from the front gate to every stall and to his gate, each used when one is there.
+func _ways(g, m) -> void:
+	var p = g.players[0]
+	var from: Vector2 = g.crown.gate_feet() + Vector2(0, 40)
+	var spots := {}
+	for id in m.stalls:
+		spots[id] = m.stalls[id]["foot"] + Vector2(4, 40)
+	spots["his gate"] = g.split.gate.at() + Vector2(0, 40)
+	for id in spots:
+		_stand(p, from)
+		var way: PackedVector2Array = g.foes.nav.path(from, spots[id])
+		var t := 0
+		while t < 900 and not way.is_empty() and p.global_position.distance_to(spots[id]) > 8.0:
+			while way.size() > 1 and p.global_position.distance_to(way[0]) < 14.0:
+				way.remove_at(0)
+			p.input.move = ((way[0] if way.size() > 1 else spots[id]) - p.global_position).normalized()
+			await physics_frame
+			t += 1
+		p.input.move = Vector2.ZERO
+		await _frames(4)
+		var said: Array = g.ui.prompts.map(func(q): return str(q["text"]))
+		p.input.interact_pressed = true
+		await _frames(1)
+		p.input.interact_pressed = false
+		await _frames(3)
+		_check(p.global_position.distance_to(spots[id]) < 20.0 and (g.split.stall.is_open if id != "his gate" else said.size() == 1), "  walked to %s in %.1f s and used it (%s)" % [id, t / 60.0, said])
+		g.split.stall.close()
+		await _frames(3)
+
+
+## Everything there is to hurt somebody with, thrown at each of the market's goblins; and what they show meanwhile, frame by frame.
+func _safe(g) -> void:
+	var p = g.players[0]
+	var pack = g.foes.packs.get(int(g.crown.group_of["gatehouse"]))
+	var calm := ["idle", "move", "sit", "busy", "notice", "wave"]
+	var shown := {}
+	var look := func():
+		for e in pack.members:
+			shown[str(e._anim()[0])] = true
+			if e._art_tex(str(e._anim()[0])) == null:
+				shown["%s of %s: no picture" % [e._anim()[0], e.kind]] = true
+	look.call()                              # (the first frame they are there)
+	physics_frame.connect(look)
+	var at: Array = pack.members.map(func(e): return e.global_position)
+	for k in pack.members.size():
+		var e = pack.members[k]
+		e.take_hit(500.0, Vector2.RIGHT, 400.0, true, Color.WHITE, 1.0, 0.1)
+		e._apply_damage(500.0, false, Color.WHITE)
+		e.apply_burn(50.0, 3.0)
+		e.apply_slow(0.5, 2.0)
+		e.apply_stun(2.0)
+		e.add_stagger(500.0)
+		e.knock = Vector2(900, 0)
+		await _frames(2)
+		_check(e.hp == e.max_hp and e.burn_time <= 0.0 and e.stun_time <= 0.0 and e.global_position.distance_to(at[k]) < 12.0, "  %s: blows, fire, frost, stuns and shoves do nothing" % e.kind)
+	var one = pack.members[0]
+	g.foes.haven = g.foes.haven
+	g.quarry.add_keg(one.global_position + Vector2(20, 0))
+	g.quarry._blast(g.quarry.kegs.back())
+	var dbg := Debug.new(g)
+	for w in Debug.test_weapons():           # (each with its runes, all of them, right beside one or the other)
+		dbg.equip(0, w["data"])
+		for k in 4:
+			_stand(p, pack.members[k % pack.members.size()].global_position + Vector2(30, 10))
+			p.hp = p.max_hp
+			p.input.aim_offset = Vector2(-30, 0)
+			p.input.ability_pressed = [k == 1, k == 2, k == 3]
+			p.input.ability_held = [k == 1, k == 2, k == 3]
+			p.input.attack_pressed = k == 0
+			await _frames(2)
+			p.input.attack_pressed = false
+			p.input.ability_pressed = [false, false, false]
+			await _frames(16)
+			p.input.ability_held = [false, false, false]
+			await _frames(6)
+	await _frames(300)
+	physics_frame.disconnect(look)
+	_check(pack.members.size() == Deal.MARKET.size() and pack.members.all(func(e): return not e.dead and e.hp == e.max_hp) and not pack.alert, "  runes, a keg and a blade beside them: all as they were")
+	_check(shown.keys().all(func(a): return a in calm), "  and never a weapon in anybody's hand (%s)" % ", ".join(shown.keys()))
 
 
 # --- His gate ------------------------------------------------------------------------------------------------------------------------------

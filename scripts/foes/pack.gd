@@ -66,7 +66,7 @@ var _up: Array = []            # the players standing, this tick
 func turn(to: String, how := "hostile") -> void:
 	side = to
 	mood = "friendly" if to == "trade" else how
-	cloth = {"trade": "trade", "shaman": "blue", "brute": "red"}.get(to, "")
+	cloth = {"trade": "market", "shaman": "blue", "brute": "red"}.get(to, "")
 	neutral = mood == "friendly"
 	if mood != "hostile":
 		alert = false

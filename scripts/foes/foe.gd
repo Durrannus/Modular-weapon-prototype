@@ -204,6 +204,9 @@ func allies() -> Array:
 func _physics_process(delta: float) -> void:
 	if warded > 0.0 and not dead:
 		warded = maxf(warded - delta, 0.0)
+	if safe():
+		knock = Vector2.ZERO
+		freeze = 0.0
 	_word_t = maxf(_word_t - delta, 0.0)
 	# Which way it is seen from is followed here too, at the start of the tick and at its end, and not only when it is
 	# drawn: Flank goes by it, and two computers playing together draw at different moments.
@@ -696,28 +699,33 @@ func _death_sound() -> void:
 		super._death_sound()
 
 
+## One of the market's (goblin_market.gd): nothing whatever hurts him, holds him or throws him about.
+func safe() -> bool:
+	return pack != null and pack.side == "trade"
+
+
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:
-	if warded > 0.0:
+	if warded > 0.0 or safe():
 		return
 	super._apply_damage(dmg, crit, num_color)
 
 
 func add_stagger(points: float) -> bool:
-	return false if warded > 0.0 else super.add_stagger(points)
+	return false if warded > 0.0 or safe() else super.add_stagger(points)
 
 
 func apply_stun(duration: float) -> void:
-	if warded <= 0.0:
+	if warded <= 0.0 and not safe():
 		super.apply_stun(duration)
 
 
 func apply_burn(damage_per_tick: float, duration: float) -> void:
-	if warded <= 0.0:
+	if warded <= 0.0 and not safe():
 		super.apply_burn(damage_per_tick, duration)
 
 
 func apply_slow(amount: float, duration: float) -> void:
-	if warded <= 0.0:
+	if warded <= 0.0 and not safe():
 		super.apply_slow(amount, duration)
 
 
@@ -828,7 +836,7 @@ func art_name() -> String:
 	return dressed(name)
 
 
-## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue"), and in the metal
+## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_blue"; the market's, with nothing to fight with: "goblin_market"), and in the metal
 ## its gang has grown to ("_1", "_2").
 func dressed(name: String) -> String:
 	if pack == null or pack.cloth == "":

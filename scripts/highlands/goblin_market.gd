@@ -19,6 +19,7 @@ const Camp := preload("res://scripts/highlands/goblin_camp.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Trade := preload("res://scripts/highlands/goblin_trade.gd")
+const Dress := preload("res://scripts/highlands/market_dress.gd")
 
 ## Who trades here: his stall's picture, where it stands (the Scrapyard picture's pixels, crown.gd `at`) and how many places of which land must have been found before he
 ## comes ("all": every one). A later land's traders go at the END.
@@ -27,7 +28,7 @@ const TRADERS := [
 	{"id": "maps", "stall": "stall_maps", "at": Vector2(500, 3590), "land": "highlands", "places": 0},
 	{"id": "hides", "stall": "stall_hides", "at": Vector2(920, 3432), "land": "highlands", "places": 0},
 	{"id": "barrel", "stall": "stall_barrel", "at": Vector2(492, 3344), "land": "highlands", "places": 7},
-	{"id": "trinkets", "stall": "stall_trinkets", "at": Vector2(1000, 3590), "land": "highlands", "places": "all"},
+	{"id": "trinkets", "stall": "stall_trinkets", "at": Vector2(1010, 3590), "land": "highlands", "places": "all"},
 	{"id": "peddler", "stall": "stall_peddler", "at": Vector2(350, 3460), "land": "forest", "places": 1},
 	{"id": "brewer", "stall": "stall_brewer", "at": Vector2(340, 3580), "land": "forest", "places": 3},
 ]
@@ -50,6 +51,7 @@ const MIDDLE := Vector2(760, 3440)   # of the Gatehouse (the Scrapyard picture's
 var split                            # goblin_split.gd
 var rags := {}                       # its undyed rags by the way in, as a camp's (goblin_camp.gd)
 var _there                           # ... that camp
+var dress                            # the bunting and what stands about (market_dress.gd)
 var came := {}                       # who has come: id -> has somebody been to him yet?
 var sold := {}                       # what was the only one of its day: a trader's id -> the day it was sold
 var told: Array = []                 # places he of the maps has marked for you (tiles): they count as found once somebody has been there
@@ -82,9 +84,17 @@ func begin() -> void:
 	body.collision_mask = 0
 	add_child(body)
 	_hang()
+	dress = Dress.new()
+	dress.name = "MarketDress"
+	for k in ["game", "map", "world", "players"]:
+		dress.set(k, get(k))
+	dress.market = self
+	add_child(dress)
+	dress.begin()
 	_arrivals()
 	for id in came:
 		_open(id)
+	dress.hang()
 
 
 ## Its rags stand on the open ground before the Scrapyard's gate, where the old king's watch stood.
@@ -138,11 +148,8 @@ func _open(id: String) -> void:
 	var box: Array = its["solid"]
 	var ground := Rect2(foot + Vector2(box[0], box[1]) * PX, Vector2(box[2], box[3]) * PX)
 	_solid(ground.position, ground.size)
-	for y in range(floori(ground.position.y / TILE), ceili(ground.end.y / TILE)):
-		for x in range(floori(ground.position.x / TILE), ceili(ground.end.x / TILE)):
-			var on := ground.intersection(Rect2(x * TILE, y * TILE, TILE, TILE)).size
-			if on.x > TILE * 0.3 and on.y > TILE * 0.2:
-				_block(Vector2i(x, y))
+	for t in Dress.tiles_under(ground):
+		_block(t)
 	var goods = Trade.of(self, id)
 	_use(foot + Vector2(0, 14), REACH, 74.0, "Trade", func(_i): return true, func(i): split.stall.open_at(goods, i))
 
@@ -164,6 +171,7 @@ func look() -> void:
 	for id in new:
 		_open(id)
 	if not new.is_empty():
+		dress.hang()
 		split._marks()
 		game.save_now()
 	for id in stalls:
