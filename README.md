@@ -1084,7 +1084,7 @@ Darren, 31 December: "Yes can we also get a hoe and the ability to craft a water
 
 **Seen, done, answered** (his rule of 31 December: "Make all these new systems intuitive"):
 - *What makes you try it:* the woodcutter hands you his hoe, and from then on a plant you gather now and then drops a small pouch with that plant's picture on it, which goes onto your equipment bar.
-- *What you do:* what you do with every tool. Pick it on the bar, aim, press. The tile it will work is framed before you press.
+- *What you do:* what you do with every tool. Pick it on the bar, aim, press. The tile it will work is framed before you press, and with a seed in your hand you see the small mound (or the sapling) that will stand there.
 - *How you know it worked, or why not:* grass turns to dark earth, the seed lies in it, wet earth is darker and pales as it dries, the plant comes up in three pictures and ripe it looks like the wild one. Where the thing in your hand can do nothing, the frame is faint and crossed out, and a press says why in two or three words ("Only stone here", "A floor is here").
 
 **The hoe** turns grass, moor, a path or a yard to earth, one tile a stroke, anywhere you may build; held down it goes on as you walk. What grew wild there is gathered on the way. **A seed** goes into any bare earth. All the seeds share one slot of the bar: what turns a wall in your hand turns to the next kind. **The can** waters ten tiles and is filled by a press beside a well or open water. **The Builder's Tool** turns earth back to grass; a seed not ripe yet comes back to you.

@@ -261,6 +261,8 @@ func _grow() -> void:
 	await _hold("harebell_seed", 3)
 	await _use(a)
 	_check(f.beds[a]["p"] == "harebell" and _bag("harebell_seed") == 2, "a seed goes in the earth with a press")
+	var to_come: Array = [f.look.just_sown("harebell", a), f.look.just_sown("pine", a), f.look.just_sown("oak", a)]
+	_check(to_come[0] == f.look.name_of(a) and to_come.all(func(n): return not Look.piece(n).is_empty()), "what is shown before a press is what then lies there: %s" % [to_come])
 	_check(f.asks(0, "harebell_seed", a)[0] == "" and f.asks(0, "harebell_seed", field + Vector2i(0, 0)) == ["", "Needs dug earth"], "one seed a tile, and only in dug earth")
 	await _use(field + Vector2i(1, 0), 2, 20)
 	_check(_bag("harebell_seed") == 2, "(aimed at grass, no seed is lost)")
@@ -274,6 +276,12 @@ func _grow() -> void:
 	_check(names == ["seed_wet", "sprout_%s_wet" % Art.json("farm/plants.json")["sprout"].get("harebell", "pair"), Plants.PLANTS["harebell"][2], Plants.PLANTS["harebell"][2]], "it is seen to grow: %s" % [names])
 	_check(f.ripe(f.beds[a]) and not f.ripe(f.beds[b]) and absf(f.share(f.beds[b]) - 0.5) < 0.02, "a day in wet earth and it is ripe; dry it is half way")
 	_check(f.wetness(f.beds[a]) == 0, "... and one watering has lasted that day")
+	var was: Dictionary = g.map.tilled
+	g.map.tilled = {Vector2i(-1, -1): true, Vector2i(5, -2): true}
+	var under: Array = [g.map.is_picked(-3, -16), g.map.is_picked(80, -17), g.map.is_picked(3, 3), g.map.is_picked(-17, -3), g.map.is_picked(80, -16)]
+	g.map.tilled = was
+	_check(under == [true, true, false, false, false], "nothing wild grows on a bed whose numbers are below zero, and only there (%s)" % [under])
+	_check(f.tool_target(null).is_empty(), "nobody's tool aims at no bed")
 	_days(1.01)
 	_check(f.ripe(f.beds[b]), "dry, it takes two days")
 	_days(30.0)

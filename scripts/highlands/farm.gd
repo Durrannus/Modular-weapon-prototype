@@ -423,7 +423,7 @@ func struck_down(t: Vector2i) -> void:
 ## What the Builder's Tool of player p would take up here, as `extras` in tools.gd are ({}: nothing).
 func tool_target(p) -> Dictionary:
 	var i := players.find(p)
-	var t := aim_tool(i) if i >= 0 else Vector2i(-1, -1)
+	var t := aim_tool(i) if i >= 0 else LandMap.NOWHERE
 	if not earth(t):
 		return {}
 	var box := Rect2(Vector2(t) * TILE, Vector2(TILE, TILE))
