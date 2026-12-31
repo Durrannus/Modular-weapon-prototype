@@ -14,7 +14,7 @@ const SHUT := ["2f4632", "35503f", "3f3a34", "2f4632", "3f5d3f", "48663f", "4866
 enum { WAY = 7, POOL, STONES, IRON, COAL, THORN, SCORCH, WALLS }
 const REST := {WAY: "dcc888", POOL: "35565a", STONES: "6b4f36", IRON: "b8764a", COAL: "24201f", THORN: "6e4a3e", SCORCH: "6b625c", WALLS: "d8cdb4"}
 const UNDER := 16                    # added to a ground's number where trees stand close on it
-const RAGGED := [3.0, 24.0]          # tiles in from its outer edges that the woods begin on the world's map
+const RAGGED := [3.0, 13.0]          # tiles in from its outer edges that the woods begin on the world's map
 
 var box := Rect2i()                  # the ground it is of
 var codes := PackedByteArray()       # a byte a tile of it: 0 the Highlands' own colour, else 1 + `of` (and UNDER)
@@ -42,7 +42,7 @@ static func of(map: ForestMap, i: int) -> int:
 ## The same in a world: 0 where the Highlands' colours do.
 static func in_world(map: ForestMap, i: int) -> int:
 	var c := of(map, i)
-	if c in [WAY, POOL, STONES] or c < WAY and map.grounds[i] == ForestMap.MOOR:
+	if c in [WAY, POOL, STONES] or c < WAY and map.grounds[i] == ForestMap.MOOR and map.thick[i] == ForestMap.CLEAR:
 		return 0
 	return 1 + c + (UNDER if c < WAY and map.thick[i] != ForestMap.CLEAR else 0)
 
@@ -58,8 +58,10 @@ static func lay(map: ForestMap):
 	for y in range(map.region.position.y, map.region.end.y):
 		var i := ForestMap.key(map.region.position.x, y)
 		for x in range(map.region.position.x, map.region.end.x):
-			var off := mini(mini(x - map.region.position.x, map.region.end.x - 1 - x), map.region.end.y - 1 - y if map.below else y - map.region.position.y)
-			if off < RAGGED[1] and off < lerpf(RAGGED[0], RAGGED[1], clampf(noise.get_noise_2d(x, y) * 1.2 + 0.4, 0.0, 1.0)) and not map.walkable(x, y):
+			var off := map.within[n]
+			if not map.owns(x, y):
+				pass
+			elif off < RAGGED[1] and off < lerpf(RAGGED[0], RAGGED[1], clampf(noise.get_noise_2d(x, y) * 1.2 + 0.4, 0.0, 1.0)) and not map.walkable(x, y):
 				its.bare.append(i)
 			else:
 				its.codes[n] = in_world(map, i)

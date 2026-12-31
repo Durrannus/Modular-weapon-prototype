@@ -26,13 +26,13 @@ static func lay(gen) -> void:
 	var rock: Array = []               # [[how far from the bear, tile]]
 	var room: Array = []
 	var bear: Vector2 = gen.plan.spots["bear"]["at"]
-	for y in range(Plan.STRIP + 6 if gen.map.below else 4, Plan.H - (4 if gen.map.below else Plan.STRIP + 6)):
+	for y in range(4, gen.H - 4):
 		Breath.take()
-		for x in range(4, Plan.W - 4):
+		for x in range(4, gen.W - 4):
 			var i: int = ForestMap.key(x + gen.corner.x, y + gen.corner.y)
 			if gen.map.grounds[i] != ForestMap.HILLS or gen.map.kinds[i] != ForestMap.ROCK:
 				continue
-			var d := deep[y * Plan.W + x]
+			var d := deep[y * gen.W + x]
 			if d <= DEEPEST:
 				rock.append([bear.distance_to(Vector2(x, y)) + gen.noise(x, y, 14.0, 13) * WANDER, Vector2i(x, y)])
 			if d >= 3 and d <= 7:
@@ -96,15 +96,15 @@ static func _all_rock(gen, at: Vector2) -> bool:
 ## How many tiles each tile of the forest is from open ground.
 static func _depth(gen) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	out.resize(Plan.W * Plan.H)
+	out.resize(gen.W * gen.H)
 	out.fill(-1)
 	var line := PackedInt32Array()
-	for y in Plan.H:
+	for y in gen.H:
 		Breath.take()
-		for x in Plan.W:
+		for x in gen.W:
 			if gen.map.walkable(x + gen.corner.x, y + gen.corner.y):
-				out[y * Plan.W + x] = 0
-				line.append(y * Plan.W + x)
+				out[y * gen.W + x] = 0
+				line.append(y * gen.W + x)
 	var n := 0
 	while n < line.size():
 		var at := line[n]

@@ -134,7 +134,6 @@ func _copy(to: String, below: bool, repeats := true) -> void:
 		["maxi(floori(at.x - ex), first + 4)", "floori(at.x - ex)"], ["maxi(floori(at.y - ey), first + 4)", "floori(at.y - ey)"],
 		["mini(ceili(at.x + ex), past - 5)", "ceili(at.x + ex)"], ["mini(ceili(at.y + ey), past - 5)", "ceili(at.y + ey)"]])
 	if not repeats:
-		_change(to, "scripts/forest/forest_map.gd", [["const AREA := Rect2i(239, 200,", "const AREA := Rect2i(%d, %d," % [239 - 384 + mid, 200 - 384 + mid]]])
 		return
 	_change(to, H + "world_gen.gd", [
 		["func _mix(x: int, y: int, s: int) -> int:", "func _mix(x: int, y: int, s: int) -> int:" + fold],

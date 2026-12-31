@@ -6,6 +6,7 @@ extends "res://tests/online_highlands.gd"
 ##   TEST=online_farm OUT=/tmp/online_farm tests/online_highlands.sh /path/to/godot minutes=4
 ## With "forest seed=7" the farm lies in Hollowoak Forest where it is part of the world, over the line where the numbers go below zero.
 
+const Spots := preload("res://tests/forest_spots.gd")
 const Plants := preload("res://scripts/highlands/farm_plants.gd")
 const Biomes := preload("res://scripts/highlands/biomes.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
@@ -52,7 +53,7 @@ func _meet() -> void:
 
 
 func _find_field() -> Vector2i:
-	var fits := func(x: int, y: int) -> bool: return range(W * H).all(func(k): return g.farm.why_hoe(Vector2i(x + k % W, y + k / W)) == "")
+	var fits := func(x: int, y: int) -> bool: return (not forest or Spots.owns(g.biomes.all[0], Vector2i(x, y))) and range(W * H).all(func(k): return g.farm.why_hoe(Vector2i(x + k % W, y + k / W)) == "")
 	if forest:
 		var box: Rect2i = g.biomes.all[0]["box"]
 		for y in range(box.position.y, box.end.y):
@@ -72,8 +73,7 @@ func _find_field() -> Vector2i:
 ## Both go there, and it is laid.
 func _to_the_forest() -> void:
 	var b: Dictionary = g.biomes.all[0]
-	var box: Rect2i = b["box"]
-	var near := Vector2(box.get_center().x, box.position.y - 100 if box.position.y > LandMap.MID else box.end.y + 100)
+	var near := Spots.by_way(b, 100.0)
 	if me == 1:
 		Net.command(["test_go", near.x * TILE, near.y * TILE])
 	while not over and b["state"] != "here":

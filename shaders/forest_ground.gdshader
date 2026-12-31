@@ -17,8 +17,8 @@ uniform sampler2DArray ground : filter_nearest, repeat_enable;
 uniform sampler2DArray face : filter_nearest, repeat_enable;
 uniform sampler2D noise : filter_nearest, repeat_enable;
 uniform vec2 laid_from = vec2(0.0);              // where its corner lies in the 512 px paintings: they go on from the Highlands' without a step
-uniform bool below = false;                      // it lies below the Highlands, not above them
-uniform float seam = 0.0;                        // rows along its near side over which it gives way to the Highlands' own picture of the same ground (0: it lies alone)
+uniform float seam = 0.0;                        // tiles in from the Highlands' chunks where it gives way to their own picture of the same ground (0: it lies alone)
+uniform sampler2D off_them : filter_linear;      // how far in from those a tile lies (world_shape.gd `seam_at`), of 12 tiles
 
 uniform vec3 black = vec3(0.0275, 0.0235, 0.0353);  // rock so deep that there is nothing to see
 
@@ -210,9 +210,9 @@ void fragment() {
 	vec2 size = land * T;
 	vec2 hi = floor(UV * 640.0);
 	vec2 p = parted ? origin * 2.5 + hi - corner : floor(UV * size);
-	float down = below ? size.y - 1.0 - p.y : p.y;
-	if (seam > 0.0 && down > size.y - seam * T) {
-		float over = (down - size.y) / T + seam * 0.5 + (rough(p + 440.0) + eased(p, 90.0) * 2.0) * 1.1;     // (tiles over to the Highlands' side)
+	float from_them = seam > 0.0 ? texture(off_them, (p + 0.5) / size).r * 12.0 : 12.0;
+	if (from_them < 11.95) {
+		float over = seam - from_them + clamp((rough(p + 440.0) + eased(p, 90.0) * 2.0) * 0.95, -2.9, 2.9);     // (tiles over to the Highlands' side)
 		if (abs(over) < 2.5 && on_top(p)) { over += dither_at(p) * 5.0 - 2.5; }    // (their tops of rock go dark otherwise: one goes over into the other)
 		if (over > 0.0) { discard; }
 	}

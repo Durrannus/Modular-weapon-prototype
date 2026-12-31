@@ -1,8 +1,8 @@
 extends RefCounted
-## THE WAYS FROM THE HIGHLANDS INTO HOLLOWOAK FOREST (README, "Joining the forest to the world, step four"). The forest lies at the
-## other end of the Highlands from Rattlecrown's Scrapyard (forest_side.gd). From its main way in a way goes on through the rock to
-## the mouth exactly opposite the Scrapyard's gate, and from the others to more open ground on the same side. Open places lie along
-## them, none in sight of the next.
+## THE WAYS FROM THE HIGHLANDS INTO HOLLOWOAK FOREST (README, "Joining the forest to the world, step four"). The forest lies right
+## up against the Highlands along a whole quarter of their edge (world_shape.gd), and is open to them in several places along it: the
+## main way at the mouth exactly opposite the Scrapyard's gate (forest_side.gd), the others to either side of it, each a short way
+## through the hills between. Open places lie along the longer ones, none in sight of the next.
 ##
 ## `plan` says where all of that lies, from the land as every other plan has left it; `cut` opens it, every time the world is
 ## opened, before a save's own changes; the save keeps the plan's few numbers, so that a way once walked stays where it is.
@@ -11,7 +11,7 @@ extends RefCounted
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
-const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
+const Shape := preload("res://scripts/highlands/world_shape.gd")
 const Finds := preload("res://scripts/highlands/forest_way_finds.gd")
 
 const C := 4                       # tiles a side of the squares a way is looked for in
@@ -23,74 +23,85 @@ const STEP := 16.0                 # tiles from one open place to the next ...
 const ASIDE := [2.5, 5.0]          # ... each this far to one side of the way, by turns, so that no way is straight
 const HOME := 14.0                 # tiles from what players built or put down where nothing of a way comes (its middle line CLEAR squares farther off)
 const HIDDEN := 0.0                # ... and from a hidden room, a Forge Spark's pocket, a mites' nest or a stash
-const FALL_AT := 13                # rows from the forest's edge that the fall of rock lies
-const FIRST_AT := 27.0             # ... and the first open place
-const OVER := 160.0                # tiles all round the main way's mouth that are looked over for the others'
-const SPAN := 400.0
-const LONGEST := 170.0             # tiles: a third way longer than this is none (nor a second one half as long again)
-const SAME_SIDE := PI / 3.0        # the other ways come out on the main one's side of the Highlands (the angle at the cave)
+const FALL_AT := 6                 # tiles out of the forest that the fall of rock lies ...
+const FIRST_AT := 12               # ... and the first open place
+const OFF_IT := 1                  # squares: nearer than this to the forest no way runs along beside it
+const LONGEST := 170.0             # tiles: a way longer than this is none
+const EVERY := 72.0                # tiles of the edge they share to one way through it ...
+const MANY := [4, 6]               # ... but no fewer than these, and no more
+const GATES_APART := 40.0          # tiles from one's end at the forest to the next one's
+const BY_LINE := 0.5               # radians to either side of the line in which the main way comes to the forest
+const SAME_SIDE := PI / 3.0        # ... and comes out of the Highlands, where that can't be near the mouth
 const AT_MOUTH := [6.0, 12.0, 24.0, 40.0, INF]  # tiles from the mouth that the main way may come out: the nearest that can be reached through the rock (INF: anywhere on that side)
 const WIDE := 4                    # tiles a way is wide at its narrowest
 
 
-## `from`: forest_side.gd's line, `lies`: its place for the forest. -> [{in: which of the forest's ways in, line: [Vector2: the
-## forest's edge, the fall of rock, the open places, the Highlands' ground]}], the main way first, which ends at the line's mouth.
-## `used`: tiles that players dug; the ways keep off them unless there would be less than two. `clear`: {tile: how far off
-## every way stays}: what players built or put down (HOME: the rock may be a room's back wall), and what lies hidden in the rock (HIDDEN).
-static func plan(map: LandMap, crown: Dictionary, from: Dictionary, lies: Dictionary, used := {}, clear := {}) -> Array:
-	var out := _look_for(map, crown, from, lies, used, clear)
-	if out.size() > 1 or used.is_empty():
-		return out
-	var again := _look_for(map, crown, from, lies, {}, clear)
-	return again if again.size() > out.size() else out
-
-
-static func _look_for(map: LandMap, crown: Dictionary, from: Dictionary, lies: Dictionary, used: Dictionary, clear: Dictionary) -> Array:
-	var at: Vector2i = lies["at"]
-	var mouth := Vector2(from["mouth"])
-	var starts: Array = []
-	for i in [1, 0, 2]:                  # (the main one first)
-		starts.append(Vector2(at.x + lies["plan"].nodes[lies["plan"].node_of("in%d" % i)]["at"].x, edge(at)))
-	var area := Rect2(mouth, Vector2.ZERO).grow(OVER)
-	for p: Vector2 in starts:
-		area = area.expand(p + Vector2(20, 0)).expand(p - Vector2(20, 0))
-	area = area.intersection(Rect2(area.position.x, edge(at), area.size.x, SPAN) if off(at) > 0 else Rect2(area.position.x, edge(at) - SPAN, area.size.x, SPAN))
-	var whole := Rect2i(area)            # (the same squares as the whole Highlands' own, in which the mouth was found)
-	whole.position -= Vector2i(posmod(whole.position.x - map.region.position.x, C), posmod(whole.position.y - map.region.position.y, C))
-	var g := squares(map, crown, whole, used, clear)
+## `g`: the Highlands in squares (`squares`), `from`: forest_side.gd's line, `gates`: where a way could come to the forest (its `gates`).
+## -> [{line: [Vector2: the forest's first tile, the fall of rock, the open places, the Highlands' ground]}], the main way first, which
+## ends at the line's mouth; []: there is no way at all.
+static func plan(g: Dictionary, from: Dictionary, shape: Shape, gates: Array) -> Array:
+	var may := gates.filter(func(q): return _clear_before(g, q))
+	_keep_off(g, shape)
 	g["way"] = from["way"]
-	_keep_off(g, edge(at), off(at))
 	g["wander"] = 0.35                   # (the main way goes nearly straight: whoever stands at the mouth is soon at the forest)
+	var line := (from["way"] as Vector2).angle()
 	var out: Array = []
+	var had: Array = []                  # the gates taken
 	var ends: Array = []
-	for n in 3:
-		var i: int = [1, 0, 2][n]
-		var way: Array = []
-		for near: float in AT_MOUTH if n == 0 else [INF]:
-			way = _way(g, starts[n] + Vector2(0, FIRST_AT * off(at)), ends, mouth, near)
-			if not way.is_empty():
-				break
-		if way.is_empty():
-			if n == 0:
-				return []
-			continue
-		var long := _length(PackedVector2Array(way))
-		if n > 0 and long > (LONGEST if out.size() > 1 else LONGEST * 1.5):
-			continue
-		g["wander"] = 1.2
-		_dear_beside(g, way)
-		ends.append(way[-1])
-		out.append({"in": i, "line": _places(g, starts[n], way, map.seed_value * 3 + i, off(at))})
+	for near: float in AT_MOUTH:
+		_add(g, may.filter(func(q): return absf(angle_difference(line, q["turn"])) < BY_LINE), ends, Vector2(from["mouth"]), near, had, out)
+		if not out.is_empty():
+			break
+	if out.is_empty():
+		return []
+	g["wander"] = 1.2
+	var wide := wrapf(shape.turns[1] - shape.turns[0], 0.0, TAU)
+	var many := clampi(roundi(wide * shape.rim_at(line) / EVERY), MANY[0], MANY[1])
+	var slots := range(many).map(func(k): return shape.turns[0] + wide * (k + 0.5) / many)
+	slots.sort_custom(func(a, b): return absf(angle_difference(a, had[0]["turn"])) < absf(angle_difference(b, had[0]["turn"])))
+	for turn: float in slots.slice(1):
+		var its := may.filter(func(q): return absf(angle_difference(turn, q["turn"])) < wide * 0.6 / many and had.all(func(o): return o["at"].distance_to(q["at"]) >= GATES_APART))
+		_add(g, its, ends, Vector2.ZERO, INF, had, out)
+	while out.size() < MANY[0]:           # (too few found their way: another wherever there is room for one)
+		var size := out.size()
+		_add(g, may.filter(func(q): return had.all(func(o): return o["at"].distance_to(q["at"]) >= GATES_APART)), ends, Vector2.ZERO, INF, had, out)
+		if out.size() == size:
+			break
 	return out
 
 
-## No way goes past another's fall of rock: the rows nearest the forest are for each way's own neck alone.
-static func _keep_off(g: Dictionary, last: int, down: int) -> void:
+## The best way from one of these gates, if there is one, goes on the lists.
+static func _add(g: Dictionary, gates: Array, ends: Array, mouth: Vector2, near: float, had: Array, out: Array) -> void:
+	var its := _way(g, gates, ends, mouth, near)
+	if its.is_empty():
+		return
+	var gate: Dictionary = its[0]
+	had.append(gate)
+	ends.append(its[1][-1])
+	_dear_beside(g, its[1])
+	out.append({"line": _places(g, gate, its[1], g["map"].seed_value * 3 + out.size())})
+
+
+## Is it plain rock all the way from a gate to where its first open place would lie?
+static func _clear_before(g: Dictionary, gate: Dictionary) -> bool:
+	for k in range(2, FIRST_AT + 3):
+		if not _free(g, gate["at"] + Vector2(gate["out"]) * k):
+			return false
+	return true
+
+
+## No way runs along beside the forest, nor through it.
+static func _keep_off(g: Dictionary, shape: Shape) -> void:
 	var size: Vector2i = g["size"]
+	var it: PackedByteArray = g["it"]
 	for y in size.y:
-		if (_middle(g, Vector2i(0, y)).y - last) * down < FIRST_AT - C:
-			for x in size.x:
-				g["it"][y * size.x + x] = 1
+		for x in size.x:
+			var t := Vector2i(g["from"]) + Vector2i(x, y) * C
+			if shape.owner_of(t.x, t.y) != Shape.NOBODY:
+				for v in range(maxi(y - OFF_IT, 0), mini(y + OFF_IT + 1, size.y)):
+					for u in range(maxi(x - OFF_IT, 0), mini(x + OFF_IT + 1, size.x)):
+						it[v * size.x + u] = 1
+	g["it"] = it
 
 
 static func _length(line: PackedVector2Array) -> float:
@@ -100,32 +111,33 @@ static func _length(line: PackedVector2Array) -> float:
 	return long
 
 
-## Does a forest whose corner is `at` lie below the Highlands?
-static func below(at: Vector2i) -> bool:
-	return at.y > LandMap.MID
+## Which way out of the forest a way goes at its beginning: along a row, or a column.
+static func out_of(line: Array) -> Vector2i:
+	return Vector2i(((line[1] - line[0]) as Vector2).sign()) if line[1].x == line[0].x or line[1].y == line[0].y else Vector2i.ZERO
 
 
-## The line between its ground and theirs; and which way out of it they lie: 1 down, -1 up.
-static func edge(at: Vector2i) -> int:
-	return at.y if below(at) else at.y + ForestPlan.H
-
-
-static func off(at: Vector2i) -> int:
-	return -1 if below(at) else 1
+## Where a way comes to the forest, as forest_plan.gd wants it.
+static func gate_of(way: Dictionary) -> Dictionary:
+	return {"at": way["line"][0], "out": out_of(way["line"])}
 
 
 ## For the save: whole tiles, and the ways' order.
 static func words(ways: Array) -> Array:
-	return ways.map(func(w): return {"in": w["in"], "line": w["line"].map(func(p): return [int(p.x), int(p.y)])})
+	return ways.map(func(w): return w["line"].map(func(p): return [int(p.x), int(p.y)]))
 
 
-## ... and back. (One that makes no sense is left out.)
-static func read(said: Array) -> Array:
+## ... and back ([]: something in it makes no sense for this shape).
+static func read(said, shape: Shape) -> Array:
 	var out: Array = []
-	for w in said:
-		if w is Dictionary and w.get("in") in [0, 1, 2, 0.0, 1.0, 2.0] and w.get("line") is Array and w["line"].size() > 2 \
-				and w["line"].all(func(p): return p is Array and p.size() == 2 and p.all(func(n): return n is int or n is float)):
-			out.append({"in": int(w["in"]), "line": w["line"].map(func(p): return Vector2(p[0], p[1]))})
+	for w in said if said is Array else []:
+		if not w is Array or w.size() < 3 or not w.all(func(p): return p is Array and p.size() == 2 and p.all(func(n): return (n is int or n is float) and absf(n) < LandMap.END)):
+			return []
+		var line: Array = w.map(func(p): return Vector2(p[0], p[1]))
+		var at := Vector2i(line[0])
+		var on := at + out_of(line)
+		if on == at or shape.owner_of(at.x, at.y) != Shape.SEAM or shape.owner_of(on.x, on.y) != Shape.NOBODY:
+			return []
+		out.append({"line": line})
 	return out
 
 
@@ -202,15 +214,21 @@ static func _grown(it: PackedByteArray, size: Vector2i) -> PackedByteArray:
 	return out
 
 
-## The cheapest way through the rock from here to open ground: the tiles at its squares' middles. Empty: there is none. It is to
-## come out no more than `near` tiles from `mouth` (INF: anywhere on that side of the Highlands, away from the `ends` of the others).
-static func _way(g: Dictionary, from: Vector2, ends: Array, mouth: Vector2, near: float) -> Array:
+## The cheapest way through the rock from any of these gates to open ground: [the gate, [the tiles at its squares' middles]]; []: there is
+## none. It is to come out no more than `near` tiles from `mouth` (INF: anywhere on that side of the Highlands, away from the `ends` of the others).
+static func _way(g: Dictionary, gates: Array, ends: Array, mouth: Vector2, near: float) -> Array:
 	var size: Vector2i = g["size"]
 	var it: PackedByteArray = g["it"]
-	var start := Vector2i(((from - Vector2(g["from"])) / C).floor())
-	var cost := {start: 0.0}
+	var cost := {}
 	var back := {}
-	var open := [[0.0, start]]
+	var open: Array = []
+	var gate_of := {}
+	for q in gates:
+		var start := Vector2i(((q["at"] + Vector2(q["out"]) * FIRST_AT - Vector2(g["from"])) / C).floor())
+		if _free(g, _middle(g, start)) and not cost.has(start):
+			cost[start] = 0.0
+			gate_of[start] = q
+			open.append([0.0, start])
 	var done := {}
 	while not open.is_empty():
 		var e: Array = open.pop_front()
@@ -223,8 +241,8 @@ static func _way(g: Dictionary, from: Vector2, ends: Array, mouth: Vector2, near
 			while back.has(c):
 				c = back[c]
 				out.push_front(_middle(g, c))
-			return out
-		for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			return [gate_of[c], out] if _length(PackedVector2Array(out)) <= LONGEST else []
+		for d: Vector2i in LandMap.ROUND:
 			var to := c + d
 			if to.x < 1 or to.y < 1 or to.x >= size.x - 1 or to.y >= size.y - 1 or it[to.y * size.x + to.x] == 1 or done.has(to):
 				continue
@@ -242,7 +260,7 @@ static func _way(g: Dictionary, from: Vector2, ends: Array, mouth: Vector2, near
 static func _may_end(g: Dictionary, at: Vector2, ends: Array, mouth: Vector2, near: float) -> bool:
 	if near < INF:
 		return at.distance_to(mouth) < near
-	return absf((at - Vector2(LandMap.MID, LandMap.MID)).angle_to(g["way"])) < SAME_SIDE and ends.all(func(o): return (o as Vector2).distance_to(at) >= ENDS_APART)
+	return (not ends.is_empty() or absf((at - Shape.MID).angle_to(g["way"])) < SAME_SIDE) and ends.all(func(o): return (o as Vector2).distance_to(at) >= ENDS_APART)
 
 
 ## (The next way is to be another way: squares near this one cost more from now on.)
@@ -277,12 +295,12 @@ static func ground(g: Dictionary, c: Vector2i) -> Vector2:
 
 
 ## The open places along it, a step apart, each to one side of the line or the other.
-static func _places(g: Dictionary, from: Vector2, way: Array, salt: int, down: int) -> Array:
+static func _places(g: Dictionary, gate: Dictionary, way: Array, salt: int) -> Array:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = salt
 	var line := PackedVector2Array(way)
 	var long := _length(line)
-	var out: Array = [from, (from + Vector2(dice.randf_range(-1.5, 1.5), FALL_AT * down)).round()]
+	var out: Array = [gate["at"], gate["at"] + Vector2(gate["out"]) * FALL_AT]
 	var n := roundi(maxf(long - 7.0, 0.0) / STEP)
 	var side := 1.0 if dice.randf() < 0.5 else -1.0
 	for i in n + 1:
@@ -322,30 +340,34 @@ static func _along(line: PackedVector2Array, u: float) -> Vector2:
 static func shut(map: LandMap, way: Dictionary) -> Array:
 	var out: Array = []
 	var at := Vector2i(way["line"][1])
+	var on := out_of(way["line"])
+	var beside := Vector2i(absi(on.y), absi(on.x))           # (along the fall: to the right, or down)
 	for row in 3:
-		var y := at.y + row - 1
-		var lo := at.x
-		var hi := at.x
-		while map.walkable(lo - 1, y) and at.x - lo < 8:
+		var mid := at + on * (row - 1)
+		var lo := 0
+		var hi := 0
+		while map.walkable(mid.x + beside.x * (lo - 1), mid.y + beside.y * (lo - 1)) and lo > -8:
 			lo -= 1
-		while map.walkable(hi + 1, y) and hi - at.x < 8:
+		while map.walkable(mid.x + beside.x * (hi + 1), mid.y + beside.y * (hi + 1)) and hi < 8:
 			hi += 1
-		var x := lo * 16 + 6 + row % 2 * 7
-		while x < hi * 16 + 14:
+		var far := lo * 16 + 6 + row % 2 * 7                  # (pixels along it)
+		while far < hi * 16 + 14:
+			var x := mid.x * 16 + (far if on.y != 0 else 0)
+			var y := mid.y * 16 + (far if on.x != 0 else 0)
 			var roll := posmod(hash([x, y, map.seed_value]), 6000)
 			var n := roll % 6
-			var t := {"n": "boulder_%d" % n, "x": x, "y": y * 16 + 6 + roll / 6 % 13, "f": n % 2 == 1}
+			var t := {"n": "boulder_%d" % n, "x": x + (0 if on.y != 0 else 2 + roll / 6 % 12), "y": y + (6 + roll / 6 % 13 if on.y != 0 else 2), "f": n % 2 == 1}
 			map.stamp_thing(t)
 			out.append(t)
-			x += 12 + roll / 78 % 5
+			far += 12 + roll / 78 % 5
 	return out
 
 
 # --- Cutting them -----------------------------------------------------------------------------------------------------------
 
 ## Opens the ways, with all that grows and stands there. -> {chests, groups}: what else is to go on the land's lists (forest_way_finds.gd).
-## `at`: the forest's corner. `used`: nothing is stood where players dug before the way was there.
-static func cut(map: LandMap, crown: Dictionary, ways: Array, number: int, at: Vector2i, used := {}) -> Dictionary:
+## `shape`: whose ground is whose. `used`: nothing is stood where players dug before the way was there.
+static func cut(map: LandMap, crown: Dictionary, ways: Array, number: int, shape: Shape, used := {}) -> Dictionary:
 	var g := WorldGen.new()
 	g.form = WorldGen.SMALL
 	g.m = _copy(map)
@@ -370,7 +392,7 @@ static func cut(map: LandMap, crown: Dictionary, ways: Array, number: int, at: V
 		n.seed = number * 13 + 40961
 	var middles := []
 	for i in ways.size():
-		_open_way(g, ways[i]["line"], middles, i, off(at))
+		_open_way(g, ways[i]["line"], middles, i, shape)
 	g._tidy()
 	for line in middles:
 		g._lay_main(line)
@@ -381,7 +403,7 @@ static func cut(map: LandMap, crown: Dictionary, ways: Array, number: int, at: V
 	g._dress()
 	g._groves()
 	g._cover_plants()
-	_hand_on(g, map, at, used)
+	_hand_on(g, map, shape, used)
 	return Finds.plan(map, g.m.pockets, crown, number)
 
 
@@ -397,14 +419,18 @@ static func _copy(map: LandMap) -> LandMap:
 	return m
 
 
-static func _open_way(g: WorldGen, line: Array, middles: Array, which: int, down: int) -> void:
+static func _open_way(g: WorldGen, line: Array, middles: Array, which: int, shape: Shape) -> void:
 	var dice := g.rng
 	for i in range(2, line.size() - 1):
 		var nook := dice.randf() < 0.2
 		var rx := dice.randf_range(3.8, 4.8) if nook else dice.randf_range(5.0, 7.4)
+		var many := dice.randi() % 3
+		while rx > 3.8 and _touches(shape, line[i], rx + 3.0):      # (no place is cut off by the forest's edge)
+			rx -= 0.6
+			many = 0
 		var p := {"at": line[i], "rx": rx, "ry": rx * dice.randf_range(0.68, 0.85), "glen": false, "lobes": [], "gate": false, "site": "", "sealed": false,
 			"ring": 1, "id": which * 100 + i, "holds": Finds.holds(g.ns + which * 3, i, rx)}
-		for k in dice.randi() % 3:
+		for k in many:
 			var a := dice.randf() * TAU
 			p["lobes"].append([Vector2(cos(a) * rx * 0.75, sin(a) * p["ry"] * 0.75), dice.randf_range(2.2, 3.4), dice.randf_range(1.8, 2.6)])
 		g._carve_pocket(p)
@@ -412,22 +438,26 @@ static func _open_way(g: WorldGen, line: Array, middles: Array, which: int, down
 	for i in range(1, line.size()):
 		# (Out of the forest it is a plain neck, as wide as the fall of rock that shuts it.)
 		var neck := i == 1
-		middles.append(g._corridor(line[i - 1] + Vector2(0, -down if neck else 0), line[i], WIDE, 0.05 if neck else 0.24, WorldGen.GRASS, 0 if neck else 3, 0.6 if neck else dice.randf_range(2.0, 4.0), dice))
+		middles.append(g._corridor(line[i - 1], line[i], WIDE, 0.05 if neck else 0.24, WorldGen.GRASS, 0 if neck else 3, 0.6 if neck else dice.randf_range(2.0, 4.0), dice))
 
 
-## What was opened is opened on the land itself, and what grows and stands there with it.
-static func _hand_on(g: WorldGen, map: LandMap, at: Vector2i, used: Dictionary) -> void:
+static func _touches(shape: Shape, at: Vector2, r: float) -> bool:
+	return range(8).any(func(k): return shape.owner_of(floori(at.x + cos(k * TAU / 8.0) * r), floori(at.y + sin(k * TAU / 8.0) * r)) != Shape.NOBODY)
+
+
+## What was opened is opened on the land itself, and what grows and stands there with it: nothing on the forest's own ground.
+static func _hand_on(g: WorldGen, map: LandMap, shape: Shape, used: Dictionary) -> void:
 	var own := {}
-	var last := edge(at)
 	for i in g.opened:
-		if LandMap.rocky(map.kinds[i]) and not LandMap.rocky(g.K[i]) and (LandMap.tile(i).y < last) == below(at):
+		var t := LandMap.tile(i)
+		if LandMap.rocky(map.kinds[i]) and not LandMap.rocky(g.K[i]) and shape.owner_of(t.x, t.y) == Shape.NOBODY:
 			map.kinds[i] = g.K[i]
 			map.tones[i] = g.m.tones[i]
 			map.granite.erase(i)
-			if not used.has(LandMap.tile(i)):
+			if not used.has(t):
 				own[i] = true
 	for p in g.m.pockets:
-		_hand_ore(g, map, p)
+		_hand_ore(g, map, p, shape)
 	for t in g.m.things:
 		if own.has(LandMap.key(int(t["x"]) >> 4, int(t["y"]) >> 4)):
 			map.stamp_thing(t)
@@ -436,13 +466,13 @@ static func _hand_on(g: WorldGen, map: LandMap, at: Vector2i, used: Dictionary) 
 			map.stamp_plant(p)
 
 
-static func _hand_ore(g: WorldGen, map: LandMap, p: Dictionary) -> void:
+static func _hand_ore(g: WorldGen, map: LandMap, p: Dictionary, shape: Shape) -> void:
 	if not p.has("ore"):
 		return
 	var cells: Array = []
 	for y in range(floori(p["at"].y - p["ry"]) - 12, floori(p["at"].y) + 8):
 		for x in range(floori(p["at"].x - p["rx"]) - 8, ceili(p["at"].x + p["rx"]) + 8):
-			if map.kind(x, y) == LandMap.ROCK and g.m.kind(x, y) == p["ore"]:
+			if map.kind(x, y) == LandMap.ROCK and g.m.kind(x, y) == p["ore"] and shape.owner_of(x, y) == Shape.NOBODY:
 				map.set_kind(x, y, p["ore"])
 				map.granite.erase(LandMap.key(x, y))
 				cells.append(Vector2i(x, y))

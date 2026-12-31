@@ -5,6 +5,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_rival.gd [-- only=night|first|takes|runes|fair|wood|two|turns|kept|split]
 
+const Spots := preload("res://tests/forest_spots.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -398,7 +399,7 @@ func _wood() -> void:
 	var box: Rect2i = b["box"]
 	g.foes.on = false
 	g.players[0].unhurt = true
-	_stand(g.players[0], Vector2(Vector2(box.get_center()).clamp(Vector2(g.map.region.position), Vector2(g.map.region.end))) * TILE)
+	_stand(g.players[0], Spots.by_way(b, 30.0) * TILE)
 	_check(await _until(func(): return b["state"] == "here", 600.0) >= 0.0, "Hollowoak Forest is laid")
 	var at := Vector2.INF
 	for y in range(box.position.y, box.end.y, 5):

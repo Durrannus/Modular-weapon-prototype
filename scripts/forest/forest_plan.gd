@@ -1,23 +1,27 @@
 extends RefCounted
 ## Where everything in one Hollowoak Forest lies, before a tile of it is laid: the places, the glades between them and the
 ## ways that join them. All of it comes from the seed's own dice. Places are in the forest's own tiles (0, 0 the top left of
-## ForestMap.AREA); forest_gen.gd turns the plan into land, forest_fill.gd puts something in every corner of it.
+## the box round it); forest_gen.gd turns the plan into land, forest_fill.gd puts something in every corner of it.
 ##
-## Its near side, where the ways in are, is the one toward the Highlands. In the lab, and in a world where it lies above them, that
-## is the bottom; where it lies BELOW them (the way in is at the other end of the land from the Scrapyard: Darren, 31 December
-## 2026) the places' order is turned round, top to bottom, but never the places: every door still looks at whoever plays.
+## It lies round a quarter of the Highlands (highlands/world_shape.gd), so where a place is goes by how far ACROSS it is, from its first
+## border to its second, and how DEEP: from the Highlands to its far edge. The places themselves are never turned: every door
+## looks at whoever plays.
 ##
 ## The numbers and the layout are Claude's, from the Bible's forest tab and the sketch map (27 December 2026); that there is
-## always something round the corner is Darren's rule (28 December).
+## always something round the corner is Darren's rule (28 December), and that no edge of it is cut square (31 December).
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
-const W := 290
-const H := 355
-enum { LAB, ABOVE, BELOW }            # where it lies: a land of its own, or in a world above or below the Highlands
-const STRIP := 26                     # rows of the Highlands' edge along its near side
+const Shape := preload("res://scripts/highlands/world_shape.gd")
+const Side := preload("res://scripts/highlands/forest_side.gd")
+const Breath := preload("res://scripts/breath.gd")
 const APART := 46.0                   # tiles: no two places' middles lie nearer (the Highlands' rule is 40)
 const GLADE_APART := 23.0             # tiles between two glades, at the least
-const SCRAP := Vector2i(45, 20)       # how much of the Scrapyard's back shows in the strip (in the lab)
+const WITHIN_MOST := 40.0             # tiles in from its outer edges that `within` still tells apart
+const RIM := 11.0                     # tiles in from its outer edges where nothing is ever open: close wood that goes off into the dark
+const HILLSIDE := 14.0                # tiles from the Highlands' edge that no place and no glade but the ways in lies
+const EVERY := 74.0                   # tiles between two ways in, where no Highlands say so
+const ENTRY := Side.FIRST_IN                     # tiles in from the Highlands' chunks that a way in has its first glade
+enum { OUT, OPEN_, WOOD }             # what `mine` says of a tile: another's; the forest's; the forest's, and always close wood
 
 ## Every place: its name, half its ground's width and depth, and the door: where the ways come to it, from its middle.
 ## Where it lies is `_layout`'s: no two worlds are laid out alike.
@@ -42,96 +46,226 @@ const MAIN := [["woodcutter", "herbalist"], ["herbalist", "cart"], ["cart", "rui
 
 var dice := RandomNumberGenerator.new()
 var spots := {}                       # a place's id -> {id, name, at, door, half}
-var nodes: Array = []                 # [{at, r, place: its id or "", entry: 0 to 2 or -1}]
+var nodes: Array = []                 # [{at, r, place: its id or "", entry: which way in it is, the main one 0, or -1}]
 var links := {}                       # Vector2i(a, b), a < b -> {line: PackedVector2Array, main}
-var lies := LAB
-var side := 0                         # 1: the main way in is at the right end of its near edge, the others next to it; -1: at the left end (highlands/forest_side.gd)
-var scrap := Rect2i()                 # the Scrapyard's back wall in the strip (nothing in a world: it is not there)
+var shape: Shape
+var corner := Vector2i.ZERO           # the tile of the whole land its own (0, 0) is
+var W := 0                            # the box round it, tiles
+var H := 0
+var gates: Array = []                 # where the ways in cross into it: [{at: its first tile there, out: which way the Highlands lie}], the main one first
+var mine := PackedByteArray()         # W x H: OUT, OPEN_ or WOOD
+var deep := PackedFloat32Array()      # W x H: tiles from the Highlands' edge, about ...
+var share := PackedFloat32Array()     # ... the same as a share of all the way to the far edge ...
+var within := PackedFloat32Array()    # ... tiles in from the nearest other edge ...
+var beside := PackedFloat32Array()    # ... in from the one that looks to the Ashen Fields ...
+var seam := PackedFloat32Array()      # ... and from the Highlands' nearest chunk (world_shape.gd `seam_at`)
 var keep := Rect2i()                  # the ground kept for the Oak's inside
-var scorched := ""
-var mirrored := false                 # the hills on the left instead of the right
-var hills_down := 0.0                 # how far down the map the hills run: 0 short and wide, 1 long and thin
+var scorched := 0                     # the edge that looks to the Ashen Fields: its first border, its second or the far one
+var mirrored := false                 # the hills on the first border's side, not the second's
+var hills_down := 0.0                 # how far toward the Highlands the hills run: 0 short and wide, 1 long and thin
 var grown := {}                       # a ground -> how much bigger (or smaller, below 0) it is than its fair share, tiles
 
 
-func _init(seed_value: int, lies_ := LAB, side_ := 0) -> void:
-	lies = lies_
-	side = side_
+func _init(seed_value: int, shape_: Shape, gates_: Array) -> void:
+	shape = shape_
+	corner = shape.box.position - Vector2i.ONE          # (a tile of rock round it all: no row of it ever runs on into the next)
+	W = shape.box.size.x + 2
+	H = shape.box.size.y + 2
+	for q in gates_:
+		gates.append({"at": q["at"] - Vector2(corner), "out": q["out"]})
 	dice.seed = seed_value
-	for i in 4000:
-		if _deal_places():
+	scorched = dice.randi() % 3
+	_measure()
+	for again in 12:
+		if _deal():
 			break
-	scorched = ["left", "right", "top"][dice.randi() % 3]
-	for i in 30:
+	_mark_main()
+
+
+## All of it, once; false: some place or way in was left without a way to it.
+func _deal() -> bool:
+	for i in 400:
+		Breath.take()
+		if _deal_places(1.0 + maxf(i - 40, 0.0) * 0.02):
+			break
+	for i in 5:
 		nodes.clear()
 		links.clear()
 		_deal_nodes()
 		_join()
 		_drop_lost()
 		if _whole():
-			break
-	_mark_main()
+			return true
+	return false
 
 
-## How many rows a tile lies in from the near side's last one (which is 0); and the row that lies so far in.
-func inward(y: float) -> float:
-	return y if lies == BELOW else H - 1 - y
+## The ways in of a forest that is a land of its own (the lab's): one about every EVERY tiles along the Highlands' side, the main one in the middle.
+static func gates_alone(shape_: Shape) -> Array:
+	var may := Side.gates(shape_)
+	var middle: float = shape_.turns[0] + wrapf(shape_.turns[1] - shape_.turns[0], 0.0, TAU) * 0.5
+	var off := func(q: Dictionary) -> float: return absf(angle_difference(middle, q["turn"]))
+	may.sort_custom(func(a, b): return off.call(a) < off.call(b))
+	var out: Array = []
+	for q in may:
+		if off.call(q) < absf(angle_difference(middle, shape_.turns[1])) * 0.85 and out.all(func(o): return o["at"].distance_to(q["at"]) >= EVERY):
+			out.append(q)
+	return out
 
 
-func row(rows_in: float) -> float:
-	return inward(rows_in)
+## Where every tile of it lies.
+func _measure() -> void:
+	mine.resize(W * H)
+	for list: PackedFloat32Array in [deep, share, within, beside, seam]:
+		list.resize(W * H)
+	for y in range(1, H - 1):
+		Breath.take()
+		for run: Vector2i in shape.runs(y + corner.y):
+			for x in range(run.x, run.y):
+				var i := y * W + x - corner.x
+				shape.look(Vector2(x, y + corner.y))
+				deep[i] = shape.out
+				share[i] = clampf(shape.out / maxf(shape.out + shape.far, 1.0), 0.0, 1.0)
+				within[i] = shape.within()
+				beside[i] = shape.first if scorched == 0 else shape.second if scorched == 1 else shape.far
+				seam[i] = shape.seam_at(x, y + corner.y)
+				mine[i] = OPEN_
+	_far_in()
+
+
+## `within`: tiles in from its outer edges. The shape tells which side of a ragged edge a tile lies on, never how far off that is, and the
+## close wood and the dark there want so many tiles; a hole in it that isn't joined to the outside is no edge. (Twice over the land, down and
+## up again.)
+func _far_in() -> void:
+	const SIDE := 1.0
+	const ACROSS := 1.41
+	var past := within.duplicate()
+	var edge := PackedInt32Array()
+	for i in mine.size():
+		within[i] = WITHIN_MOST
+		if mine[i] == OUT and not shape.is_theirs(Vector2i((i % W + corner.x) >> 4, (i / W + corner.y) >> 4)):
+			within[i] = 0.0
+			edge.append(i)
+	while not edge.is_empty():
+		var more := PackedInt32Array()
+		for i in edge:
+			for d: int in [1, -1, W, -W]:
+				if i + d >= 0 and i + d < mine.size() and mine[i + d] != OUT and past[i + d] <= 0.0 and within[i + d] > 0.0:
+					within[i + d] = 0.0
+					more.append(i + d)
+		edge = more
+	for way: int in [1, -1]:
+		Breath.take()
+		var by_row := W * way
+		for n in range(W + 1, W * (H - 1) - 1):
+			var i := n if way == 1 else W * H - 1 - n
+			if mine[i] == OUT or within[i] <= 0.0:
+				continue
+			var near := minf(within[i - way], within[i - by_row]) + SIDE
+			within[i] = minf(within[i], minf(near, minf(within[i - by_row - way], within[i - by_row + way]) + ACROSS))
+	for i in mine.size():
+		if mine[i] == OPEN_ and within[i] < RIM * 0.5:
+			mine[i] = WOOD
+
+
+func number(at: Vector2) -> int:
+	return clampi(roundi(at.y), 0, H - 1) * W + clampi(roundi(at.x), 0, W - 1)
+
+
+## Does a tile lie in the forest, so many tiles from its outer edges and from the Highlands'?
+func inside(at: Vector2, rim: float, near: float) -> bool:
+	if at.x < 1.0 or at.y < 1.0 or at.x > W - 2.0 or at.y > H - 2.0:
+		return false
+	var i := number(at)
+	return mine[i] == OPEN_ and within[i] >= rim and deep[i] >= near and seam[i] >= minf(near, Shape.SEAM_MOST)
+
+
+## The place so far across and so far in (shares), in its own tiles.
+func spot(across: float, how_deep: float) -> Vector2:
+	return shape.at(across, how_deep) - Vector2(corner)
+
+
+## A place moved by `off`: tiles across it (x) and further in (y).
+func moved(at: Vector2, off: Vector2) -> Vector2:
+	var out := (at + Vector2(corner) - Shape.MID).normalized()
+	return at + out * off.y + out.orthogonal() * -off.x
 
 
 ## WHERE THE GROUNDS AND PLACES LIE differs from world to world (the Overseer: a second world must hold a surprise): the
-## hills on either side, short and wide or long and thin; the grove in the top middle or in the corner across from them,
-## with the ferns in the other; the bog low or high, at the edge or in the middle, the old woods where it is not. What
+## hills on either side, short and wide or long and thin; the grove far in the middle or in the corner across from them,
+## with the ferns in the other; the bog at the edge or in the middle, the old woods where it is not. What
 ## holds in all of them: the huts, the cart and the ruin near the Highlands, the grove, the camp and the bear far in.
-## A place -> [x, y, how far it may stray each way].
+## A place -> [how far across, how deep, how much it may stray each way]: shares.
 func _layout() -> Dictionary:
 	var out := {}
-	var corner := dice.randf() < 0.45                          # (the grove's)
-	out["grove"] = [58, 62, 14, 8] if corner else [146, 66, 24, 10]
-	out["camp"] = [146, 78, 20, 22] if corner else [52, 88, 16, 26]
-	out["bear"] = [244, 104, 14, 26]
+	var in_corner := dice.randf() < 0.45                       # (the grove)
+	out["grove"] = [0.18, 0.80, 0.05, 0.05] if in_corner else [0.50, 0.80, 0.10, 0.05]
+	out["camp"] = [0.50, 0.74, 0.08, 0.08] if in_corner else [0.19, 0.72, 0.06, 0.09]
+	out["bear"] = [0.84, 0.70, 0.05, 0.09]
 	hills_down = dice.randf()
 	var bog_in := dice.randf() < 0.4                           # (the bog in the middle, the old woods at the edge)
-	out["shrine"] = [150, 196, 24, 34] if bog_in else [48, 196, 14, 40]
-	out["oak"] = [78, 196, 14, 18] if bog_in else [160, 196, 22, 20]
+	out["shrine"] = [0.50, 0.44, 0.09, 0.10] if bog_in else [0.16, 0.42, 0.05, 0.11]
+	out["oak"] = [0.26, 0.45, 0.06, 0.07] if bog_in else [0.54, 0.46, 0.08, 0.08]
 	var hut_far := dice.randf() < 0.4                          # (the hut on the hills' side, the ruin across from it)
-	out["woodcutter"] = [232 if hut_far else 56, 284, 24, 16]
-	out["ruin"] = [56 if hut_far else 234, 262, 18, 20]
-	out["cart"] = [146, 262, 26, 22]
-	out["herbalist"] = [104 if dice.randf() < 0.5 else 192, 292, 20, 14]
-	out["hideout"] = [145, 216, 95, 26]
-	out["family"] = [145, 196, 115, 44]
+	out["woodcutter"] = [0.80 if hut_far else 0.20, 0.15, 0.09, 0.05]
+	out["ruin"] = [0.20 if hut_far else 0.80, 0.24, 0.07, 0.06]
+	out["cart"] = [0.50, 0.24, 0.10, 0.07]
+	out["herbalist"] = [0.36 if dice.randf() < 0.5 else 0.64, 0.14, 0.07, 0.04]
+	out["hideout"] = [0.50, 0.38, 0.34, 0.09]
+	out["family"] = [0.50, 0.46, 0.40, 0.14]
 	for g in ForestMap.MOOR:
 		grown[g] = dice.randf_range(-9.0, 9.0)
 	mirrored = dice.randf() < 0.5
 	return out
 
 
-func _deal_places() -> bool:
+## Every place where its layout has it, as near as there is room for it; false: there was none for one of them. `loose`: how many
+## times farther than usual they may stray.
+func _deal_places(loose: float) -> bool:
 	spots.clear()
 	var boxes := _layout()
-	for id: String in PLACES:
-		var p: Array = PLACES[id]
-		var box: Array = boxes[id]
-		var at := Vector2(box[0] + dice.randf_range(-box[2], box[2]), box[1] + dice.randf_range(-box[3], box[3])).round()
-		if mirrored:
-			at.x = W - 1 - at.x
-		if lies == BELOW:
-			at.y = H - 1 - at.y
-		spots[id] = {"id": id, "name": p[0], "at": at, "half": p[1], "door": at + p[2]}
-		var inside := Rect2(9, STRIP + 5 if lies == BELOW else 9, W - 18, H - STRIP - 14)
-		if not inside.encloses(ground_of(id)):
+	for id: String in ["oak", "grove", "camp", "bear", "shrine", "ruin", "woodcutter", "herbalist", "cart", "hideout", "family"]:      # (the biggest first)
+		var placed := false
+		for i in 40:
+			_put(id, boxes[id], loose)
+			if _stands(id):
+				placed = true
+				break
+		if not placed:
 			return false
-	var oak: Vector2 = spots["oak"]["at"]
-	keep = Rect2i(Vector2i(oak) - Vector2i(OAK_KEEP.x / 2, OAK_KEEP.y + 5), OAK_KEEP)
-	for a: String in spots:
-		if a != "oak" and Rect2(keep).grow(3).intersects(ground_of(a)):
-			return false
-		for b: String in spots:
-			if a < b and (spots[a]["at"].distance_to(spots[b]["at"]) < APART or ground_of(a).grow(5).intersects(ground_of(b))):
+	return true
+
+
+func _put(id: String, box: Array, loose: float) -> void:
+	var p: Array = PLACES[id]
+	var across: float = clampf(box[0] + dice.randf_range(-box[2], box[2]) * loose, 0.02, 0.98)
+	var at := spot(1.0 - across if mirrored else across, clampf(box[1] + dice.randf_range(-box[3], box[3]) * loose, 0.02, 0.98)).round()
+	spots[id] = {"id": id, "name": p[0], "at": at, "half": p[1], "door": at + p[2]}
+	if id == "oak":
+		keep = Rect2i(Vector2i(at) - Vector2i(OAK_KEEP.x / 2, OAK_KEEP.y + 5), OAK_KEEP)
+
+
+## Has a place the ground it needs, clear of those that stand already?
+func _stands(id: String) -> bool:
+	var its := ground_of(id)
+	if not _holds(its, RIM) or _on_way_in(its.grow(7)):
+		return false
+	if id == "oak":
+		return _holds(Rect2(keep), 2.0) and not _on_way_in(Rect2(keep).grow(7))
+	if Rect2(keep).grow(3).intersects(its):
+		return false
+	return spots.keys().all(func(o): return o == id or spots[o]["at"].distance_to(spots[id]["at"]) >= APART and not its.grow(5).intersects(ground_of(o)))
+
+
+## Does one of the ways in come over this ground?
+func _on_way_in(r: Rect2) -> bool:
+	return gates.any(func(q): return [0.0, 0.5, 1.0, 1.5].any(func(u): return r.has_point(q["at"] - Vector2(q["out"]) * ENTRY * u)))
+
+
+## Is all of this ground the forest's, so far from its outer edges and clear of the Highlands' hills?
+func _holds(r: Rect2, rim: float) -> bool:
+	for v in 5:
+		for u in 5:
+			if not inside(r.position + r.size * Vector2(u, v) * 0.25, rim, HILLSIDE):
 				return false
 	return true
 
@@ -146,24 +280,16 @@ func _deal_nodes() -> void:
 	for id: String in spots:
 		if id != "grove":
 			nodes.append({"at": spots[id]["door"], "r": 4.0, "place": id, "entry": -1})
-	var hand := -1.0 if dice.randf() < 0.5 else 1.0
-	var mid := roundi(W * 0.5 + dice.randf_range(-14, 14))
-	scrap = Rect2i(mid - SCRAP.x / 2, H - SCRAP.y, SCRAP.x, SCRAP.y) if lies == LAB else Rect2i()
-	var ins := [dice.randf_range(28, 52), mid + hand * (SCRAP.x * 0.5 + 7), dice.randf_range(236, 262)]
-	if side != 0:
-		var from := W - 15.0 if side > 0 else 15.0
-		ins = [from - side * (24.0 + ins[0]), from, from - side * (ins[2] - 124.0)]          # (52 to 76 tiles from it, and 112 to 138)
-	for i in 3:
-		nodes.append({"at": Vector2(ins[i], row(6)).round(), "r": 3.5, "place": "", "entry": i})
-	for i in 9000:
-		var at := Vector2(dice.randf_range(12, W - 12), dice.randf_range(12, H - 9)).round()
-		at.y = H - 1 - at.y if lies == BELOW else at.y
-		if _room_for(at):
+	for i in gates.size():
+		nodes.append({"at": (gates[i]["at"] - Vector2(gates[i]["out"]) * ENTRY).round(), "r": 3.5, "place": "", "entry": i})
+	for i in 26000:
+		var at := Vector2(dice.randf_range(2, W - 3), dice.randf_range(2, H - 3)).round()
+		if inside(at, RIM + 2.0, HILLSIDE) and _room_for(at):
 			nodes.append({"at": at, "r": dice.randf_range(4.0, 7.2), "place": "", "entry": -1})
 
 
 func _room_for(at: Vector2) -> bool:
-	if Rect2(keep).grow(6).has_point(at) or lies == LAB and Rect2(scrap).grow(6).has_point(at):
+	if Rect2(keep).grow(6).has_point(at):
 		return false
 	if at.distance_to(spots["grove"]["at"]) < 33.0:
 		return false
@@ -215,12 +341,12 @@ func _whole() -> bool:
 	for id: String in spots:
 		if id != "grove" and node_of(id) < 0:
 			return false
-	return range(3).all(func(i): return node_of("in%d" % i) >= 0 and degree(node_of("in%d" % i)) > 0)
+	return range(gates.size()).all(func(i): return node_of("in%d" % i) >= 0 and degree(node_of("in%d" % i)) > 0)
 
 
 ## A glade that no way could reach is no glade: the trees keep it.
 func _drop_lost() -> void:
-	var seen := {node_of("in1"): true}
+	var seen := {node_of("in0"): true}
 	var line := seen.keys()
 	while not line.is_empty():
 		for n: int in nodes[line.pop_back()].get("links", []):
@@ -257,13 +383,14 @@ func _neighbours(a: int, b: int) -> bool:
 		if i != a and i != b and nodes[i]["at"].distance_to(mid) < r * 0.96:
 			return false
 	for k in 13:
-		if not _free(pa.lerp(pb, k / 12.0), nodes[a]["place"], nodes[b]["place"]):
+		var p := pa.lerp(pb, k / 12.0)
+		if not inside(p, RIM * 0.75, 4.0) or not _free(p, nodes[a]["place"], nodes[b]["place"]):
 			return false
 	return true
 
 
 func _free(at: Vector2, a: String, b: String) -> bool:
-	if Rect2(keep).grow(3).has_point(at) or lies == LAB and Rect2(scrap).grow(3).has_point(at):
+	if Rect2(keep).grow(3).has_point(at):
 		return false
 	if at.distance_to(spots["grove"]["at"]) < 29.0:
 		return false
@@ -305,7 +432,7 @@ func _bend(a: int, b: int) -> PackedVector2Array:
 		for i in n + 1:
 			var u := float(i) / n
 			var at := pa + along * u + side * (sin(u * PI) * far + sin(u * TAU) * twist * 1.6)
-			clear = clear and (_free(at, nodes[a]["place"], nodes[b]["place"]) and at.x > 6 and at.x < W - 6 and inward(at.y) > 4 and inward(at.y) < H - 7)
+			clear = clear and (_free(at, nodes[a]["place"], nodes[b]["place"]) and inside(at, RIM * 0.75, 5.0))
 			out.append(at)
 		if clear:
 			break
@@ -324,7 +451,7 @@ func node_of(id: String) -> int:
 
 
 func _mark_main() -> void:
-	for i in 3:
+	for i in gates.size():
 		var its := node_of("in%d" % i)
 		var first := ["woodcutter", "herbalist", "cart", "ruin"]
 		first.sort_custom(func(a, b): return spots[a]["door"].distance_to(nodes[its]["at"]) < spots[b]["door"].distance_to(nodes[its]["at"]))

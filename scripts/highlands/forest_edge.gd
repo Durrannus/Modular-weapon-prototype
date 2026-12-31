@@ -20,8 +20,8 @@ const BASE := 0.12                    # how much there is of it all along a way 
 const MOUTH_MOST := 0.55              # ... and where the way begins
 const REACH := 85.0                   # tiles from the forest over which it grows from the one to the other
 const TREES_APART := [4.0, 15.0]      # tiles from tree to tree, at the forest and where there is least of it
-const INTO := 24                      # rows of the forest's own first ground that it goes on over, and tiles to each side
-const WIDE := 20
+const INTO := 24                      # tiles of the forest's own first ground, the moor's, that it goes on over
+const MOUND_IN := 20.0                # world units that the green round a tree's foot lies nearer the way than the tree
 const CROWN_UP := 6                   # tiles over a tree's foot that its crown takes
 const OAKS := ["oak_a", "oak_b", "oak_c"]
 const LOW := ["holly", "hazel"]
@@ -39,7 +39,7 @@ var game
 var pieces := {}                      # every one: {piece, at (world units), flip, kind, open (where its light is asked), much}
 var open := {}                        # the open tiles along the ways -> how much of the forest there is, 0 to 1
 var _book: Dictionary
-var _down := 1                        # the Highlands lie below the forest; -1: above it
+var _shape                            # whose ground is whose (world_shape.gd)
 var _up := {}                         # those on the screen -> their sprites
 var _air: Node2D
 var _clock := 0.0
@@ -50,15 +50,15 @@ var _stood: Array = []                # the tiles its trees stand on
 var _last := ""                       # the tree stood last: no two alike side by side
 
 
-## `ways`: biomes.gd's, each {line: [Vector2]} from the forest's edge to the Highlands' ground, which lies `down` of it (1) or up (-1).
-func setup(game_, ways: Array, down: int) -> void:
+## `ways`: biomes.gd's, each {line: [Vector2]} from the forest's edge to the Highlands' ground.
+func setup(game_, ways: Array, shape) -> void:
 	game = game_
-	_down = down
+	_shape = shape
 	_book = Art.json("forest/edge.json")["pieces"]
 	var fresh := {}
 	for w in ways:
 		_along(w["line"], fresh)
-	_lay(fresh, game.map.things, ways.map(func(w): return w["line"][-2]), int(ways[0]["line"][0].y) if not ways.is_empty() else null)
+	_lay(fresh, game.map.things, ways.map(func(w): return w["line"][-2]), true)
 	_air = Node2D.new()
 	_air.name = "Leaves"
 	_air.z_index = 30
@@ -75,19 +75,20 @@ func came(ways: Array, its: LandMap) -> void:
 			_gone(k)
 	for w in ways:
 		var gate: Vector2i = Vector2i(w["line"][0])
-		for y in range(gate.y - INTO, gate.y) if _down > 0 else range(gate.y, gate.y + INTO):
-			for x in range(gate.x - WIDE, gate.x + WIDE + 1):
+		for y in range(gate.y - INTO, gate.y + INTO + 1):
+			for x in range(gate.x - INTO, gate.x + INTO + 1):
 				var t := Vector2i(x, y)
-				if game.map.walkable(x, y) and its.thick[LandMap.key(x, y)] == 0 and not open.has(t):
-					fresh[t] = lerpf(0.65, 1.0, smoothstep(WIDE, WIDE * 0.5, absf(x - gate.x)))
+				var far := Vector2(t - gate).length()
+				if far < INTO and its.owns(x, y) and game.map.walkable(x, y) and its.thick[LandMap.key(x, y)] == 0 and its.ground(x, y) == its.MOOR and not open.has(t):
+					fresh[t] = lerpf(0.65, 1.0, smoothstep(INTO, INTO * 0.5, far))
 	_lay(fresh, its.things, [])
 
 
-## Everything on these tiles and on the rock beside them; no tree beyond the forest's edge, row `top` (rock now, but its own ground will be there).
-func _lay(fresh: Dictionary, things: Array, mouths: Array, top = null) -> void:
+## Everything on these tiles and on the rock beside them; `before`: no tree on the forest's side (rock now, but its own ground will be there).
+func _lay(fresh: Dictionary, things: Array, mouths: Array, before := false) -> void:
 	open.merge(fresh, true)
 	_grow(fresh, things)
-	_trees(fresh, mouths, top)
+	_trees(fresh, mouths, before)
 
 
 ## How much of the forest there is on each tile a way's walker can stand on.
@@ -105,7 +106,7 @@ func _along(line: Array, fresh: Dictionary) -> void:
 				var t := Vector2i(x, y)
 				var at := Vector2(t) + Vector2(0.5, 0.5)
 				var on := Geometry2D.get_closest_point_to_segment(at, a, b)
-				if at.distance_to(on) > BESIDE or (at.y - line[0].y) * _down < 0.0 or not game.map.walkable(x, y):
+				if at.distance_to(on) > BESIDE or _shape.owner_of(x, y) != _shape.NOBODY or not game.map.walkable(x, y):
 					continue
 				var d := from + on.distance_to(a)
 				var much := maxf(lerpf(1.0, BASE, smoothstep(0.0, 1.0, d / minf(REACH, long * 0.8))), MOUTH_MOST * (1.0 - (long - d) / MOUTH))
@@ -141,22 +142,24 @@ func _grow(fresh: Dictionary, things: Array) -> void:
 				_one("drift_%d" % (int(_chance(t, 5) * DRIFTS) if room else SMALLEST), at, "drift", at)
 			else:
 				_one("few_%d" % int(_chance(t, 5) * FEW), (Vector2(t) + Vector2(0.5, 0.6)) * TILE, "drift", at)
-		if much > 0.6 and _chance(t, 6) < (much - 0.6) * 0.1:
-			_one("shade", at, "shade", at)
 		if full.has(t) or game.map.kind(t.x, t.y) in [LandMap.PATH, LandMap.FLOOR]:
 			continue
 		if much > BASE + 0.05 and _chance(t, 7) < much * 0.13:
 			_one(SMALL[int(_chance(t, 8) * SMALL.size())], at, "small", at)
 
 
-## Trees on top of the rock beside the ways: a crown may hang over a way's side, never over ground behind it.
-func _trees(fresh: Dictionary, mouths: Array, top) -> void:
+## Trees on top of the rock beside the ways, each right at a way's side, where the green round its foot runs down to the way's own: never
+## over a face of rock, where it would stand on a green island in the dark. A crown may hang over a way's side, never over ground behind it.
+func _trees(fresh: Dictionary, mouths: Array, before: bool) -> void:
 	var could: Array = []
 	var seen := {}
 	for t: Vector2i in fresh:
-		for off: Vector2i in [Vector2i(0, -3), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-3, -1), Vector2i(3, -1)]:
-			var at := t + off
-			if (top == null or (at.y >= top) == (_down > 0)) and not seen.has(at) and _stands(at):
+		for side: int in [-1, 1]:
+			var at := t + Vector2i(side * 2, 0)
+			var straight := func(v): return game.map.walkable(t.x, t.y + v) and game.map.is_rock(t.x + side, t.y + v)
+			if not straight.call(0) or not (straight.call(-1) or straight.call(1)):
+				continue
+			if not (before and _shape.owner_of(at.x, at.y) != _shape.NOBODY) and not seen.has(at) and _stands(at):
 				could.append([_chance(at, 9), at, t])
 			seen[at] = true
 	could.sort_custom(func(a, b): return a[0] < b[0])
@@ -180,7 +183,7 @@ func _tree(c: Array, of: Array) -> void:
 	var k := int(_chance(c[1], 11) * of.size())
 	_one(of[k if of[k] != _last else (k + 1) % of.size()], at, "tree", lit)
 	_last = pieces[_count]["piece"]
-	_one("mound", at - Vector2(0, 6), "mound", lit)
+	_one("mound", at - Vector2(signf(at.x - lit.x) * MOUND_IN, 6), "mound", lit)
 	if open[c[2]] > 0.4:
 		_one("shade", lit - Vector2(0, 10), "shade", lit)
 
@@ -245,7 +248,7 @@ func _sprite(e: Dictionary) -> Sprite2D:
 	return s
 
 
-## A mound's material: it lies on the rock's top alone, up to its lit rim, neither on open ground nor over a face.
+## A mound's material: it lies on the rock's top and runs out over the open ground right beside it, never over a face.
 func _rim(e: Dictionary, b: Dictionary) -> ShaderMaterial:
 	var tiles := Vector2i((Vector2(b["rect"][2], b["rect"][3]) * Art.NEW_PX / TILE).ceil())
 	var from: Vector2 = e["at"] / TILE - Vector2(tiles) * 0.5
@@ -253,8 +256,8 @@ func _rim(e: Dictionary, b: Dictionary) -> ShaderMaterial:
 	for y in tiles.y:
 		for x in tiles.x:
 			var t := Vector2i((from + Vector2(x, y) + Vector2(0.5, 0.5)).floor())
-			var top: bool = range(0, 3).all(func(v): return game.map.is_rock(t.x, t.y + v))
-			img.set_pixel(x, y, Color.WHITE if top else Color.BLACK)
+			var beside: bool = game.map.walkable(t.x, t.y) and [-1, 1].any(func(u): return _top(t + Vector2i(u, 0)))
+			img.set_pixel(x, y, Color(0.6, 0.6, 0.6) if beside else Color.WHITE if _top(t) else Color.BLACK)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/forest_mound.gdshader")
 	var sheet: Vector2 = Art.texture(SHEET).get_size()
@@ -263,6 +266,11 @@ func _rim(e: Dictionary, b: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("size", Vector2(b["rect"][2], b["rect"][3]))
 	m.set_shader_parameter("turned", e["flip"])
 	return m
+
+
+## Rock seen from above, not a face of it.
+func _top(t: Vector2i) -> bool:
+	return range(0, 3).all(func(v): return game.map.is_rock(t.x, t.y + v))
 
 
 func _light(s: Sprite2D, e: Dictionary) -> void:

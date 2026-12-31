@@ -671,7 +671,7 @@ func _forget() -> void:
 func _for(p, dir: Vector2) -> Node:
 	var at := Vector2i(((p.global_position + dir * REACH * 0.5) / TILE).floor())
 	for g in guests:
-		if (g.map.region as Rect2i).has_point(at):
+		if g.map.owns(at.x, at.y):
 			return g
 	return self
 

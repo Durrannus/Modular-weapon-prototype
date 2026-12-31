@@ -212,7 +212,12 @@ var explored := PackedByteArray()  # by LandMap.key: 255 where somebody has seen
 var is_open := false
 var clock := 0.0
 var _look := 0.0
-var _seen_dirty := true
+var _seen_dirty := true:
+	set(on):
+		_seen_dirty = on
+		if on:
+			_spans.clear()
+var _spans := {}                   # a part of the land (Rect2i) to what of it has been seen (`_span`): kept until more is
 var _dug := -1
 var _found := -1                    # how many places hidden in the rock had been found when the map was last drawn
 var seen_img: Image
@@ -1246,17 +1251,10 @@ func shown_tiles() -> Rect2:
 func _shown_in(region: Rect2i) -> Rect2:
 	if lab_on():
 		return Rect2(region).grow(2.0)
-	var lo := LandMap.WHOLE.end
-	var hi := LandMap.WHOLE.position - Vector2i.ONE
-	for y in range(region.position.y, region.end.y):
-		var row := explored.slice(LandMap.key(region.position.x, y), LandMap.key(region.end.x, y))
-		var first := row.find(255)
-		if first < 0:
-			continue
-		var last := row.rfind(255)
-		lo = Vector2i(mini(lo.x, region.position.x + first), mini(lo.y, y))
-		hi = Vector2i(maxi(hi.x, region.position.x + last), maxi(hi.y, y))
-	if hi.x < lo.x:
+	var span := _span(region)
+	var lo := span.position
+	var hi := span.end - Vector2i.ONE
+	if span.size == Vector2i.ZERO:
 		lo = map.mouth - Vector2i(20, 12)
 		hi = map.mouth + Vector2i(20, 12)
 	var r := Rect2(Vector2(lo), Vector2(hi - lo) + Vector2.ONE).grow(6.0)
@@ -1276,6 +1274,24 @@ func _shown_in(region: Rect2i) -> Rect2:
 	if r.size.y < least.y:
 		r = r.grow_individual(0.0, (least.y - r.size.y) * 0.5, 0.0, (least.y - r.size.y) * 0.5)
 	return r
+
+
+## The tiles of `region` round everything that has been seen of it (no size: nothing has). A look through all of it, so the answer is kept:
+## the open map asks several times a frame.
+func _span(region: Rect2i) -> Rect2i:
+	if not _spans.has(region):
+		var lo := LandMap.WHOLE.end
+		var hi := LandMap.WHOLE.position - Vector2i.ONE
+		for y in range(region.position.y, region.end.y):
+			var row := explored.slice(LandMap.key(region.position.x, y), LandMap.key(region.end.x, y))
+			var first := row.find(255)
+			if first < 0:
+				continue
+			var last := row.rfind(255)
+			lo = Vector2i(mini(lo.x, region.position.x + first), mini(lo.y, y))
+			hi = Vector2i(maxi(hi.x, region.position.x + last), maxi(hi.y, y))
+		_spans[region] = Rect2i(lo, hi - lo + Vector2i.ONE) if hi.x >= lo.x else Rect2i()
+	return _spans[region]
 
 
 ## Screen pixels a tile when `src` is to fit. Whole ones once there is room for two or more; between one and two it

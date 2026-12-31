@@ -54,5 +54,8 @@ static func _add(out: Array, m: LandMap, piece: String, x: int, y: int, from: Ve
 	var item := item_of(piece)
 	if item == "" or m.is_picked(x, y) or not Painted.pieces.has(piece) or Vector2(x, y).distance_to(from / unit) > reach:
 		return
+	var t := LandMap.tile_at(x, y)
+	if m.own_map(t.x, t.y) != null:
+		return                       # (another biome's ground: none of the moor's drifts are painted there)
 	var r: Array = Painted.pieces[piece]["rect"]
 	out.append({"n": piece, "x": x, "y": y, "size": Vector2(float(r[2]), float(r[3])) / Painted.UP, "class": "wild", "item": item})

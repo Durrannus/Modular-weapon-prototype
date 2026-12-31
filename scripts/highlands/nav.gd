@@ -82,12 +82,12 @@ func _kinds() -> PackedByteArray:
 	var out := map.kinds.duplicate()
 	var thick := map.thick
 	for l: Dictionary in map.lands:
-		var box: Rect2i = l["box"]
+		var box: Rect2i = l["shape"].box
 		for y in range(box.position.y, box.end.y):
-			var row := LandMap.key(0, y)
-			for i in range(row + box.position.x, row + box.end.x):
-				if thick[i] != 0:
-					out[i] = LandMap.ROCK
+			for run: Vector2i in l["shape"].runs(y):
+				for i in range(LandMap.key(run.x, y), LandMap.key(run.y, y)):
+					if thick[i] != 0:
+						out[i] = LandMap.ROCK
 	return out
 
 
@@ -128,18 +128,29 @@ func row_laid(y: int, x0: int, x1: int) -> void:
 		label[here + x] = left
 
 
-## Its last row lies against ground that was there before: from now on the ways hang together with those.
-func last_row_laid(y: int, x0: int, x1: int) -> void:
+## All its rows are laid (`shape`: which chunks): where they lie against ground that was there before, the ways hang together with those from now on.
+func rows_laid(shape) -> void:
 	if not labels_ok:
 		return
-	for x in range(x0, x1):
-		var one := label[_at(Vector2i(x, y))]
-		var under := label[_at(Vector2i(x, y + 1))]
-		if one != 0 and under != 0:
-			var a := _find(one)
-			var b := _find(under)
-			if a != b:
-				parent[maxi(a, b)] = mini(a, b)
+	for no in shape.chunks.size():
+		if shape.chunks[no] != shape.SEAM:
+			continue
+		var c: Vector2i = shape.chunk_at(no)
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if shape.is_theirs(c + d):
+				var from := c * LandMap.CHUNK + Vector2i(LandMap.CHUNK - 1 if d.x > 0 else 0, LandMap.CHUNK - 1 if d.y > 0 else 0)
+				for k in LandMap.CHUNK:
+					_hang(from + Vector2i(absi(d.y), absi(d.x)) * k, d)
+
+
+func _hang(t: Vector2i, d: Vector2i) -> void:
+	var one := label[_at(t)]
+	var other := label[_at(t + d)] if region.has_point(t + d) else 0
+	if one != 0 and other != 0:
+		var a := _find(one)
+		var b := _find(other)
+		if a != b:
+			parent[maxi(a, b)] = mini(a, b)
 
 
 ## And what stands on it (once every row is laid): each broad thing fills its tile. (Not told to the stretches, as in

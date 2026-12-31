@@ -55,7 +55,7 @@ class Yard extends "res://scripts/highlands/stations.gd":
 
 # --- Where it stands --------------------------------------------------------------------------------------------------------
 
-## The way in is a narrow glade in the moor's last rock, so the rock beside it is opened a little first (the forest's own
+## The way in is a narrow glade in the moor's last rock and trees, so those beside it are opened a little first (the forest's own
 ## generator knows nothing of it: every forest is as it was but for this). On the side with the least in the way. Gives a place for each of THINGS.
 static func lay(m: ForestMap) -> Array:
 	var best := Vector2i.ZERO
@@ -67,8 +67,9 @@ static func lay(m: ForestMap) -> Array:
 			least = hard
 			best = mid
 	for t: Vector2i in _ground(m, best):
-		if ForestMap.rocky(m.kind(t.x, t.y)) and _soft(m, t):
+		if not m.walkable(t.x, t.y) and _soft(m, t):
 			m.set_kind(t.x, t.y, ForestMap.GRASS)
+			m.thick[ForestMap.key(t.x, t.y)] = ForestMap.CLEAR
 	var out: Array = []
 	for off: Vector2 in ROWS:
 		var want := Vector2(best) + off + Vector2(0.5, 0.8)
@@ -93,9 +94,9 @@ static func _ground(m: ForestMap, mid: Vector2i) -> Array:
 	return out
 
 
-## Open already, or the moor's rock? (Woods, water and the edge of the land stay.)
+## Open already, or trees, or the moor's rock? (Water, brambles and the edge of the land stay.)
 static func _soft(m: ForestMap, t: Vector2i) -> bool:
-	return m.region.grow(-ForestMap.RIM).has_point(t) and (m.walkable(t.x, t.y) or ForestMap.rocky(m.kind(t.x, t.y)) and m.ground(t.x, t.y) == ForestMap.MOOR)
+	return m.owns(t.x, t.y) and (m.walkable(t.x, t.y) or m.thick[ForestMap.key(t.x, t.y)] == ForestMap.TREES or m.ground(t.x, t.y) == ForestMap.MOOR and ForestMap.rocky(m.kind(t.x, t.y)))
 
 
 static func _fits(m: ForestMap, mid: Vector2, taken: Array) -> bool:

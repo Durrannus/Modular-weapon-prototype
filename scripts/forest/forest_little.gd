@@ -74,6 +74,9 @@ static func _place(map: ForestMap, at: Vector2i) -> Vector2i:
 
 
 static func _fits(map: ForestMap, at: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i(-3, 0), Vector2i(3, 0), Vector2i(0, -3), Vector2i(0, 3)]:
+		if not map.owns(at.x + d.x, at.y + d.y):
+			return false                      # (never in the mouth of a way in: what lies past it is no wall)
 	var ok := func(from: Vector2i, to: Vector2i) -> bool:
 		for y in range(from.y, to.y + 1):
 			for x in range(from.x, to.x + 1):

@@ -62,8 +62,12 @@ static func _turned(line: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## Not on any way's middle, and not against another stone.
+## Not on any way's middle, and not against another stone nor before the ends of a hollow log.
 static func _clear_of(gen, at: Vector2, n: Dictionary) -> bool:
+	for site: int in gen.sites.kinds:
+		var off: Vector2 = gen.plan.nodes[site]["at"] - at
+		if gen.sites.kinds[site] == "log" and absf(off.x) < 8.0 and absf(off.y) < 3.0:
+			return false
 	for s in gen.map.spots:
 		if s["kind"] == "stone" and Vector2(s["at"] - gen.corner).distance_to(at) < 3.0:
 			return false

@@ -163,7 +163,7 @@ func _rules(s: int, m: ForestMap, is_so: Dictionary) -> void:
 		for q in m.places:
 			check("%d: %s and %s 40 tiles apart" % [s, p["id"], q["id"]], p == q or Vector2(p["at"]).distance_to(Vector2(q["at"])) >= 40.0)
 	check("%d: the bear's cave is walked into" % s, got.call(m.places.filter(func(p): return p["id"] == "bear")[0]["at"]))
-	check("%d: three ways in" % s, m.entries.size() == 3 and m.entries.all(func(e): return got.call(e["at"])))
+	check("%d: %d ways in" % [s, m.entries.size()], m.entries.size() >= 3 and m.entries.all(func(e): return got.call(e["at"])))
 	for g in m.glades:
 		check("%d: the glade at %s is reached" % [s, g["at"]], g["place"] != "" or got.call(g["at"] + (Vector2i(0, 2) if g["holds"] == "ancient" else Vector2i.ZERO)))
 	check("%d: something about 12 tiles off (%.1f)" % [s, is_so["to the nearest something, tiles"]], is_so["to the nearest something, tiles"] <= 12.0)

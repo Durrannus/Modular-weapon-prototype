@@ -4,6 +4,7 @@ extends SceneTree
 ## is as it was when the world is opened again. For two players: tests/online_biomes.gd. Prints PASS / FAIL lines.
 ##   godot --headless --path . --fixed-fps 60 -s tests/forest_life.gd [-- only=lies,tools,finds,people,foes,saved]
 
+const Spots := preload("res://tests/forest_spots.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Biomes := preload("res://scripts/highlands/biomes.gd")
@@ -69,7 +70,7 @@ func _open(world: Dictionary) -> void:
 	p = g.players[0]
 	p.unhurt = true
 	b = g.biomes.all[0]
-	p.global_position = Vector2(b["box"].get_center().x, b["box"].position.y - 60 if b["box"].position.y > LandMap.MID else b["box"].end.y + 60) * TILE
+	p.global_position = Spots.by_way(b, 60.0) * TILE
 	var from := Time.get_ticks_msec()
 	while b["state"] != "here" and Time.get_ticks_msec() - from < 90000:
 		await physics_frame
@@ -116,7 +117,7 @@ func _swing(tool: String, way: Vector2, done: Callable, most := 8) -> int:
 
 
 func _its(c: Dictionary) -> bool:
-	return own.region.has_point(c["plan"]["tile"])
+	return Spots.owns(b, c["plan"]["tile"])
 
 
 ## Uses what is in reach as a player does.
@@ -150,12 +151,12 @@ func _lies() -> void:
 	var pegs: int = b["view"].things.chunks.values().reduce(func(n, c): return n + c.filter(func(q): return q.has("says")).size(), 0)
 	_check(pegs == 0, "nowhere is there a peg (%d)" % pegs)
 	var chests: Array = g.loot.chests.filter(func(c): return _its(c))
-	_check(chests.size() >= 8 and chests.all(func(c): return own.region.has_point(c["plan"]["tile"]) and own.walkable(c["plan"]["tile"].x, c["plan"]["tile"].y) and not c["veiled"]), "%d chests of the Highlands' own stand on open ground there" % chests.size())
+	_check(chests.size() >= 8 and chests.all(func(c): return Spots.owns(b, c["plan"]["tile"]) and own.walkable(c["plan"]["tile"].x, c["plan"]["tile"].y) and not c["veiled"]), "%d chests of the Highlands' own stand on open ground there" % chests.size())
 	var no_ore: bool = chests.all(func(c): return (c["plan"]["items"] as Array).all(func(it): return not it[0] in ["tin_ore", "copper_ore"]))
 	_check(no_ore, "with iron in them, no tin or copper")
-	var sparks: Array = g.sparks.spots.filter(func(s): return own.region.has_point(s.tile))
+	var sparks: Array = g.sparks.spots.filter(func(s): return Spots.owns(b, s.tile))
 	_check(sparks.size() == Life.sparks(own).size() and sparks.size() >= 3, "%d Forge Sparks, %d of them shut in rock" % [sparks.size(), sparks.filter(func(s): return not s.open).size()])
-	_check(life.groups.size() > 20 and life.groups.all(func(i): return g.foes.plan[i]["id"] == i and own.region.has_point(Vector2i(g.foes.plan[i]["home"]))), "%d groups of its enemies among the land's %d" % [life.groups.size(), g.foes.plan.size()])
+	_check(life.groups.size() > 20 and life.groups.all(func(i): return g.foes.plan[i]["id"] == i and Spots.owns(b, Vector2i(g.foes.plan[i]["home"]))), "%d groups of its enemies among the land's %d" % [life.groups.size(), g.foes.plan.size()])
 	var nav = g.foes.nav
 	var shut: Array = chests.filter(func(c): return not nav.is_free(c["plan"]["tile"] + Vector2i(0, 1)))
 	_check(shut.is_empty(), "every chest can be stood in front of %s" % [shut.map(func(c): return c["plan"]["tile"])])
@@ -180,14 +181,14 @@ func _tools() -> void:
 		var had := _have(item[0])
 		var n := await _swing("pickaxe", Vector2.UP, func(): return not own.is_rock(t.x, t.y))
 		_check(_have(item[0]) == had + 1 and own.walkable(t.x, t.y) and g.map.kind(t.x, t.y) == own.kind(t.x, t.y) and g.foes.nav.is_free(t), "%s dug with your own pickaxe in %d swings, into your own pack, on both maps, and enemies may go there" % [item[0], n])
-	var trees: Array = own.things.filter(func(q): return str(q["n"]).begins_with("wood_oak") and _well_in(own, int(q["y"]) >> 4) and range(1, 4).all(func(v): return own.walkable(int(q["x"]) >> 4, (int(q["y"]) >> 4) + v)))
+	var trees: Array = own.things.filter(func(q): return str(q["n"]).begins_with("wood_oak") and _well_in(own, Vector2(q["x"], q["y"]) / 16.0) and range(1, 4).all(func(v): return own.walkable(int(q["x"]) >> 4, (int(q["y"]) >> 4) + v)))
 	var tree: Dictionary = trees[0]
 	await _put(Vector2(tree["x"], tree["y"]) / 16.0 + Vector2(0, 1.0))
 	var before := _have("oak_wood")
 	var cut := await _swing("axe", Vector2.UP, func(): return not own.things.has(tree), 20)
 	await _frames(60)
 	_check(not own.things.has(tree) and _have("oak_wood") > before, "a tree felled in %d swings: %d oak wood" % [cut, _have("oak_wood") - before])
-	var herb: Dictionary = own.herbs.filter(func(h): return _well_in(own, int(h["at"].y)) and range(-1, 2).all(func(x): return own.walkable(floori(h["at"].x) + x, floori(h["at"].y))))[0]
+	var herb: Dictionary = own.herbs.filter(func(h): return _well_in(own, h["at"]) and range(-1, 2).all(func(x): return own.walkable(floori(h["at"].x) + x, floori(h["at"].y))))[0]
 	await _put(herb["at"] + Vector2(0, 0.6))
 	var plants := _have(herb["item"])
 	await _swing("axe", Vector2.UP, func(): return own.is_picked(herb["x"], herb["y"]), 3)
@@ -232,7 +233,7 @@ func _finds() -> void:
 	await _swing("axe", Vector2.UP, func(): return r["cut"], 26)
 	Finds.ROOT_AXE = 4.0
 	_check(r["cut"] and r["tiles"].all(func(t): return own.walkable(t.x, t.y) and g.foes.nav.is_free(t)), "and give way to a better one, for enemies too")
-	var s = g.sparks.spots.filter(func(q): return own.region.has_point(q.tile) and not q.open)[0]
+	var s = g.sparks.spots.filter(func(q): return Spots.owns(b, q.tile) and not q.open)[0]
 	own.dig(s.tile.x, s.tile.y + 1)
 	g.dug_at(s.tile + Vector2i(0, 1))
 	await _put(Vector2(s.tile) + Vector2(0.5, 1.1))
@@ -276,7 +277,7 @@ func _people() -> void:
 func _herbalist() -> void:
 	var her: Herbalist = life.herbalist
 	var plan: Dictionary = her.plan
-	_check(not plan.is_empty() and own.region.has_point(Vector2i(plan["stands"])) and own.region.has_point(Vector2i(plan["lies"])), "the herbalist stands by her hut and her satchel lies in the hideout")
+	_check(not plan.is_empty() and Spots.owns(b, Vector2i(plan["stands"])) and Spots.owns(b, Vector2i(plan["lies"])), "the herbalist stands by her hut and her satchel lies in the hideout")
 	_check(own.dug.is_empty() and str(plan) == str(HerbPlan.make(own)) or b["been"], "(worked out beside the land, not in the tick it came)")
 	var guards: Array = life.groups.filter(func(i): return Vector2(g.foes.plan[i]["home"]).distance_to(plan["lies"]) < 4.0)
 	_check(guards.size() == 1 and g.foes.plan[guards[0]]["members"].size() == 3, "three elves watch over it")
@@ -315,7 +316,7 @@ func _herbalist() -> void:
 
 func _woodcutter() -> void:
 	var his: Woodcutter = life.woodcutter
-	_check(not his.hut.is_empty() and own.region.has_point(Vector2i(his.hut["at"])) and his.homes == g.homes and his.aim() == "", "the woodcutter's hut is there, grown shut")
+	_check(not his.hut.is_empty() and Spots.owns(b, Vector2i(his.hut["at"])) and his.homes == g.homes and his.aim() == "", "the woodcutter's hut is there, grown shut")
 	await _put(his.hut["at"] + Vector2(-0.15, 1.6))
 	for n in 200:
 		if his.kept.has("free"):
@@ -392,7 +393,7 @@ func _now() -> Dictionary:
 	return {"things": own.things.map(func(t): return own.thing_key(t)).reduce(func(h, k): return h ^ hash(k), own.things.size()), "dug": own.dug.keys().size(), "opened": own.opened.size(), "picked": own.picked.size(),
 		"little": own.little.map(func(f): return f.has("taken")), "roots": own.roots.map(func(r): return r["cut"]),
 		"chests": g.loot.chests.filter(func(c): return _its(c)).map(func(c): return c["state"] != 0),
-		"sparks": g.sparks.spots.filter(func(s): return own.region.has_point(s.tile)).map(func(s): return [s.tile, s.open, s.taken]),
+		"sparks": g.sparks.spots.filter(func(s): return Spots.owns(b, s.tile)).map(func(s): return [s.tile, s.open, s.taken]),
 		"lights": g.homes.things.keys(),
 		"folk": life.world_data(),
 		"sites": own.small.map(func(q): return q.has("back")),
@@ -429,10 +430,10 @@ func _camps() -> Array:
 
 ## Do the forest's groups stand where it thinks they do in the plan, with nobody else's among them?
 func _own_groups() -> bool:
-	return not life.groups.is_empty() and life.groups.all(func(k): return g.foes.plan[k]["id"] == k and own.region.has_point(Vector2i((g.foes.plan[k]["home"] as Vector2).floor()))) \
+	return not life.groups.is_empty() and life.groups.all(func(k): return g.foes.plan[k]["id"] == k and Spots.owns(b, Vector2i((g.foes.plan[k]["home"] as Vector2).floor()))) \
 		and g.split.camps.all(func(c): return not c["band"] in life.groups)
 
 
-## Is row `y` well away from where the forest meets the Highlands?
-func _well_in(own: LandMap, y: int) -> bool:
-	return y > own.region.position.y + 40 and y < own.region.end.y - 40
+## Is that well away from where the forest meets the Highlands?
+func _well_in(own: ForestMap, at: Vector2) -> bool:
+	return own.share_at(Vector2i(at)) > 0.2

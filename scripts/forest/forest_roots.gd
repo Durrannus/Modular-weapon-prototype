@@ -11,8 +11,6 @@ extends RefCounted
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Breath := preload("res://scripts/breath.gd")
 const Plan := preload("res://scripts/forest/forest_plan.gd")
-const W := Plan.W
-const H := Plan.H
 
 const SHORT_WAYS := 4                 # ways through that spare a long walk
 const SECRETS := 5                    # glades of their own
@@ -27,6 +25,7 @@ const HOLDS := ["chest", "hideaway", "chest", "pool", "chest"]      # what lies 
 
 var gen
 var plan: Plan
+var W := 0                            # forest_plan.gd's
 var dice := RandomNumberGenerator.new()
 var apart := APART
 var found: Array = []                 # [{at: the middle of the roots (forest's own tiles), line, secret: where its glade is, or null}]
@@ -35,6 +34,7 @@ var found: Array = []                 # [{at: the middle of the roots (forest's 
 func _init(gen_) -> void:
 	gen = gen_
 	plan = gen.plan
+	W = plan.W
 	dice.seed = gen.map.seed_value * 7919 + 173
 
 
@@ -52,7 +52,7 @@ func open() -> void:
 ## Is all the ground within `r` tiles close wood, nothing open near it and nothing but trees and thorns to grow there? What
 ## the glades `own` (nodes) open themselves does not count.
 func _wood(at: Vector2, r: float, own: Array = []) -> bool:
-	if at.x < r + 5 or at.x > W - r - 6 or plan.inward(at.y) > H - r - 6 or plan.inward(at.y) < Plan.STRIP + r + 7:
+	if not plan.inside(at, r + 5.0, r + 18.0):
 		return false
 	Breath.take()
 	for y in range(floori(at.y - r), ceili(at.y + r) + 1):

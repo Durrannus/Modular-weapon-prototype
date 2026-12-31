@@ -92,7 +92,7 @@ func _forest(w: Array, said: Dictionary) -> Dictionary:
 	root.add_child(g)
 	Biomes.ON = false
 	var b: Dictionary = g.biomes.all[0]
-	var out := {"form": b["form"], "at": [b["at"].x, b["at"].y], "side": b["side"], "ways": Ways.words(b["ways"]), "changes": {}}
+	var out := {"form": b["form"], "rim": Array(b["rim"]), "way": b["way"], "ways": Ways.words(b["ways"]), "changes": {}}
 	if not said.is_empty():
 		var own = b["own"]
 		out = {"ways": _mark(_own(g.map.kinds)), "along them": _mark(g.chest_plan.map(func(c): return c.get("tile"))),

@@ -353,6 +353,8 @@ func moss_in(cx: int, cy: int) -> Array:
 	var seed_ := map.seed_value
 	if not LandMap.WHOLE.has_point(Vector2i(cx, cy) * LandMap.CHUNK) or float(_hash(cx, cy, seed_ + 5) % 1000) >= float(MOSS_SHARE) * 1000.0:
 		return out
+	if map.own_map(cx * LandMap.CHUNK, cy * LandMap.CHUNK) != null:
+		return out                   # (another biome's ground, rock before it is in: never any, whenever it was asked)
 	var spots: Array = []
 	for y in range(cy * LandMap.CHUNK, (cy + 1) * LandMap.CHUNK):
 		for x in range(cx * LandMap.CHUNK, (cx + 1) * LandMap.CHUNK):

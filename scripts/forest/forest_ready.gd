@@ -20,6 +20,8 @@ var looks: Looks
 var things: Things
 var fields := {}                 # the ground's small pictures as the shader has them, by their names there
 var material: ShaderMaterial
+var rim: ImageTexture            # in a world: the dark over its outer edges (forest_view.gd `rim_of`) ...
+var _rim: Image                  # ... still a picture
 var _pictures := {}              # a sheet -> its picture, read
 var _layers := {}                # "ground" and "face" -> their pictures
 
@@ -31,6 +33,9 @@ func work(map: ForestMap, stop: Array = []) -> bool:
 		looks.dug(map.dug.keys().map(func(i): return ForestMap.tile(i)))
 	if not stop.is_empty():
 		return false
+	if map.joined:
+		_rim = load("res://scripts/forest/forest_view.gd").rim_of(map)
+		Breath.take()
 	looks.draw_shadows()
 	things = Things.new(map, looks)
 	if not stop.is_empty():
@@ -66,6 +71,10 @@ func step() -> bool:
 	if material == null:
 		material = ShaderMaterial.new()
 		material.shader = load("res://shaders/forest_ground.gdshader")
+		return false
+	if _rim != null:
+		rim = ImageTexture.create_from_image(_rim)
+		_rim = null
 		return false
 	if not _pictures.is_empty():
 		var rel: String = _pictures.keys()[0]

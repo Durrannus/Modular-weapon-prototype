@@ -23,11 +23,9 @@ const THIN_LOG := 0.0                           # ... and the great log over who
 const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
-const SEAM := 13.0                              # rows at its near side over which its picture gives way to the Highlands', where it is part of a world
-const RIM := 4.0                                # tiles from its other edges in over which it goes dark ...
-const RIM_OUT := 40.0                           # ... and as far out all is dark: no crown stands out over nothing
-const RIM_UP := [2.0, 9.0]                      # tiles before its near edge: where the dark of its sides starts to thin out, and where it is gone
-const RIM_SIDE := 6.0                           # (at its sides less: the Highlands may lie beside it, forest_side.gd CLEAR)
+const SEAM := 9.0                               # tiles in from the Highlands' chunks (world_shape.gd `seam_at`) where its picture gives way to theirs, where it is part of a world
+const RIM := [1.0, 9.0]                         # tiles in from its outer edges where all is dark, and where the dark begins ...
+const RIM_OUT := 14                             # ... and as far out it is dark still: no crown stands out over nothing
 const BLACK := Color("000001")                  # (as the Highlands' deep rock is once their light has been over it)
 const DARK := 0.16                              # how much darker people are in the deepest shade
 
@@ -70,38 +68,48 @@ func _ready() -> void:
 		var px := map.region.position * 40
 		made.material.set_shader_parameter("laid_from", Vector2(posmod(px.x, 512), posmod(px.y, 512)))
 		made.material.set_shader_parameter("seam", SEAM)
-		made.material.set_shader_parameter("below", map.below)
 		made.material.set_shader_parameter("black", Vector3(BLACK.r, BLACK.g, BLACK.b))
-		add_child(_rim(box))
+		add_child(_rim())
 	ground.material = made.material
 	ground.visible = light == null       # (in a world it is drawn a chunk at a time, with the light that lies there: `_ground`)
 	add_child(ground)
 	stand_round(1 << 30)
 
 
-## Its other three sides go off into the dark, trees and all, so that nobody sees where the land ends. (Toward its near edge the
-## dark thins out over some rows, above the last crowns: one of its ways in may lie near a side.)
-func _rim(box: Rect2) -> Node2D:
-	var n := Node2D.new()
-	n.z_index = 20                    # (over the trees: this view lies 10 under the world)
-	n.draw.connect(func() -> void:
-		var up := -TILE if map.below else TILE
-		var edge := box.position.y if map.below else box.end.y
-		var round_it := func(out: float) -> Array:      # (down one side, along the far end and up the other, so many tiles out)
-			var far := box.end.y + out * TILE if map.below else box.position.y - out * TILE
-			var l := box.position.x - minf(out, RIM_SIDE) * TILE
-			var r := box.end.x + minf(out, RIM_SIDE) * TILE
-			return [Vector2(l, edge + RIM_UP[1] * up), Vector2(l, edge + RIM_UP[0] * up), Vector2(l, far), Vector2(r, far), Vector2(r, edge + RIM_UP[0] * up), Vector2(r, edge + RIM_UP[1] * up)]
-		var lines: Array = [round_it.call(-RIM), round_it.call(0.0), round_it.call(RIM_OUT)]
-		var much := [0.0, 1.0, 1.0]                      # (how dark on each of the three lines, but for their two ends)
-		for side in 2:
-			for k in 5:
-				var four := [[side, k], [side, k + 1], [side + 1, k + 1], [side + 1, k]]
-				var of := four.map(func(q): return 0.0 if q[1] in [0, 5] else much[q[0]])
-				if of.max() <= 0.0:
-					continue
-				n.draw_polygon(four.map(func(q): return lines[q[0]][q[1]]), of.map(func(v): return Color(BLACK, v))))
-	return n
+## Its outer edges go off into the dark, trees and all, as raggedly as they run, so that nobody sees where the land ends; the Highlands'
+## side is no edge. (One pixel a tile, made beforehand: forest_ready.gd.)
+func _rim() -> Sprite2D:
+	var s := Sprite2D.new()
+	s.z_index = 20                    # (over the trees: this view lies 10 under the world)
+	s.centered = false
+	s.texture = made.rim
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.scale = Vector2(TILE, TILE)
+	s.position = Vector2(map.region.position - Vector2i(RIM_OUT, RIM_OUT)) * TILE
+	return s
+
+
+## How dark each tile of it is (off the game's own thread).
+static func rim_of(m: ForestMap) -> Image:
+	var size := m.region.size + Vector2i(RIM_OUT, RIM_OUT) * 2
+	var out := PackedByteArray()
+	out.resize(size.x * size.y * 4)
+	var from := m.region.position - Vector2i(RIM_OUT, RIM_OUT)
+	for y in size.y:
+		for x in size.x:
+			var t := from + Vector2i(x, y)
+			var much := 1.0
+			if m.owns(t.x, t.y):
+				var n := (y - RIM_OUT) * m.region.size.x + x - RIM_OUT
+				much = smoothstep(RIM[1], RIM[0], m.within[n])
+			elif m.shape.is_theirs(Vector2i(t.x >> 4, t.y >> 4)):
+				much = 0.0
+			var i := (y * size.x + x) * 4
+			out[i] = BLACK.r8
+			out[i + 1] = BLACK.g8
+			out[i + 2] = BLACK.b8
+			out[i + 3] = int(much * 255.0)
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, out)
 
 
 func _exit_tree() -> void:
@@ -117,7 +125,7 @@ func _process(delta: float) -> void:
 		return                    # (nobody is near: in a world of more than this forest that is most of the time)
 	_thin_crowns(delta)
 	for p in players:
-		if is_instance_valid(p) and map.region.has_point(Vector2i((p.global_position / TILE).floor())):
+		if is_instance_valid(p) and map.owns(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE)):
 			var k := 1.0 - DARK * looks.shade_at(p.global_position / TILE)
 			p.modulate = Color(k, k, k)
 
@@ -153,7 +161,8 @@ func _chunks_of(see: Rect2) -> Dictionary:
 	see = see.intersection(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE))
 	for cy in range(floori(see.position.y / side), ceili(see.end.y / side)) if see.has_area() else []:
 		for cx in range(floori(see.position.x / side), ceili(see.end.x / side)):
-			out[Vector2i(cx, cy)] = true
+			if map.owns(cx * CHUNK, cy * CHUNK):
+				out[Vector2i(cx, cy)] = true
 	return out
 
 

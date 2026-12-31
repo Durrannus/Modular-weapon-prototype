@@ -28,6 +28,7 @@ const NOWHERE := Vector2i(-9999, -9999)
 const MID := 384             # the tile of the cave mouth
 const UNDER_FACE := 2       # buried ore this many tiles straight behind a seen ore face of its kind shows (ore_shows)
 const CHUNK := 16            # tiles a side of one painted piece of land
+const ROUND := [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
 const TILE_PX := 16
 const Veins := preload("res://scripts/highlands/veins.gd")
 const ADDABLE := ["pine_stump", "stump_pine", "stump_pine_b", "stump_rowan"]   # what can be put on the land after it is made (a world save may hold nothing else; each tree's own stump: version 138)
@@ -61,10 +62,10 @@ var rings: Array = [24.0, 106.0, 204.0, 298.0]   # ... and where its rings end, 
 var main_ways := {}             # (the smaller form) named place -> the tiles down the middle of the main way to it, from the cave out
 var region := Rect2i()           # the part of the map that has anything but solid rock in it (the Highlands')
 ## OTHER BIOMES ON THE SAME SHEET (README, "Joining the forest to the world, step three"; biomes.gd puts them there while the
-## game runs). `lands`: [{id, box: the ground it lies on, own: its own map, null until it is all in}]. What every tile is
+## game runs). `lands`: [{id, shape: which chunks are its own (world_shape.gd), own: its own map, null until it is all in}]. What every tile is
 ## and what shuts it is copied onto this map (`lay_row`), so whoever asks this map walks from one to the other; what is
 ## done to its ground is kept by its own map (`dig` and the rest hand it on), and saved with it. `wide`: the Highlands
-## and all of them. A box is rock, that nobody digs, until its land is in.
+## and all of them. Its chunks are rock, that nobody digs, until its land is in.
 var lands: Array = []
 var wide := Rect2i()
 var thick := PackedByteArray()   # by `key`: 0, or what stands on a tile so close that nobody gets through (forest_map.gd: trees, thorns, roots). Empty while there is only the Highlands
@@ -463,9 +464,8 @@ func fixed(x: int, y: int) -> bool:
 	for k in keeps:
 		if (k as Rect2i).has_point(Vector2i(x, y)):
 			return true
-	for l: Dictionary in lands:                # (where another land is to come, or its edge that nobody gets to)
-		if (l["box"] as Rect2i).has_point(Vector2i(x, y)):
-			return true
+	if not lands.is_empty() and inside(x, y) and not _land_at(x, y).is_empty():      # (where another land is to come, or its edge that nobody gets to)
+		return true
 	return x < region.position.x + 3 or y < region.position.y + 3 or x >= region.end.x - 3 or y >= region.end.y - 3
 
 
@@ -810,36 +810,42 @@ func walkable(x: int, y: int) -> bool:
 
 # --- Another biome's ground on this sheet (biomes.gd) --------------------------------------------------------------------
 
+## The one of `lands` whose ground tile (x, y) is; {}: the Highlands', or nobody's. (Not a tile outside the whole land.)
+func _land_at(x: int, y: int) -> Dictionary:
+	for l: Dictionary in lands:
+		if (l["shape"].chunks as PackedByteArray)[((y - LOW) >> 4) * (ROW / CHUNK) + ((x - LOW) >> 4)] != 0:
+			return l
+	return {}
+
+
 ## The map of the biome whose ground tile (x, y) is, once it is in (null: the Highlands, or rock).
 func own_map(x: int, y: int) -> RefCounted:
-	for l: Dictionary in lands:
-		if l["own"] != null and (l["box"] as Rect2i).has_point(Vector2i(x, y)):
-			return l["own"]
-	return null
+	if lands.is_empty() or not inside(x, y):
+		return null
+	return _land_at(x, y).get("own")
 
 
-## The Highlands and every biome's box.
+## The Highlands and the box round every biome.
 func all_ground() -> Rect2i:
 	return wide if wide.has_area() else region
 
 
-## A biome will lie on `box`, which is rock still.
-func make_room(id: String, box: Rect2i) -> void:
-	lands.append({"id": id, "box": box, "own": null})
-	wide = all_ground().merge(box)
+## A biome will lie on the chunks `shape` gives it, which are rock still.
+func make_room(id: String, shape: RefCounted) -> void:
+	lands.append({"id": id, "shape": shape, "own": null})
+	wide = all_ground().merge(shape.box)
 	if thick.is_empty():
 		thick.resize(COUNT)
 
 
-## One row of a biome's own map (`from`, made at the same place) is copied onto this one.
-func lay_row(from: RefCounted, box: Rect2i, y: int) -> void:
-	if y < from.region.position.y or y >= from.region.end.y:
-		return                           # (the box is whole chunks, and may be a little more than its land: that stays rock)
+## One row of a biome's own map (`from`, made at the same place) is copied onto this one: `runs`, its own tiles in it (world_shape.gd `runs`).
+func lay_row(from: RefCounted, y: int, runs: Array) -> void:
 	var its: PackedByteArray = from.kinds
 	var shut: PackedByteArray = from.thick
-	for k in range(key(maxi(box.position.x, from.region.position.x), y), key(mini(box.end.x, from.region.end.x), y)):
-		kinds[k] = its[k]
-		thick[k] = shut[k]
+	for run: Vector2i in runs:
+		for k in range(key(run.x, y), key(run.y, y)):
+			kinds[k] = its[k]
+			thick[k] = shut[k]
 
 
 ## All its rows are laid: what stands on it stands on this map too, and from now on it is part of the land.
@@ -858,10 +864,10 @@ func follow(its: RefCounted, i: int) -> void:
 	thick[i] = its.thick[i]
 
 
-## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'. But the last row
-## of chunks before the Highlands is moor in both, and both draw it: there the one picture gives way to the other.)
+## Is chunk (cx, cy) another biome's? (Its own view draws it, not the Highlands'. But one right beside the Highlands' is the same hills
+## and moor in both, and both draw it: there the one picture gives way to the other.)
 func elsewhere(cx: int, cy: int) -> bool:
-	return lands.any(func(l): return (l["box"] as Rect2i).grow_side(SIDE_TOP if l["box"].position.y > MID else SIDE_BOTTOM, -CHUNK).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
+	return not lands.is_empty() and lands.any(func(l): return l["shape"].apart(cx, cy))
 
 
 ## (No two chunks of the land share a number, below zero either: it is far fewer than 1,024 chunks wide.)

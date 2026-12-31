@@ -54,9 +54,9 @@ static func make(map) -> Array:
 	return out
 
 
-## 0 at the forest's foot, where the ways in are, to 1 at its far end.
+## 0 by the Highlands, where the ways in are, to 1 at its far edge.
 static func deep(map, at: Vector2) -> float:
-	return clampf(1.0 - (at.y - map.region.position.y) / float(map.region.size.y), 0.0, 1.0)
+	return map.share_at(at)
 
 
 static func _pick(weights: Dictionary, how_deep: float, not_these: Array, dice: RandomNumberGenerator) -> String:

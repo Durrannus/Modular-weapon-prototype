@@ -1,6 +1,6 @@
 extends Node
 ## THE OTHER BIOMES OF A WORLD (README, "Joining the forest to the world, step three"; the plan: design/hollowoak-build-1/JOINING.md).
-## Each lies on the same big sheet of tiles as the Highlands, in a box of its own that is solid rock until its land is laid
+## Each lies on the same big sheet of tiles as the Highlands, on ground of its own right beside theirs (world_shape.gd) that is solid rock until its land is laid
 ## there; and that happens only once somebody comes near, while the game goes on:
 ##   "far"     nobody has been near it. Nothing is made.
 ##   "laying"  somebody has come within NEAR tiles. Each computer lays the biome on a thread of its own (forest_job.gd), which takes
@@ -10,9 +10,9 @@ extends Node
 ## Once begun it goes on to the end whatever anybody does (falls, travels, walks off), and everything that the game's rules
 ## read changes on the same ticks on both computers; only how long a computer's own laying takes is its own affair.
 ##
-## A biome that nobody has ever been near is not in the save: it is made from the world's number, and may still change with the
-## game. Once somebody has been near it or one of its ways the save keeps where it lies, the ways to it (forest_ways.gd) and the form it was made in, so that nothing
-## somebody has walked in ever moves; from the first step in it also what was done to it, and it is laid as the world is
+## A biome that nobody has ever been near is made from the world's number, and may still change with the game: the save has only how far out the
+## Highlands went when the world first had one (`rim`), so that no border moves with what is built or dug later. Once somebody has been near it or
+## one of its ways the save keeps the ways to it, too (forest_ways.gd), and the form it was made in, so that nothing somebody has walked in ever moves; from the first step in it also what was done to it, and it is laid as the world is
 ## opened, behind the loading screen.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -20,7 +20,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const ForestJob := preload("res://scripts/forest/forest_job.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const ForestView := preload("res://scripts/forest/forest_view.gd")
-const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
+const Shape := preload("res://scripts/highlands/world_shape.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
 const DeepQuarryPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
@@ -39,6 +39,7 @@ const STIR := 34                      # ticks from one stone of it that stirs to
 const NET_NAME := "biomes"
 const NET_ACTS := ["ready"]
 const TILE := 32.0
+const RIM_LEAST := 60.0               # tiles from the cave: no Highlands are smaller, whatever a save says
 const FOREST := "forest"
 const FORM := 1                       # the form a forest is laid in that nobody has been near yet ...
 const FORMS := [1]                    # ... and all that this game can lay (WorldGen.FORMS: a change to how it is laid is a new one, and the old stay)
@@ -51,7 +52,7 @@ static var ROWS := 6                  # rows of tiles put onto the land in one t
 signal came(id: String)               # a biome is there from now on
 
 var game
-var all: Array = []                   # [{id, box, at: its own top left corner, state, row, ready: the computers that are, been, kept: somebody has been near, form, ways, stones: the boulders that shut them until it is there, changes, job, own, view, life, favour: what the herbalist wants there (herb_plan.gd), folk: what the save has of its people}]
+var all: Array = []                   # [{id, shape: whose ground is whose (world_shape.gd; null: not known yet), box: round its ground, rim, way: what that is made of, state, row, ready: the computers that are, been, kept: somebody has been near, form, ways, stones: the boulders that shut them until it is there, changes, job, own, view, life, favour: what the herbalist wants there (herb_plan.gd), folk: what the save has of its people}]
 
 
 # --- As a world is opened (highlands.gd `lay_land`; it may be on a thread) --------------------------------------------------
@@ -63,32 +64,45 @@ static func plan(map: LandMap, saved: Dictionary) -> Array:
 		return []
 	ForestTrees.know()
 	var its := _kept(map, saved)
-	var known: bool = its.is_empty() or its["form"] in FORMS
+	var known: bool = not its.has("form") or its["form"] in FORMS
 	var been: bool = known and its.get("changes") is Dictionary
-	var box := Rect2i()
+	var b := {"id": FOREST, "shape": null, "box": Rect2i(), "rim": null, "way": -1, "state": "far" if known else "unknown", "row": 0, "ready": {}, "been": been, "kept": known and its.has("form"),
+		"form": its.get("form", FORM), "ways": its.get("ways"), "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null, "life": null, "favour": {}, "folk": its.get("folk")}
 	if not its.is_empty():
-		box = Side.box(its["at"])
-		map.make_room(FOREST, box)
+		_lies(b, map, its["rim"], its["way"])
 	# (Laid by a newer game in a way this one does not know: it stays shut, and the save keeps it as it is.)
-	return [{"id": FOREST, "box": box, "at": its.get("at", LandMap.NOWHERE), "side": its.get("side", 0), "state": "far" if known else "unknown", "row": 0, "ready": {}, "been": been, "kept": known and not its.is_empty(),
-		"form": its.get("form", FORM), "ways": its.get("ways"), "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null, "life": null, "favour": {}, "folk": its.get("folk")}]
+	return [b]
 
 
-## What the save keeps of it, read back ({}: nothing, or nothing that fits this land).
+## Which ground is its own, once the Highlands' outline (`rim`) and the way its main way in lies are known.
+static func _lies(b: Dictionary, map: LandMap, rim: PackedFloat32Array, way: int) -> void:
+	b["rim"] = rim
+	b["way"] = way
+	b["shape"] = Shape.new(map.seed_value, way, rim)
+	b["shape"].lay_chunks()
+	b["box"] = b["shape"].box
+	map.make_room(b["id"], b["shape"])
+
+
+## What the save keeps of it, read back ({}: nothing, or nothing that fits this land; only "rim" and "way": nobody has been near it).
 static func _kept(map: LandMap, saved: Dictionary) -> Dictionary:
 	var all_ = saved.get("biomes")
 	var said = all_.get(FOREST) if all_ is Dictionary else null
-	if not said is Dictionary or not (said.get("form") is int or said.get("form") is float):
+	if not said is Dictionary or not said.get("rim") is Array or not (said.get("way") is int or said.get("way") is float):
 		return {}
-	var at = _tile(said.get("at"))
-	if at == null or not LandMap.WHOLE.encloses(Side.box(at)) or Side.box(at).has_point(Vector2i(map.spawn)) or not said.get("ways") is Array or not said.get("side", 0) in [-1, 0, 1, -1.0, 0.0, 1.0]:
+	if said["rim"].size() != Shape.RIMS or not said["rim"].all(func(r): return (r is int or r is float) and r >= RIM_LEAST and r <= Shape.MOST) or said["way"] < 0 or said["way"] >= Shape.WAYS:
 		return {}
-	var ways := Ways.read(said["ways"])
-	return {} if ways.size() != said["ways"].size() else {"at": at, "form": int(said["form"]), "side": int(said.get("side", 0)), "ways": ways, "changes": said.get("changes"), "folk": said.get("folk")}
-
-
-static func _tile(v):
-	return Vector2i(int(v[0]), int(v[1])) if v is Array and v.size() == 2 and v.all(func(n): return n is int or n is float) else null
+	var out := {"rim": PackedFloat32Array(said["rim"]), "way": int(said["way"])}
+	if not said.has("ways"):
+		return out
+	if not (said.get("form") is int or said.get("form") is float):
+		return {}
+	var shape := Shape.new(map.seed_value, out["way"], out["rim"])
+	shape.lay_chunks()
+	var ways := Ways.read(said["ways"], shape)
+	if ways.is_empty():
+		return {}
+	return out.merged({"form": int(said["form"]), "ways": ways, "changes": said.get("changes"), "folk": said.get("folk")})
 
 
 ## The ways to them are cut into the land, after everybody else's plans and before a save's own changes. `saved`:
@@ -111,7 +125,7 @@ static func open_ways(list: Array, map: LandMap, crown: Dictionary, saved: Dicti
 		if b["ways"] == null and not _settle(b, map, crown, used, clear):
 			list.erase(b)
 			continue
-		var its := Ways.cut(map, crown, b["ways"], map.seed_value, b["at"], used)
+		var its := Ways.cut(map, crown, b["ways"], map.seed_value, b["shape"], used)
 		for what: String in out:
 			out[what].append_array(its[what])
 	if not list.is_empty():
@@ -122,24 +136,20 @@ static func open_ways(list: Array, map: LandMap, crown: Dictionary, saved: Dicti
 	return out
 
 
-## Where the forest is to lie, and its ways: straight on from the Scrapyard's gate through the cave (forest_side.gd). False: no room.
+## Where the forest is to lie, unless the save says so, and its ways: straight on from the Scrapyard's gate through the cave (forest_side.gd). False: no room.
 static func _settle(b: Dictionary, map: LandMap, crown: Dictionary, used: Dictionary, clear: Dictionary) -> bool:
-	var busy := used.merged(clear)
-	for r: Rect2i in map.keeps:
-		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
-				busy[Vector2i(x, y)] = true
-	var line := Side.line(crown, Ways.squares(map, crown, map.region.grow(5 * Ways.C), used, clear))
+	var g := Ways.squares(map, crown, map.region.grow(12 * Ways.C), used, clear)
+	var line := Side.line(crown, g)
 	if line["mouth"] == LandMap.NOWHERE:
 		return false
-	var its := Side.place(map, line, busy)
-	if its.is_empty():
-		return false
-	b["at"] = its["at"]
-	b["side"] = its["side"]
-	b["box"] = Side.box(its["at"])
-	b["ways"] = Ways.plan(map, crown, line, its, used, clear)
-	map.make_room(FOREST, b["box"])
+	if b["shape"] == null:
+		var busy := used.merged(clear)
+		for r: Rect2i in map.keeps:
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					busy[Vector2i(x, y)] = true
+		_lies(b, map, Side.outline(map, busy), Side.way_of(line))
+	b["ways"] = Ways.plan(g, line, b["shape"], Side.gates(b["shape"]))
 	return not b["ways"].is_empty()
 
 
@@ -159,7 +169,7 @@ static func finish(list: Array, map: LandMap) -> void:
 		if b["job"].map == null:
 			continue                          # (given up)
 		for y in range(b["box"].position.y, b["box"].end.y):
-			map.lay_row(b["job"].map, b["box"], y)
+			map.lay_row(b["job"].map, y, b["shape"].runs(y))
 		b["own"] = b["job"].map
 		map.let_in(b["id"], b["own"])
 		b["state"] = "here"
@@ -167,7 +177,7 @@ static func finish(list: Array, map: LandMap) -> void:
 
 static func _start(b: Dictionary, number: int, stop: Array, gently: bool) -> void:
 	b["job"] = ForestJob.new()
-	b["job"].start(number, b["at"], b["changes"], stop, gently, b["ways"].map(func(w): return w["in"]), b["form"], b["side"])
+	b["job"].start(number, b["shape"], b["changes"], stop, gently, b["ways"].map(Ways.gate_of), b["form"])
 	b["kept"] = true
 
 
@@ -197,7 +207,7 @@ func edges() -> void:
 			b["edge"] = Edge.new()
 			b["edge"].name = "ForestEdge"
 			add_child(b["edge"])
-			b["edge"].setup(game, b["ways"], Ways.off(b["at"]))
+			b["edge"].setup(game, b["ways"], b["shape"])
 			if b["state"] == "here":
 				b["edge"].came(b["ways"], b["own"])
 
@@ -212,8 +222,7 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	Breath.give_way = game != null and game.land != null and not game.land._asked.is_empty()
 	if game != null and game.charts != null and not game.charts.is_open:
-		var at := Vector2i((game.rig.view_rect().get_center() / TILE).floor())
-		game.charts.title = "Hollowoak Forest" if all.any(func(b): return b["state"] == "here" and b["box"].has_point(at)) else "Map of the Highlands"
+		game.charts.title = "Map of the World" if all.any(func(b): return b["been"]) else "Map of the Highlands"
 
 
 func tick(delta: float) -> void:
@@ -221,12 +230,12 @@ func tick(delta: float) -> void:
 		match b["state"]:
 			"far":
 				b["kept"] = b["kept"] or _by_a_way(b)
-				if _nearest(b["box"]) <= NEAR:
+				if _nearest(b) <= NEAR:
 					b["state"] = "laying"
 					_start(b, game.world_seed, [], true)
 			"laying":
 				_stir(b)
-				if _nearest(b["box"]) <= AT_IT:
+				if _nearest(b) <= AT_IT:
 					Breath.hurry()
 				if not b.has("said") and b["job"].step():
 					b["said"] = true
@@ -235,7 +244,7 @@ func tick(delta: float) -> void:
 				_put_in(b)
 			"here":
 				b["life"].tick(delta)
-				if not b["been"] and _nearest(b["box"]) <= 0.0:
+				if not b["been"] and _nearest(b) <= 0.0:
 					b["been"] = true
 
 
@@ -268,14 +277,12 @@ func ready(i: int, id: String) -> void:
 				b["state"] = "in"
 
 
-## How many tiles the nearest player is from this ground (0: somebody is on it).
-func _nearest(box: Rect2i) -> float:
+## How many tiles the nearest player is from a biome's ground (0: somebody is on it).
+func _nearest(b: Dictionary) -> float:
 	var least := INF
-	var ground := Rect2(Vector2(box.position) * TILE, Vector2(box.size) * TILE)
 	for p in game.players:
 		if is_instance_valid(p):
-			var at: Vector2 = p.global_position
-			least = minf(least, 0.0 if ground.has_point(at) else at.distance_to(at.clamp(ground.position, ground.end)) / TILE)
+			least = minf(least, b["shape"].off(p.global_position / TILE))
 	return least
 
 
@@ -297,23 +304,26 @@ func _put_in(b: Dictionary) -> void:
 		if b["row"] >= box.size.y:
 			break
 		var y: int = box.position.y + int(b["row"])
-		game.map.lay_row(its, box, y)
-		game.foes.nav.row_laid(y, box.position.x, box.end.x)
+		var runs: Array = b["shape"].runs(y)
+		game.map.lay_row(its, y, runs)
+		for run: Vector2i in runs:
+			game.foes.nav.row_laid(y, run.x, run.y)
 		b["row"] += 1
 	if b["row"] < box.size.y:
 		return
 	its.age = game.map.age
 	b["own"] = its
 	game.map.let_in(b["id"], its)
-	game.foes.nav.last_row_laid(box.end.y - 1, box.position.x, box.end.x)
+	game.foes.nav.rows_laid(b["shape"])
 	game.foes.nav.things_laid(its.things)
 	b["state"] = "here"
 	for key in game.solid.bodies:
-		if box.has_point(game.solid.bodies[key]["at"] * LandMap.CHUNK):
+		var c: Vector2i = game.solid.bodies[key]["at"] * LandMap.CHUNK
+		if b["shape"].owner_of(c.x, c.y) != Shape.NOBODY:
 			game.solid.changed(key)
-	for x in range(box.position.x, box.end.x, LandMap.CHUNK / 2):
-		game.land.changed(Vector2i(x, Ways.edge(b["at"])), true)
-		game.land.changed(Vector2i(x, Ways.edge(b["at"]) - 1), true)          # (the Highlands' own picture of the rows beside theirs: LandMap.elsewhere)
+	for c: Vector2i in b["shape"].seams:          # (the Highlands' own picture of what lies right beside them: LandMap.elsewhere)
+		for corner: Vector2i in [Vector2i(0, 0), Vector2i(15, 0), Vector2i(0, 15), Vector2i(15, 15)]:
+			game.land.changed(c * LandMap.CHUNK + corner, true)
 	_show(b)
 	enliven()
 	b["edge"].came(b["ways"], b["own"])
@@ -391,7 +401,7 @@ func dug(tile: Vector2i) -> void:
 	for b: Dictionary in all:
 		if b.get("edge") != null:
 			b["edge"].dug(tile)
-		if b["life"] != null and b["box"].has_point(tile):
+		if b["life"] != null and b["shape"].owner_of(tile.x, tile.y) != Shape.NOBODY:
 			b["life"].dug(tile)
 
 
@@ -410,7 +420,7 @@ func herbalist() -> Object:
 
 ## What they ask for, as the goal's line (folk.gd `aim`): on the forest's own ground ...
 func aim_there() -> String:
-	return _life().aim() if _life() != null and all.any(func(b): return b["state"] == "here" and _nearest(b["box"]) <= 0.0) else ""
+	return _life().aim() if _life() != null and all.any(func(b): return b["state"] == "here" and _nearest(b) <= 0.0) else ""
 
 
 ## ... and, near your cave, the room the woodcutter would like there.
@@ -457,13 +467,15 @@ func has_found(place: String) -> bool:
 
 # --- Saves and the other computer -------------------------------------------------------------------------------------------
 
-## The biomes somebody has been near. What another version of the game keeps of biomes this one does not know stays as it is.
+## How far out the Highlands went, and what is to stay of the biomes somebody has been near. What another version of the game keeps of biomes this one does not know stays as it is.
 func world_data() -> Dictionary:
 	var had = game.world_save.get("biomes")
 	var out: Dictionary = had.duplicate() if had is Dictionary else {}
 	for b: Dictionary in all:
-		if b["kept"]:
-			out[b["id"]] = {"form": b["form"], "at": [b["at"].x, b["at"].y], "side": b["side"], "ways": Ways.words(b["ways"])}
+		if b["state"] != "unknown":
+			out[b["id"]] = {"rim": Array(b["rim"]).map(func(r): return int(r)), "way": b["way"]}
+			if b["kept"]:
+				out[b["id"]].merge({"form": b["form"], "ways": Ways.words(b["ways"])})
 			if b["been"]:
 				out[b["id"]]["changes"] = b["own"].changes()
 				out[b["id"]]["folk"] = b["life"].world_data() if b["life"] != null else b["folk"]

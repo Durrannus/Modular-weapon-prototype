@@ -10,6 +10,9 @@ const PX := 40.0                       # picture pixels to a tile
 const OLD_TRUNK := Rect2i(-1, -1, 3, 2)   # what an ancient tree's trunk stands on; the row its roots spread along is one more to either side
 const TRODDEN := {"woodcutter": Vector2(2, 1.5), "herbalist": Vector2(4, 2.5), "cart": Vector2(4, 2.5), "oak": Vector2(3, 2), "camp": Vector2(7, 4.5), "hideout": Vector2(3.5, 2.5)}
 const WELD := Vector2(0, -5)           # where the Weld Stone stands in the ruin, from its middle: before the mural
+const ROUND := 8.0                     # tiles of a square place's corners that are round ...
+const BAYS := [4.2, 1.8]               # ... and how far its edge goes in and out: in wide bays, in small nicks
+const OUT_BY := 5                      # (it never goes out farther than this)
 const RING := 7                       # how thick the thorns stand round the Stag's grove
 
 
@@ -22,11 +25,10 @@ static func lay(gen) -> void:
 	_bear(gen, gen.plan.spots["bear"])
 	_grove(gen, gen.plan.spots["grove"])
 	_family(gen, gen.plan.spots["family"])
-	_scrapyard(gen)
 
 
 static func _lay_tile(gen, x: int, y: int, thick: int, kind := -1) -> void:
-	if x < 2 or y < 2 or x >= Plan.W - 2 or y >= Plan.H:
+	if x < 1 or y < 1 or x > gen.W - 2 or y > gen.H - 2 or gen.plan.mine[y * gen.W + x] != Plan.OPEN_:
 		return
 	var i := ForestMap.key(x + gen.corner.x, y + gen.corner.y)
 	gen.map.thick[i] = thick
@@ -39,6 +41,14 @@ static func _lay_tile(gen, x: int, y: int, thick: int, kind := -1) -> void:
 ## How far inside an oval of `half` tiles round `at` a tile is: 1 in the middle, 0 at its rim, ragged by `rough`.
 static func _within(gen, at: Vector2, half: Vector2, x: int, y: int, rough := 0.16) -> float:
 	return 1.0 - Vector2((x - at.x) / half.x, (y - at.y) / half.y).length() + gen.noise(x, y, 6.0, 20) * rough
+
+
+## The same for a place that is wide and square in itself, in tiles: its corners are round, and its edge goes in and out in bays, so that the
+## wood stands round it as raggedly as round any clearing.
+static func _in_block(gen, at: Vector2, half: Vector2, t: Vector2i) -> float:
+	var off := (Vector2(t) - at).abs() - half + Vector2(ROUND, ROUND)
+	var past := off.max(Vector2.ZERO).length() + minf(maxf(off.x, off.y), 0.0) - ROUND
+	return gen.noise(t.x, t.y, 15.0, 36) * BAYS[0] + gen.noise(t.x, t.y, 5.0, 37) * BAYS[1] - past
 
 
 static func _each(at: Vector2, half: Vector2, grow: int) -> Array:
@@ -84,7 +94,7 @@ static func sign_of(id: String, s: Dictionary) -> Vector2:
 ## Ground worn bare by whoever lives there, ragged at its edge.
 static func _tread(gen, at: Vector2, half: Vector2) -> void:
 	for t: Vector2i in _each(at, half, 1):
-		if _within(gen, at, half, t.x, t.y, 0.5) > 0.0 and t.x > 2 and t.y > 2 and t.x < Plan.W - 2:
+		if _within(gen, at, half, t.x, t.y, 0.5) > 0.0 and gen.plan.inside(Vector2(t), 0.0, 0.0):
 			var i: int = ForestMap.key(t.x + gen.corner.x, t.y + gen.corner.y)
 			if gen.map.thick[i] == ForestMap.CLEAR and gen.map.kinds[i] in [ForestMap.GRASS, ForestMap.SCRUB]:
 				gen.map.kinds[i] = ForestMap.PATH
@@ -134,7 +144,7 @@ static func _keep_shut(gen) -> void:
 	var r: Rect2i = gen.plan.keep
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			if gen.open[y * Plan.W + x] < 1.0:
+			if gen.open[y * gen.W + x] < 1.0:
 				_lay_tile(gen, x, y, ForestMap.TREES)
 
 
@@ -143,7 +153,7 @@ static func _shrine(gen, s: Dictionary) -> void:
 	for t: Vector2i in _each(s["at"], s["half"], 2):
 		if _within(gen, s["at"], s["half"], t.x, t.y) <= 0.0:
 			continue
-		var on_way: bool = gen.open[t.y * Plan.W + t.x] > 0.0
+		var on_way: bool = gen.open[t.y * gen.W + t.x] > 0.0
 		var ring := absf(Vector2((t.x - s["at"].x) / s["half"].x, (t.y - s["at"].y) / s["half"].y).length() - 0.66) < 0.07
 		var off := Vector2(t.x - s["at"].x, t.y - s["at"].y)
 		var round_it := Vector2(off.x, off.y * 1.25).length()
@@ -160,8 +170,9 @@ static func _shrine(gen, s: Dictionary) -> void:
 ## stubs of its front; two of the nine are lost to the trees. The mural stands in the middle one of the back row, and an
 ## arch is a way through each back wall that still has one.
 static func _ruin(gen, s: Dictionary) -> void:
-	for t: Vector2i in _each(s["at"], s["half"], 0):
-		_lay_tile(gen, t.x, t.y, ForestMap.CLEAR)
+	for t: Vector2i in _each(s["at"], s["half"], OUT_BY):
+		if _in_block(gen, s["at"], s["half"], t) > 0.0:
+			_lay_tile(gen, t.x, t.y, ForestMap.CLEAR)
 	var lost: Array = [[0, 2, 6, 8][gen.dice.randi() % 4], [3, 5][gen.dice.randi() % 2]]
 	for i in 9:
 		var back: Vector2 = s["at"] + Vector2((i % 3 - 1) * 13.5, [-9.0, 1.0, 10.0][i / 3])
@@ -174,7 +185,7 @@ static func _ruin(gen, s: Dictionary) -> void:
 
 static func _lost_hall(gen, back: Vector2) -> void:
 	for t: Vector2i in _each(back + Vector2(0, 2), Vector2(4, 3), 0):
-		if _within(gen, back + Vector2(0, 2), Vector2(4, 3), t.x, t.y, 0.3) > 0.0 and gen.open[t.y * Plan.W + t.x] <= 0.0:
+		if _within(gen, back + Vector2(0, 2), Vector2(4, 3), t.x, t.y, 0.3) > 0.0 and gen.open[t.y * gen.W + t.x] <= 0.0:
 			_lay_tile(gen, t.x, t.y, ForestMap.TREES)
 	_wall(gen, "ruin_b", back + Vector2(-5, 0))
 	_wall(gen, "ruin_stub", back + Vector2(5.4, 4))
@@ -216,7 +227,7 @@ static func _wall(gen, piece: String, foot: Vector2, flip := false) -> bool:
 	var through := piece == "ruin_arch"
 	for t: Vector2i in tiles_of(piece, foot, flip, 0.0, through):
 		var i: int = ForestMap.key(t.x + gen.corner.x, t.y + gen.corner.y)
-		if gen.open[t.y * Plan.W + t.x] > 0.4 or gen.map.thick[i] == ForestMap.WALL and piece in ["ruin_pillar", "ruin_b", "ruin_stub"]:
+		if gen.open[t.y * gen.W + t.x] > 0.4 or gen.map.thick[i] == ForestMap.WALL and piece in ["ruin_pillar", "ruin_b", "ruin_stub"]:
 			return false
 	stand(gen, piece, foot, flip, 0.0, through)
 	return true
@@ -225,9 +236,9 @@ static func _wall(gen, piece: String, foot: Vector2, flip := false) -> bool:
 ## The bear's cave: a room in the rock with a mouth to the south, and room to go round something huge asleep in it.
 static func _bear(gen, s: Dictionary) -> void:
 	var at: Vector2 = s["at"]
-	for t: Vector2i in _each(at, s["half"] + Vector2(4, 4), 0):
-		if t.y > int(s["door"].y) - 3 and gen.open[t.y * Plan.W + t.x] > -2.0:
-			continue
+	for t: Vector2i in _each(at, s["half"] + Vector2(2, 2), OUT_BY):
+		if t.y > int(s["door"].y) - 3 and gen.open[t.y * gen.W + t.x] > -2.0 or maxf(_in_block(gen, at, s["half"] + Vector2(2, 2), t), _within(gen, at + Vector2(0, -1), s["half"] + Vector2(1, 1), t.x, t.y, 0.12)) <= 0.0:
+			continue                                      # (rock all round its room, whatever the edge does)
 		_lay_tile(gen, t.x, t.y, ForestMap.CLEAR, ForestMap.ROCK)
 	for t: Vector2i in _each(at, s["half"], 0):
 		if _within(gen, at + Vector2(0, -1), s["half"] - Vector2(2, 2), t.x, t.y, 0.12) > 0.0:
@@ -279,16 +290,6 @@ static func old_tree(gen, at: Vector2, deep := 2) -> void:
 
 static func family_tree(s: Dictionary) -> Vector2:
 	return s["at"] + Vector2(0, s["half"].y + 1)
-
-
-## The back of Rattlecrown's Scrapyard, standing up into the strip of moor.
-static func _scrapyard(gen) -> void:
-	var r: Rect2i = gen.plan.scrap
-	if not r.has_area():
-		return
-	for y in range(r.position.y - 3, r.end.y):
-		for x in range(r.position.x - 2, r.end.x + 2):
-			_lay_tile(gen, x, y, ForestMap.CLEAR, ForestMap.ROCK)
 
 
 ## Is this open tile one that nobody can reach on purpose?

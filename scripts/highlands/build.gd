@@ -276,8 +276,9 @@ func _somebody_in(t: Vector2i) -> bool:
 func _zone(t: Vector2i, light := false, bed := false) -> String:
 	if absi(t.x - map.mouth.x) <= 1 and t.y >= map.mouth.y and t.y - map.mouth.y <= 2:
 		return "Not by the door"
-	if not light and not bed and map.own_map(t.x, t.y) != null:
-		return "The roots run too deep here"     # (Hollowoak Forest: torches, lanterns and beds of earth only, for now)
+	var its = map.own_map(t.x, t.y) if not light and not bed else null
+	if its != null and its.ground(t.x, t.y) != its.MOOR:
+		return "The roots run too deep here"     # (Hollowoak Forest: torches, lanterns and beds of earth only, for now; on the moor at its edge, which looks like the Highlands', all that may be built there)
 	# (Before the ground kept by places: the Scrapyard's is kept too, so inside it only said "Not here" until 162.)
 	var plan: Dictionary = game.crown_plan if game != null and "crown_plan" in game else {}
 	if plan.get("yard") is Rect2i and (plan["yard"] as Rect2i).grow(2).has_point(t):

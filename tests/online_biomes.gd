@@ -7,6 +7,7 @@ extends "res://tests/online_highlands.gd"
 ##   dawdle=12                        seconds this computer takes longer to lay it
 ##   there                            the world's players have been in it: it must be there from the start
 
+const Spots := preload("res://tests/forest_spots.gd")
 const Biomes := preload("res://scripts/highlands/biomes.gd")
 const ForestJob := preload("res://scripts/forest/forest_job.gd")
 
@@ -52,7 +53,7 @@ func _life() -> void:
 	var one_first := 0
 	if not there:
 		if me == 1:
-			Net.command(["test_go", float(box.get_center().x) * TILE, float(box.position.y - 100 if box.position.y > LandMap.MID else box.end.y + 100) * TILE])
+			Net.command(["test_go", Spots.by_way(b, 100.0).x * TILE, Spots.by_way(b, 100.0).y * TILE])
 		while not over and b["state"] == "far":
 			await _step()
 		if me == 1:

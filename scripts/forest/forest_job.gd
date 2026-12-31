@@ -9,6 +9,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Ready := preload("res://scripts/forest/forest_ready.gd")
 const OnMap := preload("res://scripts/forest/forest_on_map.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
+const Shape := preload("res://scripts/highlands/world_shape.gd")
 const Breath := preload("res://scripts/breath.gd")
 
 static var SLOW := 0.0          # (the checks: seconds a computer dawdles before it is done)
@@ -24,19 +25,19 @@ var _gently := false             # the game is played meanwhile: it draws breath
 
 
 ## `stop`: whoever holds this list may put something in it, and the land is given up. `gently`: the game is played meanwhile.
-## `ins`: the ways in that go on into the Highlands (forest_gen.gd). `form`: the form it is laid in (one so far: biomes.gd `FORMS`). `side`: forest_plan.gd's.
-func start(number: int, at: Vector2i, changes, stop: Array = [], gently := false, ins = null, form := 1, side := 0) -> void:
+## `gates`: where the ways from the Highlands come to it (forest_ways.gd). `form`: the form it is laid in (one so far: biomes.gd `FORMS`).
+func start(number: int, shape: Shape, changes, stop: Array = [], gently := false, gates: Array = [], form := 1) -> void:
 	_stop = stop
 	_gently = gently
 	_thread = Thread.new()
-	_thread.start(_work.bind(number, at, changes, ins, form, side), Thread.PRIORITY_LOW)
+	_thread.start(_work.bind(number, shape.twin(), changes, gates, form), Thread.PRIORITY_LOW)
 
 
-func _work(number: int, at: Vector2i, changes, ins, _form: int, side: int) -> void:
+func _work(number: int, shape: Shape, changes, gates: Array, _form: int) -> void:
 	if _gently:
 		Breath.begin()
 	var from := Time.get_ticks_usec()
-	var its := ForestGen.make(number, at, _stop, ins, side)
+	var its := ForestGen.make(number, shape, _stop, gates)
 	if its == null:
 		return
 	favour = HerbPlan.make(its)

@@ -886,7 +886,7 @@ static func flower_clumps(m: LandMap, tx: int, ty: int) -> Array:
 		return []
 	var world := int(m.seed_value & 0xffff) * 31
 	var h := _h(tx, ty, 301 + world)
-	if h % BED_EVERY != 0:
+	if h % BED_EVERY != 0 or m.own_map(tx, ty) != null:      # (another biome's ground: its own plants are all that grows there)
 		return []
 	return _clumps(tx * MT + 2 + (h >> 12) % 12, ty * MT + 2 + (h >> 8) % 12, 16 + (h >> 16) % 11, 7 + (h >> 20) % 4, h)
 

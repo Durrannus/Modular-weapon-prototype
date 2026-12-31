@@ -6,8 +6,7 @@ extends "res://scripts/highlands/land_map.gd"
 ## moss and fern there) and is shut by `thick`; rock and water shut as they do everywhere.
 
 const Breath := preload("res://scripts/breath.gd")
-const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the land's tiles while it is a land of its own (the lab's); in a world it lies where highlands/biomes.gd puts it
-const RIM := 3                                 # this near the edge of the forest's ground rock is never dug
+const Shape := preload("res://scripts/highlands/world_shape.gd")
 const STUMPS := ["wood_stump_oak", "wood_stump_grey"]        # what a felled tree leaves, all that a save may say was put here (forest_trees.gd)
 const ORES := ["", "iron_ore", "coal"]         # what a tile's ore gives, by `ores`
 
@@ -32,29 +31,33 @@ var herbs: Array = []                 # what can be gathered: [{piece (as it sta
 var small: Array = []                 # the small sites: [{kind, at, stands: the entry in `stood` that changes, or {}}] (forest_sites.gd)
 var little: Array = []                # in a world: small things to take where nothing else is yet: [{kind, at, holds: [[thing, how many]], text, stands: {book, piece, at, flip}, left: the piece it leaves}] (forest_little.gd)
 var shades: Array = []                # deep shade: [{at, r}]
-var scorched := ""                    # the side that looks to the Ashen Fields: "left", "right" or "top"
-var scrap := Rect2i()                 # the Scrapyard's back, in the strip of the moor
-var joined := false                   # it is part of a world: the Highlands begin at its foot ...
-var below := false                    # ... or, where it lies below them, at its head (highlands/biomes.gd `_place`)
+var shape: Shape                      # which tiles are its own, and how deep in it each lies
+var share := PackedFloat32Array()     # by tile of `region`: how deep in it lies, 0 by the Highlands to 1 at the far edge (forest_plan.gd) ...
+var within := PackedFloat32Array()    # ... tiles in from its outer edges ...
+var seam := PackedFloat32Array()      # ... and from the Highlands (world_shape.gd `seam_at`)
+var joined := false                   # it is part of a world: the Highlands begin where it ends
 var above: WeakRef = null              # the whole land's map, once this one is part of a world (`let_in`): what is done to the ground here is done there, too
 var oak_keep := Rect2i()              # the ground kept for the inside of the Hollow Oak
 
 
-func _init(fresh := true, corner := AREA.position) -> void:
+func _init(fresh := true, shape_: Shape = null) -> void:
 	super(fresh)
+	shape = shape_
 	if not fresh:
 		return
 	kinds.fill(GRASS)
 	for bytes in [grounds, thick, ores, burn]:
 		bytes.resize(COUNT)
 	thick.fill(TREES)
-	region = Rect2i(corner, AREA.size)
-	below = corner.y > MID
+	region = shape.box.grow(1)           # (what of it is another's is rock here: forest_gen.gd)
 
 
 func frozen(same = null) -> RefCounted:
 	var f = super(same)
-	f.below = below
+	f.shape = shape
+	f.within = within
+	f.share = share
+	f.seam = seam
 	f.grounds = grounds
 	f.ores = ores
 	f.burn = burn
@@ -66,10 +69,21 @@ func ground(x: int, y: int) -> int:
 	return grounds[key(x, y)] if inside(x, y) else OLD_WOODS
 
 
-## The iron hills are dug like the Highlands' rock. What is fixed: the moor's rock at the forest's foot, the edge of the land,
-## and the rock round the hills' places and the glades behind ancient roots (`keeps`: forest_ores.gd).
+## Is a tile the forest's own?
+func owns(x: int, y: int) -> bool:
+	return shape.owner_of(x, y) != Shape.NOBODY
+
+
+## How deep in the forest a place lies (tiles): 0 by the Highlands, 1 at its far edge.
+func share_at(at: Vector2) -> float:
+	var t := Vector2i(at.floor()) - region.position
+	return share[t.y * region.size.x + t.x] if Rect2i(Vector2i.ZERO, region.size).has_point(t) else 0.0
+
+
+## The iron hills are dug like the Highlands' rock, and so is what of the Highlands' own hills lies on the forest's side: it looks no different.
+## What is fixed: the rock round the hills' places and the glades behind ancient roots (`keeps`: forest_ores.gd).
 func fixed(x: int, y: int) -> bool:
-	return ground(x, y) != HILLS or not region.grow(-RIM).has_point(Vector2i(x, y)) or keeps.any(func(k): return k.has_point(Vector2i(x, y)))
+	return not ground(x, y) in [HILLS, MOOR] or not owns(x, y) or keeps.any(func(k): return k.has_point(Vector2i(x, y)))
 
 
 func ore_at(x: int, y: int) -> String:

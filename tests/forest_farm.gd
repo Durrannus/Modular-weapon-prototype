@@ -3,6 +3,7 @@ extends SceneTree
 ## are below zero, are hoed, sown, watered and picked, saved, and opened again. For two players: tests/online_biomes.sh.
 ##   godot --headless --path . --fixed-fps 60 -s tests/forest_farm.gd
 
+const Spots := preload("res://tests/forest_spots.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Biomes := preload("res://scripts/highlands/biomes.gd")
@@ -68,14 +69,17 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-## A tile of open ground in this box with room round it that a hoe can turn, no tree by it, where something wild grows if `wild` (NOWHERE: none).
-func _spot(g, box: Rect2i, zero: bool, wild: bool) -> Vector2i:
+## A tile of open ground in the forest with room round it that a hoe can turn, no tree by it, where something wild grows if `wild` (NOWHERE: none).
+func _spot(g, b: Dictionary, zero: bool, wild: bool) -> Vector2i:
+	var box: Rect2i = b["box"]
 	var herbs := {}
-	for p in g.farm.map_at(box.get_center()).herbs:
+	for p in b["own"].herbs:
 		herbs[Vector2i(int(p["x"]) >> 4, int(p["y"]) >> 4)] = true
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
 			var t := Vector2i(x, y)
+			if not Spots.owns(b, t) or not Spots.owns(b, t + Vector2i(4, 4)) or not Spots.owns(b, t - Vector2i(4, 4)):
+				continue
 			if zero and x >= 0 and y >= 0 or not g.map.walkable(x, y):
 				continue
 			if range(-2, 2).any(func(k): return g.farm.why_hoe(t + Vector2i(k, 0)) != "" or g.farm.why_hoe(t + Vector2i(k, 1)) != ""):
@@ -97,13 +101,13 @@ func _world(number: int) -> void:
 	var b: Dictionary = g.biomes.all[0]
 	var box: Rect2i = b["box"]
 	print("world %d, the forest in %s" % [number, box])
-	g.players[0].global_position = Vector2(Vector2(box.get_center()).clamp(Vector2(g.map.region.position), Vector2(g.map.region.end))) * TILE
+	g.players[0].global_position = Spots.by_way(b, 30.0) * TILE
 	var from := Time.get_ticks_msec()
 	while b["state"] != "here" and Time.get_ticks_msec() - from < 60000:
 		await physics_frame
 	_check(b["state"] == "here", "the forest is laid")
 	var f = g.farm
-	var other := _spot(g, box, false, true)
+	var other := _spot(g, b, false, true)
 	_check(other != LandMap.NOWHERE, "there is ground to hoe in it where something wild grows: %s" % other)
 	g.players[0].global_position = (Vector2(other) + Vector2(0.5, 1.5)) * TILE
 	await _frames(20)
@@ -111,7 +115,7 @@ func _world(number: int) -> void:
 	_check(wild.size() > 0 and f.hoe(0, other) and _wild(g, other).is_empty() and b["own"].tilled.has(other), "a hoe there clears it: %d wild plants, then none" % wild.size())
 	_check(wild.all(func(p): return g.tools.bag_of(0).count(p["item"]) > 0), "and what grew there is yours: %s" % [wild.map(func(p): return p["item"])])
 	var below := box.position.x < 0 or box.position.y < 0
-	var at := _spot(g, box, below, false)
+	var at := _spot(g, b, below, false)
 	_check(at != LandMap.NOWHERE and at != other, "and %s: %s" % ["with a number below zero" if below else "another", at])
 	g.players[0].global_position = (Vector2(at) + Vector2(0.5, 1.5)) * TILE
 	await _frames(20)

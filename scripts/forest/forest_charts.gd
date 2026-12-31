@@ -79,7 +79,6 @@ func pins(_beyond := false) -> Array:
 			add.call(p["id"], p["name"], Vector2(p["at"]), 8.0, true)
 	for m in _her().marks() if _her() != null else []:
 		add.call(m["id"], m["text"], m["at"], m["r"] * 0.6, false)
-	add.call("scrapyard", "The Scrapyard's back", Vector2(map.scrap.get_center()), 8.0, true)
 	_set_apart(out, l[0])
 	for e in map.entries:
 		add.call("way", e["name"], Vector2(e["at"]), 4.0, false)

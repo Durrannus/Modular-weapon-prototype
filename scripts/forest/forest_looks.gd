@@ -12,6 +12,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Cover := preload("res://scripts/forest/forest_cover.gd")
 const Art := preload("res://scripts/art.gd")
 const Breath := preload("res://scripts/breath.gd")
+const Shape := preload("res://scripts/highlands/world_shape.gd")
 
 const TILE := 32.0
 const CHUNK := ForestMap.CHUNK
@@ -38,6 +39,10 @@ var book: Dictionary
 var _deep := PackedFloat32Array()      # how many tiles into rock or close wood each tile of the region is
 var _in_rock := PackedFloat32Array()   # the same for rock alone: how far each tile is from what is not rock
 var _tall := PackedByteArray()         # may a tall tree stand on the tile: 0 not asked yet, 1 no, 2 yes
+const DARK_EDGE := 7.0                # tiles in from the forest's outer edges where it is darkest ...
+const CROWN_UP := 7                   # ... and tiles over a tall tree's foot that its crown takes
+const CROWNS := [2, 6]                # tiles from the nearest tree up to which its deep shade is whole, and at which there is none
+var _near: Array[Vector2i] = []       # the tiles round one, the nearest first
 var _shade := PackedFloat32Array()     # 0 to 1, how deep the shade on each tile is
 var _under := {}                       # dug tile -> how many tiles it is in from the open
 var _shadows := {}                     # how wide a thing is (below zero: an old tree) -> its shadow on the ground ...
@@ -110,6 +115,12 @@ func _make_fields() -> void:
 	fields["soft_b"] = soft
 	fields["sharp"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, c)
 	fields["stone"] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
+	if map.joined:
+		var s := PackedByteArray()
+		s.resize(w * h)
+		for k in s.size():
+			s[k] = int(map.seam[k] / Shape.SEAM_MOST * 255.0)
+		fields["off_them"] = Image.create_from_data(w, h, false, Image.FORMAT_R8, s)
 
 
 ## Rock has been dug out: these tiles are open floor, the rock round them has light on it again, and a way dug under the hill
@@ -256,9 +267,24 @@ func _in_the_wood(i: int) -> float:
 	return clampf(WOOD_DARK * (0.4 + 0.6 * _deep[i] / MOST_DEEP), 0.0, 1.0) if map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES] else 0.0
 
 
-## How dark patch `s` of deep shade makes tile `at` (from the forest's corner).
+## How dark patch `s` of deep shade makes tile `at` (from the forest's corner): only under and beside trees, for it is theirs.
 func _deep_shade(s: Dictionary, at: Vector2) -> float:
-	return smoothstep(0.0, 1.0, (float(s["r"]) - at.distance_to(Vector2(s["at"]) - Vector2(map.region.position))) / SHADE_EDGE)
+	var dark := smoothstep(0.0, 1.0, (float(s["r"]) - at.distance_to(Vector2(s["at"]) - Vector2(map.region.position))) / SHADE_EDGE)
+	return dark * _crown_near(Vector2i(at) + map.region.position) if dark > 0.0 else 0.0
+
+
+## How much of the light at a tile the trees round it take: 1 beside them, 0 once none is within CROWNS[1] tiles.
+func _crown_near(o: Vector2i) -> float:
+	if _near.is_empty():
+		for y in range(-CROWNS[1], CROWNS[1] + 1):
+			for x in range(-CROWNS[1], CROWNS[1] + 1):
+				_near.append(Vector2i(x, y))
+		_near.sort_custom(func(a, b): return a.length_squared() < b.length_squared())
+	for off in _near:
+		var t := o + off
+		if map.region.has_point(t) and map.thick[ForestMap.key(t.x, t.y)] in [ForestMap.TREES, ForestMap.TRUNK]:
+			return smoothstep(CROWNS[1], CROWNS[0], Vector2(off).length())
+	return 0.0
 
 
 ## The shade of one tile that is no rock and was never dug, as `_shades` has it for them all.
@@ -327,11 +353,17 @@ func _grown(chunk: Vector2i, tall: bool) -> Array:
 				ForestMap.BURNT: name = _burnt(x, y) if tall else ""
 				ForestMap.BRAMBLES: name = _thorn(x, y) if tall else ""
 				ForestMap.CLEAR: name = "" if tall else _small(x, y)
-			if name != "":
+			if name != "" and not (tall and _out_of_the_dark(x, y)):
 				var off := Vector2(chance(x, y, 5) - 0.5, chance(x, y, 6) - 0.5) * 0.7
 				var at := (Vector2(x, y) + Vector2(0.5, 0.6) + off) * TILE
 				out.append({"name": name, "at": at.snappedf(TILE * 0.5) if tall else at, "flip": chance(x, y, 7) < 0.5})
 	return out
+
+
+## Would a tree at the dark outer edge of the forest hold its crown out of that dark, over the Highlands' own rock (which forest_view.gd
+## never darkens)? It would hang there lit, over nothing.
+func _out_of_the_dark(x: int, y: int) -> bool:
+	return map.within[_at(x, y)] < DARK_EDGE and range(1, CROWN_UP + 1).any(func(v): return map.shape.is_theirs(Vector2i(x >> 4, (y - v) >> 4)))
 
 
 func _deep_at(x: int, y: int) -> float:
