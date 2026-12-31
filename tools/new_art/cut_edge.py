@@ -11,6 +11,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2] / "art" / "forest"
 PIECES = ["oak_a", "oak_b", "oak_c", "fern_a", "fern_b", "fern_tall", "mush_a", "mush_b", "hazel", "holly"]
 DRIFTS = [(150, 84), (120, 96), (178, 70), (96, 60), (70, 44), (210, 110)]      # pixels (40 to a tile)
+FEW = [(38, 24), (34, 30), (46, 22)]       # (a handful, for corners and bays too narrow for a drift)
 SHADE = (420, 260)
 MOUND = (320, 208)
 
@@ -71,6 +72,9 @@ def shade():
     return out
 
 
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
 def mound():
     """What a tree on top of the rock stands on: moss and leaves round its foot, then mossy rock, going out into the dark."""
     w, h = MOUND
@@ -89,7 +93,7 @@ def mound():
             c = a[(x + 130) % 512, (y + 300) % 512] if d + (grain - 0.5) * 0.16 < 0.46 else b[(x + 40) % 512, (y + 200) % 512]
             foot = 1 - 0.5 * max(0.0, 1 - math.hypot(u * 2.6, v * 2.8))          # (the shadow at its foot)
             lit = math.floor(max(0.0, min(1.0, (1 - d) / 0.62)) * 8 + grain) / 8 * foot * 0.92
-            px[x, y] = tuple(int(q * lit) for q in c) + (255 if lit > 0 else 0,)
+            px[x, y] = tuple(int(q * lit) for q in c) + (255 if lit > 0.14 + BAYER[y % 4][x % 4] / 16 * 0.5 else 0,)      # (it thins out: what lies under it, the rock's lit rim, is never blackened)
     return out
 
 
@@ -101,6 +105,8 @@ def main():
     colours = leaf_colours(litter)
     cut = [(n, whole(trees, feet, book[n]), book[n]["foot"]) for n in PIECES]
     cut += [("drift_%d" % i, drift(colours, s, dice), [s[0] // 2, s[1] // 2]) for i, s in enumerate(DRIFTS)]
+    dice = random.Random(97)
+    cut += [("few_%d" % i, drift(colours, s, dice), [s[0] // 2, s[1] // 2]) for i, s in enumerate(FEW)]
     cut.append(("shade", shade(), [SHADE[0] // 2, SHADE[1] // 2]))
     cut.append(("mound", mound(), [MOUND[0] // 2, MOUND[1] // 2]))
     cut.sort(key=lambda c: -c[1].size[1])

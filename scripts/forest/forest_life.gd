@@ -18,7 +18,7 @@ const Plan := preload("res://scripts/forest/foes/forest_plan.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 
-const CHEST_ID := 9600                # its chests' own numbers in the world's save (the ways' begin at 9400)
+const CHEST_ID := 11000               # its chests' own numbers in the world's save (the ways' go from 9400 to 9699, a hundred a way)
 const CHEST_KIND := {"secret": "hidden", "place": "site"}      # what a chest holds, as the Highlands' of that kind (else a plain one)
 
 static var FOES := 1                  # (the checks: 0 leaves the forest empty)

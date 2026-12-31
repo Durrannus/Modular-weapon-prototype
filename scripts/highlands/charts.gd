@@ -477,6 +477,7 @@ func open() -> bool:
 	_refresh()
 	_push.clear()
 	by_pad = Crafted.on_pad(players, clampi(Net.me(), 0, maxi(players.size() - 1, 0)))
+	_open_on()
 	point = _first_point() if by_pad else screen.get_local_mouse_position()
 	screen.visible = true
 	screen.queue_redraw()
@@ -599,6 +600,8 @@ func _move_point(delta: float) -> void:
 		if (_push[device] as Vector2).length() > push.length():
 			push = _push[device]
 	if push.length() < STICK_DEAD:
+		if not by_pad and clock - _opened_at > 0.4:
+			_shift(_against(point) * MOVE_SPEED * delta)
 		return
 	if not by_pad:
 		by_pad = true
@@ -606,6 +609,11 @@ func _move_point(delta: float) -> void:
 	var on := pointed(pins(), point)
 	var over: bool = not on.is_empty() and not on.has("small")      # (there are too many small ones to be slowed by each)
 	point += push.limit_length(1.0) * POINT_SPEED * (POINT_SLOW if over else 1.0) * delta
+	# (Against the paper's edge the map moves under the cursor instead.)
+	var band := PAPER.grow(-EDGE * 2.0)
+	var past := point - point.clamp(band.position, band.end)
+	if past != Vector2.ZERO:
+		point -= _shift(past.sign() * minf(past.length(), MOVE_SPEED * delta) if absf(past.x * past.y) < 0.01 else past.limit_length(MOVE_SPEED * delta))
 	point = point.clamp(PAPER.position, PAPER.end)
 
 
@@ -628,11 +636,12 @@ func _hop_way(event: InputEvent) -> Vector2:
 ## The cursor hops to the nearest thing that way: what lies straight ahead counts as nearer than what lies aside.
 func hop(way: Vector2) -> void:
 	by_pad = true
-	var on := pointed(pins(), point)
+	var list := pins(true)
+	var on := pointed(list, point)
 	var from: Vector2 = on["at"] if not on.is_empty() else point.clamp(PAPER.position, PAPER.end)
 	var best := {}
 	var least := INF
-	for pin in pins():
+	for pin in list:
 		if pin.has("small"):
 			continue
 		var to: Vector2 = (pin["at"] as Vector2) - from
@@ -645,13 +654,16 @@ func hop(way: Vector2) -> void:
 			best = pin
 	if not best.is_empty():
 		point = best["at"]
+		var band := PAPER.grow(-EDGE * 2.0)
+		point -= _shift(point - point.clamp(band.position, band.end))
 		Sfx.play(self, "click", -18.0, 1.1)
 
 
 ## Everything on the whole map that has a name: [{id, text, at (where it is drawn, dots), reach (how near the cursor
 ## must be), icon (it has one of the places' pictures)}]. Your own cave, each place somebody has found (or all of them
 ## while the lab's switch is on), and the smaller marks (those of map_marks.gd have "small": true, and come last).
-func pins() -> Array:
+## `beyond`: also those the paper does not hold now.
+func pins(beyond := false) -> Array:
 	var l := layout()
 	var dest: Rect2 = l[0]
 	var src: Rect2 = l[1]
@@ -659,7 +671,7 @@ func pins() -> Array:
 	var out: Array = []
 	var add := func(id: String, text: String, tile: Vector2, reach := 5.0, icon := false, aside := Vector2.ZERO) -> void:
 		var at: Vector2 = dest.position + (tile - src.position) * scale + aside
-		if dest.has_point(at):
+		if beyond or dest.has_point(at):
 			out.append({"id": id, "text": text, "at": at.round(), "reach": reach, "icon": icon})
 	add.call("cave", "Your cave", Vector2(map.mouth) + Vector2(0.5, 0.0), 8.0, true)
 	var smoke := smoke_tile()
@@ -681,7 +693,7 @@ func pins() -> Array:
 	if ways != null:
 		for m in ways.marks(true):
 			add.call("waystone", "Waystone" if m[1] else "Broken waystone", m[0])
-	_set_apart(out, dest)
+	_set_apart(out, dest if not beyond else dest.grow(5000.0))
 	if smoke != Vector2.INF and not out.any(func(o): return o["id"] == "roost"):
 		add.call("smoke", "Smoke", smoke, 7.0, false, Vector2(0, -5))
 	if light_tile() != Vector2.INF:
@@ -1159,13 +1171,68 @@ func area() -> Rect2:
 	return Rect2(24.0, 34.0, 592.0, 294.0)
 
 
-## The part of the land the whole map shows (tiles): everything that has been seen, with a little room around it.
+## With another biome on it the whole map is wider than the paper: it stays as big as the Highlands alone are drawn, opens
+## on whoever opened it, and moves when the cursor is pushed against an edge (Claude's: small enough to show all of it at
+## once it was half that size, too small to read on a Steam Deck).
+const EDGE := 16.0                 # dots from the paper's edge where the mouse moves the map ...
+const MOVE_SPEED := 260.0          # ... and dots a second it moves at most
+const MORE_COL := Color("#6b4f36")
+var _view := Vector2.INF           # the tile in the middle of the paper (INF: wherever the players are)
+
+
+func _open_on() -> void:
+	_view = _middle() / TILE
+	var p = players[clampi(Net.me(), 0, players.size() - 1)] if not players.is_empty() else null
+	if is_instance_valid(p):
+		_view = p.global_position / TILE
+
+
+## Moves the map under the paper by `by` dots (only where there is more of it that way). -> how far it went.
+func _shift(by: Vector2) -> Vector2:
+	var was: Array = layout()
+	if not was[3]:
+		return Vector2.ZERO
+	_view = (was[1] as Rect2).get_center() + by / float(was[2])
+	var now: Array = layout()
+	_view = (now[1] as Rect2).get_center()
+	return ((now[1] as Rect2).position - (was[1] as Rect2).position) * float(was[2])
+
+
+## How far past the paper's edge band `at` lies, 0 to 1 each way: the way the mouse moves the map.
+func _against(at: Vector2) -> Vector2:
+	var out := Vector2.ZERO
+	for a in 2:
+		var low := PAPER.position[a] + EDGE - at[a]
+		var high := at[a] - (PAPER.end[a] - EDGE)
+		out[a] = clampf(high / EDGE, 0.0, 1.0) - clampf(low / EDGE, 0.0, 1.0)
+	return out
+
+
+## Small arrows on the paper's edges, where there is more of the land that way.
+func _draw_more(ci: CanvasItem, src: Rect2) -> void:
+	var all_ := shown_tiles()
+	var mid := PAPER.get_center()
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var more := maxf((all_.end - src.end).dot(d), (all_.position - src.position).dot(d))
+		if more < 1.0:
+			continue
+		var at := mid + d * (PAPER.size * 0.5 - Vector2(9, 9)) + (Vector2(0, 8) if d == Vector2.UP else Vector2.ZERO)
+		for k in 5:
+			var half := float(4 - k)
+			var line := d.orthogonal().abs() * half
+			ci.draw_rect(Rect2((at + d * k - line).floor(), line * 2.0 + Vector2.ONE), MORE_COL)
+
+
+## The part of the land there is to show (tiles): everything that has been seen, with a little room around it.
 func shown_tiles() -> Rect2:
+	return _shown_in(map.all_ground())
+
+
+func _shown_in(region: Rect2i) -> Rect2:
 	if lab_on():
-		return Rect2(map.all_ground()).grow(2.0)
+		return Rect2(region).grow(2.0)
 	var lo := LandMap.WHOLE.end
 	var hi := LandMap.WHOLE.position - Vector2i.ONE
-	var region := map.all_ground()
 	for y in range(region.position.y, region.end.y):
 		var row := explored.slice(LandMap.key(region.position.x, y), LandMap.key(region.end.x, y))
 		var first := row.find(255)
@@ -1194,17 +1261,34 @@ func shown_tiles() -> Rect2:
 	return r
 
 
-## Where the whole map is drawn: [the rectangle on the screen, the tiles it shows, screen pixels a tile].
+## Screen pixels a tile when `src` is to fit. Whole ones once there is room for two or more; between one and two it
+## fills the space, so the map is not drawn needlessly small.
+func _scale_of(src: Rect2) -> float:
+	var scale := minf(area().size.x / src.size.x, area().size.y / src.size.y)
+	return floorf(scale) if scale >= 2.0 else scale
+
+
+## Where the whole map is drawn: [the rectangle on the screen, the tiles it shows, screen pixels a tile, whether there is more
+## of it than the paper holds].
 func layout() -> Array:
 	var a := area()
 	var src := shown_tiles()
-	# Whole pixels a tile once there is room for two or more; between one and two it fills the space, so the map is
-	# not drawn needlessly small.
-	var scale := minf(a.size.x / src.size.x, a.size.y / src.size.y)
-	if scale >= 2.0:
-		scale = floorf(scale)
+	var scale := _scale_of(src)
+	if _woods_map != null:
+		var own := _scale_of(_shown_in(map.region))
+		if own > scale + 0.01:
+			return _part_of(src, own)
 	var size := src.size * scale
-	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale]
+	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale, false]
+
+
+## The part of `src` round `_view` that fills the paper at `scale`.
+func _part_of(src: Rect2, scale: float) -> Array:
+	var size := PAPER.size / scale
+	var from := (_view if _view != Vector2.INF else _middle() / TILE) - size * 0.5
+	for a in 2:
+		from[a] = src.get_center()[a] - size[a] * 0.5 if src.size[a] <= size[a] else clampf(from[a], src.position[a], src.end[a] - size[a])
+	return [PAPER, Rect2((from * scale).round() / scale, size), scale, true]
 
 
 ## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does). The
@@ -1285,6 +1369,8 @@ func _draw_over() -> void:
 		elif pin["id"] == "waystone":
 			_draw_stone(over, pin["at"], pin["text"] == "Waystone")
 	_draw_marks(over, dest, src.position, scale)
+	if layout()[3]:
+		_draw_more(over, src)
 	# What is pointed at: its name on a small slip.
 	if not on.is_empty():
 		var r := slip_rect(on)

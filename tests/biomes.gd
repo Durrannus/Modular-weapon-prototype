@@ -13,6 +13,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Opening := preload("res://scripts/highlands/opening.gd")
 const Save := preload("res://scripts/save.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
+const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const Breath := preload("res://scripts/breath.gd")
@@ -44,7 +45,7 @@ func _run() -> void:
 	await process_frame
 	Biomes.ON = true
 	Breath.REST = 0.0                   # (but for `_quit`)
-	for part: Array in [["laid", _laid], ["middle", _middle], ["quit", _quit], ["places", _places], ["ways", _ways_there], ["edge", _edge]]:
+	for part: Array in [["laid", _laid], ["middle", _middle], ["quit", _quit], ["places", _places], ["ways", _ways_there], ["homes", _homes], ["edge", _edge], ["map", _map]]:
 		if only == "" or part[0] in only.split(","):
 			await (part[1] as Callable).call()
 	Biomes.ON = false
@@ -331,12 +332,14 @@ func _alike(a: Dictionary, b: Dictionary) -> bool:
 # --- The ways to it ----------------------------------------------------------------------------------------------------------
 
 ## What the Highlands have in a world with number `number`, laid as they are without other biomes and then with the ways.
-func _ways_in(number: int, form: int) -> Array:
+func _ways_in(number: int, form: int, saved := {}) -> Array:
 	var g = Highlands.new()
 	g.inputs = [PlayerInput.make("script")]
 	g.world_seed = number
 	if form > 0:
 		g.world_save = {"seed": number, "count": 2, "land": Highlands.WorldGen.GEN, "form": form}
+	if not saved.is_empty():
+		g.world_save = saved
 	g.with_events = false
 	g.welcome = false
 	g.begin()
@@ -347,7 +350,7 @@ func _ways_in(number: int, form: int) -> Array:
 ## Many worlds, of every form a world was ever laid in.
 func _ways_there() -> void:
 	await _shut_in()
-	var worst := {"ways": 9, "long": 0.0, "same": 0, "empty": 0, "cut": 0, "yard": 0, "changed": 0, "twice": 0}
+	var worst := {"ways": 9, "long": 0.0, "same": 0, "empty": 0, "cut": 0, "yard": 0, "changed": 0, "twice": 0, "most": 0}
 	var n := 0
 	for number: int in seeds:
 		for form: int in [0, 1, 2]:
@@ -360,6 +363,7 @@ func _ways_there() -> void:
 			var g = both[0]
 			var b: Dictionary = both[1]
 			worst["ways"] = mini(worst["ways"], b["ways"].size())
+			worst["most"] = maxi(worst["most"], b["ways"].size())
 			_way_by_way(g, plain, b, worst)
 			if b["ways"].size() < 2:
 				print("  world %d, form %d: one way" % [number, form])
@@ -372,7 +376,7 @@ func _ways_there() -> void:
 	_check(worst["changed"] == 0, "nothing that was open before is changed: only rock is opened (%d tiles)" % worst["changed"])
 	_check(worst["same"] == 0 and worst["empty"] == 0, "every open place on them holds something, no two in a row the same (%d, %d)" % [worst["empty"], worst["same"]])
 	_check(worst["long"] < 26.0, "never more than %.0f tiles from one to the next" % worst["long"])
-	_check(worst["twice"] == 0, "no two chests of a world have the same number")
+	_check(worst["twice"] == 0 and worst["most"] == 3, "no two chests of a world have the same number, the forest's own among them, with three ways too")
 
 
 func _way_by_way(g, plain, b: Dictionary, worst: Dictionary) -> void:
@@ -401,7 +405,10 @@ func _way_by_way(g, plain, b: Dictionary, worst: Dictionary) -> void:
 				worst["changed"] += 0 if LandMap.rocky(plain.map.kinds[i]) else 1
 				worst["yard"] += 1 if yard.has_point(Vector2i(x, y)) else 0
 	var ids := {}
-	for c in g.chest_plan:
+	var woods := ForestMap.new()            # (as many chests as a forest has things to find)
+	for k in 300:
+		woods.spots.append({"kind": "chest", "at": Vector2i(k, 5), "where": "glade", "what": ""})
+	for c in g.chest_plan + ForestLife.chests(woods, 1):
 		worst["twice"] += 1 if ids.has(c["id"]) else 0
 		ids[c["id"]] = true
 
@@ -545,6 +552,102 @@ func _places() -> void:
 			var list := Biomes.plan(m, {"ok": true, "yard": Rect2i(mid - 20, region.position.y, 40, 60)}, {})
 			var box: Rect2i = list[0]["box"]
 			_check(LandMap.WHOLE.encloses(box) and not box.intersects(region) and absi(box.get_center().x - clampi(mid, LandMap.MID - Biomes.ASIDE, LandMap.MID + Biomes.ASIDE)) <= 72 and region.position.y - box.end.y < 16, "Highlands %s, the Scrapyard at %d: the forest lies at %s" % [region, mid, box])
+
+
+# --- What players built ---------------------------------------------------------------------------------------------------
+
+## A world saved with rooms and a chest where its ways would go: nothing is opened near them, whatever else was dug there.
+func _homes() -> void:
+	var first := _ways_in(SEED, 0)
+	var ways: Array = first[1]["ways"].map(func(w): return w["line"])
+	var form: int = first[0].map.form
+	first[0].free()
+	print("  (%d ways without them)" % ways.size())
+	for case: String in ["a room at the north edge, by a way", "rooms by every way", "the same, and digging on all of them"]:
+		var walls: Array = []
+		var stores: Array = []
+		var dug: Array = []
+		for k in ways.size():
+			var line: Array = ways[k]
+			var room := Vector2i(line[3 + k % 2]) + Vector2i(4, 0)
+			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(2, 1)] if k == 0 or case != "a room at the north edge, by a way" else []:
+				walls.append([float(room.x + d.x), float(room.y + d.y), "wall_wood", 0.0])
+			if k == 0:
+				stores.append({"x": float(room.x + 1), "y": float(room.y + 1)})
+			for at: Vector2 in line.slice(2, -1) if case.ends_with("them") else []:
+				dug.append(float(LandMap.key(int(at.x), int(at.y))))
+		var saved := {"seed": SEED, "count": 2, "land": Highlands.WorldGen.GEN, "form": form, "built": {"walls": walls}, "stores": stores, "dug": dug}
+		Biomes.ON = false
+		var plain := _ways_in(SEED, form)
+		Biomes.ON = true
+		var it := _ways_in(SEED, form, saved)
+		var near := INF
+		for y in range(it[0].map.region.position.y, it[0].map.region.end.y):
+			for x in range(it[0].map.region.position.x, it[0].map.region.end.x):
+				var i := LandMap.key(x, y)
+				if it[0].map.kinds[i] != plain[0].map.kinds[i] and not LandMap.tile(i) in dug.map(func(v): return LandMap.tile(int(v))):
+					for r in walls:
+						near = minf(near, Vector2(x, y).distance_to(Vector2(r[0], r[1])))
+		_check(near >= 12.0, "%s: nothing is opened nearer than %.1f tiles" % [case, near])
+		_check(it[1]["ways"].size() >= 1, "... and the forest has %d ways in" % it[1]["ways"].size())
+		plain[0].free()
+		it[0].free()
+
+
+# --- The whole map with the forest on it ----------------------------------------------------------------------------------------
+
+## As big as the Highlands alone are drawn, opened on the player, moved with the stick, the mouse and the arrows.
+func _map() -> void:
+	var g = _game()
+	await _frames(5)
+	var b: Dictionary = g.biomes.all[0]
+	var c = g.charts
+	var see := func(box: Rect2i) -> void:
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				c.explored[LandMap.key(x, y)] = 255
+	see.call(g.map.region)
+	c.open()
+	var alone: Array = c.layout()
+	_check(not alone[3], "before the forest is there the whole map is as it always was")
+	c.close()
+	Biomes.NEAR = 5000.0
+	_check(await _until(b, "here"), "(the forest comes)")
+	Biomes.NEAR = 160.0
+	see.call(b["box"])
+	c.open()
+	c.by_pad = true
+	var l: Array = c.layout()
+	var tile: Vector2 = g.players[0].global_position / TILE
+	_check(l[3] and is_equal_approx(l[2], alone[2]), "with it the land is drawn as big as before (%.2f dots a tile, was %.2f)" % [l[2], alone[2]])
+	_check((l[1] as Rect2).has_point(tile) and (l[1] as Rect2).get_center().distance_to(tile) < 80.0, "and opens on the player")
+	var all: Rect2 = c.shown_tiles()
+	_check((l[1] as Rect2).size.x < all.size.x or (l[1] as Rect2).size.y < all.size.y, "(there is more of it than the paper holds)")
+	c._push = {0: Vector2(0, -1)}
+	for i in 60 * 6:
+		c._move_point(1.0 / 60.0)
+	var top: Rect2 = c.layout()[1]
+	_check(absf(top.position.y - all.position.y) < 1.5 and c.PAPER.has_point(c.point), "the stick held up brings its upper edge onto the paper, the cursor with it")
+	c._push = {}
+	c.hop(Vector2.DOWN)
+	_check(c.PAPER.grow(1.0).has_point(c.point) and not c.pointed(c.pins(), c.point).is_empty(), "the arrows hop to the next place, and the map comes along")
+	c._shift(Vector2(0, -5000))
+	c.by_pad = false
+	c._opened_at = -10.0
+	c.point = Vector2(320, c.PAPER.end.y - 2.0)
+	for i in 60 * 6:
+		c._move_point(1.0 / 60.0)
+	_check(absf((c.layout()[1] as Rect2).end.y - all.end.y) < 1.5, "the mouse at the lower edge moves it down to its end")
+	c.point = Vector2(320, 180)
+	var still: Rect2 = c.layout()[1]
+	for i in 30:
+		c._move_point(1.0 / 60.0)
+	_check(still == c.layout()[1], "and not while it is anywhere else")
+	c.close()
+	c.open()
+	_check((c.layout()[1] as Rect2).position.distance_to((l[1] as Rect2).position) < 1.5, "opened again it is on the player again")
+	c.close()
+	_shut(g)
 
 
 # --- The forest seen coming (scripts/highlands/forest_edge.gd) -----------------------------------------------------------------

@@ -69,7 +69,7 @@ func day_shown() -> bool:
 	return false
 
 
-func pins() -> Array:
+func pins(_beyond := false) -> Array:
 	var l := layout()
 	var out: Array = []
 	var add := func(id: String, text: String, tile: Vector2, reach: float, icon: bool) -> void:

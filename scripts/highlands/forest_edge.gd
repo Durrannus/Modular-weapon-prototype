@@ -21,12 +21,13 @@ const MOUTH_MOST := 0.55              # ... and where the way begins
 const REACH := 85.0                   # tiles from the forest over which it grows from the one to the other
 const TREES_APART := [4.0, 15.0]      # tiles from tree to tree, at the forest and where there is least of it
 const INTO := 24                      # rows of the forest's own first ground that it goes on over, and tiles to each side
-const WIDE := 16
+const WIDE := 20
 const CROWN_UP := 6                   # tiles over a tree's foot that its crown takes
 const OAKS := ["oak_a", "oak_b", "oak_c"]
 const LOW := ["holly", "hazel"]
 const SMALL := ["fern_b", "fern_a", "mush_a", "fern_b", "fern_tall", "mush_b"]
 const DRIFTS := 6
+const FEW := 3                        # handfuls of leaves, where there is no room for a drift
 const SMALLEST := 4                   # ... the narrowest of them
 const AWAY := 260.0                   # world units outside the screen at which things are stood
 const THIN := 0.4
@@ -76,7 +77,7 @@ func came(ways: Array, its: LandMap) -> void:
 			for x in range(gate.x - WIDE, gate.x + WIDE + 1):
 				var t := Vector2i(x, y)
 				if game.map.walkable(x, y) and its.thick[LandMap.key(x, y)] == 0 and not open.has(t):
-					fresh[t] = lerpf(0.5, 1.0, smoothstep(WIDE, WIDE * 0.5, absf(x - gate.x)))
+					fresh[t] = lerpf(0.65, 1.0, smoothstep(WIDE, WIDE * 0.5, absf(x - gate.x)))
 	_lay(fresh, its.things, [])
 
 
@@ -136,6 +137,8 @@ func _grow(fresh: Dictionary, things: Array) -> void:
 			var room: bool = range(-2, 3).all(func(u): return range(-1, 2).all(func(v): return open.has(t + Vector2i(u, v))))
 			if room or range(-1, 2).all(func(u): return open.has(t + Vector2i(u, 0)) and open.has(t + Vector2i(u, -1))):
 				_one("drift_%d" % (int(_chance(t, 5) * DRIFTS) if room else SMALLEST), at, "drift", at)
+			else:
+				_one("few_%d" % int(_chance(t, 5) * FEW), (Vector2(t) + Vector2(0.5, 0.6)) * TILE, "drift", at)
 		if much > 0.6 and _chance(t, 6) < (much - 0.6) * 0.1:
 			_one("shade", at, "shade", at)
 		if full.has(t) or game.map.kind(t.x, t.y) in [LandMap.PATH, LandMap.FLOOR]:
@@ -240,7 +243,7 @@ func _sprite(e: Dictionary) -> Sprite2D:
 	return s
 
 
-## A mound's material: it lies on the rock's top alone, neither on open ground nor over a face.
+## A mound's material: it lies on the rock's top alone, up to its lit rim, neither on open ground nor over a face.
 func _rim(e: Dictionary, b: Dictionary) -> ShaderMaterial:
 	var tiles := Vector2i((Vector2(b["rect"][2], b["rect"][3]) * Art.NEW_PX / TILE).ceil())
 	var from: Vector2 = e["at"] / TILE - Vector2(tiles) * 0.5
@@ -248,7 +251,7 @@ func _rim(e: Dictionary, b: Dictionary) -> ShaderMaterial:
 	for y in tiles.y:
 		for x in tiles.x:
 			var t := Vector2i((from + Vector2(x, y) + Vector2(0.5, 0.5)).floor())
-			var top: bool = range(-1, 2).all(func(u): return range(0, 3).all(func(v): return game.map.is_rock(t.x + u, t.y + v)))
+			var top: bool = range(0, 3).all(func(v): return game.map.is_rock(t.x, t.y + v))
 			img.set_pixel(x, y, Color.WHITE if top else Color.BLACK)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/forest_mound.gdshader")

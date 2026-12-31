@@ -25,6 +25,8 @@ const DOWN := ForestMap.ROW      # what a step one row down adds to a tile's num
 const WAY := [1.6, 1.8, 1.55, 2.0, 1.7, 2.4, 2.6]      # half the width of a way through each ground (ForestMap.GROUNDS), tiles
 const ROUGH := [2.0, 1.8, 1.7, 2.2, 2.2, 3.0, 2.8]     # how ragged the trees stand beside it
 const CORE := 1.45                                      # this near a way's middle it is always open: three tiles wide or near it, so that it is seen to be a way with the bushes hanging over its sides
+const SWAY := 7.0                                       # tiles a way out into the Highlands swings to either side at most
+const WORN := [0.5, 1.3]                                # half the width of the trodden earth down a way in a world, at its narrowest and its widest
 const FAR := 24                                         # tiles' walk: nowhere is farther than this from something
 
 var map: ForestMap
@@ -59,7 +61,7 @@ func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways 
 	map.scorched = plan.scorched
 	map.scrap = Rect2i(plan.scrap.position + corner, plan.scrap.size)
 	map.oak_keep = Rect2i(plan.keep.position + corner, plan.keep.size)
-	for step: Callable in [_lay_grounds, _open_up, roots.open, _close_in, roots.pinch, _tidy, Places.lay.bind(self), _wear_ways, _way_in, _shut_pockets,
+	for step: Callable in [_lay_grounds, _open_up, roots.open, _close_in, roots.pinch, _tidy, _break_up, Places.lay.bind(self), _wear_ways, _way_in, _shut_pockets,
 			roots.shut, Ores.lay.bind(self), _tell, _no_long_walks, roots.tell, sites.tell, Trees.lay.bind(self), Plants.lay.bind(self), _fill_spots, map.index]:
 		if not stop.is_empty():
 			return null
@@ -232,12 +234,18 @@ func _open_up() -> void:
 			stamp(at, WAY[ForestMap.MOOR], CORE + 0.5)
 
 
-## The ways that go on out of it, from the glade at the way in down to the last row.
+## The ways that go on out of it, from the glade at the way in down to the last row: each bends to one side and the other, and
+## is back where it began in the last row, where the Highlands' own way meets it (forest_ways.gd).
 func _out() -> Array:
 	var out: Array = []
 	for i: int in ins if ins != null else []:
 		var from: Vector2 = plan.nodes[plan.node_of("in%d" % i)]["at"]
-		out.append(range(int(from.y), H).map(func(y): return Vector2(from.x, y)))
+		var line: Array = []
+		for k in range(0, (H - int(from.y)) * 4):
+			var y := int(from.y) + k * 0.25
+			var free := minf(1.0, minf(y - int(from.y), H - 1 - y) / 5.0)
+			line.append(Vector2(from.x + noise(i * 40.0, y, 11.0, 12) * SWAY * maxf(free, 0.0), y))
+		out.append(line)
 	return out
 
 
@@ -292,6 +300,63 @@ func _tidy() -> void:
 		if clear.is_empty() and shut.is_empty():
 			break
 	_drown_scraps()
+
+
+## Where the forest's first ground is moor, in a world, no edge of rock runs straight for long and no bay has square corners,
+## as along the Highlands' own ways: a corner is filled where there is room, and a straight edge gets a nick two or three tiles long.
+func _break_up() -> void:
+	if ins == null:
+		return
+	var own := RandomNumberGenerator.new()                       # (dice of its own: the rest of the forest stays as it is)
+	own.seed = map.seed_value * 17 + 5
+	var fill_: Array = []
+	for y in range(3, H - 3):
+		Breath.take()
+		for x in range(4, W - 4):
+			if open[y * W + x] < 2.0 and _bare(x, y) and _square_corner(x, y):
+				fill_.append(Vector2i(x, y))
+	for t: Vector2i in fill_:
+		_shut(ForestMap.key(t.x + corner.x, t.y + corner.y), ForestMap.MOOR, t.x, t.y, -0.5)
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		_nick(d, own)
+
+
+## Is this the open tile in a square corner of rock, with room beside it both ways?
+func _square_corner(x: int, y: int) -> bool:
+	for d: Vector2i in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		if not _wall(x - d.x, y) or not _wall(x, y - d.y) or not _bare(x + d.x, y + d.y):
+			continue
+		if range(1, 4).all(func(k): return _bare(x + d.x * k, y)) and range(1, 3).all(func(k): return _bare(x, y + d.y * k)):
+			return true
+	return false
+
+
+## Nicks in the edges that look the way `d` out of the open.
+func _nick(d: Vector2i, own: RandomNumberGenerator) -> void:
+	var down := absi(d.x) > 0
+	for a in range(4, (W if down else H) - 4):
+		var run := 0
+		var long := own.randi_range(3, 5)
+		for b in range(4, (H if down else W) - 4):
+			var t := Vector2i(a, b) if down else Vector2i(b, a)
+			var edge := _bare(t.x, t.y) and range(1, 4).all(func(k): return _wall(t.x + d.x * k, t.y + d.y * k))
+			run = run + 1 if edge else 0
+			if run >= long:
+				for k in own.randi_range(2, 3):
+					var it := t + d - (Vector2i(0, k) if down else Vector2i(k, 0))
+					var i := ForestMap.key(it.x + corner.x, it.y + corner.y)
+					map.kinds[i] = _soil(ForestMap.MOOR, it.x, it.y)
+					map.grounds[i] = ForestMap.MOOR
+				run = 0
+				long = own.randi_range(3, 5)
+
+
+func _bare(x: int, y: int) -> bool:
+	return map.grounds[ForestMap.key(x + corner.x, y + corner.y)] == ForestMap.MOOR and map.walkable(x + corner.x, y + corner.y)
+
+
+func _wall(x: int, y: int) -> bool:
+	return map.kinds[ForestMap.key(x + corner.x, y + corner.y)] == ForestMap.ROCK
 
 
 ## A scrap of wood at the bog's edge, too narrow for a bush to stand on, is water too.
@@ -376,13 +441,34 @@ func stand_piece(piece: String, foot: Vector2, flip := false) -> void:
 func _wear_ways() -> void:
 	for line in plan.links.values().filter(func(l): return l["main"]).map(func(l): return l["line"]) + _out():
 		Breath.take()
+		if ins != null:
+			_wear(line)
+			continue
 		for at: Vector2 in line:
-			var worn := noise(at.x, at.y, 9.0, 10)
-			var thin := worn < (0.35 if ins != null and map.ground(int(at.x) + corner.x, int(at.y) + corner.y) == ForestMap.MOOR else -0.55)    # (narrower toward the Highlands, as their ways are)
+			var thin := noise(at.x, at.y, 9.0, 10) < -0.55
 			for off in [Vector2(0, 0)] if thin else [Vector2(0, 0), Vector2(0.7, 0), Vector2(-0.7, 0), Vector2(0, 0.7), Vector2(0, -0.7)]:
 				var t := Vector2i((at + off).round()) + corner
 				if map.walkable(t.x, t.y):
 					map.set_kind(t.x, t.y, ForestMap.PATH)
+
+
+## In a world the trodden earth grows wider and narrower over several tiles, never at once, and is narrower toward the
+## Highlands, as their own ways are.
+func _wear(line: Array) -> void:
+	var moor := 0.0
+	for k in line.size():
+		var at: Vector2 = line[k]
+		var there := 1.0 if map.ground(int(at.x) + corner.x, int(at.y) + corner.y) == ForestMap.MOOR else 0.0
+		var step: float = at.distance_to(line[k - 1]) if k > 0 else 0.0
+		moor = there if k == 0 else move_toward(moor, there, step / 8.0)
+		var least := lerpf(-0.55, 0.3, moor)
+		var r := lerpf(WORN[0], WORN[1], smoothstep(least - 0.5, least + 0.5, noise(at.x, at.y, 13.0, 10)))
+		var on := Vector2(line[mini(k + 3, line.size() - 1)] - line[maxi(k - 3, 0)]).normalized()
+		var mid := at + on.orthogonal() * noise(at.x, at.y, 9.0, 13) * 0.6
+		for off: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var t := Vector2i(at.round()) + off
+			if (off == Vector2i.ZERO or Vector2(t).distance_to(mid) < r) and map.walkable(t.x + corner.x, t.y + corner.y):
+				map.set_kind(t.x + corner.x, t.y + corner.y, ForestMap.PATH)
 
 
 ## Open tiles nobody can get to are closed again, but for the places that are meant to be shut.

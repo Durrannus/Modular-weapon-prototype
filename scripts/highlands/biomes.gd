@@ -23,6 +23,7 @@ const ForestView := preload("res://scripts/forest/forest_view.gd")
 const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
+const DeepQuarryPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const Edge := preload("res://scripts/highlands/forest_edge.gd")
 const WayThrough := preload("res://scripts/highlands/way_through.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -119,9 +120,10 @@ static func open_ways(list: Array, map: LandMap, crown: Dictionary, saved: Dicti
 	for v in saved["dug"] if saved.get("dug") is Array else []:
 		if v is float or v is int:
 			used[LandMap.tile(int(v))] = true
+	var homes := DeepQuarryPlan.used(saved, false)
 	for b: Dictionary in list:
 		if b["ways"] == null:
-			b["ways"] = Ways.plan(map, crown, map.seed_value, b["at"], b["forest"], used)
+			b["ways"] = Ways.plan(map, crown, map.seed_value, b["at"], b["forest"], used, homes)
 		b["forest"] = null
 		var its := Ways.cut(map, crown, b["ways"], map.seed_value, b["box"].end.y, used)
 		for what: String in out:

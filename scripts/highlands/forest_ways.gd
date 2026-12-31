@@ -21,22 +21,27 @@ const ENDS_APART := 40.0           # two ways never come out nearer than this to
 const WAYS_APART := 5              # squares: nearer than this another way is a dear neighbour
 const STEP := 16.0                 # tiles from one open place to the next ...
 const ASIDE := [2.5, 5.0]          # ... each this far to one side of the way, by turns, so that no way is straight
+const HOME := 14.0                 # tiles from what players built or put down where nothing of a way comes (its middle line CLEAR squares farther off)
 const FALL_AT := 13                # rows below the forest's edge that the fall of rock lies
 const FIRST_AT := 27.0             # ... and the first open place below it
 const WIDE := 4                    # tiles a way is wide at its narrowest
 
 
 ## `at`: the tile the forest's own corner lies on. -> [{in: which of the forest's ways in, line: [Vector2: the
-## forest's edge, the fall of rock, the open places, the Highlands' ground]}]. `used`: tiles that players dug;
-## a way keeps off them unless there is no other.
-static func plan(map: LandMap, crown: Dictionary, number: int, at: Vector2i, forest: ForestPlan, used := {}) -> Array:
-	var out := _look_for(map, crown, number, at, forest, used)
-	return out if out.size() > 1 or used.is_empty() else _look_for(map, crown, number, at, forest, {})
+## forest's edge, the fall of rock, the open places, the Highlands' ground]}]. `used`: tiles that players dug; the ways
+## keep off them unless there would be less than two. `homes`: tiles they built or put something on (deep_quarry_plan.gd
+## `used`); no way ever comes near those: it could open the rock that is a room's back wall. One way is enough then.
+static func plan(map: LandMap, crown: Dictionary, number: int, at: Vector2i, forest: ForestPlan, used := {}, homes := {}) -> Array:
+	var out := _look_for(map, crown, number, at, forest, used, homes)
+	if out.size() > 1 or used.is_empty():
+		return out
+	var again := _look_for(map, crown, number, at, forest, {}, homes)
+	return again if again.size() > out.size() else out
 
 
-static func _look_for(map: LandMap, crown: Dictionary, number: int, at: Vector2i, forest: ForestPlan, used: Dictionary) -> Array:
+static func _look_for(map: LandMap, crown: Dictionary, number: int, at: Vector2i, forest: ForestPlan, used: Dictionary, homes: Dictionary) -> Array:
 	var bottom := at.y + ForestPlan.H
-	var g := _squares(map, crown, bottom, at, used)
+	var g := _squares(map, crown, bottom, at, used, homes)
 	var out: Array = []
 	var ends: Array = []
 	for i in [1, 0, 2]:                  # (the one beside the Scrapyard first)
@@ -78,7 +83,7 @@ static func read(said: Array) -> Array:
 
 
 ## The land in squares of C tiles: 0 rock, 1 to keep out of, 2 open ground of the Highlands that can be walked to.
-static func _squares(map: LandMap, crown: Dictionary, bottom: int, at: Vector2i, used: Dictionary) -> Dictionary:
+static func _squares(map: LandMap, crown: Dictionary, bottom: int, at: Vector2i, used: Dictionary, homes: Dictionary) -> Dictionary:
 	var from := Vector2i(mini(map.region.position.x, at.x), bottom)
 	var size := Vector2i((maxi(map.region.end.x, at.x + ForestPlan.W) - from.x) / C + 1, (map.region.end.y - from.y) / C + 1)
 	var seen := map.reach(Vector2i(map.spawn.floor()))
@@ -105,14 +110,23 @@ static func _squares(map: LandMap, crown: Dictionary, bottom: int, at: Vector2i,
 		if t.y >= from.y and Rect2i(Vector2i.ZERO, size).has_point(c):
 			it[c.y * size.x + c.x] = 1
 	for name in map.sites:
-		var mid: Vector2 = (map.sites[name]["at"] - Vector2(from)) / C
-		for y in range(maxi(floori(mid.y - OWN / C), 0), clampi(ceili(mid.y + OWN / C), 0, size.y)):
-			for x in range(maxi(floori(mid.x - OWN / C), 0), clampi(ceili(mid.x + OWN / C), 0, size.x)):
-				if Vector2(x, y).distance_to(mid) < OWN / C:
-					it[y * size.x + x] = 1
+		_round(it, size, (map.sites[name]["at"] - Vector2(from)) / C, OWN / C)
+	var near := {}                       # (a square once: a big house is many tiles)
+	for t: Vector2i in homes:
+		near[Vector2i((Vector2(t - from) / C).floor())] = true
+	for c: Vector2i in near:
+		_round(it, size, Vector2(c) + Vector2(0.5, 0.5), (HOME + C) / C)
 	g["it"] = _grown(it, size)
 	g["near"] = {}
 	return g
+
+
+## The squares within `r` of `mid` are to be kept out of.
+static func _round(it: PackedByteArray, size: Vector2i, mid: Vector2, r: float) -> void:
+	for y in range(maxi(floori(mid.y - r), 0), clampi(ceili(mid.y + r), 0, size.y)):
+		for x in range(maxi(floori(mid.x - r), 0), clampi(ceili(mid.x + r), 0, size.x)):
+			if Vector2(x, y).distance_to(mid) < r:
+				it[y * size.x + x] = 1
 
 
 static func _noise(number: int) -> FastNoiseLite:
