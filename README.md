@@ -1150,6 +1150,33 @@ Darren, 31 December, of how flowers should grow: "Can u think of a unique way of
 
 **How it is built.** `scripts/highlands/traces.gd` is the table and the rule; its head says how a mix is carried (it is the thing's own name with the plants after it, "swiftfoot=harebell+sloe", so slots, chests, saves and the online game needed nothing new). `mix_art.gd` colours the bottles and has the petals, `scripts/ui/brew_shelf.gd` is the heather on the stand. A bed's `left` and `touch` are in `farm.gd`; what a plant does is asked where it is felt, with `brews.gd` `much(i, plant)`. Checks: `tests/highlands_traces.gd`; two computers: `TEST=online_farm`.
 
+## Better stations, and steel (the second builder, 31 December, for version 178)
+
+Darren, 31 December: "For the crafting stations we need an upgrade path for them"; "Make all these new systems intuitive". 27 December: "He can teach you steel tools not iron". The Game Bible has it in the Items doc ("Crafting, materials and potions", "Armour") and the Weapons doc ("Parts").
+
+**A station is made better where it stands.** It keeps everything it makes, makes that land's things too, and looks different. One step a land; the Highlands have none, for that is how a station is first made. The first step is Hollowoak's:
+
+| Station | It takes | From then on |
+|---|---|---|
+| Workbench | 4 iron bars, 10 oak wood | Oak walls (4 for 2 oak and an iron bar), door (4 oak, an iron bar), fences (4 for 2 oak), gate (3 oak), a big chest with 35 places (8 oak, 2 iron bars); the woodcutter's Mossweave Boots |
+| Smelter | 5 iron bars, 20 stone, 5 coal | Steel (an iron bar and 2 coal). Burns coal in place of wood: a piece lasts four smeltings |
+| Anvil | 6 iron bars, 5 oak wood | Steel armour, weapon parts and, once the woodcutter has shown you, tools |
+| Brewing stand | 3 iron bars, 5 oak wood | The herbalist's poison cure (a bottle of water, 2 bog myrtle, a coltsfoot) |
+
+**Seen, done, answered** (Darren's rule). *Seen:* once iron can be smelted the first slip on a station's own board is the better station's picture. *Done:* pick it and press the button that makes everything else. *Answered:* its board turns to the first new thing it makes, and as you leave it the better station stands there, bigger and different. If something is short the card shows it in red, as with any recipe.
+
+**The smelter shows what it is about to burn** as a picture in what the recipe takes: a piece of coal with how many smeltings are left in the fire, or wood when there is no coal. Wood goes on working.
+
+**Steel.** Blades hit a fifth to a quarter harder than iron's, as every metal does over the last. A whole set of armour takes 31% off a hit, 33% with the guard helm (iron 26%, 29%). A tool's blow is worth five shoddy ones (iron four); steel tools take 2 bars and an oak wood. The smith remakes iron in steel. Each helm keeps iron's gift (8%) and does **one thing more** (the Bible): the sword's crits fill Focus a little (4%), the hammer's stuns last a quarter longer, every fifth arrow of the bow's is free, a kill with the staff gives back 6% of your mana, and poison, roots and the bog wear off twice as fast in the guard helm.
+
+**The woodcutter's lesson.** He already says, whenever his shop opens, to bring him the first steel bars. Come to him with one in your inventory: he shows how the tools are made, to everybody in that world, and gives it back.
+
+**What is Claude's here:** every number that is not in the Bible, among them how long coal lasts, that steel needs no other fuel, what the oak pieces and the cure take, that one bar is enough for the lesson, that steel armour asks for the same horns and hides as iron's; that a wall of one kind can be put in another's place without taking it down first; that a fence stops who walks but closes no room; the names "Hollowoak smelter" and so on.
+
+**The pictures are stand-ins** but the four better stations', which the art thread drew (`tools/new_art/cut_stations.py`, snowy ones too): oak pieces `make_oak.py`, steel `make_steel.py` (iron's shapes in blue-grey; a painted picture takes the place of any of them as `art/items/<id>_icon.png`).
+
+**How it is built.** `scripts/highlands/station_steps.gd` is the table (a later land is a row under each station, its pictures, and recipes with `"step": 3`). A better station is a piece of its own ("smelter_2"), so it is taken down, carried, saved and sent to the other player as that. The three by the cave are no built pieces: the world remembers their steps ("station_steps"). `stations.gd` has the recipes (`"step"`), the coal (`fires`) and `better(place, id)`; `build_fence.gd` the fences; `steel_helms.gd` what the helms do, called by `player.gd`, `meters.gd` and `ills.gd`; `scripts/forest/steel_lesson.gd` the lesson, asked by `woodcutter.gd`. Lab: "Steel" and "Better stations". Checks: `highlands_steps`, `highlands_steel`, and two players: `online_steel`.
+
 ## Your rival, the goblin who takes the Memory you dropped (the second builder, 31 December)
 
 Darren, 31 December: "let's do the rival"; "Don't make it get stronger over time"; "Make all these new systems intuitive". The Game Bible has it in the Progression doc, "Memory rival".

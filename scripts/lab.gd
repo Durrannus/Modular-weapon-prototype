@@ -1474,7 +1474,7 @@ static func _steel_rows(p: String) -> void:
 	_add(p, g, "... one arrow free in every", "armour_gifts:MORE_MUCH/steel_bow_helm", "n", 1.0, 0.0, 50.0)
 	_add(p, g, "Staff helm: faster mana", "armour_gifts:MUCH/steel_staff_helm", "%", 0.01, 0.0, 2.0)
 	_add(p, g, "... a kill gives back this much mana", "armour_gifts:MORE_MUCH/steel_staff_helm", "%", 0.01, 0.0, 1.0)
-	_add(p, g, "Guard helm: poison and roots wear off, times as fast", "armour_gifts:MORE_MUCH/steel_guard_helm", "", 0.25, 1.0, 10.0)
+	_add(p, g, "Guard helm: poison and roots wear off at", "armour_gifts:MORE_MUCH/steel_guard_helm", "", 0.25, 1.0, 10.0)
 	_add(p, g, "Bars for a helm", ["stations:NEEDS/steel_sword_helm/steel_bar", "stations:NEEDS/steel_hammer_helm/steel_bar", "stations:NEEDS/steel_bow_helm/steel_bar",
 		"stations:NEEDS/steel_staff_helm/steel_bar", "stations:NEEDS/steel_guard_helm/steel_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a cuirass", "stations:NEEDS/steel_cuirass/steel_bar", "n", 1.0, 1.0, 20.0)

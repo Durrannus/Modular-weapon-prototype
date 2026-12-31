@@ -135,6 +135,8 @@ func _cave() -> void:
 		await _frames(2)
 		_check(st.id_at(place) == id and bag.slots.is_empty() and int(st.steps.get(kind, 0)) == 2, "... paid: it is the %s, and what it took is gone" % st.name_of(key))
 		_check(st.screen.is_open and st.screen.step_here() == 2 and not key in st.screen.keys(), "... its board is still open, without that slip")
+		var on := str(st.screen.keys()[st.screen.row])
+		_check(on == {"workbench": "wall_oak", "smelter": "steel_bar"}.get(kind, on) and (kind != "anvil" or st.screen.row == 0 and st.screen.page == 0), "... and points at the first new thing it makes (%s)" % on)
 		st.screen.close()
 		await _frames(3)
 		var sprite = g.land.sprite_of(st._thing_at(place))

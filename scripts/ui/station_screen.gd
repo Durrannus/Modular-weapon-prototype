@@ -356,12 +356,25 @@ func why_not(key: String) -> String:
 	return stations.why_not(who, key, shelf.into(key), place)
 
 
+## The station has just been made better: the board turns to the first thing it can make now that it could not before, and this is it.
+## (None that shows yet: its first page, and "".)
+func _first_new() -> String:
+	var all := pages()
+	for n in all.size():
+		for key in stations.keys_for(kind, who, str(all[n]), step_here()):
+			if int(stations.recipe(key).get("step", 1)) == step_here() and not key.begins_with(Steps.UP):
+				page = n
+				return key
+	page = 0
+	return ""
+
+
 ## What came of it ("" it is made, else why not).
 func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 	if why == "":
 		if key.begins_with(Steps.UP):
 			Sfx.play(self, "anvil", -8.0, 0.8)
-			page = 0
+			key = _first_new()
 		elif kind == "brew":
 			Sounds.say(self, "brew")
 			words = _brewed_words(words)
