@@ -609,6 +609,20 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The opening redone: the island's cliffs, the boat from behind (the intro thread, 31 December, for version 177)
+
+Darren asked on 31 December for "a cutscene for the beginning", in the game, with no AI video. The 34 second opening keeps its shots, times, captions, sounds, skipping and the hand-over into the cave (two players online too), and changes where he said it was wrong:
+
+- **No giant sword, and the island is huge.** The storm shot is new: the camera starts high on the island (snowy peaks, the Highlands' green moor with heather, granite in big cracked blocks with green on the ledges) and tilts down the cliffs to a small cave mouth glowing at their foot. The cliffs run off the top and both sides. While the boat is still steering, the island sits low and dark on the horizon under the glow.
+- **The boat is seen from behind**, stern to us, the riders' backs to us, going into the picture towards the cave, never side-on. It keeps its mast, furled sail and lamp, whose small warm light falls on the riders; in the storm the mast leans with the swells. Big swells with dark faces and white crests pass between the boat and the cave, and the boat pitches on them. The riders sit low on the two seats, braced, only heads and shoulders over the seat. The wreck is from behind too: a closer shot, the foot of the cliffs and the big glowing cave right ahead, its light on the water between the rocks; the boat has nearly made it when it runs onto them, and the mast snaps.
+- **Letterbox bars** slide in at the start and out at the end; the captions sit in the lower bar, and the skip words are drawn over them as before.
+- One size of dot throughout and the camera moves in whole dots; the cave glow, its streak on the water and the lightning fade softly.
+
+`tools/film_opening.gd` films it with its sounds (`--write-movie`), or plays it at real speed and prints the slowest frame (`real`).
+
+### Choices made here that nobody has confirmed
+All of this is Claude's, from Darren's "the boat facing the wrong way", "the island looks tiny" and "no sword": the tilt down the cliffs and its 4 seconds; the far island while steering; the swells (three, their size and speed); the riders sitting braced on the seats; the mast snapping at the wreck; the bars 34 dots tall; the caption in the lower bar; the island's look. Every picture is a stand-in drawn by `tools/new_art/make_intro.py` (the island 720 x 420 with its foot on the bottom row and the cave at x 360, its glow; the near cliff 720 x 170, foot on its bottom row, cave at x 360, 130 wide, and its glow; the mast from behind 96 x 140, its foot at 48, 139; the storm sky 640 x 360), to be made again in PixelLab; the old `cliff.png` and `cliff_glow.png` are gone.
+
 ## Nothing is lost by saving (version 174, 31 December)
 
 - **A weapon part in a chest you put down is there when you play again.** Until now it was gone: it went in, the world's save held it, and it was thrown away when the world was opened. So it had been, by all signs, since parts came into the inventory with version 137. Parts at the forge, in the inventory, on the ground and in the land's own chests were never touched. What was lost before cannot be brought back: the save that would hold it has been written over since.

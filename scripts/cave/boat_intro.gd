@@ -1,6 +1,6 @@
 extends RefCounted
 ## The new opening (the Bible, World doc, "Opening and tutorial cave"): the dream of a burning anvil, waking at sea with
-## a drawing of it, steering for a glow, the storm and the cliff with the sword in it, the wreck, and the forge stirring.
+## a drawing of it, steering for a glow, the storm under the island's cliffs, the wreck, and the forge stirring.
 ## Darren, 23 December, on its film: "Yeh for now it's fine, needs better sound effects and visuals. And maybe some
 ## background low volume music". So it plays; `OLD` in the lab still shows the old one (art/cutscene/intro).
 ## It is drawn live, not a set of pictures, so that whoever is playing is in the boat: one to four players, each their
@@ -27,6 +27,8 @@ const BEACH := 23.0
 const FORGE := 29.9
 const END := 33.9
 const FADE := 0.5
+const BAR := 34.0                   ## how tall each black bar is, top and bottom
+const CAPTION_BOTTOM := 350.0       ## the row the captions' last line sits on: inside the lower bar (cave_ui.gd)
 const W := 640.0
 const H := 360.0
 ## The two flashes of the storm: when each comes, after STORM.
@@ -62,7 +64,7 @@ static func film(players: Array) -> RefCounted:
 
 ## What cave_ui.gd needs to play it, in the form of the old one's json.
 static func info() -> Dictionary:
-	return {"fps": FPS, "frames": int(END * FPS), "caption_fade": 18.0,
+	return {"fps": FPS, "frames": int(END * FPS), "caption_fade": 18.0, "caption_bottom": CAPTION_BOTTOM,
 		"captions": [
 			_words(WAKE + 1.9, STEER - 0.5, "The same dream again. You draw it before it fades."),
 			_words(STEER + 1.2, STORM - 0.4, "Tonight there is a light."),
@@ -112,6 +114,12 @@ func draw(ci: CanvasItem, t: float) -> void:
 		dark = 1.0 - clampf(left / FADE, 0.0, 1.0)
 	if dark > 0.0:
 		ci.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, dark))
+	# The black bars of a film, top and bottom: they come in at the start and go at the end, in whole dots. The captions
+	# are set in the lower one, and the skip prompt sits over the upper one (cave_ui.gd draws both after this).
+	var bars := roundf(BAR * smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(END - 0.8, END, t)))
+	if bars > 0.0:
+		ci.draw_rect(Rect2(0, 0, W, bars), Color.BLACK)
+		ci.draw_rect(Rect2(0, H - bars, W, bars), Color.BLACK)
 
 
 # --- The shots ----------------------------------------------------------------
@@ -158,6 +166,7 @@ func _steer(ci: CanvasItem, u: float) -> void:
 	var light := Vector2(330 - far, 116 + bob)
 	var beat := smoothstep(0.3, 1.8, u) * (0.8 + 0.2 * sin(u * 3.0))
 	_glow(ci, light, 1, Color(1, 1, 1, 0.6 * beat), Rect2(0, 0, W, 118 + bob))
+	_far_isle(ci, light.x, 118.0 + bob, near, beat)
 	for k in 9:                                    # its road on the water
 		var y := 121.0 + bob + k * k * 0.9
 		var wide := 5.0 + k * 1.6 + sin(u * 4.0 + k * 1.9) * 3.0
@@ -173,37 +182,122 @@ func _storm(ci: CanvasItem, u: float) -> void:
 	for f in FLASHES:
 		if u >= f:
 			flash = maxf(flash, 1.0 - (u - f) / 0.55)
-	var bob := _bob(u * 1.5, 4.0)
-	var lit := Color(0.62, 0.66, 0.8).lerp(Color(1.55, 1.6, 1.7), flash)
-	_put(ci, "sky", Vector2(0, -4 + bob), Color(0.7, 0.7, 0.8).lerp(Color(2.4, 2.5, 2.7), flash))
-	_cloud(ci, "cloud_b", -80.0 - u * 26.0, 14.0 + bob, lit)
-	_cloud(ci, "cloud_b", -340.0 - u * 20.0, -42.0 + bob, lit)      # (over the other's upper edge)
-	if flash > 0.35:
-		_bolt(ci, 452 if u > 2.5 else 118, 166.0 + bob, 3 if u > 2.5 else 1, flash)
-	_sea(ci, "sea_storm", u * 1.5, 184.0 + bob, Color(0.72, 0.78, 0.9).lerp(Color(1.25, 1.3, 1.36), flash))
-	# The hill, all but black until the lightning; the fire in its seams needs none.
-	var hill := Vector2(196 - roundf(u * 3.0), -26 + bob)
-	var clip := 222.0 + bob - hill.y
-	_part(ci, "cliff", hill, clip, Color(0.2, 0.22, 0.29).lerp(Color(1.0, 1.05, 1.12), flash))
-	_part(ci, "cliff_glow", hill, clip, Color(1, 1, 1, 0.72 + 0.2 * sin(u * 5.0)))
-	# The sea against its foot: further up between some rocks than others, breaking on them here and there.
+	# The camera starts on the peaks and the top of the cliffs and tilts down them, in whole dots, to their foot: the
+	# cave, and the boat coming into the picture from below, making for it.
+	var go := smoothstep(0.3, TILT_ENDS, u)
+	var cam := roundf(TILT * (1.0 - go))
+	var bob := _bob(u * 1.5, 3.0)
+	_put(ci, "sky_storm", Vector2(0, roundf(cam * 0.15) - 32), Color(0.78, 0.8, 0.9).lerp(Color(2.2, 2.3, 2.5), flash))
+	var foot := FOOT + cam + bob
+	var isle := Vector2(-40 - roundf(u * 3.0), foot - ISLE_H)
+	if flash > 0.35:                               # (behind the island: it strikes the peaks)
+		_bolt(ci, 452 if u > 2.5 else 300, isle.y + 150.0, 3 if u > 2.5 else 1, flash)
+	var sea_tint := Color(0.72, 0.78, 0.9).lerp(Color(1.25, 1.3, 1.36), flash)
+	_sea(ci, "sea_storm", u * 1.5, foot, sea_tint)
+	# The island, all but black until the lightning; the light in its cave needs none, and comes and goes softly.
+	_put(ci, "island", isle, Color(0.36, 0.39, 0.48).lerp(Color(1.0, 1.05, 1.12), flash))
+	var beat := 0.78 + 0.12 * sin(u * 5.0) + 0.06 * sin(u * 13.0 + 1.0)
+	_put(ci, "island_glow", isle, Color(1, 1, 1, beat))
+	# Its light on the water, from the cave's mouth toward us, broken by the waves.
+	var mouth := Vector2(isle.x + CAVE_X, foot)
+	_streak(ci, mouth, u, beat, 1.0)
+	# The sea against the foot of the cliffs and on the rocks before the cave, breaking white.
 	var surf := Color(0.42, 0.51, 0.55).lerp(Color(0.8, 0.86, 0.88), flash)
-	_lap(ci, int(hill.x) + 4, int(hill.x) + 416, func(x: int) -> float:
-		var h := x - int(hill.x)
-		return 211.0 + bob - 5.0 * _wave(h, 31, 3) - 3.0 * _wave(h, 11, 8) - 2.0 * sin(u * 2.6 + h * 0.05), 224.0 + bob, surf, 0.46, u)
-	for k in 26:                                   # and what it leaves on the water before it
-		var x := hill.x + 20.0 + fposmod(k * 151.0, 380.0) + sin(u * 0.9 + k) * 5.0
-		var y := 216.0 + bob + pow(fposmod(k * 0.377, 1.0), 1.6) * 26.0
-		var wide := 3.0 + float((k * 5) % 9)
-		var here := 0.5 + 0.5 * sin(u * 1.7 + k * 2.3)
-		ci.draw_rect(Rect2(roundf(x), roundf(y), wide, 1), Color(surf.r, surf.g, surf.b, 0.6 * here))
-		ci.draw_rect(Rect2(roundf(x) + 2 + k % 3, roundf(y) + 1, maxf(wide - 5.0, 1.0), 1), Color(surf.r, surf.g, surf.b, 0.35 * here))
-	# The boat among the waves, near.
-	var at := Vector2(6 + roundf(u * 14.0), 170 + _bob(u * 1.9, 8.0))
-	_boat(ci, at, u, 0.05 * sin(u * 2.3), Color(0.5, 0.54, 0.66).lerp(Color(1.1, 1.12, 1.18), flash))
+	_lap(ci, 0, int(W), func(x: int) -> float:
+		var on_rock := maxf(0.0, 1.0 - absf(absf(x - mouth.x) - 50.0) / 22.0)
+		return foot - 3.0 * _wave(x, 31, 3) - 2.0 * _wave(x, 11, 8) - 1.5 * sin(u * 2.6 + x * 0.05) - on_rock * 5.0 * absf(sin(u * 1.7 + x * 0.2)), foot + 10.0, surf, 0.42, u)
+	# The boat from behind, everybody in it low and holding on, making for the cave: up into the picture. The swells
+	# roll in under it from the cliffs' side; one between it and the cave is in front of what is beyond.
+	var at := Vector2(roundf(CAVE_X - 40 - 75 + sin(u * 0.9) * 4.0), roundf(BOAT_FROM - BOAT_GOES * smoothstep(0.8, STORM_LONG, u)) + _bob(u * 1.9, 3.0))
+	var water := at.y + 135.0
+	at.y += roundf(_lift(u, foot, water) * 7.0)
+	_swells(ci, u, foot, foot, water, surf)
+	_away(ci, at, u, Color(0.5, 0.54, 0.66).lerp(Color(1.1, 1.12, 1.18), flash), true, 0.07 * sin(u * 1.9) + 0.03 * sin(u * 3.3))
+	_swells(ci, u, foot, water, H + 40.0, surf)
 	_rain(ci, u, 0.8)
 	if flash > 0.8:
 		ci.draw_rect(Rect2(0, 0, W, H), Color(0.86, 0.9, 1.0, (flash - 0.8) * 1.2))
+
+
+## The cave's light on the water from its mouth toward us, broken by the waves; `size` 1 for the island far off.
+func _streak(ci: CanvasItem, mouth: Vector2, u: float, beat: float, size: float) -> void:
+	for k in 30:
+		var y := mouth.y + 2.0 + (k * 3.0 + k * k * 0.12) * size
+		if y > H:
+			break
+		var wide := (8.0 + k * 1.6 + sin(u * 4.0 + k * 1.9) * 4.0) * size
+		var gap := _wave(k * 7 + int(u * 9.0), 3, 91)
+		if gap < 0.3:
+			continue
+		ci.draw_rect(Rect2(roundf(mouth.x - wide * 0.5 + sin(u * 3.0 + k) * 4.0 * size), roundf(y), roundf(wide * gap), 1), Color(0.98, 0.6, 0.3, 0.85 * beat * (1.0 - k / 31.0)))
+
+
+## The storm's swells: long waves rolling in from the cliffs toward us, each a dark trough with a white crest, bigger
+## as they come nearer. Drawn only for those whose crest is between rows `from` and `to`.
+func _swells(ci: CanvasItem, u: float, foot: float, from: float, to: float, foam: Color) -> void:
+	for k in SWELLS:
+		var y := _swell_row(u, k, foot)
+		if y < from or y >= to:
+			continue
+		var near := clampf((y - foot) / (H - foot), 0.0, 1.0)
+		var tall := 4.0 + 20.0 * near
+		var face := roundf(4.0 + 20.0 * near)
+		for x in range(0, int(W), 2):
+			var crest := roundf(y - tall * (0.5 + 0.5 * sin(x * 0.011 + k * 2.1 + u * 0.7)) - 3.0 * _wave(x, 19, 30 + k))
+			# its back, lit a little; its crest; the dark face it shows us, darkest under the crest
+			ci.draw_rect(Rect2(x, crest - roundf(face * 0.5), 2, roundf(face * 0.5)), Color(0.36, 0.46, 0.52, 0.18 + 0.1 * near))
+			ci.draw_rect(Rect2(x, crest, 2, roundf(face * 0.4)), Color(0.0, 0.02, 0.04, 0.75))
+			ci.draw_rect(Rect2(x, crest + roundf(face * 0.4), 2, roundf(face * 0.6)), Color(0.0, 0.03, 0.05, 0.4))
+			var white := _wave(x + int(u * 20.0) + k * 97, 11, 40 + k) - 0.3
+			if white > 0.0:
+				ci.draw_rect(Rect2(x, crest - roundf(1.0 + white * 4.0 * (0.4 + near)), 2, roundf(2.0 + white * 4.0 * (0.4 + near))), Color(foam.r, foam.g, foam.b, 0.9))
+
+
+const SWELLS := 3
+
+
+## Where swell `k`'s crest is at `u`: from the cliffs' foot toward us and out of the bottom, then again.
+func _swell_row(u: float, k: int, foot: float) -> float:
+	var p := fposmod(u * 0.26 + k / float(SWELLS) + 0.1, 1.0)
+	return foot + 8.0 + pow(p, 1.5) * (H + 40.0 - foot)
+
+
+## How much the swells lift what floats at row `water`: 1 on a crest, 0 between them.
+func _lift(u: float, foot: float, water: float) -> float:
+	var most := 0.0
+	for k in SWELLS:
+		most = maxf(most, 1.0 - clampf(absf(_swell_row(u, k, foot) - water) / 26.0, 0.0, 1.0))
+	return -most
+
+
+## The storm: the island's picture (tools/new_art/make_intro.py island(); its foot is its bottom row), where its foot is
+## on the screen once the camera has come down, how far above that the camera starts, when it is down, and where the
+## cave is in the picture.
+const ISLE_H := 420.0
+const CAVE_X := 360.0
+const FOOT := 196.0
+const TILT := 210.0
+const TILT_ENDS := 3.9
+const STORM_LONG := 5.0
+const BOAT_FROM := 372.0           ## the boat's top as it comes in below the picture (its picture is 150 high)...
+const BOAT_GOES := 196.0           ## ... and how far it goes up into the picture, toward the cave
+
+
+## The island far off on the horizon (the storm's cliffs, seen from miles away): a long low line of dark with peaks on
+## it, the light at its foot. It comes up as the boat nears (`near`, 0 to 1); its edges take a little of the light.
+func _far_isle(ci: CanvasItem, cx: float, base: float, near: float, beat: float) -> void:
+	var half := 150.0 + 40.0 * near
+	for x in range(int(cx - half), int(cx + half)):
+		if x < 0 or x >= int(W):
+			continue
+		var off := absf(x - cx) / half
+		var tall := (5.0 + 7.0 * _wave(x - int(cx) + 400, 23, 71) + 14.0 * maxf(0.0, 1.0 - absf(x - cx + 70.0) / 34.0) + 10.0 * maxf(0.0, 1.0 - absf(x - cx - 60.0) / 28.0)) * (1.0 - off * off) * (0.6 + 0.4 * near)
+		tall = roundf(tall)
+		if tall < 1.0:
+			continue
+		ci.draw_rect(Rect2(x, base - tall, 1, tall), Color(0.035, 0.04, 0.06))
+		var warm := maxf(0.0, 1.0 - absf(x - cx) / 60.0) * beat
+		ci.draw_rect(Rect2(x, base - tall, 1, 1), Color(0.5, 0.3, 0.2, 0.25 + 0.4 * warm))
 
 
 func _reef(ci: CanvasItem, u: float) -> void:
@@ -215,16 +309,24 @@ func _reef(ci: CanvasItem, u: float) -> void:
 	_sea(ci, "sea_reef", u * 1.6, 0.0, Color(0.72, 0.78, 0.92))
 	if shake != Vector2.ZERO:
 		_sea(ci, "sea_reef", u * 1.6, 0.0, Color(0.72, 0.78, 0.92), shake)
+	# Close to now: the foot of the cliffs across the top, the cave's light right ahead and its streak on the water
+	# between the rocks. Seen from behind as in the storm, the boat has nearly made it when it runs onto them.
+	var cliff := Vector2(REEF_CAVE - 360.0, REEF_FOOT - 170.0) + shake
+	_put(ci, "cliff_near", cliff, Color(0.42, 0.45, 0.55))
+	var beat := 0.8 + 0.12 * sin(u * 5.0) + 0.06 * sin(u * 13.0 + 1.0)
+	_put(ci, "cliff_near_glow", cliff, Color(1, 1, 1, beat))
+	_streak(ci, Vector2(REEF_CAVE, REEF_FOOT) + shake, u, beat, 2.0)
+	_lap(ci, 0, int(W), func(x: int) -> float:
+		return cliff.y + 170.0 - 3.0 * _wave(x, 31, 3) - 2.0 * _wave(x, 11, 8) - 1.5 * sin(u * 2.6 + x * 0.05), cliff.y + 182.0, Color(0.5, 0.58, 0.62), 0.42, u)
+	_put(ci, "reef", Vector2(160, 18 + REEF_DOWN) + shake, Color(0.8, 0.84, 0.95))
 	var go := minf(u / STRIKE, 1.0)
-	var at := Vector2(roundf(lerpf(-150.0, 182.0, go * go * 0.5 + go * 0.5)), 60 + _bob(u * 1.8, 5.0)) + shake
-	var tip := 0.04 * sin(u * 2.6) - (0.10 * minf(hit / 0.2, 1.0) if hit > 0.0 else 0.0)
-	_boat(ci, at, u, tip, Color(0.6, 0.64, 0.76))
-	_put(ci, "reef", Vector2(322, 122) + shake, Color(0.8, 0.84, 0.95))
+	var at := Vector2(245 + roundf(sin(u * 1.3) * 3.0), roundf(lerpf(300.0, 150.0 + REEF_DOWN, go * (2.0 - go))) + _bob(u * 1.8, 4.0)) + shake
+	_away(ci, at, u, Color(0.6, 0.64, 0.76), true, 0.06 * sin(u * 2.1), hit if hit > 0.0 else -1.0)
 	if hit > 0.0:
 		# Boards and water thrown up where the bow went in.
 		for k in 46:
 			var way := Vector2.from_angle(-PI * (0.1 + 0.8 * _some(k, 61))) * (30.0 + 170.0 * _some(k, 62))
-			var p := at + Vector2(222.0 + 16.0 * _some(k, 63), 122) + way * hit + Vector2(0, 170.0 * hit * hit)
+			var p := at + Vector2(60.0 + 30.0 * _some(k, 63), 16) + way * hit + Vector2(0, 170.0 * hit * hit)
 			if k % 4 == 0:
 				ci.draw_rect(Rect2(p.round(), Vector2(8, 3) if k % 8 == 0 else Vector2(3, 7)), Color(0.36, 0.25, 0.18))
 			else:
@@ -235,6 +337,9 @@ func _reef(ci: CanvasItem, u: float) -> void:
 
 
 const END_WHITE := 0.8
+const REEF_FOOT := 132.0     ## the row the near cliffs meet the sea at, in the wreck (make_intro.py near_cliff(), its cave at x 360)
+const REEF_CAVE := 270.0     ## ... and where its cave is on the screen, left of the tall rock
+const REEF_DOWN := 40.0      ## the rocks (and where the boat stops on them) that far lower than they were
 
 
 func _beach(ci: CanvasItem, u: float) -> void:
@@ -316,13 +421,6 @@ func _t(n: String) -> Texture2D:
 
 func _put(ci: CanvasItem, n: String, at: Vector2, tint := Color.WHITE) -> void:
 	ci.draw_texture(_t(n), at.round(), tint)
-
-
-## A picture down to its row `rows` only: what stands in the sea.
-func _part(ci: CanvasItem, n: String, at: Vector2, rows: float, tint: Color) -> void:
-	var tex := _t(n)
-	var r := Rect2(0, 0, tex.get_width(), minf(rows, tex.get_height()))
-	ci.draw_texture_rect_region(tex, Rect2(at.round(), r.size), r, tint)
 
 
 static func _loop(t: float, rate: float, n: int) -> int:
@@ -504,20 +602,77 @@ static func _keel(x: float) -> float:
 	return 128.0 - 13.0 * pow(s, 2.6) - 3.0 * pow(1.0 - s, 3.0) + half + (21.0 - 10.0 * s * s * s) * clampf(half / 12.0, 0.25, 1.0)
 
 
-## The boat from behind, everybody standing in it with their backs to you.
-func _away(ci: CanvasItem, at: Vector2, u: float, tint: Color) -> void:
+## The boat from behind, everybody in it with their backs to you: standing (the calm), or `braced`, down low on its two
+## seats and holding on, only their upper halves over the seat in front of them, rocking with it (the storm).
+func _away(ci: CanvasItem, at: Vector2, u: float, tint: Color, braced := false, lean := 0.0, broke := -1.0) -> void:
 	for k in 9:                                    # its wake
 		var y := at.y + 140 + k * 5.0
 		for side in [-1, 1]:
 			ci.draw_rect(Rect2(roundf(at.x + 75 + side * (36 + k * 6.0) - 6 + sin(u * 5.0 + k) * 2.0), roundf(y), 12 - k, 1), Color(0.6, 0.7, 0.74, 0.6 - k * 0.06))
 	_put(ci, "away_back", at, tint)
-	var spots := [[75, 114], [53, 94], [97, 96], [75, 80]]
-	if who.size() == 2:
-		spots = [[60, 102], [92, 78]]
-	for k in [3, 1, 2, 0]:
-		if k < who.size():
-			_body(ci, k, "idle", "up", at + Vector2(spots[k][0], spots[k][1]), u + k * 0.4, tint)
+	var lamp := _mast(ci, at + MAST_FOOT, lean, broke, tint)
+	if braced:
+		# Two seats (make_intro.py boat_away(): rows 52 and 86, 10 high); the far one first. Each sits with the seat's
+		# top at its hips, and the seat is laid again over what is below.
+		var seats := {52: [], 86: []}
+		var where := [[86, 58], [86, 92], [52, 64], [52, 86]]
+		if who.size() == 1:
+			where = [[86, 75]]
+		elif who.size() == 3:
+			where = [[86, 56], [86, 94], [52, 75]]
+		for k in who.size():
+			seats[where[k][0]].append(k)
+		for row in [52, 86]:
+			for k in seats[row]:
+				var rock := roundf(sin(u * 2.3 + k * 1.3) * 1.5)
+				_body(ci, k, "idle", "up", at + Vector2(where[k][1] + rock, row + SITS), u + k * 0.4, tint, 0)
+			var seat := Rect2(0, row - 1, 150, 12)
+			ci.draw_texture_rect_region(_t("away_back"), Rect2(at + seat.position, seat.size), seat, tint)
+			ci.draw_texture_rect_region(_t("away_back"), Rect2(at + Vector2(0, row + 11), Vector2(150, 117 - row - 11)), Rect2(0, row + 11, 150, 117 - row - 11), tint)
+			# The boat's dark inside over them up to the shoulders: only heads and shoulders show over the seat.
+			for k in seats[row]:
+				ci.draw_rect(Rect2(at + Vector2(where[k][1] - 10, row - HUNCH), Vector2(20, HUNCH)), Color(0.07, 0.05, 0.05, 0.82))
+	else:
+		var spots := [[75, 114], [53, 94], [97, 96], [75, 80]]
+		if who.size() == 2:
+			spots = [[60, 102], [92, 78]]
+		for k in [3, 1, 2, 0]:
+			if k < who.size():
+				_body(ci, k, "idle", "up", at + Vector2(spots[k][0], spots[k][1]), u + k * 0.4, tint)
 	_put(ci, "away_front", at, tint)
+	if lamp != Vector2.ZERO:                       # the lamp's small warm light on them
+		_glow(ci, lamp, 1, Color(1, 0.86, 0.6, 0.3 + 0.04 * sin(u * 9.0)))
 	_lap(ci, int(at.x) + 34, int(at.x) + 117, func(x: int) -> float:
 		var c := absf(x - at.x - 75.0)
 		return at.y + 135.0 - 4.0 * _wave(x - int(at.x), 13, 6) - sin(u * 2.4 + c * 0.1) - 0.02 * maxf(c - 26.0, 0.0) * c, at.y + 150.0, Color(0.5, 0.6, 0.66), 0.45, u)
+
+
+## How far below a seat's top a braced rider's feet are drawn: the rest of them is behind the seat and the boat's floor.
+const SITS := 20
+const HUNCH := 8                        ## how much of a braced rider over the seat is in the boat's shadow (their arms)
+const MAST_FOOT := Vector2(75, 58)      ## where the mast stands in the boat from behind (make_intro.py mast_away())
+const MAST_PIC_FOOT := Vector2(48, 139) ## ... and its foot in its own picture
+const MAST_BREAK := 72.0                ## the row of its picture it snaps at, on the rocks
+const LAMP := Vector2(56, 48)           ## its lamp, in its picture
+
+
+## The mast from behind, leaning `lean` from its foot, and snapped `broke` seconds ago (below 0: whole): the top falls
+## away to the right. Where its lamp is, or nothing once it has gone with the top.
+func _mast(ci: CanvasItem, foot: Vector2, lean: float, broke: float, tint: Color) -> Vector2:
+	var tex := _t("mast_away")
+	var stand := Transform2D(lean, foot.round()) * Transform2D(0.0, -MAST_PIC_FOOT)
+	if broke < 0.0:
+		ci.draw_set_transform_matrix(stand)
+		ci.draw_texture(tex, Vector2.ZERO, tint)
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		return stand * LAMP
+	var cut := Rect2(0, MAST_BREAK, tex.get_width(), tex.get_height() - MAST_BREAK)
+	ci.draw_set_transform_matrix(stand)
+	ci.draw_texture_rect_region(tex, cut, cut, tint)
+	var snap := stand * Vector2(MAST_PIC_FOOT.x, MAST_BREAK)
+	var falls := Transform2D(lean + minf(broke * 3.2, 1.7), (snap + Vector2(40.0 * broke, 140.0 * broke * broke)).round())
+	ci.draw_set_transform_matrix(falls * Transform2D(0.0, -Vector2(MAST_PIC_FOOT.x, MAST_BREAK)))
+	var top := Rect2(0, 0, tex.get_width(), MAST_BREAK)
+	ci.draw_texture_rect_region(tex, top, top, tint)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	return Vector2.ZERO
