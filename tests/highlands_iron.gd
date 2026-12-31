@@ -143,6 +143,12 @@ func _made() -> void:
 			for end in ["", "_up", "_carry"]:
 				if Art.texture("body/tools/%s_iron_%s%s.png" % [who, tool, end]) == null:
 					no_art.append([who, tool, end])
+			var was: String = g.players[0].character
+			g.players[0].character = who
+			var held: Dictionary = g.tools.carry_look(g.players[0], tool, "iron")      # (the one carried is its own, not the basic one's)
+			if held.is_empty() or held["tex"] != g.players[0].dressed("body/tools/%s_iron_%s_carry.png" % [who, tool]):
+				no_art.append([who, tool, "carried"])
+			g.players[0].character = was
 	for id in HELMS + ["iron_cuirass", "iron_legplates", "iron_bar"]:
 		if ItemArt.size("item_" + id) != Vector2(16, 16) or ItemArt.size("drop_" + id) != Vector2(12, 12):
 			no_art.append(id)
