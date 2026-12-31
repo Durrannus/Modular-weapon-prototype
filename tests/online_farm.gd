@@ -81,8 +81,13 @@ func _hold(id: String) -> bool:
 				return false
 			session.local.slot_pick = g.tools.FIRST_ITEM + at
 		else:
-			session.local.tool_next_pressed = k % 2 == 0
-		await _rest(8)
+			session.local.tool_next_pressed = true
+		# (One press, and then until it is seen: on a slow line a second one would go past.)
+		for n in 40:
+			await _step()
+			if g.tools.slot_of(me, g.tools.hands[me].slot) != held:
+				break
+		await _rest(2)
 	return false
 
 

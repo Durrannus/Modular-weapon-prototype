@@ -77,7 +77,7 @@ func look_for_ore() -> int:
 
 
 func _shake(thing: Dictionary, from: Vector2) -> void:
-	lean(_sprite_of(thing), from)
+	lean(farm.look.sprite(thing["bed"]) if thing.has("bed") else land.sprite_of(thing), from)
 
 
 ## A standing piece leans away from a blow and settles.

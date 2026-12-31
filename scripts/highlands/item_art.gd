@@ -33,7 +33,25 @@ static func find(name: String) -> Array:
 		var info: Dictionary = Art.json(pair[1]).get("sprites", {}).get(name, {})
 		if info.has("box") and Art.texture(pair[0]) != null:
 			return [Art.texture(pair[0]), info]
-	return []
+	return _off_the_ground(name) if name.begins_with("item_") else []
+
+
+## The 16 by 16 picture of a thing that was drawn only as an icon and lying on the ground (the farm's): that one, in the middle.
+static var _made := {}
+
+static func _off_the_ground(name: String) -> Array:
+	if not _made.has(name):
+		_made[name] = []
+		var its := find("drop_" + name.trim_prefix("item_"))
+		if its.size() == 2 and its[0] != null and size("drop_" + name.trim_prefix("item_")) == Vector2(12, 12):
+			var from: Image = its[0].get_image()
+			if from.is_compressed():
+				from.decompress()
+			from.convert(Image.FORMAT_RGBA8)
+			var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+			out.blit_rect(from, Rect2i(int(its[1]["box"][0]), int(its[1]["box"][1]), 12, 12), Vector2i(2, 2))
+			_made[name] = [ImageTexture.create_from_image(out), {"box": [0, 0, 16, 16]}]
+	return _made[name]
 
 
 ## How big one frame of it is, in art pixels (zero if there is no such picture).

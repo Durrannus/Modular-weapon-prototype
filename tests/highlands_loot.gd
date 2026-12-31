@@ -191,7 +191,7 @@ func _art() -> void:
 	for item in Bag.ORDER:
 		_check(ItemArt.size("item_" + str(item)) == Vector2(16, 16), "the bag has a picture of %s" % item)
 		_check(ItemArt.size("drop_" + str(item)) != Vector2.ZERO, "and one of it lying on the ground")
-		_check(Bag.NAMES.has(item), "and a name for it")
+		_check(not Bag.name_of(item) in ["", item], "and a name for it")
 	for name in ["drop_coins", "item_coins", "memory_mote", "hud_coin", "chest", "chest_empty", "item_horn_body", "item_horn_bell", "item_horn_mouthpiece", "drop_horn_body", "drop_horn_bell", "drop_horn_mouthpiece"]:
 		_check(ItemArt.size(name) != Vector2.ZERO, "the loot art has %s" % name)
 	_check(ItemArt.size("chest") == Vector2(18, 20) and ItemArt.size("memory_mote") == Vector2(7, 7) and ItemArt.size("drop_coins") == Vector2(12, 12), "one frame of a strip is measured, not the whole strip")

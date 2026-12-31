@@ -290,7 +290,7 @@ func _hand() -> void:
 		var name: String = {"wall_torch": "torch", "tin_lantern": "lantern"}[id]
 		bag.add(id, 2)
 		g.tools.put_on(0, id)
-		_check(dark < 0.35 and lit.call() == dark, "a %s in the bag gives no light (%.2f)" % [name, dark])
+		_check(dark < 0.35 and lit.call() == dark, "a %s in the bag gives no light (%.5f, %.5f, carried %s)" % [name, dark, lit.call(), str(LandLight.carried)])
 		g.tools._choose(0, g.tools.hotbar_slot(0, id))
 		await _frames(2)
 		var part: float = lit.call()
