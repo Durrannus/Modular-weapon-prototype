@@ -1022,7 +1022,7 @@ Making a forest takes about five seconds. That can't happen while everybody stan
 
 **How it goes.** Somebody comes within 160 tiles, about 22 seconds' run. The computer starts to make the forest beside the game: its land, and every picture it needs. When that is done, it is put into the world a few rows of tiles at a time, in about a second. From then on it is simply there. If somebody falls, travels or walks away meanwhile, it goes on and is finished all the same.
 
-**No hitch.** Filmed in a window at real speed on our machine, which has no graphics card and is slow at drawing: the longest frames are the walk's own, before, during and after. To manage that, the making rests twice as long as it works, and waits whenever the Highlands ahead of you are being painted. That stretches it to about 17 seconds. When somebody already stands within 40 tiles of its edge it stops resting.
+**No hitch.** Filmed in a window at real speed on our machine, which has no graphics card and is slow at drawing: the longest frame while it is made is about as long as the walk's own longest (81 against 98 thousandths of a second in one world, 95 against 88 in the other), and while it is put in they are shorter. To manage that, the making rests twice as long as it works, and waits whenever the Highlands ahead of you are being painted. That stretches it to about 17 seconds. When somebody already stands within 40 tiles of its edge it stops resting.
 
 **The Highlands don't change.** Every tile, tree and way is where it was. The forest lies in a box of its own above them, and that box is plain rock until the forest is in it.
 
