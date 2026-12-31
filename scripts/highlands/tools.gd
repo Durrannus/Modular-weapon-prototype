@@ -51,6 +51,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Art := preload("res://scripts/art.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -2307,6 +2308,8 @@ func _draw_over(ci: Node2D) -> void:
 			var k := clampf((t - HOP - float(f["wait"])) / FLY, 0.0, 1.0)
 			var to: Vector2 = players[int(f["i"])].global_position + Vector2(0, -10)
 			at = (f["spot"] as Vector2).lerp(to, k * k) + Vector2(0, -30.0 * sin(k * PI))
+		if Rarity.fly(ci, str(f["item"]), at):
+			continue
 		var name := "drop_" + str(f["item"])
 		_sprite(ci, name, ((at / UNIT).floor() - (_sprite_size(name) * 0.5).floor()) * UNIT, UNIT)
 
@@ -2376,9 +2379,20 @@ func give_tool(i: int, tool: String, make: String, from := Vector2.INF) -> bool:
 
 
 ## Draws a tool picture by its name ("belt_tin_pickaxe") in the middle of `rect`, one art pixel to one pixel (the
-## anvil's screen, version 86).
+## anvil's screen, version 86; the bar). It is the tool's painted icon where there is one: art/items/tool_tin_pickaxe_icon.png.
 func draw_named(ci: CanvasItem, name: String, rect: Rect2, tint := Color.WHITE) -> void:
-	_sprite(ci, name, (rect.position + (rect.size - _sprite_size(name)) * 0.5).floor(), 1.0, tint)
+	var own := painted_tool(name)
+	if own != "":
+		ItemArt.draw_small(ci, own, rect, tint)
+	else:
+		_sprite(ci, name, (rect.position + (rect.size - _sprite_size(name)) * 0.5).floor(), 1.0, tint)
+
+
+## The painted icon that stands for a belt picture ("" for none).
+static func painted_tool(name: String) -> String:
+	var its := name.trim_prefix("belt_")
+	var own := "builders_tool" if its == "mallet" else "tool_" + (its if "_" in its else "plain_" + its)
+	return own if ItemArt.painted(own) else ""
 
 
 ## How big a picture on the tool sheet is, in art pixels.
@@ -2505,6 +2519,9 @@ func weapon_name(i: int) -> String:
 ## slot. (Version 96 had the HUD's 12 by 12 glyph there: it is still the fallback.)
 func _draw_weapon_slot(ci: CanvasItem, i: int, r: Rect2, tint: Color) -> void:
 	var kind := weapon_kind(i)
+	if ItemArt.painted("weapon_" + kind):
+		ItemArt.draw_small(ci, "weapon_" + kind, r, tint)
+		return
 	var pic := Art.texture("items/belt_weapon_%s.png" % kind)
 	if pic == null:
 		pic = Art.texture("hud/weapon_%s.png" % kind)
@@ -2517,6 +2534,21 @@ func weapon_kind(i: int) -> String:
 	if game != null and "builds" in game and i < game.builds.size() and game.builds[i] != null:
 		return str(game.builds[i].weapon())
 	return str(players[i].weapon.get("weapon", "sword"))
+
+
+## What has just come in: how much room its picture takes beside its number, and the picture, its corner at `at` (a painted one is
+## twenty dots, the old ones sixteen).
+func _new_w(item: String) -> float:
+	return 21.0 if ItemArt.painted(item) else 17.0
+
+
+func _draw_new(item: String, at: Vector2) -> void:
+	if ItemArt.painted(item):
+		ItemArt.draw_small(panel, item, Rect2(at - Vector2(0, 2), Vector2(20, 20)), _f(Color.WHITE))
+	elif FarmWork.takes(item) or Traces.MARK in item:
+		ItemArt.draw_small(panel, item, Rect2(at, Vector2(16, 16)), _f(Color.WHITE))
+	else:
+		_sprite(panel, "item_" + item, at, 1.0, _f(Color.WHITE))
 
 
 ## How long what you win shows beside the hotbar (version 70: the hotbar takes the room the counts had, so they show
@@ -2544,7 +2576,7 @@ func _draw_hud() -> void:
 		for item in h.bag.listed():
 			if clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
 				held.append(item)
-				bag_w += 17.0 + _head_width(str(h.bag.count(item))) + 5.0
+				bag_w += _new_w(item) + _head_width(str(h.bag.count(item))) + 5.0
 		var words_w := _head_width(name) + 10.0 + _head_width(words)
 		var back := Rect2(belt.position - Vector2(4, 14), Vector2(maxf(belt.size.x, words_w) + 8.0, belt.size.y + 18.0))
 		if right:
@@ -2581,7 +2613,7 @@ func _draw_hud() -> void:
 					_draw_weapon_slot(panel, i, r, tint)
 			elif k < FIRST_ITEM:
 				if what != "":
-					_sprite(panel, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
+					draw_named(panel, _pic(h, "belt", what), r, tint)
 			elif what != "":
 				var n := h.bag.count(what)
 				ItemArt.draw_small(panel, what, r, tint if n > 0 else _f(Color(0.4, 0.4, 0.45)))
@@ -2597,9 +2629,9 @@ func _draw_hud() -> void:
 		for item in held:
 			var n := str(h.bag.count(item))
 			var fresh := clampf(1.0 - (clock - float(h.gained.get(item, -9.0))) / 0.7, 0.0, 1.0)
-			_sprite(panel, "item_" + str(item), Vector2(x, belt.position.y + 2.0), 1.0, _f(Color.WHITE))
-			_head(n, Vector2(x + 17.0, belt.position.y + SLOT * 0.5 + 4.0), _f(INK.lerp(AMBER, fresh)))
-			x += 17.0 + _head_width(n) + 5.0
+			_draw_new(item, Vector2(x, belt.position.y + 2.0))
+			_head(n, Vector2(x + _new_w(item), belt.position.y + SLOT * 0.5 + 4.0), _f(INK.lerp(AMBER, fresh)))
+			x += _new_w(item) + _head_width(n) + 5.0
 		news.draw(self, panel, i, clock, h.fade)
 	_fade = 1.0
 
@@ -2636,7 +2668,7 @@ func _draw_fresh() -> void:
 	for item in h.bag.listed():
 		if clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
 			held.append(item)
-			bag_w += 17.0 + _head_width(str(h.bag.count(item))) + 5.0
+			bag_w += _new_w(item) + _head_width(str(h.bag.count(item))) + 5.0
 	var mats := Rect2(plate.position.x, plate.position.y - GAINED_ABOVE - (SLOT + 2.0), bag_w + 5.0, SLOT + 2.0)
 	# No panel covers an enemy in a fight: while one that is after somebody stands under the two bars, they fade.
 	var under := false
@@ -2657,12 +2689,9 @@ func _draw_fresh() -> void:
 	for item in held:
 		var count := str(h.bag.count(item))
 		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(item, -9.0))) / 0.7, 0.0, 1.0)
-		if FarmWork.takes(item) or Traces.MARK in item:
-			ItemArt.draw_small(panel, item, Rect2(x, mats.position.y + 3.0, 16.0, 16.0), _f(Color.WHITE))
-		else:
-			_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
-		_head(count, Vector2(x + 17.0, mats.position.y + SLOT * 0.5 + 5.0), _f(INK.lerp(AMBER, fresh_in)))
-		x += 17.0 + _head_width(count) + 5.0
+		_draw_new(item, Vector2(x, mats.position.y + 3.0))
+		_head(count, Vector2(x + _new_w(item), mats.position.y + SLOT * 0.5 + 5.0), _f(INK.lerp(AMBER, fresh_in)))
+		x += _new_w(item) + _head_width(count) + 5.0
 	news.draw(self, panel, mine, clock, h.fade)
 	_fade = 1.0
 
@@ -2736,7 +2765,7 @@ func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
 		_draw_weapon_slot(ci, i, r, tint)
 	elif k < FIRST_ITEM:
 		var still := news.still(i, what, clock)      # (the old one, until the new one lands in the slot)
-		_sprite(ci, _pic(h, "belt", what) if still.is_empty() else str(still[0]), r.position + Vector2(2, 2), 1.0, tint)
+		draw_named(ci, _pic(h, "belt", what) if still.is_empty() else str(still[0]), r, tint)
 	else:
 		var count := h.bag.count(what)
 		# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)

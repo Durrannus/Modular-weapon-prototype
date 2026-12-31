@@ -566,7 +566,7 @@ func draw_ware(item: String, r: Rect2, tint := Color.WHITE) -> void:
 	if Rarity.is_part(item):
 		Crafted.part(root, Rarity.part_of(item), r.get_center(), 1.0, 0.0, tint)
 	elif Accessories.has(item):
-		var icon := Art.texture("accessories/%s_icon.png" % item)
+		var icon := ItemArt.trinket(item)
 		Rarity.draw_glow(root, item, r.get_center(), tint.a)
 		if icon != null:
 			root.draw_texture(icon, (r.position + (r.size - icon.get_size()) * 0.5).floor(), tint)

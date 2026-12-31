@@ -1796,12 +1796,13 @@ func _draw_over(ci: Node2D) -> void:
 			_draw_accessory(ci, str(f["item"]), at)
 		else:
 			var name := "drop_" + str(f["item"])
-			ItemArt.draw(ci, name, ((at / UNIT).floor() - (ItemArt.size(name) * 0.5).floor()) * UNIT, UNIT)
+			if not Rarity.fly(ci, str(f["item"]), at):
+				ItemArt.draw(ci, name, ((at / UNIT).floor() - (ItemArt.size(name) * 0.5).floor()) * UNIT, UNIT)
 
 
 ## An accessory's own picture, its middle at `at` (world units): what comes out of a chest, and what lies waiting.
 func _draw_accessory(ci: CanvasItem, id: String, at: Vector2) -> void:
-	var tex := Art.texture("accessories/%s_icon.png" % id) if Accessories.has(id) else ItemArt.icon(id)
+	var tex := ItemArt.trinket(id) if Accessories.has(id) else ItemArt.icon(id)
 	if tex != null:
 		ci.draw_texture_rect(tex, Rect2(((at / UNIT).floor() - (tex.get_size() * 0.5).floor()) * UNIT, tex.get_size() * UNIT), false)
 
@@ -1829,18 +1830,20 @@ func purse_rect(i: int) -> Rect2:
 			x = roundf(float(lv.level_end()) + 9.0)
 		return Rect2(x, 30.0 + Hud.row_drop(players[i]), w - 1.0, 12.0)
 	if not held.is_empty():
-		w += 5.0 + 17.0 * float(held.size())
+		w += 5.0 + KEPT_W * float(held.size())
 	var x := MARGIN + lead + HP_BAR + 10.0
 	if i % 2 == 1:
 		x = SIZE.x - MARGIN - lead - HP_BAR - 10.0 - w
 	return Rect2(x, 7.0, w, 16.0)
 
 
+const KEPT_W := 21.0               # a piece's picture and the dot after it
+
 ## The new look: the small plate right of the health plate where the Warhorn's pieces that are held stand (no
 ## size while none is held).
 func kept_rect(i: int) -> Rect2:
 	var n: int = pieces_of(i).size()
-	return Rect2(MARGIN - 5.0 + Hud.PLATE_W + 3.0, 3.0, (17.0 * float(n) + 6.0) if n > 0 else 0.0, 22.0)
+	return Rect2(MARGIN - 5.0 + Hud.PLATE_W + 3.0, 3.0, (KEPT_W * float(n) + 6.0) if n > 0 else 0.0, 22.0)
 
 
 ## On the screen, beside each health bar: the coins, and the Warhorn's pieces that are held. (The Memory carried is
@@ -1869,19 +1872,19 @@ func _draw_hud() -> void:
 				for name in KEPT:
 					if name in held:
 						var fresh_in := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
-						ItemArt.draw(panel, "item_" + str(name), Vector2(kx + 1.0, kept_at.position.y + 3.0 - roundf(2.0 * fresh_in)))
-						kx += 17.0
+						ItemArt.draw_small(panel, str(name), Rect2(kx, kept_at.position.y + 1.0 - roundf(2.0 * fresh_in), 20, 20))
+						kx += KEPT_W
 			continue
 		panel.draw_rect(Rect2(r.position - Vector2(4, 3), r.size + Vector2(8, 6)), Art.shade(SHADE))
 		ItemArt.draw(panel, "hud_coin", r.position + Vector2(0, 2))
 		_head(str(purse.coins), r.position + Vector2(15, 12), INK.lerp(AMBER, lit_c))
 		var held := pieces_of(i)
-		var x := r.end.x - 17.0 * float(held.size())
+		var x := r.end.x - KEPT_W * float(held.size())
 		for name in KEPT:
 			if name in held:
 				var fresh := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
-				ItemArt.draw(panel, "item_" + str(name), Vector2(x + 1.0, r.position.y - roundf(2.0 * fresh)))
-				x += 17.0
+				ItemArt.draw_small(panel, str(name), Rect2(x, r.position.y - 2.0 - roundf(2.0 * fresh), 20, 20))
+				x += KEPT_W
 	# (Not behind the open satchel or a chest, where it stuck out on both sides of the bag: version 166. The clock
 	# stands still meanwhile, so the line is there once the screen is shut.)
 	if clock < said_until and not Hud.belt_up:

@@ -17,6 +17,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
@@ -499,9 +500,13 @@ func _fresh_bars() -> void:
 	var kinds_drawn := true
 	for kind in ["sword", "bow", "hammer", "staff"]:
 		var b := Art.texture("items/belt_weapon_%s.png" % kind)
-		var c := Art.texture("items/weapon_%s_icon.png" % kind)
-		kinds_drawn = kinds_drawn and b != null and b.get_size() == Vector2(16, 16) and c != null and c.get_size() == Vector2(24, 24)
-	_check(kinds_drawn, "(each kind of weapon has its bar icon, 16 by 16, and its 24 by 24 icon)")
+		kinds_drawn = kinds_drawn and b != null and b.get_size() == Vector2(16, 16) and ItemArt.painted("weapon_" + kind)
+	_check(kinds_drawn, "(each kind of weapon has its painted icon, which the bar shows, and the old one of 16 by 16 to fall back on)")
+	var tools_drawn := true
+	for make in ["", "tin_", "copper_", "bronze_", "iron_"]:
+		for what in ["pickaxe", "axe"]:
+			tools_drawn = tools_drawn and Tools.painted_tool("belt_" + make + what) != ""
+	_check(tools_drawn and Tools.painted_tool("belt_mallet") == "builders_tool", "(and so has each tool of each metal)")
 	var clear := true
 	var under := true
 	for k in Tools.HOTBAR:

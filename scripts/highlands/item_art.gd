@@ -93,20 +93,34 @@ static func draw(ci: CanvasItem, name: String, at: Vector2, px := 1.0, tint := C
 	return one
 
 
-## The 24 by 24 icon of something you carry that has its own icon (version 70: the Art builder's equipment icons,
-## art/items/<name>_icon.png, the healing potion first), or null.
+## The icon of something you carry (art/items/<name>_icon.png), or null. The painted ones (31 December 2026: PixelLab's, in the
+## weapon parts' manner) are 40 by 40 and drawn half size, a dot of theirs to a WINDOW pixel; the older ones are 24 by 24.
 static func icon(name: String) -> Texture2D:
-	if MixArt.Traces.MARK in name:
-		return MixArt.icon(name)
-	var tex := Art.texture("items/%s_icon.png" % name)
-	# (The newer ones are 40 by 40 and drawn half size, as the weapon parts' are.)
-	return Art.half("items/%s_icon.png" % name) if tex != null and tex.get_width() >= 40 else tex
+	return MixArt.icon(name) if MixArt.Traces.MARK in name else _sized("items/%s_icon.png" % name)
+
+
+## An accessory's (a trinket's) icon, by the same rule.
+static func trinket(id: String) -> Texture2D:
+	return _sized("accessories/%s_icon.png" % id)
+
+
+static func _sized(path: String) -> Texture2D:
+	var tex := Art.texture(path)
+	return Art.half(path) if tex != null and tex.get_width() >= PAINTED else tex
+
+
+const PAINTED := 40                    # an icon this wide is one of the painted ones
+
+## Has this thing one of the painted icons? (Then the 16 by 16 pictures of the old sheets are not used for it.)
+static func painted(name: String) -> bool:
+	var tex: Texture2D = null if MixArt.Traces.MARK in name else Art.texture("items/%s_icon.png" % name)
+	return tex != null and tex.get_width() >= PAINTED
 
 
 static var _used := {}
 
 
-## The part of an icon that is drawn on (its picture without the empty edge), in its pixels.
+## The part of an icon that is drawn on (its picture without the empty edge), in the dots it is drawn in (a painted one's: halves).
 static func icon_used(name: String) -> Rect2:
 	if _used.has(name):
 		return _used[name]
@@ -114,23 +128,33 @@ static func icon_used(name: String) -> Rect2:
 	var got := Rect2()
 	if tex != null:
 		var img := tex.get_image()
-		got = Rect2(img.get_used_rect()) if img != null else Rect2(Vector2.ZERO, tex.get_size())
+		var k: float = tex.get_width() / float(img.get_width()) if img != null else 1.0
+		got = Rect2(Vector2(img.get_used_rect().position) * k, Vector2(img.get_used_rect().size) * k) if img != null else Rect2(Vector2.ZERO, tex.get_size())
 	_used[name] = got
 	return got
 
 
 ## Draws something you carry, as big as it fits, in the middle of `rect` (the hotbar's slots, version 70): its own
-## icon's drawn part when it has one, else its 16 by 16 bag picture. One art pixel is one pixel of `ci`.
+## icon's drawn part when it has one, else its 16 by 16 bag picture. One art pixel is one pixel of `ci` (half a one for a painted icon).
 static func draw_small(ci: CanvasItem, name: String, rect: Rect2, tint := Color.WHITE) -> void:
 	var tex := icon(name)
 	if tex != null:
 		var used := icon_used(name)
-		var at := (rect.position + (rect.size - used.size) * 0.5).floor()
+		var grid := 2.0 if painted(name) else 1.0
+		var at := ((rect.position + (rect.size - used.size) * 0.5) * grid).floor() / grid
 		ci.draw_texture_rect_region(tex, Rect2(at, used.size), used, tint)
 		return
 	var one := size("item_" + name)
 	if one != Vector2.ZERO:
 		draw(ci, "item_" + name, (rect.position + (rect.size - one) * 0.5).floor(), 1.0, tint)
+
+
+## The same out in the world, where a pixel of `ci` is one of the window's: the whole icon pixel for pixel, its middle at `mid`.
+static func draw_true(ci: CanvasItem, name: String, mid: Vector2, tint := Color.WHITE) -> void:
+	var tex := icon(name)
+	if tex != null:
+		var size := tex.get_size() * (2.0 if painted(name) else 1.0)
+		ci.draw_texture_rect(tex, Rect2((mid - size * 0.5).floor(), size), false, tint)
 
 
 ## The double edge of a boss thing (version 97, fix list item 11: "a special outline that marks boss items"), round the

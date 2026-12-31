@@ -125,7 +125,7 @@ static func icon(item: String) -> Texture2D:
 	if is_part(item):
 		return SwordArt.icon(part_of(item))
 	if Accessories.has(item):
-		return Art.texture("accessories/%s_icon.png" % item)
+		return ItemArt.trinket(item)
 	return ItemArt.icon(item)
 
 
@@ -135,6 +135,7 @@ static func icon(item: String) -> Texture2D:
 ## about half the player's height. (The numbers are Claude's.)
 const GROUND_BOX := Vector2(30, 13)
 const GROUND_MOST := 0.7
+const GROUND_THING := Vector2(24, 20)      # ... and what is neither a trinket, a part nor armour, once it is painted (stone, a bar, a plant): as big as its old picture there was
 
 static var _small := {}
 static var _piece_glows := {}
@@ -152,9 +153,19 @@ static func small(item: String) -> Texture2D:
 	if tex != null:
 		var img := tex.get_image()
 		if img != null and not img.is_empty():
-			got = ImageTexture.create_from_image(shrunk(img, GROUND_BOX, GROUND_MOST))
+			var thing := ItemArt.painted(item) and not Accessories.has(item) and not Armour.has(item)
+			got = ImageTexture.create_from_image(shrunk(img, GROUND_THING if thing else GROUND_BOX, GROUND_MOST))
 	_small[key] = got
 	return got
+
+
+## A painted thing on its way through the air to whoever won it, as it lies on the ground, its middle at `at` (world units).
+## Returns false, and draws nothing, for one whose picture is an old one still.
+static func fly(ci: CanvasItem, item: String, at: Vector2) -> bool:
+	var tex := small(item) if ItemArt.painted(item) else null
+	if tex != null:
+		ci.draw_texture(tex, (at - tex.get_size() * 0.5).floor())
+	return tex != null
 
 
 ## A picture's drawn part made small enough for `box` (and at most `most` of its size) WITHOUT blurring it or dropping

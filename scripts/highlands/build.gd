@@ -1898,13 +1898,11 @@ func _draw_ghost(ci: CanvasItem) -> void:
 			_frame_rect(ci, r, Color(col, 0.6))
 			continue
 		if Pieces.kind_of(id) == "rock":
-			ItemArt.draw_small(ci, id, Rect2(r.get_center() - Vector2(14, 14), Vector2(28, 28)))
+			ItemArt.draw_true(ci, id, r.get_center())
 			continue
 		if Pieces.kind_of(id) == "thing" and _draw_thing_as_if(ci, i, id, tile, ok):
 			continue
-		var icon: Texture2D = Art.texture("items/%s_icon.png" % id)
-		if icon != null:
-			ci.draw_texture_rect(icon, Rect2(r.get_center() - Vector2(12, 12), Vector2(24, 24)), false, Color(1, 1, 1, 0.8) if ok else Color(1.0, 0.55, 0.5, 0.75))
+		ItemArt.draw_true(ci, id, r.get_center(), Color(1, 1, 1, 0.8) if ok else Color(1.0, 0.55, 0.5, 0.75))
 
 
 ## Is this one of the tiles that stop piece `id` (of more than one tile) from standing there?
