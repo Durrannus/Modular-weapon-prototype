@@ -1072,7 +1072,7 @@ Darren, 31 December: "Ok can we keep building ?". Iron is Hollowoak Forest's met
 - **Armour:** a cuirass, legplates and five helms, as in bronze. A whole set takes 26% off a hit (bronze 22%), 29% with the guard helm (24%). Each weapon's helm gives 8% of what bronze's gives 5%.
 - **The boss bot in bronze and in iron** (`tests/bot/`, no healing, a whole set of armour and tools of the same metal, 104 fights in all). It fights far worse than a person, so only the difference between the two counts.
   - The Shale Wyrm, 8 fights with each weapon and metal, middle time: sabre 150 s in bronze, 119 s in iron (6 of 8 won in both); maul 84 s and 78 s (3 and 1 won); shortbow 55 s and 54 s, crook 44 s and 53 s (none won: it falls to the third blow either way). One of its blows costs 29 in bronze, 28 in iron.
-  - Rattlecrown, five fights with each weapon and metal, each its own dice: the bot never beat him. In bronze it fell to his three champions in 8 of 20 and reached his third part in 4; in iron 3 of 20 and 9. It took 82 of his 750 health on average in bronze, 134 in iron.
+  - Rattlecrown, five fights with each weapon and metal, each its own dice: the bot never beat him. In bronze it fell to his three champions in 8 of 20 and reached his third part in 4; in iron 2 of 20 and 9. It took 82 of his 750 health on average in bronze, 140 in iron.
   - So iron is a fair step, and neither boss of the Highlands becomes a walkover in it.
 - **The pictures are stand-ins**: bronze's own shapes in a dark, plain grey (the art thread's iron, `/mnt/project-files/art/iron-set-v1/`; the arena's older iron parts were put in the same grey). On the list of what needs proper art.
 

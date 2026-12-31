@@ -5,6 +5,8 @@
 
 --only <words>: just the sheets with those words in their name are packed afresh; every other sheet's list stays as it is
 (the keg's own sheets, 30 December: their hand-off's lists for the bow are not the ones the game has).
+--like bronze iron: nothing is read but the game's own art: a tool of a new metal, drawn as the old one in other colours, gets
+the old one's lists, its own colours in them (31 December; run it again after a run without it).
 
 In (read only; every sheet has the name it has under art/, e.g. body/man_walk_down.png, or its own name alone):
     regions.zip     looks.json, and for each sheet a grey picture of the same size: a pixel's number is the piece it is
@@ -146,7 +148,39 @@ class Zip:
         return {}
 
 
+def like(old, new):
+    """The lists of every tool of metal `new` from those of metal `old`: the same picture but for the tool's colours."""
+    for f in sorted(os.listdir(OUT)):
+        if not f.endswith(".bin"):
+            continue
+        name = f[:-4]
+        index = json.load(open(f"{OUT}/{name}.json"))["sheets"]
+        blob = open(f"{OUT}/{f}", "rb").read()
+        end = max(e["at"] + e["bytes"] for s, e in index.items() if f"_{new}_" not in s)
+        blob = blob[:end]
+        for sheet in [s for s in index if s.startswith("body/tools/") and f"_{old}_" in s]:
+            twin = sheet.replace(f"_{old}_", f"_{new}_")
+            was, now = rgba(f"{ROOT}/art/{sheet}"), rgba(f"{ROOT}/art/{twin}")
+            differs = np.any(was != now, axis=2)
+            turned = {tuple(a): tuple(b) for a, b in zip(was[differs].tolist(), now[differs].tolist())}
+            assert all(turned[tuple(a)] == tuple(b) for a, b in zip(was[differs].tolist(), now[differs].tolist())), twin
+            assert not set(map(tuple, was[~differs].tolist())) & set(turned), twin
+            e = index[sheet]
+            colours = []
+            for c, piece in e["colours"]:
+                rgb = tuple(int(c[k:k + 2], 16) for k in (1, 3, 5, 7))
+                colours.append(["#%02x%02x%02x%02x" % turned.get(rgb, rgb) if piece == 0 else c, piece])
+            index.pop(twin, None)
+            index[twin] = dict(e, at=len(blob), colours=colours)
+            blob += blob[e["at"]:e["at"] + e["bytes"]]
+            print(name, twin, sum(a != b for a, b in zip(colours, e["colours"])), "colours turned")
+        json.dump({"sheets": index}, open(f"{OUT}/{name}.json", "w"), separators=(",", ":"))
+        open(f"{OUT}/{f}", "wb").write(blob)
+
+
 def main():
+    if "--like" in sys.argv:
+        return like(*sys.argv[sys.argv.index("--like") + 1:][:2])
     src = sys.argv[sys.argv.index("--from") + 1] if "--from" in sys.argv else "/mnt/project-files/art/player-looks-v1"
     os.makedirs(OUT, exist_ok=True)
     regions = Zip(f"{src}/regions.zip")
