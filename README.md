@@ -1110,6 +1110,52 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 
 **How it is built.** `scripts/forest/foes/`: `forest_foes.gd` keeps them (the Highlands' `foes.gd` with the forest's plan), `forest_plan.gd` says who lives where (dice of its own), `forest_nav.gd` is the way round (trees and thorns shut it and hide what is behind them), `forest_foe.gd` what the three share (lying hidden, eight views, the shade), `ills.gd` what they do to people besides hurting them. A new kind is a script beside them, a row in `scripts/foes/make.gd`, its strips in `art/forest/foes.json` (`tools/new_art/cut_forest_foes.py`) and a place in `forest_plan.gd` `BANDS`. Their pictures and sounds are read while the forest opens (read when first seen, they held the game up for a tenth of a second). Eight of them at once cost about 2 ms a frame on a machine with no graphics card. Checks: `tests/forest_foes.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=5` (the game itself opens no forest online yet).
 
+## Hollowoak Forest's herbalist (the prototype builder, 31 December, for version 176)
+
+Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for now". She is the first of the forest's two people (the Bible, the forest's tab): that she stays in her hut, one safe place in the forest, and teaches you once you have done her a favour is his; the stolen satchel was Claude's idea and he said "Satchel good" (28 December). For now she lives in the lab's forest (Pause > Lab > Hollowoak Forest > Walk a new forest), which is never saved.
+
+**Her hut stands on the forest's near side**, smoke rising from it, and she stands by her pot outside. Come near and she turns to you.
+
+**Her favour.** The wood elves have stolen her satchel and taken it to a small hideout. She marks roughly where on your map: a pale dashed ring about 40 tiles across, on both maps, with the hideout somewhere in it and never at its middle. From her door the elves' small footprints lead off a little way; from the ring's edge they go on, with a dropped sprig here and there, all the way to the satchel. They look like three elves who scurried off: they weave and cross, a third of the steps are missing, they are fainter on grass and nearly gone by the water, and they thin out near the fire; but there is never a gap of more than about three tiles. One or two more trails come in from other sides, so whoever walks round finds one. Three elves lie in wait at the hideout. Take the satchel, bring it back, and she thanks you.
+
+**Then she sells**, to everybody in that world, for good: the six forest plants (6 coins each, foxglove 9) and the **poison cure** (15). The cure goes on the bar and is used like a potion: it stops poison at once, and for a minute nothing poisons you; a small picture by the bar counts it down. It settles a stomach full of bad mushroom too.
+
+**The satchel can't be lost.** It is a quest thing in your inventory, never sold or broken down. If nobody has it, it lies in the hideout again. Whoever finds it before they ever met her brings it and is done.
+
+**The Stagbloom's scent** is only a line of hers for now: "And there's more I can teach you. Another day." The Stag waits until Darren brings it up.
+
+**Two players.** Whoever talks to her stands still for it, the other plays on. One can ask and the other fetch; her shop is then open to both, each with their own coins, on their own screen.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that she marks a ring on your map and that the elves' footprints lead on from it; that she sells the plants and the cure; all her words; every price; the cure's minute of safety, and that it helps against the mushroom; the ring's size and how far off its middle is; the trails from other sides; that three elves guard it (the camp's Trapper and the snares come with their own batch); that the satchel goes back when nobody has it; that the hideout is not on the map until you have been there; 100 coins to try her shop with in the lab's forest, none of which go home. The numbers are in the lab: "Hollowoak Forest: the herbalist". All of the pictures are the art thread's STAND-INS.
+
+**How it is built.** `scripts/forest/herb_plan.gd` works out a land's favour from its map alone (where she stands, where the satchel lies, the ring, every footprint), with dice of its own, so the same land always has the same one; it touches nothing that is drawn and may run on another thread. `scripts/forest/herbalist.gd` is she herself, `herb_shop.gd` her shop (Pip's screen, `scripts/ui/shop.gd`, which now asks its keeper for the name on the board). For the real world: the head of `herbalist.gd` says what to set and call; `world_data()` is two or three words. Pictures by `tools/new_art/make_herbalist.py`. Checks: `tests/forest_herbalist.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=6`, which begins with the favour.
+
+## Hollowoak Forest's woodcutter (the prototype builder, 31 December, for version 176)
+
+The second of the forest's two people (the Bible, the forest's tab). Darren's: that he teaches steel tools, and the boots ("you can make mossweave boots or feathered mossweave boots", 27 December), and his look ("Ok fine for now"). The hut grown shut, the axe, the noise and the room at the base are the Bible's plan. For now he lives in the lab's forest, which is never saved.
+
+**His hut is grown shut.** Knock, and somebody inside asks for an axe. Any axe will do: 32 swings of a shoddy one, 22 of tin, 16 of copper, 11 of bronze (and 8 of iron). The hut shakes at each blow, and halfway the first roots fall away.
+
+**The noise draws root grabbers,** three after the first blows and four more halfway, one more each time for a second player. They come running from out of sight. While any of them is near, he looks out of his door and stays there. Then he steps into the light.
+
+**He wants a room with you, as Pip did:** walls and a door, a lantern, a bedroll, a table and a chair. Until there is one he waits before his hut, and says what a room you have begun still lacks. He never takes Pip's room, nor Pip his, and nobody else may sleep in his bed. If his bed goes, he goes back to his hut.
+
+**In his room he teaches the Mossweave Boots,** to everybody in that world: 2 large hides, 4 moor moss and 3 bog myrtle at a workbench. In them the bog slows you half as much, and being shoved into thorns hurts half as much. They are worn in the boots' place and make you no faster. The Feathered Mossweave Boots, welded from two pairs, come with the Weld Stone. Steel tools come with steel; so far he only says so.
+
+**In the lab's forest** there is no base, so once he has asked for a room a line says so, and he gives each player a pair to try. Carried there, they work.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): all his words; how many blows; how many grabbers, and when; that he waits in his door until they are gone; that his room needs what Pip's does; what the boots take (the Bible's own idea had iron in it) and that they halve both; that the boots' recipe is everybody's in that world; the pair to try. The numbers are in the lab: "Hollowoak Forest: the woodcutter". His figure, the hut's three looks and what lies cut are the art thread's STAND-INS; the boots' pictures are Claude's recolour of the Wanderer's Boots, a STAND-IN too.
+
+**How it is built.** `scripts/forest/woodcutter.gd` is he himself; its head says what to set and call for the real world, and `_moves_in()` is the one place where "he has his room" happens. Rooms for more than one helper: `scripts/highlands/helpers.gd` (`HELPERS`, `taken`, `lives`, `stands_on`), which Pip goes by too. Pictures by `tools/new_art/make_woodcutter.py`, run after `cut_forest.py`. Checks: `tests/forest_woodcutter.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=6`, which chops him out after the herbalist's favour.
+
+## A shop shows what a locked thing takes (the prototype builder, 31 December, for version 176)
+
+Darren, 31 December: "Ok make the recipe in shops clearly shown so it's like a wee objective".
+
+A thing in a shop that waits for a gift is there from the start, greyed out, as Pip's bronze was. Its card now shows the gift: its picture, its name and the station it is made at, and under it what it takes, each with how many you have of how many (4 / 6), ticked once you have them. It counts what the workbench would: your inventory and the chests nearby. Each player sees their own. Once you carry the gift, the card says to give it, as before. **The workbench has the goat-hide rug as soon as Pip's shop has been opened;** it had to be asked for by picking the bronze.
+
+It works for any keeper: `folk.gd` `GIFTS` says which thing waits for which gift, `ui/shop.gd` (`gift_of`, `gift_needs`, `_draw_gift`) draws it from `stations.gd`'s own recipe. Pip's bronze is the only one so far. Checks: `tests/highlands_folk.gd`.
+
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
 A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
@@ -2356,7 +2402,7 @@ The Bible: *"forge, workbench, smelter and anvil use materials from chests withi
 
 ### Recipes wait until you have held what they take
 
-The Bible: *"Recipes show once you have held every ingredient. Exception: the goat-hide rug shows as soon as Pip asks for it."*
+The Bible: *"Recipes show once you have held every ingredient. Exception: the goat-hide rug shows as soon as Pip asks for it."* (Since 31 December: as soon as his shop has shown what it takes.)
 
 - What a character has ever carried is in its save. A thing lying in a chest beside you counts as held. A last, dim slip says how many more recipes a page has (it was the Leave row until version 160).
 - **Never hidden:** the workbench, the smelter, the tin bar, and all that Pip's room asks for (both walls, the door, the tin lantern, the bedroll, the table, the chair).
@@ -4998,6 +5044,12 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 These are Claude's, and Darren can overturn any of them.
 
 **Iron (31 December).** The Overseer's, told to Darren: 2 bars and 1 oak wood for a tool, any pickaxe for iron ore, bronze or better for granite. Claude's: every other number of iron (bars, armour, 23% over bronze, 8% helms), oak in its weapon parts, what the smelter says before the rings, and the forest's work yard. The whole list is in "Iron, the step after bronze".
+
+**Hollowoak Forest's woodcutter (31 December).** Darren's: that he teaches steel tools and the Mossweave Boots, his look ("Ok fine for now"). Claude's: his words, the blows his hut takes, how many root grabbers come and when, that he stays in his door until they are gone, that his room needs what Pip's does, what the boots take and that they halve the bog and the thorns, that the recipe is everybody's. The whole list is in "Hollowoak Forest's woodcutter".
+
+**What a locked thing takes, in a shop (31 December).** Darren's: that the recipe is clearly shown, like a wee objective. Claude's: how the card is laid out, the ticks, that the counts go by the chests nearby too, and that opening Pip's shop is enough for the workbench to have the rug.
+
+**Hollowoak Forest's herbalist (31 December).** Darren's: that she stays in her hut and wants a favour first, the stolen satchel ("Satchel good"), her look ("Ok fine for now"). Claude's: her words, every price, a minute's safety from poison after the cure, the ring on the map and the elves' trails, that the satchel can't be lost. The whole list is in "Hollowoak Forest's herbalist".
 
 **Hollowoak Forest's first three enemies (30 December).** Darren's: that they are built with stand-in art, and that he judges the attacks by fighting them. Claude's: all their numbers, who lives where, that a dodge tears you out of root grabbers, what bog and thorns do, that poison goes through a dodge and can finish you, how an elf is found out, how dark they are in the shade. The whole list is in "Hollowoak Forest's first three enemies".
 

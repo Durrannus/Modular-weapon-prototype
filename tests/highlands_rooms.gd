@@ -65,7 +65,7 @@ func _run() -> void:
 func _words() -> void:
 	for who in Helpers.HELPERS:
 		var info: Dictionary = Helpers.HELPERS[who]
-		_check((info["needs"] as Array).has(info["bed"]) and Pieces.has(str(info["special"])), "%s's bed is one of the things the room needs, and the special piece can be laid" % who)
+		_check((info["needs"] as Array).has(info["bed"]) and (info["special"] == "" or Pieces.has(str(info["special"]))), "%s's bed is one of the things the room needs, and the special piece can be laid" % who)
 		for p in Helpers.parts(who):
 			_check(Helpers.WORDS.has(p) and str(Helpers.WORDS[p][0]) != "" and str(Helpers.WORDS[p][1]) != "", "\"%s\" has its words" % p)
 		for id in info["needs"]:

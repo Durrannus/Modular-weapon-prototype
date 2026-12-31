@@ -174,11 +174,47 @@ func _boots() -> void:
 	_check(st.make(1, key) == "" and other.count(key) == 1 and other.count("wanderer_boots") == 0 and gear.boots_of(1) == "", "a pair in the inventory stays in the inventory")
 	_check(gear.boots_on(1, key) and is_equal_approx(gear.pace(g.players[1]), 1.05) and gear.boots_off(1) and other.count(key) == 1, "on and off like the others")
 	_check(Art.texture("items/feathered_boots_icon.png") != null and ItemArt.size("item_feathered_boots") == Vector2(16, 16), "they have their picture")
+	_other_pairs(st, g, key)
 	var kept: Dictionary = gear.kit_data(0)
 	gear.set_kit_data(0, {})
 	gear.set_kit_data(0, kept)
 	_check(gear.boots_of(0) == key, "and are in the character's save")
 	await _end(g)
+
+
+## Made out of the pair it takes, wherever that is; any other pair is left alone (31 December: a second kind came with the woodcutter).
+func _other_pairs(st, g, key: String) -> void:
+	var bag = g.tools.bag_of(1)
+	var gear = g.gear
+	var none := func():
+		bag.slots.clear()
+		gear.kits[1].boots = ""
+	none.call()
+	bag.add("feather", 5)
+	bag.add("wanderer_boots", 1)
+	gear.kits[1].boots = "mossweave_boots"
+	_check(st.make(1, key) == "" and gear.boots_of(1) == "mossweave_boots" and bag.count(key) == 1 and bag.count("wanderer_boots") == 0, "Mossweave Boots on your feet stay there while the pair in the bag is made better")
+	none.call()
+	bag.add("feather", 5)
+	bag.add("mossweave_boots", 1)
+	gear.kits[1].boots = "wanderer_boots"
+	_check(st.make(1, key) == "" and gear.boots_of(1) == key and bag.count("mossweave_boots") == 1 and bag.count(key) == 0, "and the other way round the worn pair is made better and the Mossweave Boots stay in the bag")
+	none.call()
+	g.loot.learn(1, "mossweave")
+	var needs: Dictionary = st.needs_of("mossweave_boots")
+	for item in needs:
+		bag.add(str(item), int(needs[item]))
+	gear.kits[1].boots = "wanderer_boots"
+	_check(st.make(1, "mossweave_boots") == "" and gear.boots_of(1) == "wanderer_boots" and bag.count("mossweave_boots") == 1, "making Mossweave Boots takes no pair off your feet")
+	none.call()
+	bag.add("stone", 999999)
+	var full: bool = bag.room("mossweave_boots") == 0
+	gear.kits[1].boots = "wanderer_boots"
+	bag.slots[0] = ["hide_large", 40]
+	bag.slots[1] = ["moor_moss", 40]
+	bag.slots[2] = ["bog_myrtle", 40]
+	_check(full and st.make(1, "mossweave_boots") == "There is no room in your inventory." and bag.count("hide_large") == 40, "with no room for the new pair it is not made, and nothing is taken (\"%s\")" % st.why_not(1, "mossweave_boots"))
+	none.call()
 
 
 # --- Pip, once Rattlecrown has been beaten -------------------------------------------------------------------------------

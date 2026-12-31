@@ -9,6 +9,7 @@ const ForestNav := preload("res://scripts/forest/foes/forest_nav.gd")
 const ForestPlan := preload("res://scripts/forest/foes/forest_plan.gd")
 
 const Art := preload("res://scripts/art.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const BOOK := "forest/foes.json"
 const SOUNDS := ["slam", "rumble", "swing", "warn", "dodge", "thud", "squish", "hit"]      # what they are heard by
@@ -45,9 +46,20 @@ func _ready() -> void:
 
 func tick(delta: float) -> void:
 	super(delta)
-	for p in players:
+	for i in players.size():
+		var p = players[i]
+		Ills.of(p).mossy = _mossy(i)
 		Ills.of(p).tick(p, map, delta)
 		p.burden *= Ills.of(p).pace()
+
+
+## Are Mossweave Boots on their feet? (The lab's forest has no page to put them on: there a pair in the inventory does.)
+func _mossy(i: int) -> bool:
+	if game == null or not "tools" in game or game.tools == null:
+		return false
+	if "gear" in game and game.gear != null:
+		return game.gear.boots_of(i) == Wares.MOSSWEAVE
+	return game.tools.bag_of(i).count(Wares.MOSSWEAVE) > 0
 
 
 func _process(delta: float) -> void:
