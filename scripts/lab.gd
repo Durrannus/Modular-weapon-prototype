@@ -45,7 +45,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -1419,6 +1419,12 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "The poison cure costs", "herbalist:CURE_PRICE", "n", 1.0, 0.0, 200.0)
 	_add(p, g, "... and keeps poison off for", "ills:CURE_FOR", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Coins to try the shop with (open it again)", "forest:LAB_COINS", "n", 10.0, 0.0, 900.0)
+	g = "Hollowoak Forest: the woodcutter"
+	_add(p, g, "His hut takes, blows of a shoddy axe", "woodcutter:BLOWS", "n", 4.0, 4.0, 400.0)
+	_add(p, g, "Root grabbers the first noise brings", "woodcutter:FIRST", "n", 1.0, 0.0, 9.0)
+	_add(p, g, "... and more when it's half free", "woodcutter:THEN", "n", 1.0, 0.0, 9.0)
+	_add(p, g, "... each time, for each further player", "woodcutter:MORE", "n", 1.0, 0.0, 5.0)
+	_add(p, g, "Mossweave Boots: bog and thorns do", "ills:MOSS", "%", 0.05, 0.0, 1.0)
 	g = "Hollowoak Forest: the walking stump"
 	_add(p, g, "Health", "walking_stump:HP", "n", 5.0, 5.0, 900.0)
 	_add(p, g, "Walks at", "walking_stump:SPEED", "n", 5.0, 10.0, 300.0)

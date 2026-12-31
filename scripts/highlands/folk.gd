@@ -202,6 +202,9 @@ const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scr
 const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze",
 	"text": "He teaches you to mix bronze bars at the smelter, from copper and tin ore. He wants a goat-hide rug for his floor."}}
 const RUG := "goat_rug"            # what he wants for bronze (made at the workbench: stations.gd)
+## What in his stock waits for a gift (ui/shop.gd draws what it is made of): the gift, `found`'s word once he has it, what the tag
+## says while you carry one.
+const GIFTS := {"blueprint_bronze": {"gift": RUG, "given": "rug", "give": "give your rug"}}
 const RUG_LINE := "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."
 
 const INK := Color("#e8e4bc")
@@ -1018,12 +1021,12 @@ func _look_at_rooms(homes) -> void:
 	var opening := _room_seen < 0 and room_bed >= 0        # (the world was just opened, with him in his room)
 	_room_seen = int(homes.touched)
 	_rooms = Helpers.rooms(homes, "pip")
-	var home := Helpers.home(_rooms, room_bed)
+	var home := Helpers.home(_rooms, room_bed, Helpers.taken(homes, NAME))
 	room_ok = not home.is_empty()
 	if room_ok:
 		var new_room := room_bed < 0
 		room_bed = int(home["bed"])
-		homes.lived_in = {room_bed: NAME}
+		Helpers.lives(homes, NAME, room_bed)
 		if room_tile.x < 0 or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
 			var to := Helpers.stand(homes, home)
 			_go_to(homes, to if to.x >= 0 else homes.tile_at(room_bed), opening)
@@ -1044,12 +1047,12 @@ func _look_at_rooms(homes) -> void:
 	if room_bed >= 0 and str((homes.things.get(room_bed, {}) as Dictionary).get("id", "")) != "bedroll":
 		# His bed is gone: back to the cave mouth.
 		room_bed = -1
-		homes.lived_in = {}
+		Helpers.lives(homes, NAME, -1)
 		_go_to(homes, Vector2i(-1, -1), opening)
 
 
 func _go_to(homes, tile: Vector2i, now: bool) -> void:
-	homes.standers = {homes.key(tile): true} if tile.x >= 0 else {}
+	Helpers.stands_on(homes, NAME, tile)
 	if now:
 		room_tile = tile
 		_place_pip()
@@ -1205,6 +1208,12 @@ func price(item: String) -> int:
 const NET_NAME := "folk"
 const NET_ACTS := ["buy", "sell_part", "asked"]
 var said_next := ""            # what he says to what was just bought, where it is more than his usual line
+
+
+## His shop has just been shown to player i, and with it what the gift he waits for is made of (shop.gd): the workbench has it now.
+func gifts_shown(i: int) -> void:
+	if not found.has("rug") and not blueprints_for(i).is_empty():
+		found["rug_asked"] = true
 
 
 ## Player i sells him a spare part (pips_trade.gd): ["" or why not, what he says to it].

@@ -55,6 +55,7 @@ const GREETINGS := ["Take your time. They'll not wilt.", "Cut by an elf? Drink t
 const NET_NAME := "herbalist"
 const NET_ACTS := ["buy"]
 const BLUEPRINTS := {}
+const GIFTS := {}
 const RUG_LINE := " "
 
 var game

@@ -21,6 +21,7 @@ extends RefCounted
 ## special piece that unlocks their best stock (never needed to move in).
 const HELPERS := {
 	"pip": {"name": "Pip", "bed": "bedroll", "needs": ["tin_lantern", "bedroll", "table", "chair"], "special": "goat_rug"},
+	"woodcutter": {"name": "The woodcutter", "bed": "bedroll", "needs": ["tin_lantern", "bedroll", "table", "chair"], "special": ""},      # (scripts/forest/woodcutter.gd; his rocking chair is still to come)
 }
 ## What the list of a room's parts calls each of them, and how a sentence does.
 const WORDS := {
@@ -108,15 +109,47 @@ static func rooms(homes, who: String) -> Array:
 	return out
 
 
+## The beds other helpers than this one sleep on: a room with one of these is never a second one's (31 December 2026).
+static func taken(homes, name: String, game = null) -> Array:
+	var out: Array = homes.lived_in.keys().filter(func(k): return homes.lived_in[k] != name)
+	if name != "Pip" and game != null and "folk" in game and game.folk != null and game.folk.room_bed >= 0:
+		out.append(game.folk.room_bed)       # (a world just opened: he may not have looked round yet)
+	return out
+
+
+## This helper sleeps on that bed now, and on no other (-1: on none).
+static func lives(homes, name: String, bed: int) -> void:
+	homes.lived_in = _but(homes.lived_in, name)
+	if bed >= 0:
+		homes.lived_in[bed] = name
+
+
+## This helper stands on that tile now: nothing is built there ((-1, -1): on none).
+static func stands_on(homes, name: String, tile: Vector2i) -> void:
+	homes.standers = _but(homes.standers, name)
+	if tile.x >= 0:
+		homes.standers[homes.key(tile)] = name
+
+
+static func _but(all: Dictionary, name: String) -> Dictionary:
+	var out := {}
+	for k in all:
+		if all[k] != name:
+			out[k] = all[k]
+	return out
+
+
 ## The finished room `who` lives in, or would move into: the one their bed `had` is in while that is finished, else the
-## first finished one without a player's bed in it, else any finished one ({}: none).
-static func home(among: Array, had := -1) -> Dictionary:
+## first finished one without a player's bed in it, else any finished one ({}: none). Never one with a bed of `others`.
+static func home(among: Array, had := -1, others: Array = []) -> Dictionary:
 	var best := {}
 	for r in among:
 		if not bool(r["ok"]):
 			continue
 		if had >= 0 and (r["tiles"] as Dictionary).has(had):
 			return r
+		if others.any(func(k): return (r["tiles"] as Dictionary).has(k)):
+			continue
 		if best.is_empty() or bool(best["own"]) and not bool(r["own"]):
 			best = r
 	return best

@@ -80,6 +80,12 @@ static func mark(ci: CanvasItem, name: String, at: Vector2, tint := Color.WHITE)
 		ci.draw_texture(tex, at.floor(), tint)
 
 
+## A small tick in the ink of "enough", its top left at `at` (9 dots by 7).
+static func tick(ci: CanvasItem, at: Vector2) -> void:
+	for n in 9:
+		ci.draw_rect(Rect2(at.floor() + Vector2(n, (n + 2 if n < 4 else 8 - n) - (1 if n >= 4 else 0)), Vector2(1, 2)), GOOD)
+
+
 ## The world put in the dark behind a menu, darker toward the edges.
 static func backdrop(ci: CanvasItem, alpha := DIM) -> void:
 	Plain.dim(ci, alpha)
@@ -208,13 +214,13 @@ static func part(ci: CanvasItem, id: String, mid: Vector2, most := 1.0, room := 
 
 ## Something you carry in the middle of `r`, as `ItemArt.draw_small` draws it, but half as big where it would run out of
 ## `r` (a piece of armour in the row of what breaking it down takes).
-static func small(ci: CanvasItem, ItemArt, item: String, r: Rect2) -> void:
+static func small(ci: CanvasItem, ItemArt, item: String, r: Rect2, tint := Color.WHITE) -> void:
 	var used: Rect2 = ItemArt.icon_used(item)
 	if used.size.x <= r.size.x and used.size.y <= r.size.y:
-		ItemArt.draw_small(ci, item, r)
+		ItemArt.draw_small(ci, item, r, tint)
 		return
 	ci.draw_set_transform(r.get_center(), 0.0, Vector2(0.5, 0.5))
-	ItemArt.draw_small(ci, item, Rect2(-r.size, r.size * 2.0))
+	ItemArt.draw_small(ci, item, Rect2(-r.size, r.size * 2.0), tint)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -246,7 +252,11 @@ static func price_tag(ci: CanvasItem, mid: Vector2, words: String, things: Array
 	if things.is_empty():
 		ink(ci, Vector2(x, r.position.y + 2.0), words, "text", Color(INK, tint.a), HORIZONTAL_ALIGNMENT_CENTER, w - 13.0)
 	for one in things:
-		ItemArt.draw_small(ci, str(one[0]), Rect2(x - 1.0, r.position.y - 1.0, 18, 18), tint)
+		var pic := Rect2(x - 1.0, r.position.y - 1.0, 18, 18)
+		if ItemArt.icon_used(str(one[0])).size.x > 20.0:      # (the goat-hide rug, too big for a tag)
+			small(ci, ItemArt, str(one[0]), pic, tint)
+		else:
+			ItemArt.draw_small(ci, str(one[0]), pic, tint)
 		ink(ci, Vector2(x + 17.0, r.position.y + 2.0), "x%d" % int(one[1]), "text", Color(INK, tint.a))
 		x += 20.0 + ceilf(Plain.width("x%d" % int(one[1])))
 

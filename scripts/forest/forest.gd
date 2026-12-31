@@ -18,6 +18,7 @@ const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
 const ForestFoes := preload("res://scripts/forest/foes/forest_foes.gd")
 const Herbalist := preload("res://scripts/forest/herbalist.gd")
+const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -38,6 +39,7 @@ var tools: ForestTools
 var finds: ForestFinds
 var foes: ForestFoes
 var herbalist: Herbalist
+var woodcutter: Woodcutter
 var purse: Purse                     # the lab's, in the place of the Highlands' loot.gd
 var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack, coins}, or {}
 var ash: CPUParticles2D
@@ -144,7 +146,7 @@ func _make_tools() -> void:
 	add_child(finds)
 	finds.setup()
 	_make_foes()
-	_make_herbalist()
+	_make_folk()
 
 
 ## Who lives here (scripts/forest/foes/). A player who falls wakes at the way in: nothing is lost, the forest is the lab's.
@@ -157,22 +159,27 @@ func _make_foes() -> void:
 	foes.nav.looks = land.looks
 
 
-func _make_herbalist() -> void:
+## The herbalist and the woodcutter, and the lab's coins.
+func _make_folk() -> void:
 	purse = Purse.new()
 	purse.game = self
 	for i in players.size():
 		purse.purses.append({"coins": maxi(int(brought[i].get("coins", 0)) if i < brought.size() else 0, int(LAB_COINS))})
 	herbalist = Herbalist.new()
-	herbalist.game = self
-	herbalist.map = map
-	herbalist.world = world
-	herbalist.players = players
-	herbalist.tools = tools
-	herbalist.ui = ui
-	herbalist.loot = purse
-	add_child(herbalist)
-	herbalist.setup()
-	finds.its.append_array(herbalist.uses)
+	woodcutter = Woodcutter.new()
+	woodcutter.land = land
+	woodcutter.foes = foes
+	for one in [herbalist, woodcutter]:
+		one.game = self
+		one.map = map
+		one.world = world
+		one.players = players
+		one.tools = tools
+		one.ui = ui
+		one.loot = purse
+		add_child(one)
+		one.setup()
+		finds.its.append_array(one.uses)
 
 
 ## Is a screen open over the game on this computer? (net.gd `screen_up`)
@@ -251,6 +258,7 @@ func _physics_process(delta: float) -> void:
 	finds.tick(delta, busy)
 	foes.tick(delta)
 	herbalist.tick(delta)
+	woodcutter.tick(delta)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
 	charts.allowed = not build_menu.is_open and not ui.busy_for(Net.me()) and not herbalist.shop.is_open
@@ -312,7 +320,7 @@ func dug_at(tile: Vector2i) -> void:
 
 
 func net_state() -> Array:
-	return super() + finds.net_state() + foes.net_state() + herbalist.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+	return super() + finds.net_state() + foes.net_state() + herbalist.net_state() + woodcutter.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
 
 
 func net_command(i: int, cmd: Array) -> bool:

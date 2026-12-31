@@ -156,7 +156,7 @@ var _stopped := {}                # chunk key -> the `_shut` its light was last 
 var _shut := 0                    # goes up with every wall or door built, taken down, opened or shut (they stop light)
 var touched := 0                  # goes up whenever something is built or taken down, or a rock is dug (a room may be another one)
 var lived_in := {}                # a helper's bed: a bedroll's first tile's number -> whose it is (folk.gd). No player sleeps in it
-var standers := {}                # a tile somebody lives on -> true: nothing is built there (folk.gd: Pip in his room)
+var standers := {}                # a tile somebody lives on -> who (helpers.gd `stands_on`): nothing is built there (folk.gd: Pip in his room)
 var _as_ifs := {}                 # a player -> [what the picture is of, the wall in their hand as it would stand]
 var _faded := {}                  # walls and doors somebody stands behind, or did a moment ago (_see_behind)
 

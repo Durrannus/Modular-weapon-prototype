@@ -1,0 +1,36 @@
+{
+ "note": "Mossweave Boots, small: Claude's STAND-IN by tools/new_art/make_woodcutter.py.",
+ "sprites": {
+  "item_mossweave_boots": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_mossweave_boots": {
+   "box": [
+    18,
+    1,
+    24,
+    12
+   ],
+   "frame": [
+    12,
+    12
+   ],
+   "frames": 2,
+   "fps": 2,
+   "loop": true,
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

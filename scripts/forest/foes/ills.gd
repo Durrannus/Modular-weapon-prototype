@@ -28,6 +28,7 @@ static var HOLD_AGAIN := 4.0         # and nothing holds you again until you hav
 static var MIRE := 0.5               # shoved into the bog: this much slower ...
 static var MIRE_FOR := 2.0           # ... for this long
 static var THORNS := 6.0             # shoved into the thorns: this much health
+static var MOSS := 0.5               # in Mossweave Boots, this share of what bog and thorns do (the Bible: "soften ... but don't switch them off")
 const DRIP := 0.5                    # poison takes its health this often
 const FLIGHT := 0.55                 # a shove is watched for this long
 const TOUCH := 3.0                   # their body this near it (world units), the bog or the thorns have them
@@ -44,6 +45,7 @@ var held := 0.0
 var free := 0.0                      # seconds nothing may hold them yet
 var mired := 0.0
 var clinging: Array = []             # the grabbers on them
+var mossy := false                   # Mossweave Boots are on their feet (forest_foes.gd says so)
 var elves_due := 0.0                 # no elf raises its knives at them before this (their own game_time)
 var _drip := 0.0
 var _flight := 0.0
@@ -94,7 +96,11 @@ func pace() -> float:
 	if held > 0.0:
 		return 0.0
 	var much := 1.0 - minf(float(GRAB_SLOW) * mini(clinging.size(), int(GRAB_MOST)), 0.9)
-	return much * (1.0 - float(MIRE) if mired > 0.0 else 1.0)
+	return much * (1.0 - float(MIRE) * _bears() if mired > 0.0 else 1.0)
+
+
+func _bears() -> float:
+	return float(MOSS) if mossy else 1.0
 
 
 func clear() -> void:
@@ -152,7 +158,7 @@ func _fly(p, map, delta: float) -> void:
 			_flight = 0.0
 			p.hurt_vel = Vector2.ZERO
 			p.shake = maxf(p.shake, 5.0)
-			p.take_share(float(THORNS))
+			p.take_share(float(THORNS) * _bears())
 			Sfx.play(p, "hit", -8.0, 0.7)
 			Bits.burst(p, p.global_position + _way * 16.0, 14, Bits.THORN)
 		BOGGED:
@@ -226,4 +232,4 @@ func _bubble(at: Vector2, r: int, col: Color, seen: float) -> void:
 
 
 func net_state() -> Array:
-	return [poison, proof, held, free, mired, clinging.size(), elves_due, _flight]
+	return [poison, proof, held, free, mired, mossy, clinging.size(), elves_due, _flight]
