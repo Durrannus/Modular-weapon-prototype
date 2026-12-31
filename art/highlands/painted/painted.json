@@ -1840,6 +1840,246 @@
     55
    ],
    "kind": "thing"
+  },
+  "flower_eyebright": {
+   "rect": [
+    5461,
+    1,
+    26,
+    21
+   ],
+   "foot": [
+    13,
+    20
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    1,
+    24,
+    20
+   ],
+   "kind": "flowers"
+  },
+  "flower_eyebright_snow": {
+   "rect": [
+    5488,
+    1,
+    26,
+    21
+   ],
+   "foot": [
+    13,
+    20
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    1,
+    24,
+    20
+   ],
+   "kind": "flowers"
+  },
+  "flower_harebell": {
+   "rect": [
+    5515,
+    1,
+    26,
+    22
+   ],
+   "foot": [
+    13,
+    21
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    21
+   ],
+   "kind": "flowers"
+  },
+  "flower_harebell_snow": {
+   "rect": [
+    5542,
+    1,
+    26,
+    22
+   ],
+   "foot": [
+    13,
+    21
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    21
+   ],
+   "kind": "flowers"
+  },
+  "flower_scabious": {
+   "rect": [
+    5569,
+    1,
+    26,
+    24
+   ],
+   "foot": [
+    13,
+    23
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    23
+   ],
+   "kind": "flowers"
+  },
+  "flower_scabious_snow": {
+   "rect": [
+    5596,
+    1,
+    26,
+    24
+   ],
+   "foot": [
+    13,
+    23
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    23
+   ],
+   "kind": "flowers"
+  },
+  "flower_thrift": {
+   "rect": [
+    5623,
+    1,
+    26,
+    22
+   ],
+   "foot": [
+    13,
+    21
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    21
+   ],
+   "kind": "flowers"
+  },
+  "flower_thrift_snow": {
+   "rect": [
+    5650,
+    1,
+    26,
+    22
+   ],
+   "foot": [
+    13,
+    21
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    21
+   ],
+   "kind": "flowers"
+  },
+  "flower_tormentil": {
+   "rect": [
+    5677,
+    1,
+    26,
+    21
+   ],
+   "foot": [
+    13,
+    20
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    1,
+    24,
+    20
+   ],
+   "kind": "flowers"
+  },
+  "flower_tormentil_snow": {
+   "rect": [
+    5704,
+    1,
+    26,
+    21
+   ],
+   "foot": [
+    13,
+    20
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    1,
+    24,
+    20
+   ],
+   "kind": "flowers"
+  },
+  "flower_yarrow": {
+   "rect": [
+    5731,
+    1,
+    26,
+    23
+   ],
+   "foot": [
+    13,
+    22
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    22
+   ],
+   "kind": "flowers"
+  },
+  "flower_yarrow_snow": {
+   "rect": [
+    5758,
+    1,
+    26,
+    23
+   ],
+   "foot": [
+    13,
+    22
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    22
+   ],
+   "kind": "flowers"
   }
  },
  "noise": {

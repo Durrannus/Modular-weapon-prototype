@@ -602,8 +602,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				var fy := int(cl[1])
 				if m.is_picked(fx, fy) or Snow.snowy_px(m, Vector2(fx, fy)):
 					continue
-				var n := int(str(cl[2]).trim_prefix("flower_"))
-				var fn: String = ["flowers_a", "flowers_b", "flowers_c"][n % 3]
+				var fn := "flower_" + LandGrow.flower_of(str(cl[2]))      # (each in its own colours: 31 December)
 				var px := roundi(float(fx) * UP) - ox
 				var py := roundi(float(fy) * UP) - oy
 				_near(out, O, fn, px, py, false, ox, oy, FL)

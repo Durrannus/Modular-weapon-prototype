@@ -183,7 +183,7 @@ const TREES := ["pine", "oak", "thin"]      # what is felled (the forest's: scri
 ## flowers are the two tall clumps in each flower bed, one kind to each of the six pictures, and each kind is its own
 ## material (for potions, once there is brewing). Not the sage and scrub, the walk-through foliage or the specks in a
 ## bed. Claude's choices: any tool gathers; one of each a plant; REGROW a whole day and night; no Memory for it.
-const FLOWERS := ["harebell", "yarrow", "thrift", "tormentil", "scabious", "eyebright"]     # flower_0 .. flower_5
+const FLOWERS := LandGrow.FLOWERS     # flower_0 .. flower_5
 static var REGROW := 720.0          # seconds of play before a gathered plant grows back (one day and night is 720)
 static var GATHER_EACH := 1         # how many one plant gives
 ## FELLED TREES GROW BACK (version 133). Darren, 18 December 2026: "allow trees to regrow after 3 night cycles but when
@@ -1190,7 +1190,7 @@ func plants_near(from: Vector2) -> Array:
 
 ## The flower a bed's clump gives: flower_0 is a harebell, and so on (FLOWERS).
 static func flower_of(picture: String) -> String:
-	return FLOWERS[clampi(int(picture.trim_prefix("flower_")), 0, FLOWERS.size() - 1)]
+	return LandGrow.flower_of(picture)
 
 
 ## Where aiming finds a plant: round its picture, from its foot (world units), a little grown and taller, as for a thing.

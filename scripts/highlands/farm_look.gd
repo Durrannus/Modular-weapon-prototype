@@ -511,8 +511,7 @@ func _hangs_over(t: Vector2i) -> Array:
 		for q in Painted.drift(m, o.x, o.y):
 			_hang(out, t, str(q["n"]), Vector2(q["px"], q["py"]), q["f"], int(q["x"]), int(q["y"]))
 		for cl in LandGrow.flower_clumps(m, o.x, o.y):
-			var fn: String = ["flowers_a", "flowers_b", "flowers_c"][int(str(cl[2]).trim_prefix("flower_")) % 3]
-			_hang(out, t, fn, (Vector2(cl[0], cl[1]) * Painted.UP).round(), false, int(cl[0]), int(cl[1]))
+			_hang(out, t, "flower_" + LandGrow.flower_of(str(cl[2])), (Vector2(cl[0], cl[1]) * Painted.UP).round(), false, int(cl[0]), int(cl[1]))
 	var c := Vector2i((Vector2(t) / LandMap.CHUNK).floor())
 	for k in 9:
 		for pl in m.plants_in(c.x + k % 3 - 1, c.y + k / 3 - 1):

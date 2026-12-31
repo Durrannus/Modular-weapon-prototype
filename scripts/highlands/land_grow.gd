@@ -870,6 +870,14 @@ static func _clumps(cx: int, cy: int, rx: float, ry: float, hb: int) -> Array:
 	return out
 
 
+## What flower_0 to flower_5 are (tools.gd: each is its own thing to carry). Painted "flower_<its name>".
+const FLOWERS := ["harebell", "yarrow", "thrift", "tormentil", "scabious", "eyebright"]
+
+
+static func flower_of(picture: String) -> String:
+	return FLOWERS[clampi(int(picture.trim_prefix("flower_")), 0, FLOWERS.size() - 1)]
+
+
 ## The flowers of the bed on tile (tx, ty), so they can be gathered (version 84): [[x, y, picture], ...], their feet
 ## in the land's pixels, or [] when the tile has no bed. The very beds and clumps _flowers paints. (In the snow none
 ## show: the caller asks Snow.)

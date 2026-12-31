@@ -16,12 +16,12 @@ const SAPLING := "_sapling"
 ## plant: [what its seeds are called, the land it comes from, its picture half grown, its pictures when it is ripe]
 const PLANTS := {
 	"heather": ["Heather seeds", MOOR, "half_heather", ["heather_a", "heather_b"]],
-	"harebell": ["Harebell seeds", MOOR, "half_flowers_a", ["flowers_a"]],
-	"yarrow": ["Yarrow seeds", MOOR, "half_flowers_b", ["flowers_b"]],
-	"thrift": ["Thrift seeds", MOOR, "half_flowers_c", ["flowers_c"]],
-	"tormentil": ["Tormentil seeds", MOOR, "half_flowers_a", ["flowers_a"]],
-	"scabious": ["Scabious seeds", MOOR, "half_flowers_b", ["flowers_b"]],
-	"eyebright": ["Eyebright seeds", MOOR, "half_flowers_c", ["flowers_c"]],
+	"harebell": ["Harebell seeds", MOOR, "half_flowers_b", ["flower_harebell"]],
+	"yarrow": ["Yarrow seeds", MOOR, "half_flowers_c", ["flower_yarrow"]],
+	"thrift": ["Thrift seeds", MOOR, "half_flowers_b", ["flower_thrift"]],
+	"tormentil": ["Tormentil seeds", MOOR, "half_flowers_a", ["flower_tormentil"]],
+	"scabious": ["Scabious seeds", MOOR, "half_flowers_b", ["flower_scabious"]],
+	"eyebright": ["Eyebright seeds", MOOR, "half_flowers_c", ["flower_eyebright"]],
 	"moor_moss": ["Moor moss spores", MOOR, "half_moor_moss", ["ripe_moor_moss"]],
 	"thistle": ["Thistle seeds", MOOR, "half_thistle", ["thistle_a", "thistle_b"]],
 	"toadstool": ["Toadstool spores", MOOR, "half_toadstool", ["toadstools"]],
