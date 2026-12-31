@@ -20,6 +20,7 @@ const Net := preload("res://scripts/net/net.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")
 
 static var HORN := 1.0               # the lab's switches
 static var BRONZE := 1.0
@@ -44,10 +45,12 @@ var levels                           # levels.gd
 var told: Array = []                 # for each player, the ores (their items' names) their character has been told of
 var _at: Array = []                  # for each player: {ore, tile, ticks: there without a break}
 var _shown: Array = []               # for each player: {ore: ticks its prompt has been up}
+var taught := Taught.new()           # the tips each character has been shown (taught.gd)
 
 
 func _init(levels_) -> void:
 	levels = levels_
+	Taught.now = taught
 
 
 # --- 1. The horn's pieces ------------------------------------------------------------------------
@@ -165,12 +168,13 @@ func _tell(i: int, id: String) -> void:
 ## What player i's character has been told, for its save.
 func data(i: int) -> Dictionary:
 	_room_for(i)
-	return {"ore_told": (told[i] as Array).duplicate()}
+	return {"ore_told": (told[i] as Array).duplicate(), "taught": taught.data(i)}
 
 
 ## And back. A character from before the hints that holds an ore, or anything made of it, knows it already.
 func set_data(i: int, d: Dictionary) -> void:
 	_room_for(i)
+	taught.set_data(i, d.get("taught"))
 	told[i] = []
 	if d.get("ore_told") is Array:
 		for id in ORES.values():

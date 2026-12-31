@@ -2010,7 +2010,7 @@ func _nl_words(stats: Dictionary) -> Dictionary:
 	if id_there != "":
 		var why := "%s %s" % [_name(id_there), str((stats["slot_info"] as Dictionary).get(seat, {}).get("why", "does nothing here."))]
 		return {"id": id_there, "dim": true, "title": _name(id_there), "said": [["", why]]}
-	return {"id": "", "dim": true, "title": "", "said": [["", "Nothing fitted yet. Pick a rune on the left, then a seat." if effects.is_empty() else DOES_HINT]]}
+	return {"id": "", "dim": true, "title": "", "said": [["", "Pick a rune on the left, then a seat." if effects.is_empty() else DOES_HINT]]}
 
 
 func _nl_does(set_out: Dictionary) -> void:

@@ -116,6 +116,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -623,7 +624,8 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 		# A weapon part: into the inventory since version 137 (the forge keeps it once it is taken there: keep_parts).
 		got = tools.bag_of(i).add(item, n) if tools != null else 0
 		if got > 0:
-			say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
+			if Taught.once(i, "part_to_forge"):      # (30 December, Darren: a find says nothing unless it is a quest thing; the rule once)
+				say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
 	else:
 		got = tools.bag_of(i).add(item, n) if tools != null else 0
 	if got <= 0:
@@ -640,7 +642,6 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 	if Accessories.has(item):
 		if _gear() != null:
 			_gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
-		say("Found: %s" % Accessories.name_of(item))
 		Sfx.play(game, "pickup", -8.0, 1.2)
 	elif item == STONE:
 		say("Found: a Blank stone%s. Hand it in at the forge" % ("" if players.size() == 1 else " (player %d)" % (i + 1)))

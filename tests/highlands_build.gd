@@ -79,7 +79,7 @@ func _table() -> void:
 	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() - 3 and not "ground_torch" in Pieces.ITEMS and Pieces.ITEMS.size() == 17 and not "field_anvil" in Pieces.ITEMS and not "stone" in Pieces.ITEMS, "seventeen pieces, each listed once; the Delver's Field Anvil, raw stone and the torch as it stands in the ground are no items of their own (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
 	for id in Pieces.ITEMS:
 		_check(Pieces.PIECES.has(id), "%s: a piece" % id)
-		_check(Bag.NAMES.has(id) and Bag.TEXTS.has(id) and str(Bag.TEXTS[id]).length() > 10, "%s: its name and its words in the inventory" % id)
+		_check(Bag.NAMES.has(id) and Bag.TEXTS.has(id), "%s: its name and its words in the inventory (none for a plain piece since 30 December)" % id)
 		_check(ItemArt.icon(id) != null, "%s: its icon (art/items/%s_icon.png)" % [id, id])
 		_check(id in Tools.USABLE, "%s: goes on the bar" % id)
 		var r: Dictionary = Stations.recipe(id)

@@ -130,6 +130,7 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/delver.gd`, `scripts/ui/ore_page.gd` | THE DELVER'S PERKS. `delver.gd` (a Node, `highlands.gd` `delver`, ticked after `levels`): every rule of the tree but Ore Sense's ore (levels.gd `_sense`) and Deep Pockets (gear.gd `size_of`). |
 | `scripts/highlands/smoke_word.gd` | THE SMITH TELLS OF THE SMOKE, owned by `folk.gd` (`smoke_word`). |
 | `scripts/highlands/hints.gd` | THREE HINTS FOR A NEW PLAYER, owned by `levels.gd` (`levels.hints`). |
+| `scripts/highlands/taught.gd` | TIPS TAUGHT ONCE, per character: `Taught.shows(i, id)` for a line that is drawn, `Taught.once(i, id)` for one said once; the store is `levels.hints.taught`, saved as "taught". |
 | `scripts/ui/last_touch.gd` | What was touched last, controller or keyboard and mouse, for screens that are nobody's own (`pause_menu.gd`, `settings_screen.gd`): `feed(event)`, `on_pad()`. |
 | `scripts/input_setup.gd` (buttons) | THE CONTROLLER'S BUTTONS ARE READ FROM THE INPUTMAP ONLY: static `is_pad(event, action)`, `pad_button(device, action)`, `pad_down(device, action, far)` (triggers too); actions "pause", "inventory", "whole_map" beside the older ones. |
 | `scripts/cave/boat_intro.gd`, `boat_sound.gd` | THE NEW OPENING, ON since Darren's yes: `OLD` (the lab, Forge guardian page; 1 plays the old one, `art/cutscene/intro`). |

@@ -228,7 +228,7 @@ static func can_make(tools, i: int) -> bool:
 static func make(tools, i: int) -> Array:
 	var bag = tools.bag_of(i)
 	if bag.count(WOOD) <= 0:
-		return ["Torches are made from wood.", false]
+		return ["No wood.", false]
 	bag.take(WOOD, 1)
 	if bag.room(TORCH) < MAKES:
 		bag.add(WOOD, 1)
@@ -238,4 +238,4 @@ static func make(tools, i: int) -> Array:
 	var k: int = tools.hotbar_slot(i, TORCH)
 	if k < 0 and (tools.hands[i].items as Array).has(""):
 		k = tools.put_on(i, TORCH)
-	return ["%d torches made%s." % [MAKES, ", in slot %d" % (k + 1) if k >= 0 else ""], true]
+	return ["", true]      # (30 December, Darren: nothing is said of what plainly happened; the torches show on the bar)

@@ -583,7 +583,7 @@ func text_of(key: String) -> String:
 	var id := str(r.get("id", ""))
 	match str(r.get("gives", "")):
 		"field_anvil":
-			return "Set it up in front of you, for nothing. Anyone in the squad can change parts and runes at it. You have one: setting it up again moves it."
+			return "Anyone can change parts and runes at it. Setting it up again moves it."
 		"part":
 			var place := part_place(id)
 			if r.has("metal"):
@@ -596,13 +596,13 @@ func text_of(key: String) -> String:
 			var size: Array = gear.SATCHELS[int(r["level"])]["size"] if gear != null else [3, 4]
 			return "A bigger Accessory Satchel: %d by %d." % [int(size[0]), int(size[1])]
 		"tool":
-			return "Each blow is worth %s of a shoddy one's. It takes your old %s's place on the bar." % [_times(float(tools.POWER.get(str(r["make"]), 1.0))) if tools != null else "more", id]
+			return "Each blow is worth %s of a shoddy one's. It replaces your old %s." % [_times(float(tools.POWER.get(str(r["make"]), 1.0))) if tools != null else "more", id]
 		"bars":
 			var n := int(r["n"])
 			var bar := Bag.name_of(str(r["bar"])).to_lower()
 			if Armour.make_of(id) == "scrap":
-				return "Melts the goblin scrap down at the anvil: it gives %d %s%s. A worn piece must be taken off first." % [n, bar, "" if n == 1 else "s"]
-			return "Melts it down: half the bars it took, %d %s%s. A worn piece must be taken off first." % [n, bar, "" if n == 1 else "s"]
+				return "Gives %d %s%s." % [n, bar, "" if n == 1 else "s"]
+			return "Half the bars back: %d %s%s." % [n, bar, "" if n == 1 else "s"]
 	if Armour.has(id):
 		return "%s Defence %d." % [Armour.text_of(id), Armour.defence_of(id)]
 	return Bag.text_of(id)
@@ -659,13 +659,14 @@ func why_not(i: int, key: String) -> String:
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
-		return "It is not in your inventory. A worn piece must be taken off first."
+		return "Not in your inventory. Take a worn one off first."
 	for item in needs:
 		var there := have(i, str(item))
 		if there < int(needs[item]):
 			if str(item) == "wood" and _station_of(key) == "smelter":
-				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), there]      # (base building: the smelter burns wood)
-			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), there]
+				return "It needs fuel: %d wood." % int(needs[item])      # (base building: the smelter burns wood)
+			var what := Bag.name_of(str(item)).to_lower()
+			return "You need %d %s." % [int(needs[item]), what + "s" if what.ends_with(" bar") and int(needs[item]) > 1 else what]
 	if str(r["gives"]) in ["item", "bars"]:
 		# Room for it once what it takes has come out.
 		var after := Bag.new()

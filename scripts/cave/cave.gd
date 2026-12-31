@@ -68,50 +68,50 @@ const TIN_PARTS := {"sword": ["tin_blade", "tin_grip"], "bow": ["tin_shortbow", 
 const WORDS := {
 	"sword": {
 		"card": ["Wooden sword", "Fast combos up close.", "Builds Focus as you hit."],
-		"chain": "Hold [attack] to keep swinging. The third swing is the finisher.",
+		"chain": "Hold [attack]: the third swing is the finisher.",
 		"rune": "A rune gives your sword a new trick. This one hums in your hand, but your sword can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours is a spin that cuts everything around you.",
 		"each": "a cutting spin for the sword",
-		"use": "Hold [ability] to spin and cut everything around you.\nIt starts on a full meter, which fills again when you let go.",
+		"use": "Hold [ability] to spin and cut everything around you.\nThe meter fills again when you let go.",
 		"grip": "grip", "top": "tip", "slot": "the blade gives your spirit another seat",
 		"tin": "Tin blade and tin grip",
-		"tin_hint": "Sword tab: pick the tin blade and the tin grip. Keep the rune on a seat.",
+		"tin_hint": "Sword tab: the tin blade and grip. Keep the rune on its seat.",
 		"tin_say": "Blade and grip first, on the Sword tab. Then the rune, back on a seat by your spirit.",
 	},
 	"bow": {
 		"card": ["Wooden bow", "Strikes from range.", "Limited arrows; reload between volleys."],
-		"chain": "Hold [attack] to keep shooting. Arrows reach far, so keep your distance.",
+		"chain": "Hold [attack] to keep shooting.",
 		"rune": "A rune gives your bow a new trick. This one hums in your hand, but your bow can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours looses three arrows at once, in a spread.",
 		"each": "three arrows at once from the bow",
-		"use": "Press [ability] to loose three arrows in a spread. Up close all three hit.\nIt is ready again after 4 seconds.",
+		"use": "Press [ability]: three arrows in a spread. Up close all three hit.\nReady again after 4 seconds.",
 		"grip": "grip", "top": "tip", "slot": "the limbs give your spirit another seat",
 		"tin": "Tin limbs, grip and arrows",
-		"tin_hint": "Bow tab: pick the tin limbs, the tin grip and the tin arrows. Keep the rune on a seat.",
+		"tin_hint": "Bow tab: the tin limbs, grip and arrows. Keep the rune on its seat.",
 		"tin_say": "Limbs, grip and arrows first, on the Bow tab. Then the rune, back on a seat by your spirit.",
 	},
 	"hammer": {
 		"card": ["Wooden hammer", "Slow, heavy blows up close.", "Builds Force to stun."],
-		"chain": "Hold [attack] to keep swinging. The third swing is the slam.",
+		"chain": "Hold [attack]: the third swing is the slam.",
 		"rune": "A rune gives your hammer a new trick. This one hums in your hand, but your hammer can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours cracks the ground the way you aim, and hits every enemy on the crack.",
 		"each": "a crack along the ground from the hammer",
-		"use": "Press [ability] to crack the ground along your aim and hit every enemy on it.\nIt is ready again after 5 seconds.",
+		"use": "Press [ability] to crack the ground along your aim, hitting every enemy on it.\nReady again after 5 seconds.",
 		"grip": "haft", "top": "head", "slot": "the head gives your spirit another seat",
 		"tin": "Tin head and tin haft",
-		"tin_hint": "Hammer tab: pick the tin head and the tin haft. Keep the rune on a seat.",
+		"tin_hint": "Hammer tab: the tin head and haft. Keep the rune on its seat.",
 		"tin_say": "Head and haft first, on the Hammer tab. Then the rune, back on a seat by your spirit.",
 	},
 	"staff": {
 		"card": ["Wooden staff", "Casts bolts from range.", "Spends mana, which refills over time."],
-		"chain": "Hold [attack] to keep casting. A bolt also hurts an enemy right beside the one it hits.",
+		"chain": "Hold [attack] to keep casting. A bolt also hits the enemy beside it.",
 		"rune": "A rune gives your staff a new trick. This one hums in your hand, but your staff can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours is a beam that grows stronger the longer you hold it.",
 		"each": "a long beam from the staff",
-		"use": "Hold [ability] for a beam into the enemy you aim at, stronger the longer you hold.\nIt burns mana until the bar is empty.",
+		"use": "Hold [ability] for a beam, stronger the longer you hold.\nIt burns mana until the bar is empty.",
 		"grip": "shaft", "top": "head", "slot": "the head gives your spirit another seat",
 		"tin": "Tin head, shaft and crystal",
-		"tin_hint": "Staff tab: pick the tin head, the tin shaft and the tin crystal. Keep the rune on a seat.",
+		"tin_hint": "Staff tab: the tin head, shaft and crystal. Keep the rune on its seat.",
 		"tin_say": "Head, shaft and crystal first, on the Staff tab. Then the rune, back on a seat by your spirit.",
 	},
 }
@@ -586,7 +586,7 @@ func _begin() -> void:
 		ui.card("Shipwrecked", "The only way out is forward.", 0.0, func():
 			stage = "crate"
 			ui.objective = "Search the ship's crate"
-			ui.hint = _keys("Move with WASD.", "Move with [stick_l].")), boat)
+			ui.hint = ""), boat)
 
 
 ## The same hint for keyboard and controller players.
@@ -729,7 +729,7 @@ func _update_stage(delta: float) -> void:
 			if _in_room(1):
 				stage = "fight2"
 				ui.objective = "Burrowers!"
-				ui.hint = _keys("They flash red, then lunge. Dodge aside with [space], then hit them while they're stunned.", "They flash red, then lunge. Dodge aside with [pad_a], then hit them while they're stunned.")
+				ui.hint = _keys("They flash red, then lunge. Dodge with [space], then hit them while they're stunned.", "They flash red, then lunge. Dodge with [pad_a], then hit them while they're stunned.")
 				_start_fight(1, [{"burrower": 1}, {"burrower": 2}])
 		"walk3":
 			if _in_room(2):
@@ -867,7 +867,7 @@ func _room_cleared() -> void:
 			_open_gate(0)
 			stage = "walk2"
 			ui.objective = "The gate is open: head north"
-			ui.hint = "Want to try another weapon? You can still swap at the crate, until you go north."
+			ui.hint = "You can still swap weapons at the crate until you go north."
 		"fight2":
 			_open_gate(1)
 			stage = "walk3"
@@ -952,7 +952,7 @@ func _active_kinds() -> Array:
 
 
 func _fight1_hint() -> String:
-	var text := _by_weapon("chain", "Hold [attack] to keep attacking. The third attack in a row is the finisher.")
+	var text := _by_weapon("chain", "Hold [attack]: the third attack is the finisher.")
 	return _keys(text.replace("[attack]", "[mouse_left]"), text.replace("[attack]", "[pad_x]"))
 
 
@@ -1025,7 +1025,7 @@ func _on_guardian_attack(kind: String) -> void:
 		return
 	match kind:
 		"slam":
-			ui.hint = "Slam: get out of the red circle."
+			ui.hint = "Slam: get out of the shadow."
 		"charge":
 			ui.hint = _keys("Charge: dodge aside with [space] so it hits a wall, then strike.", "Charge: dodge aside with [pad_a] so it hits a wall, then strike.")
 		"quake":
@@ -1108,10 +1108,10 @@ func _forge_objective() -> void:
 	var what := _weapon_word()
 	if stage == "forge":
 		ui.objective = "Fit the rune to your %s at the forge" % what + _waiting_on(_fitted)
-		ui.hint = "The forge is the great sword in the north wall. Its spirit holds your runes: drag the rune onto the seat."
+		ui.hint = "The forge is the great sword in the north wall. Put the rune on a seat."
 	elif stage == "tin":
 		ui.objective = "Forge your tin %s at the forge" % what + _waiting_on(_tin_done)
-		ui.hint = _by_weapon("tin_hint", "First tab: pick every tin part on it. Keep the rune on a seat.")
+		ui.hint = _by_weapon("tin_hint", "First tab: every tin part on it. Keep the rune on its seat.")
 
 
 ## "sword", "bow", "hammer" or "staff" when everyone holds the same, else "weapon".
@@ -1214,7 +1214,7 @@ func _wake_guardian() -> void:
 	ui.boss = guardian
 	ui.boss_shown = 1.0
 	ui.objective = "Defeat the forge guardian"
-	ui.hint = "Every attack shows on the floor first. Watch the red marks."
+	ui.hint = "Every attack shows on the floor first."
 
 
 func _on_guardian_defeated(_g) -> void:
@@ -1304,7 +1304,7 @@ func _talk_smith(_i: int) -> void:
 			for p in players:
 				_given(p)
 			stage = "tin_card"
-			ui.card(_by_weapon("tin", "Tin parts"), "Real metal, with another seat for your spirit. Take them to the forge.", 0.0, func():
+			ui.card(_by_weapon("tin", "Tin parts"), "Real metal, with another seat for your spirit.", 0.0, func():
 				stage = "tin"
 				_forge_objective()), ["smith_freed", "", "", "", "", "", "smith_tin_parts", ""])
 	elif stage == "tin":
@@ -1383,7 +1383,7 @@ func _restart_room() -> void:
 		_start_fight(room_i, fight_plan)
 	ui.fade_in(0.5)
 	wiping = false
-	ui.card("Knocked out", "You come round at the door. Try again.", 1.8)
+	ui.card("Knocked out", "You come round at the door.", 1.8)
 	ui.card_blocks = false
 
 

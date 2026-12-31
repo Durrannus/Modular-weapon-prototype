@@ -9,6 +9,8 @@ extends SceneTree
 ##   seconds=20          how long to play
 ##   shots               take pictures of every page (needs a window)
 ##   dump=<file>         every checksum
+##   still=host:26       that copy stands still for so many seconds while its world is made, as a slow computer does: the
+##                       other waits, can still open its menu, and the two then play as ever (version 173)
 ## Only buttons that are on the screen are pressed. It says "FAIL ..." for each thing that is not as it should be.
 
 const Save := preload("res://scripts/save.gd")
@@ -22,6 +24,8 @@ var port := 24621
 var seconds := 20.0
 var shots := false
 var dump := ""
+var still := 0.0       # how long the copy named in `still` stands still
+var still_here := false
 var boot
 var fails := 0
 var kept := {}         # this copy's saved games before the game began: file -> what was in it
@@ -40,6 +44,9 @@ func _initialize() -> void:
 			"seconds": seconds = float(v)
 			"shots": shots = true
 			"dump": dump = v
+			"still":
+				still_here = v.get_slice(":", 0) == role
+				still = float(v.get_slice(":", 1))
 	_run()
 
 
@@ -72,11 +79,33 @@ func _run() -> void:
 		await _host(s)
 	else:
 		await _join(s)
+	if still > 0.0 and still_here and await _until(func(): return boot.making != null, 30.0, "the world being made"):
+		OS.delay_msec(int(still * 1000.0))
 	if not await _until(func(): return is_instance_valid(boot.game), 90.0, "the Highlands"):
+		_end()
+		return
+	if still > 0.0 and not await _waited_for(s):
 		_end()
 		return
 	await _play(s)
 	_end()
+
+
+## The other copy stands still while its world is made: this one waits for it, and nobody is thrown out.
+func _waited_for(s) -> bool:
+	if not still_here:
+		await _until(func(): return s._note.visible, 20.0, "being told that it waits for the friend")
+		await create_timer(minf(12.0, still * 0.5)).timeout
+		_ok(s.playing and is_instance_valid(boot.game), "it still waits (notice: \"%s\")" % s.notice)
+		if not is_instance_valid(boot.game):
+			return false
+		var menu = boot.game.pause_menu
+		menu.open()
+		await _frames(5)
+		_ok(menu.is_open() and menu.can_process(), "the menu can be opened while it waits")
+		menu.resume()
+		await _frames(5)
+	return await _until(func(): return s.playing and s.tick > 60, 60.0, "both playing after the wait")
 
 
 ## Picks the character it stands on; a new one is made first (version 152), each player's in its own colours.

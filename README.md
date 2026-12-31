@@ -197,7 +197,7 @@ What is different from sharing a screen:
 - Each of you has your own forge screen and map. The game carries on for your friend while you look at them. You can't be hurt at the forge, and your friend sees "AT THE FORGE" over your head.
 - The pause menu no longer pauses the game. **Leave the game** in it ends the game for both of you.
 - Everything you do happens a moment after you press it (usually 50 to 100 thousandths of a second, depending on the connection). That delay is what keeps the two games identical. The game goes on measuring the connection and makes the delay longer or shorter as you play.
-- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and goes back to the "Play online" screen.
+- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and goes back to the "Play online" screen. While the world is still being made it waits up to two minutes instead, because a slower computer takes longer; the menu opens as ever, for whoever would rather leave (version 173).
 
 ### If your friend can't connect
 
@@ -647,6 +647,9 @@ Darren, 30 December: *"Also I want torches and lanterns to be placeable, as a lo
 - That a torch in the hand lights as far as one put down, is never used up, takes a sixth of a second to brighten, and is put away while you carry a keg. (A further light in the hand is what the Hollowoak Forest's iron lantern will bring.)
 - That the attack button lights a keg's fuse too when a torch or a lantern is aimed at it (it is not stuck in the ground there), and that a tool swung at a keg leaves the torch behind it alone.
 - The pictures are the art thread's stand-ins.
+- One limit in the checks was loosened: how steeply a Forge Spark's light may fall from one step to the next, 0.35 to 0.4 (`tests/highlands_sparks.gd`). It measures 0.36 now, because the rock beyond the Spark's pocket is darker than it was; the light itself is as before. The Overseer accepted it.
+- Pale floor in the Hound Den (the snow under the hole in the roof, the snowed-in store, the ice and the straw) takes less of a torch's warmth the paler it is, so that it keeps its own light and dark. Seen in the last film for this version: beside a torch the snow burnt out to one plain white patch. Earth is lit as before (`shaders/den_floor.gdshader`, `PALE`).
+- Two players who start a game no longer lose each other because one computer takes long to make its world. The two minutes have been in the code since the Highlands could be played online, but never counted: the line itself was given up after 5 to 10 seconds in which one computer stood still, and the game after 20. Found in the last try of the packed copies for this version; version 172 does the same (`scripts/net/session.gd`, `_patience`, `_real_from`).
 
 ## The Shale Wyrm's round, dimmer, and light that lives (the base building thread, 30 December, for version 173)
 
@@ -725,6 +728,25 @@ Darren, 29 December, of the smaller Highlands: *"felt much better but give me id
 **What is Claude's here:** every number and word above but for the 25 tiles the map shows (Claude's too, but the Overseer's, so that the map stays blank until it is walked); a grotto has its mark on the map only once somebody has dug into it; no crack is ever beside granite; the rewards are kept small, and coins the least of them. **Every picture is a stand-in** (`art/fill/`): the split and what shows in it, the crystals, ice, crates, jars, mushrooms, sleeping bats, packs, the sack, the dead goat, crows, the beacon and the three map marks. A fourth scene, a goat shut in against the rock by fallen stones, was taken out on 30 December (Darren: *"The goat trapped by rocks I don't like"*); the other three come in its place, and a world saved with it opens as any other.
 
 The numbers are in the lab, on the page "Pip and waystone": The keepers' beacons, Cracks in the rock, Little scenes on the long paths. Checks: `tests/highlands_fill.gd` (`worlds=40` for the long one), `tests/online_scenes.gd` (two computers: `TEST=online_scenes tests/online_highlands.sh <godot> minutes=9`).
+
+## Less help text, and tips taught once (the abilities builder, 30 December, for version 173)
+
+Darren, 30 December: *"I noticed a lot of help text in the game which is good for testing but I think there's too much of basic stuff that's just common sense."*
+
+- **Every word the game shows was read** and sorted: goes, shorter, or stays. The whole list, old words then new, with pictures: `/mnt/project-files/design/test-fixes-dec30/help-text/LIST.md`.
+- **What went:** lines that say what the picture, the name, the button or the screen already says. "Put it on the bar and use it" on every building piece and potion, where a thing comes from ("Mined from the pale veins", "From felled trees"), "Worn on your head, it guards you" on armour (the tag shows where it is worn and its Defence), the notes after a press in the inventory ("Healing potion is on the bar, in slot 5.", "You wear the scrap helm: defence 6."), "(you have 0)" after what a station needs, "Move with WASD." in the cave.
+- **What stays:** one short button prompt over each thing, why something is refused, what nobody could guess (puzzles, numbers, recipes, what a rare thing does), story and every spoken line, goals.
+- **Tips taught once, per character** (`scripts/highlands/taught.gd`): a line that only teaches shows until it has been up about 4 seconds in all, then never comes back; one already up stays until it goes out of sight. Which button opens the inventory when an accessory comes, "worn while in the satchel", "Carry what one needs to see it" on a station, "What you leave stays in the chest", and "take it to the forge to keep it" when a part is found (then just "Found the ..."). Kept in the character's save as "taught" ({tip: seconds}). Only what draws asks it, never `net_state()`: online each computer shows its own player's.
+- **On the way:** two forge guardian hints still spoke of red marks (gone since 172): "Slam: get out of the shadow." The tutorial said "drag the rune", mouse only: "Put the rune on a seat." An armour tag said its defence twice. "You need 3 tin bar" is "bars".
+
+- **Darren's rule, later the same day:** *"Items don't need to say anything when u pick them up unless it's quest like item ... Obviously they have a tiny description in inventory like. Heather 'plant grown, in the moor'"* and *"I want the player to have to use the wiki like terraria so it's exciting discovering but if your stuck u can easily look it up."* So every plain material, plant, tool-made piece and plain armour says in a few words what it IS ("A plant grown on the moor.", "A bar of smelted tin."), never what it is for or how to use it. Finding a part or an accessory says nothing; a part says "take it to the forge to keep it" once a character, because nobody could guess it. Quest things (the Warhorn's pieces, Rattlecrown's rings, the Blank stone, the keepers' finds and pages) keep their words, and so does what a potion or boots do.
+
+### Choices made here that nobody has confirmed
+
+- Every line's new words, and which went (Claude's, from the Overseer's rule).
+- Every plain thing's few words of what it is (`bag.gd` `TEXTS`, `armour.gd`).
+- Four seconds before a tip counts as taught; which lines are tips.
+- Plain armour says only what it looks like, where it is worn and its Defence.
 
 ## Copper armour less, bronze more (the abilities builder, 30 December, for version 173)
 
@@ -4939,6 +4961,8 @@ These are Claude's, and Darren can overturn any of them.
 **Small marks and hills on the big map (30 December).** Darren's: that the map should look less empty, and a yes to these two ideas. Claude's: which small finds are marked, their pictures and words; goblins' camps near one another as one mark, crossed out for good once every band there was beaten; a stash only once opened; none on the small map; the cross on a controller passing them by; the hills' light, ink and colours, and the white rock under the snow.
 
 **No red marks, runes in line, harder enemies, seats later, one Blank stone (version 172).** Darren's: no red marks for anyone; enemies 15 to 25% harder; rune damage in line; seats mostly late; one Blank stone, a pick for everyone, fewer a biome. Claude's: the shadow, grit, cracks, scuff and dust that warn instead, and the lab switch for the old marks; 1.2; the measuring rule (one enemy plus a third of five more, aim 20 to 30; Whirlwind instead judged against 170 in a pack of eight) and each rune's new number, Whirlwind 0.5 a turn, 7 seconds, 10 turns with Twice; the seat table (early: main part 1, 1, 2 and grip 1; from iron: main part 1, 2, 2 and grip 1, 1, 2; uniques 2); found rares and epics 0 to +10%; which runes leave an old weapon (last in, passive before active, never the first); chests at most 3 stones at 4%; the Wyrm's stone on its first win; a spare stone breaks down for 250 Memory only once everybody has every rune. The Shale Wyrm (30 December): its warnings shortening by half as much as it speeds up, and its head at 0.535 of your health; what the simulator's bot sees and does.
+
+**Less help text, tips taught once (30 December).** Darren's: too much help text of common-sense things. Claude's: every new line and which went, which lines are tips, 4 seconds to count as taught, plain armour with no words of its own.
 
 **Copper armour less, bronze more (version 173).** Darren's: copper's set 9 to 7, bronze's 12 to 14 and 14 to 16, tin as it was. Claude's: defence counted in thirds (every number three times, 150 halves a hit); each piece's number; Payback at 0.17.
 

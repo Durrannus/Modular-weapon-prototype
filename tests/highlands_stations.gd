@@ -402,7 +402,7 @@ func _in_game() -> void:
 	var anvil_keys: Array = st.keys_for("anvil", 0)
 	_check("break:tin_helm" in anvil_keys and not "break:copper_mail" in anvil_keys and anvil_keys.size() == Stations.RECIPES["anvil"].size() + 1,
 		"the anvil has a row to break down each kind of armour you carry (the tin helms), not the copper mail you wear (%s)" % str(anvil_keys.slice(Stations.RECIPES["anvil"].size())))
-	_check(st.why_not(0, "break:copper_mail") == "It is not in your inventory. A worn piece must be taken off first.", "a worn piece must be taken off first")
+	_check(st.why_not(0, "break:copper_mail") == "Not in your inventory. Take a worn one off first.", "a worn piece must be taken off first")
 	var tb: int = bag.count("tin_bar")
 	_check(st.make(0, "break:tin_helm") == "" and bag.count("tin_helm") == 1 and bag.count("tin_bar") == tb + 1, "a tin helm breaks down into 1 tin bar (it took 3)")
 	g.gear.take_off(0, "body")

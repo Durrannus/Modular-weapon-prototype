@@ -196,7 +196,7 @@ func mend(s: Stone, i: int) -> bool:
 	s.mending = MEND_TIME
 	s.actor.play("waystone_repair", false, true)
 	lit_up(s.feet)
-	folk.loot.say("The waystone by %s is mended. The forge is a step away." % s.name if s.id != "quarry" else "The waystone at %s is mended. The forge is a step away." % s.name)
+	folk.loot.say(("The waystone by %s is mended." if s.id != "quarry" else "The waystone at %s is mended.") % s.name)
 	_keep(s)
 	game.save_now()
 	return true

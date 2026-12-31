@@ -583,7 +583,7 @@ func _chest() -> void:
 		if bag.count(str(it[0])) != int(it[1]):
 			ok = false
 	_check(ok and (gift == "" or bag.count(gift) == 1) and loot.left_in(k, 0).is_empty(), "the other button takes everything: the ore is in your bag (%s)" % str(bag.data()))
-	_check(gift == "" or loot.said == "Found: %s" % Accessories.name_of(gift), "(and the accessory, which the screen will say once it closes)")
+	_check(not str(loot.said).begins_with("Found:"), "(and the accessory, of which the screen says nothing since 30 December)")
 	_check(await _wait(func(): return not packs.is_open(0), 40) >= 0 and not paused, "emptied, its inventory closes by itself, and the game goes on")
 	await _frames(3)
 	_check(not p.interact_ready and g.ui.prompts.is_empty(), "an emptied chest is not offered again")
@@ -2023,7 +2023,7 @@ func _ground() -> void:
 	await _frames(40)
 	_check(g.tools.bag_of(1).count(id) == 0 and drops.has(id), "it is not picked up by standing there")
 	await _press(b, "interact_pressed")
-	_check(g.tools.bag_of(1).count(id) == 1 and g.tools.bag_of(0).count(id) == 0 and not drops.has(id) and loot.said == "Found: %s" % Accessories.name_of(id),
+	_check(g.tools.bag_of(1).count(id) == 1 and g.tools.bag_of(0).count(id) == 0 and not drops.has(id) and not str(loot.said).begins_with("Found:"),
 		"the interact button picks it up: whoever does has it, and nobody else (\"%s\")" % loot.said)
 	_check(not is_instance_valid(d["node"]) or (d["node"] as Node).is_queued_for_deletion(), "(its picture is gone from the land)")
 	_check(g.interactables.filter(func(it): return it.has("ink")).is_empty(), "(and so is its button)")

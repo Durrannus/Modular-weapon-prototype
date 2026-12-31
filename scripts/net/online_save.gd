@@ -181,7 +181,7 @@ func _dump(all: Array) -> void:
 	var parts: Array = []
 	for pair in all:
 		for key in (pair[1] as Dictionary):
-			if not (key in ["played", "seconds"]):
+			if not (key in ["played", "seconds", "taught"]):      # (the tips a character was shown are its own computer's: taught.gd)
 				parts.append("%s.%s=%s" % [str(pair[1].get("id", "")), key, var_to_str(pair[1][key]).md5_text().left(8)])
 	parts.sort()
 	var words := " ".join(parts)

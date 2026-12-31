@@ -36,6 +36,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const PartStats := preload("res://scripts/ui/part_stats.gd")
@@ -597,8 +598,9 @@ func _draw_slip(key: String, r: Rect2, picked: bool) -> void:
 ## The dim slip after the last: how many more there are to find.
 func _draw_more(r: Rect2) -> void:
 	r = Crafted.slip(root, r, false, true)
-	Crafted.ink(root, r.position + Vector2(0, 14), "%d more" % unseen(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	var said := Plain.lines("Carry what one needs to see it.", "small", r.size.x - 8.0)
+	var tip := Taught.shows(who, "more_recipes")      # (taught once: then the slip says only how many)
+	Crafted.ink(root, r.position + Vector2(0, 14.0 if tip else roundf(r.size.y * 0.5) - 6.0), "%d more" % unseen(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var said := Plain.lines("Carry what one needs to see it." if tip else "", "small", r.size.x - 8.0)
 	for n in said.size():
 		Crafted.ink(root, r.position + Vector2(4.0, 32.0 + 10.0 * float(n)), str(said[n]), "small", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8.0)
 

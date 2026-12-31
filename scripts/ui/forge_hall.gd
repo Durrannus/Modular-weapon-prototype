@@ -70,7 +70,7 @@ const TWICE_ROW := "Hand in the Twice thread"     # one more row, above the blan
 const Ore := preload("res://scripts/ui/ore_page.gd")             # (a Delver's Ore Knowledge: the capstone's page and row)
 const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
 const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row)
-const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
+const FIRST_WORDS := "Killing, mining and chopping give Memory. Give it here and the whole squad levels up."
 const Trees := preload("res://scripts/ui/trees_page.gd")         # (the role trees)
 const Turns := preload("res://scripts/ui/turns.gd")              # (the mouse wheel)
 
@@ -572,7 +572,7 @@ func _give() -> void:
 		return
 	if levels.carried(who) <= 0:
 		Sfx.play(self, "click", -14.0, 0.7)
-		say("You carry no Memory. Everything you kill, mine and chop gives some.")
+		say("You carry no Memory.")
 		return
 	ask("pour", "", func(got): _poured_in(got))
 
@@ -603,7 +603,7 @@ func _blank_do() -> void:
 			ask("pick", str(r["rune"]), func(why):
 				if str(why) == "":
 					Sfx.play(self, "anvil", -8.0, 1.2)
-					say("%s is yours. Fit it in a seat under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
+					say("%s is yours. Fit it under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
 				else:
 					_no(str(why))
 				_blank_after())
@@ -796,8 +796,8 @@ func _draw_hall(silk: Font) -> void:
 		var n := float(levels.squad())
 		var holds := roundi(frac * need * n)
 		var needs := roundi(need * n)
-		said = "%d of %d Memory. It needs %d more for level %d" % [holds, needs, maxi(needs - holds, 0), level + 1]
-		said += ": %d from each of you." % ceili(need * (1.0 - frac)) if players.size() > 1 else "."
+		said = "%d of %d Memory for level %d" % [holds, needs, level + 1]
+		said += ": %d more from each of you." % ceili(need * (1.0 - frac)) if players.size() > 1 else "."
 	var news := t < note_until and note != ""
 	var told := Plain.lines(note if news and not quote else said, "text", w)      # (with many rows the news stands here)
 	for n in mini(told.size(), 2):

@@ -1475,9 +1475,9 @@ func quest(pieces: int) -> Dictionary:
 	# His rings, until they are handed in (version 124; the name is a stand-in).
 	var thread: String = loot.thread_about() if loot != null else ""
 	if thread == "ground":
-		return {"id": "twice", "name": "The Twice Thread", "text": "Rattlecrown's rings lie where they fell. Pick them up."}
+		return {"id": "twice", "name": "The Twice Thread", "text": "Pick up Rattlecrown's rings where he fell."}
 	if thread == "carried":
-		return {"id": "twice", "name": "The Twice Thread", "text": "Carry Rattlecrown's rings to the forge and hand them in: this world's forge can thread Twice from then on."}
+		return {"id": "twice", "name": "The Twice Thread", "text": "Hand Rattlecrown's rings in at the forge: it can thread Twice from then on."}
 	if horn:
 		var text := "Blow the Rusted Warhorn at the Scrapyard gate, far to the %s in the outer ring." % side_word()
 		if gate_open:
@@ -1490,7 +1490,7 @@ func quest(pieces: int) -> Dictionary:
 		return {"id": "mend", "name": "Make the Horn", "text": "Take the three pieces to the forge. It joins them for %d tin bars and %d copper bars." % [int(MEND_TIN), int(MEND_COPPER)]}
 	if beaten > 0:
 		return {}                  # he has been beaten: another fight is yours to choose
-	return {"id": "crown", "name": "The Scrap Crown", "text": "Take the Rusted Warhorn's three pieces from the three elites: %d of 3." % pieces}
+	return {"id": "crown", "name": "The Scrap Crown", "text": "Take the Rusted Warhorn's pieces from the three elites: %d of 3." % pieces}
 
 
 ## Where the quest's mark at the screen's edge points (world units), or INF when it points nowhere: to the ground in
