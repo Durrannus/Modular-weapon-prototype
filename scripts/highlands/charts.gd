@@ -1176,7 +1176,7 @@ func area() -> Rect2:
 ## once it was half that size, too small to read on a Steam Deck).
 const EDGE := 16.0                 # dots from the paper's edge where the mouse moves the map ...
 const MOVE_SPEED := 260.0          # ... and dots a second it moves at most
-const MORE_COL := Color("#6b4f36")
+const MORE_COL := Color("#efe0b8")
 var _view := Vector2.INF           # the tile in the middle of the paper (INF: wherever the players are)
 
 
@@ -1213,14 +1213,14 @@ func _draw_more(ci: CanvasItem, src: Rect2) -> void:
 	var all_ := shown_tiles()
 	var mid := PAPER.get_center()
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		var more := maxf((all_.end - src.end).dot(d), (all_.position - src.position).dot(d))
+		var more := (all_.end - src.end).dot(d) if d.x + d.y > 0.0 else (all_.position - src.position).dot(d)
 		if more < 1.0:
 			continue
-		var at := mid + d * (PAPER.size * 0.5 - Vector2(9, 9)) + (Vector2(0, 8) if d == Vector2.UP else Vector2.ZERO)
-		for k in 5:
-			var half := float(4 - k)
-			var line := d.orthogonal().abs() * half
-			ci.draw_rect(Rect2((at + d * k - line).floor(), line * 2.0 + Vector2.ONE), MORE_COL)
+		var at := mid + d * (PAPER.size * 0.5 - Vector2(12, 12)) + (Vector2(0, 8) if d == Vector2.UP else Vector2.ZERO)
+		for ink: Array in [[1.5, PLATE], [0.0, MORE_COL]]:
+			for k in range(-1, 6) if ink[0] > 0.0 else range(0, 5):
+				var line := d.orthogonal().abs() * minf(5.0 - k + ink[0], 6.0)
+				ci.draw_rect(Rect2((at + d * k - line).floor(), line * 2.0 + Vector2.ONE), ink[1])
 
 
 ## The part of the land there is to show (tiles): everything that has been seen, with a little room around it.

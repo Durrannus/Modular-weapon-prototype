@@ -43,7 +43,7 @@ const FORMS := [1]                    # ... and all that this game can lay (Worl
 const ASIDE := 70                     # tiles: the forest's middle lies no farther than this to one side of the cave, whatever lies behind it
 
 static var ON := false                # (until there is a way into it: step four)
-static var NEAR := 160.0              # tiles: somebody this near a biome's ground, and it is laid (about 22 seconds' run; it takes about 17, resting: breath.gd)
+static var NEAR := 190.0              # tiles: somebody this near a biome's ground, and it is laid (at least 25 seconds' walk; on two cores it takes about 23, resting: breath.gd)
 static var AT_IT := 40.0               # ... and this near, before it is there: no more resting (about 5 seconds for all of it)
 static var ROWS := 6                  # rows of tiles put onto the land in one tick
 

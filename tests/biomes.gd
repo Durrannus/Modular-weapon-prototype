@@ -479,7 +479,7 @@ func _shut_in() -> void:
 	_check(g.foes.packs.has(live[0]) and not g.foes.packs[live[0]].living().is_empty(), "and are there when somebody comes by")
 	g.foes.on = false
 	_check(through == 0, "until the forest is there its ways are shut by fallen rock (%d got through)" % through)
-	Biomes.NEAR = 160.0
+	Biomes.NEAR = 190.0
 	var ways: Array = b["ways"]
 	p.global_position = (ways[0]["line"][1] + Vector2(0.5, 5.5)) * TILE
 	_check(await _until(b, "here") and b["stones"].is_empty(), "once it is, they give way")
@@ -613,7 +613,7 @@ func _map() -> void:
 	c.close()
 	Biomes.NEAR = 5000.0
 	_check(await _until(b, "here"), "(the forest comes)")
-	Biomes.NEAR = 160.0
+	Biomes.NEAR = 190.0
 	see.call(b["box"])
 	c.open()
 	c.by_pad = true
@@ -679,7 +679,7 @@ func _edge() -> void:
 	_check(hash(g.map.kinds) != kinds and not e.pieces.values().any(func(q): return is_same(q, tree)) and e.pieces.size() <= had - 2, "the rock under a tree dug: the tree is gone")
 	Biomes.NEAR = 5000.0
 	_check(await _until(b, "here"), "the forest comes")
-	Biomes.NEAR = 160.0
+	Biomes.NEAR = 190.0
 	var over: Array = e.pieces.values().filter(func(q): return q["at"].y < b["box"].end.y * TILE)
 	_check(over.size() > 20 and over.all(func(q): return q["kind"] in ["tree", "mound"] or g.map.walkable(tile.call(q).x, tile.call(q).y)), "and the same goes on over its first ground (%d)" % over.size())
 	_check(e.pieces.values().all(func(q): return q["kind"] != "tree" or g.map.is_rock(tile.call(q).x, tile.call(q).y)), "with no tree left standing where the rock is open now")
