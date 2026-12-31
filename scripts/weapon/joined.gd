@@ -142,9 +142,10 @@ static func make(pieces: Array, rim := true, big_look := false) -> Dictionary:
 		px = _glow(px, lab, w, h, rarity)
 	var out := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, px)
 	var used := out.get_used_rect()
+	var small: Image = out.duplicate()      # (as it was put together: the bar's little picture is made from it, bar_weapon.gd)
 	out.resize(w * BIG, h * BIG, Image.INTERPOLATE_NEAREST)
 	var at := Vector2(box.position * BIG)
-	return {"tex": ImageTexture.create_from_image(out), "at": at,
+	return {"tex": ImageTexture.create_from_image(out), "at": at, "small": small,
 		"solid": Rect2(at + Vector2(solid.position * BIG), Vector2(solid.size * BIG)),
 		"used": Rect2(at + Vector2(used.position * BIG), Vector2(used.size * BIG))}
 

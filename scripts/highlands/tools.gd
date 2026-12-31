@@ -51,6 +51,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const BarWeapon := preload("res://scripts/weapon/bar_weapon.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Art := preload("res://scripts/art.gd")
 const Net := preload("res://scripts/net/net.gd")
@@ -2514,19 +2515,24 @@ func weapon_name(i: int) -> String:
 	return "Weapon"
 
 
-## Slot 1's picture: the Art builder's bar icon of the kind of weapon in the hands (version 97: art/items/
-## belt_weapon_<kind>.png, 16 by 16, drawn like a tool's belt picture; from weapon-bar-icons-v1), in the middle of the
-## slot. (Version 96 had the HUD's 12 by 12 glyph there: it is still the fallback.)
+## Slot 1's picture: the very weapon player i has, small, from its own parts (version 177: bar_weapon.gd), taken off or not. If
+## a part of it has no picture in the new look, the Art builder's bar icon of its kind (version 97: art/items/
+## belt_weapon_<kind>.png), and the HUD's glyph after that.
 func _draw_weapon_slot(ci: CanvasItem, i: int, r: Rect2, tint: Color) -> void:
-	var kind := weapon_kind(i)
-	if ItemArt.painted("weapon_" + kind):
-		ItemArt.draw_small(ci, "weapon_" + kind, r, tint)
+	if BarWeapon.draw(ci, weapon_parts(i), r, tint):
 		return
+	var kind := weapon_kind(i)
 	var pic := Art.texture("items/belt_weapon_%s.png" % kind)
 	if pic == null:
 		pic = Art.texture("hud/weapon_%s.png" % kind)
 	if pic != null:
 		ci.draw_texture(pic, (r.position + (r.size - pic.get_size()) * 0.5).floor(), tint)
+
+
+## What player i's weapon is made of, as player.gd's `weapon` says it (which is empty while the weapon is taken off).
+func weapon_parts(i: int) -> Dictionary:
+	var b = game.builds[i] if game != null and "builds" in game and i < game.builds.size() else null
+	return {"weapon": b.weapon(), "blade": b.blade, "grip": b.grip, "pommel": b.pommel, "arrows": b.arrows} if b != null else players[i].weapon
 
 
 ## The kind of weapon player i has ("sword", "bow", "hammer", "staff"), taken off or not.
