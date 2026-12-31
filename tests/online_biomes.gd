@@ -71,6 +71,8 @@ func _life() -> void:
 		while not over and b["state"] != "here":
 			await _step()
 		print("[%s] one was ready %d ticks before the other; put in from tick %d, there at tick %d" % [role, one_first, in_at, came_at])
+	# (Now, before either has dug: one is often at work already while the other still walks.)
+	print("[%s] the forest's ground as laid: %d" % [role, _ground(box)])
 	# In it, each at a place of their own, then together.
 	var its = b["own"]
 	for turn in 4:
@@ -85,7 +87,6 @@ func _life() -> void:
 	await _rest(120)
 	if not b["been"] or b["view"] == null or b["view"].chunks.is_empty():
 		print("FAIL: they were in it, and it is not known or not to be seen")
-	print("[%s] the forest's ground as laid: %d" % [role, _ground(box)])
 	await _deeds(its)
 	await _rest(120)
 	_write("end")
@@ -122,7 +123,10 @@ func _deeds(its) -> void:
 	await _go(honey["stands"]["at"] * TILE + Vector2(0, TILE))
 	await _press(func(): return honey.has("back"))
 	_count("honey taken" if honey.has("back") else "honey NOT taken")
-	await (_favour() if me == 0 else _chop_out())
+	if me == 0:
+		await _favour()
+	else:
+		await _chop_out()
 	await _go(_me().spawn_point)                          # (nothing of the forest about while they come together)
 	for weapon in ["sword", "bow"]:
 		await _fight(["forest"], weapon, true)
@@ -149,7 +153,7 @@ func _chop_out() -> void:
 	for turn in 4:
 		if over or his.kept.has("free"):
 			break
-		await _go((his.hut["at"] + Vector2(-0.15, 1.7)) * TILE)
+		await _go((his.hut["at"] + Vector2(-0.15, 1.1)) * TILE)
 		if await _tool("axe"):
 			await _work((his.hut["at"] + Vector2(-0.15, -0.3)) * TILE, func(): return his.kept.has("free"))
 	_count("woodcutter cut out" if his.kept.has("free") else "woodcutter NOT cut out")

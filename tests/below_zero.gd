@@ -122,6 +122,9 @@ func _copy(to: String, below: bool, repeats := true) -> void:
 	_copy_scripts(from + "/scripts", to + "/scripts")
 	var fold := "\n\tx &= %d\n\ty &= %d" % [FOLD, FOLD]
 	var mid := ABOVE - (MOVED if below else 0)
+	# (The forest beside them has dice of its own that do not repeat, and reaches to the sheet's end: its own suites lay it above
+	# and below zero, tests/biomes.gd.)
+	_change(to, H + "biomes.gd", [["static var ON := ", "static var ON := false and "]])
 	_change(to, H + "land_map.gd", [["const LOW := -384 ", "const LOW := %d " % (mid - 768)], ["const MID := 384 ", "const MID := %d " % mid]])
 	_change(to, H + "world_gen.gd", [
 		# (the Highlands' own ground ends at 0 and at SIZE: there the two would not be alike)

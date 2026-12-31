@@ -419,6 +419,7 @@ func _rivals(g) -> void:
 	g.scenes.begin("rivals", t)
 	now = g.scenes.now
 	_stand(p, now.at + Vector2(0, 20))
+	p.hp = p.max_hp                     # (whatever the first lot did to them)
 	var hurt := await _wait(func(): return p.hp < p.max_hp, 1500)      # (they may be busy with each other a while)
 	_check(hurt > 0, "stand among them and they go for you as well")
 	var foe = now.goblins.living()[0]
