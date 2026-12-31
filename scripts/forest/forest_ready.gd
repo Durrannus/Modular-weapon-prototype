@@ -14,6 +14,7 @@ const Breath := preload("res://scripts/breath.gd")
 const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", "bog", "bog_water", "thorn", "singed", "scorched", "track",
 	"#painted/grass_a", "#painted/dug_floor", "top_forest", "top_iron", "top_coal", "#painted/top_grey_joined"]
 const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]
+const SHADER := "res://shaders/forest_ground.gdshader"
 const NOISE := "forest/ground/noise.png"
 
 var looks: Looks
@@ -70,7 +71,7 @@ static func _read(names: Array) -> Array[Image]:
 func step() -> bool:
 	if material == null:
 		material = ShaderMaterial.new()
-		material.shader = load("res://shaders/forest_ground.gdshader")
+		material.shader = load(SHADER)
 		return false
 	if _rim != null:
 		rim = ImageTexture.create_from_image(_rim)

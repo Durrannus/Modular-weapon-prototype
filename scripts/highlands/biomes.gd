@@ -20,6 +20,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const ForestJob := preload("res://scripts/forest/forest_job.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const ForestView := preload("res://scripts/forest/forest_view.gd")
+const ForestReady := preload("res://scripts/forest/forest_ready.gd")
 const Shape := preload("res://scripts/highlands/world_shape.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
@@ -53,6 +54,7 @@ signal came(id: String)               # a biome is there from now on
 
 var game
 var all: Array = []                   # [{id, shape: whose ground is whose (world_shape.gd; null: not known yet), box: round its ground, rim, way: what that is made of, state, row, ready: the computers that are, been, kept: somebody has been near, form, ways, stones: the boulders that shut them until it is there, changes, job, own, view, life, favour: what the herbalist wants there (herb_plan.gd), folk: what the save has of its people}]
+var _shader: Shader                    # the forest ground's, kept: let go, it would have to be made ready again (`_draw_once`)
 
 
 # --- As a world is opened (highlands.gd `lay_land`; it may be on a thread) --------------------------------------------------
@@ -210,6 +212,23 @@ func edges() -> void:
 			b["edge"].setup(game, b["ways"], b["shape"])
 			if b["state"] == "here":
 				b["edge"].came(b["ways"], b["own"])
+	if not all.is_empty():
+		_draw_once()
+
+
+## The first thing ever drawn with a shader waits for the computer to make it ready: half a second, once a game. So a speck of
+## the forest's ground is drawn under the first player as the world opens, not when somebody first walks up to the forest.
+func _draw_once() -> void:
+	var speck := Sprite2D.new()
+	speck.texture = ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGB8))
+	speck.material = ShaderMaterial.new()
+	_shader = load(ForestReady.SHADER)
+	speck.material.shader = _shader
+	speck.scale = Vector2(8, 8)             # (less than a pixel would not be drawn at all)
+	speck.z_as_relative = false
+	speck.z_index = -60
+	game.players[0].add_child(speck)
+	get_tree().create_timer(2.0).timeout.connect(speck.queue_free)
 
 
 func _exit_tree() -> void:

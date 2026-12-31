@@ -403,6 +403,12 @@ func _now() -> Dictionary:
 func _saved() -> void:
 	g.crown.beaten = 1                      # (he falls with the forest there: the goblins' new camps join the plan behind its groups)
 	await _frames(60)
+	for i in 40:                            # (a gang that is up and about moves only once it rests, unseen)
+		if g.split._waiting.is_empty():
+			break
+		print("      camps still to move: ", g.split._waiting.map(func(c): return [c["pocket"], c["band"]]))
+		await _frames(60)
+	_check(g.split._waiting.is_empty(), "(every camp is where it is to be)")
 	var camps := _camps()
 	_check(g.split.on and camps.size() >= 10 and _own_groups(), "Rattlecrown falls with the forest there: %d camps, and the forest's groups are still its own" % camps.size())
 	var was := _now()
@@ -420,6 +426,8 @@ func _saved() -> void:
 		var same: bool = str(was[what]) == str(now[what])
 		_check(same, "the world opened again: its %s as they were%s" % [what, "" if same else " (%s, then %s)" % [str(was[what]).left(200), str(now[what]).left(200)]])
 	await _frames(60)
+	if str(_camps()) != str(camps) or not _own_groups():
+		print("      camps were ", camps, "\n      and are ", _camps(), "\n      the forest's own groups: ", _own_groups())
 	_check(str(_camps()) == str(camps) and _own_groups(), "... the goblins' camps as they were, and neither theirs nor the forest's groups mixed up by the other order in the plan")
 
 

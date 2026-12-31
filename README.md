@@ -1058,7 +1058,7 @@ Darren, 31 December: *"Hollow oak is so square, have it more like an area like w
 
 **It begins where the Highlands end.** There is no strip of plain rock between the two any more. Beside a way in, the moor goes over into the wood bit by bit, and that first moor is the Highlands' in every way: you can hoe it, sow moor plants in it and build on it. Where the wood's own ground begins, its rules begin.
 
-**More ways in, and short ones.** Four or five ways lead in along its whole side, most of them only 20 to 40 tiles long. The main one still lies exactly opposite the market. In a few worlds one way is long (the longest seen is 151 tiles, with nine things to find along it).
+**More ways in, and short ones.** Four to six ways lead in along its whole side, most of them only 20 to 40 tiles long. The main one still lies exactly opposite the market. In a few worlds one way is long (the longest seen is 188 tiles, with eleven things to find along it).
 
 **The other areas will fit round it.** Every world already has the borders of the three other lands worked out, from its number alone. They will touch the forest along the same wandering line and lie right up against it. Until they are built there is only dark rock there; so at the forest's outer edges the trees close up, nothing is open, and the wood goes off into the dark, on the ground and on the map alike.
 
@@ -1067,6 +1067,8 @@ Darren, 31 December: *"Hollow oak is so square, have it more like an area like w
 **It never moves.** How far out the Highlands go is worked out once, when a world first gets its forest, and kept in the save. Dig and build past the Highlands' edge as much as you like: every border stays where it was. A forest nobody has been near may still change with a later version, inside the same borders.
 
 **The map** is called "Map of the World" once somebody has been in the forest.
+
+**It runs more smoothly.** The few lines that let the forest's ground go over into the Highlands' made all of its ground take twice as long to draw, wherever you were in it. They do the same now for next to nothing: on the builder's machine, which has no graphics card, a frame in the forest went from about 102 to 59 thousandths of a second (36 in the Highlands). The stop of half a second when the forest first came on the screen is gone too: that work is done as the world opens.
 
 **Mended with it**: the ruin's clearing and the rock round the bear's cave were rectangles, and have ragged edges now; the oaks beside a way in stand only where the green round their feet runs down to the way; the shade under the old trees lies only beside trees; the moor's flowers, wild plants and moss could be gathered on the forest's ground without being seen there; opening the whole map takes a small part of the time it did.
 

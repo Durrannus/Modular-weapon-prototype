@@ -211,10 +211,11 @@ void fragment() {
 	vec2 hi = floor(UV * 640.0);
 	vec2 p = parted ? origin * 2.5 + hi - corner : floor(UV * size);
 	float from_them = seam > 0.0 ? texture(off_them, (p + 0.5) / size).r * 12.0 : 12.0;
+	bool gone = false;          // (clear at the end, not `discard`: with that in it, all of this took twice as long to draw)
 	if (from_them < 11.95) {
 		float over = seam - from_them + clamp((rough(p + 440.0) + eased(p, 90.0) * 2.0) * 0.95, -2.9, 2.9);     // (tiles over to the Highlands' side)
 		if (abs(over) < 2.5 && on_top(p)) { over += dither_at(p) * 5.0 - 2.5; }    // (their tops of rock go dark otherwise: one goes over into the other)
-		if (over > 0.0) { discard; }
+		gone = over > 0.0;
 	}
 	vec2 at = (p + 0.5) / size;
 	float n = rough(p);
@@ -306,5 +307,5 @@ void fragment() {
 	} else {
 		c *= shade;
 	}
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(c, gone ? 0.0 : 1.0);
 }
