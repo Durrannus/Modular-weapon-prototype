@@ -42,11 +42,10 @@ var poked := false             # one of a room's group was hit while nobody it c
 var neutral := false
 var since_hit := 0.0           # seconds since one of it was last hit (a neutral group)
 ## Since the goblins split (goblin_split.gd): whose it is, "brute", "shaman" or "trade" ("": nobody's), how it feels about the
-## players, "hostile", "wary" or "friendly", and what its goblins wear for it (foe.gd: the gang's colour, or pale).
+## players, "hostile", "wary" or "friendly", and what its goblins wear (foe.gd: always the gang's own colour, whatever it feels: Darren, 31 December 2026, "Don't make them turn paler").
 var side := ""
 var mood := "hostile"
 var cloth := ""
-var pale := false
 ## How far the goblins have grown (goblin_split.gd `step`): each step gives them this much more health and harder blows, of what they
 ## began with (`grown`; foe.gd `toughen`, foe_harm.gd), one more goblin a band, and another metal over their scrap.
 var step := 0
@@ -65,9 +64,8 @@ func turn(to: String, how := "hostile") -> void:
 	side = to
 	mood = "friendly" if to == "trade" else how
 	cloth = {"trade": "trade", "shaman": "blue", "brute": "red"}.get(to, "")
-	pale = mood != "hostile"
 	neutral = mood == "friendly"
-	if pale:
+	if mood != "hostile":
 		alert = false
 		feud = false
 		_far = 0.0

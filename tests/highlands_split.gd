@@ -258,7 +258,7 @@ func _moods() -> void:
 	await _go(g, red, Vector2(0, 900))
 	await _frames(300)
 	var pack = g.foes.packs.get(red["band"])
-	_check(pack.mood == "wary" and pack.pale and not pack.alert, "a wary camp leaves you alone from off")
+	_check(pack.mood == "wary" and not pack.alert and str(pack.members[0].art_name()).ends_with("_red"), "a wary camp leaves you alone from off")
 	_stand(p, _near(g, pack, 250.0, 380.0))
 	await _frames(40)
 	var up: Array = pack.living().filter(func(e): return e.life == "ready" and e.kind != "scrap_hound")
@@ -456,7 +456,7 @@ func _marks() -> void:
 			kinds[o[0]] = int(kinds.get(o[0], 0)) + 1
 		return kinds
 	var kinds: Dictionary = count.call()
-	_check(kinds.get("market", 0) == 1 and kinds.get("red_king", 0) == 1 and kinds.get("blue_king", 0) == 1 and kinds.get("red", 0) >= 4 and kinds.get("blue", 0) >= 4, "the map shows whose every camp is (%s)" % kinds)
+	_check(kinds.get("market_new", 0) == 1 and kinds.get("red_king", 0) == 1 and kinds.get("blue_king", 0) == 1 and kinds.get("red", 0) >= 4 and kinds.get("blue", 0) >= 4, "the map shows whose every camp is (%s)" % kinds)
 	print(g.foes.plan.filter(func(q): return str(q["what"]) == "goblins" and str(q.get("site", "")) == "" and not q.has("room") and not q.has("side")))
 	g.split.feels = {"brute": 2, "shaman": 5}
 	await _frames(60)

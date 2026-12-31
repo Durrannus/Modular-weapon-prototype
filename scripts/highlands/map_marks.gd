@@ -45,14 +45,14 @@ const LETTERS := {
 	"tarn": [".......", ".##..##", "#..##..", ".......", ".##..##", "#..##..", "......."],
 	"camp": ["...#...", "...#...", "..###..", "..#+#..", ".##+##.", ".#+.+#.", "##+.+##"],
 	"cleared": ["x..#..x", ".x.#.x.", "..x+x..", "..+x+..", ".+x.x+.", ".x+.+x.", "x+...+x"],
-	# (Since the goblins split, goblin_split.gd: a rag in the gang's colour, a king's with his mark over it; a pale one with a broad
-	# strip of the colour where they are wary, with a thin one where they are friends; and the market's awning.)
+	# (Since the goblins split, goblin_split.gd: a rag in the gang's colour, a king's with his mark over it; with a small lamp beside it
+	# where they are friends; and the market's awning. How the wary ones feel is told by how they stand, and by Pip.)
 	"red": ["#......", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......", "#......", "#......"],
 	"blue": ["#......", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......", "#......", "#......"],
-	"red_wary": ["#......", "#######", "#xxxxx.", "#xxxxxx", "#......", "#......", "#......"],
-	"blue_wary": ["#......", "#######", "#bbbbb.", "#bbbbbb", "#......", "#......", "#......"],
-	"red_friendly": ["#......", "#######", "######.", "#xxxxxx", "#......", "#......", "#......"],
-	"blue_friendly": ["#......", "#######", "######.", "#bbbbbb", "#......", "#......", "#......"],
+	"red_wary": ["#......", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......", "#......", "#......"],
+	"blue_wary": ["#......", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......", "#......", "#......"],
+	"red_friendly": ["#......", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#...#..", "#..###.", "#..###."],
+	"blue_friendly": ["#......", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#...#..", "#..###.", "#..###."],
 	"red_king": ["#..#.#.", "#..###.", "#xxxxxx", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......"],
 	"blue_king": ["#..#.#.", "#..###.", "#bbbbbb", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......"],
 	"market": [".#####.", "#######", "#+#+#+#", "#.....#", "#######", "#.....#", "#.....#"],

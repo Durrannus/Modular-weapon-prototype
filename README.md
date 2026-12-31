@@ -1063,7 +1063,7 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 ## The goblins split after Rattlecrown falls (the second builder, 31 December, for the version after 177)
 
-Darren, 31 December: "split the factions 50/50 making the trading hub at the center of the line", "And the hollowoak opposite to the market on other end of line", "if you kill more red faction than blue it makes them friendly vise versa", "Faction alliance slowly lowers if you haven't killed the other factions enemies recently", "I don't want the highlands to be just a big area with no fighting so they would become hostile again", "Yes and pip tells you how each faction currently feels about you". **This is part 1**: the land, how the gangs feel, their fights, the two kings and Pip. Part 2 is the market's stalls and goblins that get stronger; until then the market's goblins stand there and wave.
+Darren, 31 December: "split the factions 50/50 making the trading hub at the center of the line", "And the hollowoak opposite to the market on other end of line", "if you kill more red faction than blue it makes them friendly vise versa", "Faction alliance slowly lowers if you haven't killed the other factions enemies recently", "I don't want the highlands to be just a big area with no fighting so they would become hostile again", "Yes and pip tells you how each faction currently feels about you". And of the market: "let's make the goblin market upgrade as the game goes on so the more areas you explore means more traders appear", "so it's worth coming back now and again to check the market", "The market doesn't belong to a faction and the goblins get stronger as the game goes on too".
 
 **When and where.** The first time Rattlecrown falls in a world (a world he fell in before gets it as it opens; the lab can switch it on or off). A line straight up and down through your cave: a big brute's gang in red has one half of the map, an old shaman's in blue the other. Hollowoak lies at the line's top end, the market at its bottom end, clear of named places and hounds. The camps that were round the Scrapyard spread over the whole moor; as many fights as before (15 to 21 a world, the same or one more). They move only while nobody could see it. Nothing you built, dropped or stored is touched. The Scrapyard, the Old Quarry, the Watchpost and the Slinger Roost stay the old king's, exactly as they were.
 
@@ -1072,24 +1072,40 @@ Darren, 31 December: "split the factions 50/50 making the trading hub at the cen
 | | Up to 1: hostile | 2 and 3: wary | 4 and up: friendly |
 |---|---|---|---|
 | What they do | As every goblin today | Stand up as you come, face you, weapons ready; attack within six tiles, or if hit | Leave you be, day and night; in a fight between the gangs they fight beside you, and your blows go past them |
-| Their rags | Full red or blue | Pale, with a broad strip of the colour | Pale, with a thin one |
-| On the map | A flag in the colour | A half pale one | A pale one with a thin strip |
+| Their camp | Red or blue rags | The same | The same, with a lit lantern on the pole and the cooking pot out |
+| On the map | A flag in the colour | The same; its name says it | The flag with a small lamp beside it |
 
-Hit a friendly band and that band fights. The two camps of each side farthest from its king never warm to anybody, so there is always a fight on both halves. A camp changes its rags and its mood only while nobody is near.
+Hit a friendly band and that band fights. The two camps of each side farthest from its king never warm to anybody, so there is always a fight on both halves. A camp changes its mood, and what it has standing out, only while nobody is near. Goblins and rags keep their gang's full colour in every mood (Darren, 31 December: "Don't make them turn paler").
 
 **The gangs fight each other** near the line, up to 32 tiles to each side of it, now and then as you explore: a horn, another answers, and they run at each other from both sides. No mark, no words. What the fallen had lies there for anybody. The winners walk home. Never within 25 tiles of the market.
 
 **Two would-be kings**, each in his own camp deep in his half: elite fights, no bosses, no bar at the top. The big brute (340 health, the elite brute has 200) and the old shaman (150, the elite has 70; he wards more often). Beating one leaves a good found part and warms his rivals by three. His camp goes on without him; five days later another has his place.
 
-**Pip** shows both gangs' faces beside his words, each with six small marks in its colour and a few words. If one has gone cold on you since you last spoke, that is what he greets you with, once.
+**The market** is a wee street of stalls that all face you. Everybody pays the same, always; it is no gang's and never turns on you. Its goblins fight only if you hit them, and a stall is empty while they do. There is ground for ten, and nothing can be built on it:
 
-**Seen, done, answered** (his rule of 31 December). You see goblins in new colours fighting each other on the road. You do what you always do: beat a band. The next time you pass the other colour's camp their rags are paler and they only stand and watch you; and Pip has one more mark filled in.
+| Trader | Comes with | Has |
+|---|---|---|
+| Kegs | the market | A blasting keg, 12 coins: it stands beside his stall, three at most |
+| Maps | the market | The nearest place nobody has seen, marked on your map, 5 coins. It counts as found once somebody has been there |
+| Hides | the market | Buys meat (1), gut (2), small hides (2) and large ones (5) |
+| Barrel | 7 places of the Highlands found | One found weapon part a day: 15, 35 or 70 coins by its rarity |
+| Trinkets | every place of the Highlands found | One of the Highlands' accessories a day, 180 coins |
+| Peddler | the first place of Hollowoak Forest | The forest's goods for the Highlands', no coins |
+| Brewer | three places of the forest | The potions, 30 and 35 coins |
 
-**What is Claude's here:** every number; that a king counts as he falls and the rest of his camp for nothing more that day; that the place is empty for five days; that a band counts for you if any one of it fell to a player; the two camps a side that never warm; where the kings live; that the brute has the Scrapyard's side; the clash's band (a brute and two goblins each) and what they drop; all of Pip's lines here; that blows go past friends only while the gangs fight, so nobody is made an enemy by a stray swing.
+The barrel's part and the trinket go by the world and the day, so everybody sees the same one; whoever buys it first has it. A new trader comes while nobody could see it. **You notice him** by his lantern, which burns by day too, by a glint on the market's mark on the map, by his call and wave as you come near, and Pip has one line. Once somebody has stood at his stall all of that is over. The forest's two wait for the land being joined (`highlands.gd forest_places()`).
 
-**The pictures are stand-ins** (the art thread's `/mnt/project-files/art/goblins-split-v1/`: both gangs with flag and hood, the pale dress, the kings, rags).
+**The goblins grow with the game**: one step at the first place found in Hollowoak Forest, and one with each later land's story boss (none is made yet). Nothing changes as Rattlecrown falls. A step is a quarter more health and a tenth harder blows, both counted from what they began with (a warrior has 38 health, then 48, then 57), one goblin more in every band and in each side of a clash, a sheet of scrap and then iron over their clothes, a quarter more coins from an elite, and iron: an ore from about every third, a bar from one in twenty. Only the two gangs, their kings and their clashes grow; the market, the camps' hounds, the Scrapyard, the Quarry, the Watchpost and the Roost do not.
 
-**How it is built.** `scripts/highlands/goblin_deal.gd` (who goes where), `goblin_split.gd` (the world's one key "split"), `goblin_camp.gd` (rags), `goblin_market.gd` (its place), `scenes/gangs.gd`, `scripts/foes/pack.gd` (`side`, `mood`), `foe.gd` (`watch`, `beside_you`, `dressed`), `brute_king.gd`, `shaman_king.gd`, `scripts/ui/gang_row.gd`; hooks in `folk.gd`, `ui/shop.gd`, `map_marks.gd`, `highlands.gd`. Lab: "The goblins split". Checks: `tests/highlands_split.gd` (`only=deal|begin|old|feels|moods|kings|gangs|gangs2|marks|pip`); two computers: `TEST=online_split tests/online_highlands.sh`.
+**Pip** shows both gangs' faces beside his words, each with six small marks in its colour and a few words. The first time you speak to him after the split he says how each feels. If one has gone cold on you since you last spoke, that is what he greets you with, once.
+
+**Seen, done, answered** (his rule of 31 December). You see goblins in new colours fighting each other on the road. You do what you always do: beat a band. The next time you pass the other colour's camp they only stand and watch you, and later there is a lantern on their flag and a pot on the fire; and Pip has one more mark filled in. At the market you see a lit stall that was not there; you walk up and press the button you talk to Pip with; what he has lies on his counter with its price.
+
+**What is Claude's here:** every number; that a king counts as he falls and the rest of his camp for nothing more that day; that the place is empty for five days; that a band counts for you if any one of it fell to a player; the two camps a side that never warm; where the kings live; that the brute has the Scrapyard's side; the clash's band (a brute and two goblins each) and what they drop; that blows go past friends only while the gangs fight, so nobody is made an enemy by a stray swing. Of the market: every price and swap, the two rows, what the traders say, that three kegs is the most, that a marked place counts once you have been there, that one of you buying the day's one thing leaves none for the other. Of the growing: the health and the blows are the Overseer's, the iron's chances mine, and that camp hounds stay as they are.
+
+**The pictures are stand-ins** (the art thread's `/mnt/project-files/art/goblins-split-v1/`: both gangs with flag and hood, the kings, rags, the seven stalls, the trader's face).
+
+**How it is built.** `scripts/highlands/goblin_deal.gd` (who goes where), `goblin_split.gd` (the world's one key "split"), `goblin_camp.gd` (rags), `goblin_market.gd` (where the stalls go, `TRADERS`: a later land adds its row at the end), `goblin_trade.gd` (what each has), `scripts/ui/stall.gd` (their screen, on Pip's shop), `scenes/gangs.gd`, `scripts/foes/pack.gd` (`side`, `mood`, `step`), `foe.gd` (`watch`, `beside_you`, `dressed`), `brute_king.gd`, `shaman_king.gd`, `scripts/ui/gang_row.gd`; hooks in `folk.gd`, `ui/shop.gd`, `map_marks.gd`, `highlands.gd`, `quarry.gd` (a bought keg), `loot.gd`, `foes.gd`. Lab: "The goblins split". Checks: `tests/highlands_split.gd` (`only=deal|begin|old|feels|moods|kings|gangs|gangs2|marks|pip|market|trade|grow`); two computers: `TEST=online_split tests/online_highlands.sh`.
 
 ## Iron, the step after bronze (the second builder, 31 December, for the version after 175)
 
@@ -5073,7 +5089,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**The goblins' split (31 December).** Darren's: the two halves, one neutral market at the line's end across from Hollowoak, a gang warming as you beat its rivals and cooling with the days, Pip telling you, kings who are elite fights and no bosses. Claude's: every number, how wary and friendly ones behave, two camps a side that never warm, where the kings live and that another comes after five days, what a clash is and leaves, Pip's lines. The whole list is in "The goblins split after Rattlecrown falls".
+**The goblins' split (31 December).** Darren's: the two halves, one neutral market at the line's end across from Hollowoak, a gang warming as you beat its rivals and cooling with the days, Pip telling you, kings who are elite fights and no bosses. Claude's: every number, how wary and friendly ones behave, two camps a side that never warm, where the kings live and that another comes after five days, what a clash is and leaves, the market's prices. The whole list is in "The goblins split after Rattlecrown falls".
 
 **Iron (31 December).** The Overseer's, told to Darren: 2 bars and 1 oak wood for a tool, any pickaxe for iron ore, bronze or better for granite. Claude's: every other number of iron (bars, armour, 23% over bronze, 8% helms), oak in its weapon parts, what the smelter says before the rings, and the forest's work yard. The whole list is in "Iron, the step after bronze".
 

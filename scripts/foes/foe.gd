@@ -819,8 +819,8 @@ func art_name() -> String:
 	return dressed(name)
 
 
-## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue"; "_pale" while they
-## leave you be).
+## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue"), and in the metal
+## its gang has grown to ("_1", "_2").
 func dressed(name: String) -> String:
 	if pack == null or pack.cloth == "":
 		return name
@@ -830,8 +830,6 @@ func dressed(name: String) -> String:
 		if book.has("%s_%d" % [its, n]):
 			its += "_%d" % n
 			break
-	if pack.pale and book.has(its + "_pale"):
-		return its + "_pale"
 	return its if book.has(its) else name
 
 

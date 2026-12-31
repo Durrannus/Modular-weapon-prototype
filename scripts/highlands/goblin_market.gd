@@ -96,15 +96,15 @@ static func _street(home: Vector2i, can: Dictionary) -> Array:
 	var most := 0.0
 	for apart: int in ROWS:
 		for y in range(-FAR + 4, FAR - 3 - apart):
-			for back in BOX.size.x:
-				for front in BOX.size.x:
-					var its: Array = rows[y][back] + rows[y + apart][front]
-					var worth := float(its.size()) + (0.5 if absi(back - front) == 2 else 0.0)
-					for t in its:
-						worth -= absf(t.x - home.x) * 0.04 + absf(t.y - home.y) * 0.05
-					if its.size() >= 3 and worth > most:
-						most = worth
-						best = its
+			for way in BOX.size.x * BOX.size.x:
+				var back := way / BOX.size.x
+				var front := way % BOX.size.x
+				var its: Array = rows[y][back] + rows[y + apart][front]
+				var worth: float = its.reduce(func(sum, t): return sum - absf(t.x - home.x) * 0.04 - absf(t.y - home.y) * 0.05, float(its.size()))
+				worth += 0.5 if absi(back - front) == 2 else 0.0
+				if its.size() >= 3 and worth > most:
+					most = worth
+					best = its
 	best.sort_custom(func(a, b): return _nearer(home, a, b))
 	return best
 

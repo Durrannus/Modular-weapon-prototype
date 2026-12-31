@@ -1,21 +1,24 @@
 extends "res://scripts/highlands/place.gd"
-## ONE CAMP OF THE GOBLINS AFTER THE SPLIT (goblin_split.gd), as it is seen: a tall rag and two small ones. A rag in a gang's colour
-## means "attacks you"; a pale one with a broad strip of the colour under it "wary of you"; a pale one with a thin strip "your
-## friends"; a pale one with none is the market's.
+## ONE CAMP OF THE GOBLINS AFTER THE SPLIT (goblin_split.gd), as it is seen: a tall rag and two small ones in its gang's
+## colour, whatever it feels about you (Darren, 31 December 2026: "Don't make them turn paler"). A camp of your friends has its
+## cooking pot out and a lantern on its rags; a wary one is told by how they stand (pack.gd). The undyed rag is the market's.
 ##
 ## Where each stands is worked out once, when the goblins split, and kept by the world. In snow each has its snowy picture.
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/split/, the art thread's); one that isn't there yet shows the next best.
 
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const BOOK := "split/split.json"
 const FULL := {"brute": "rag_tusk", "shaman": "rag_eye"}
-const PALE := "rag_trade"
-const STRIP := {"brute": "_red", "shaman": "_blue"}      # the pale rag with a strip of that gang's colour under it, "_wide" the broad one
+const PLAIN := "rag_trade"
+const FRIEND := "_friend"            # the same rag with a lit lantern on its pole
+const POT := "yard_pot"              # stands in a friendly camp where its first small rag was
+const LANTERN := 60.0                # how far a lantern's light goes at night (the land's pixels)
 
 var split                            # goblin_split.gd
 var camp := {}                       # its line there
-var _solids := {}                    # what stops you: which rag -> its shape
+var _solids := {}                    # what stops you: which rag -> [its picture's name, its shape]
 var _nodes: Array = []               # [its node, its picture's name, its foot]
 var _frame := -1
 var _t := 0.0
@@ -69,25 +72,48 @@ func begin() -> void:
 ## Its rags as its mood is now.
 func dress() -> void:
 	for k in _nodes.size():
-		var small := "_small" if k > 0 else ""
 		var row: Array = _nodes[k]
-		row[1] = _rag(small)
+		row[1] = _rag(k)
 		(row[0] as Piece).queue_redraw()
+		if _solids.has(k) and _solids[k][0] == row[1]:
+			continue
+		if _solids.has(k):
+			_solids[k][1].queue_free()
+			_solids.erase(k)
 		var solid = things().get(row[1], {}).get("solid")
-		if solid is Array and not _solids.has(k):
-			_solids[k] = _solid(row[2] + Vector2(solid[0], solid[1]) * PX, Vector2(solid[2], solid[3]) * PX)
+		if solid is Array:
+			_solids[k] = [row[1], _solid(row[2] + Vector2(solid[0], solid[1]) * PX, Vector2(solid[2], solid[3]) * PX)]
+	_light()
 
 
-func _rag(small: String) -> String:
+func _rag(k: int) -> String:
+	var small := "_small" if k > 0 else ""
 	if camp["side"] == "trade":
-		return PALE + small
-	if camp["mood"] == "hostile":
-		return FULL[camp["side"]] + small
-	var name: String = PALE + STRIP[camp["side"]]
-	for of in [name + "_wide" + small] if camp["mood"] == "wary" else []:
-		if things().has(of):
-			return of
-	return name + small if things().has(name + small) else PALE + small
+		return PLAIN + small
+	var name: String = FULL[camp["side"]]
+	if camp["mood"] != "friendly":
+		return name + small
+	if k == 1:
+		return POT
+	return name + FRIEND + small if things().has(name + FRIEND + small) else name + small
+
+
+## A friendly camp's lanterns, by night.
+func _light() -> void:
+	var tag := str(self.name)
+	LandLight.extra = LandLight.extra.filter(func(l): return l.get("camp", "") != tag)
+	for row in _nodes:
+		var light = things().get(row[1], {}).get("light")
+		if light is Array:
+			var at: Vector2 = row[2] + Vector2(light[0], light[1]) * PX
+			LandLight.extra.append({"x": at.x / 2.0, "y": at.y / 2.0, "r": LANTERN, "strength": 0.9, "fire": true, "night": true, "camp": tag})
+	if game.land != null:
+		game.land.lights_changed()
+
+
+func _exit_tree() -> void:
+	var tag := str(self.name)
+	LandLight.extra = LandLight.extra.filter(func(l): return l.get("camp", "") != tag)
 
 
 func holds(t: Vector2i) -> bool:
