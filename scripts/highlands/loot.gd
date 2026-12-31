@@ -826,12 +826,12 @@ func _brewed(i: int, plant: String) -> float:
 	return game.brews.much(i, plant) if game != null and "brews" in game and game.brews != null else 0.0
 
 
-## The coins an enemy leaves for whoever has thrift in them (an animal leaves none).
+## The coins an enemy leaves for whoever has thrift in them: one now and then, always with two of it (an animal leaves none).
 func _brewed_coins(i: int, kind: String) -> int:
-	var n := int(_brewed(i, "thrift"))
-	if n <= 0 or kind in ANIMALS:
+	var often := _brewed(i, "thrift")
+	if often <= 0.0 or kind in ANIMALS:
 		return 0
-	return n + (int(Brews.Traces.PURSE) if game.brews.pair(i, "scabious", "thrift") and Sim.chance() < float(Brews.Traces.PURSE_CHANCE) else 0)
+	return (1 if often >= 1.0 or Sim.chance() < often else 0) + (int(Brews.Traces.PURSE) if game.brews.pair(i, "scabious", "thrift") and Sim.chance() < float(Brews.Traces.PURSE_CHANCE) else 0)
 
 
 ## Whose weights a fallen enemy's found part is rolled by: "elite", "enemy", or "" for one that leaves none (the

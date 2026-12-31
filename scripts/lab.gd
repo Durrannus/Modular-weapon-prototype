@@ -1415,7 +1415,7 @@ static func _traces(p: String) -> void:
 	var g := "The ground remembers"
 	_add(p, g, "Heather of plant (1 to 18; 0 none)", "traces:LAB_GIVE", "n", 1.0, 0.0, 18.0)
 	var n := 0
-	for row in [["harebell", "faster, nothing near", "%", 0.01, 0.5], ["yarrow", "healing potions give", "%", 0.05, 1.0], ["thrift", "coins from an enemy", "n", 1.0, 50.0],
+	for row in [["harebell", "faster, nothing near", "%", 0.01, 0.5], ["yarrow", "healing potions give", "%", 0.05, 1.0], ["thrift", "a coin from an enemy", "%", 0.05, 1.0],
 			["tormentil", "a second hide", "%", 0.05, 1.0], ["scabious", "less Memory lost", "%", 0.05, 1.0], ["eyebright", "map clears farther", "%", 0.05, 2.0],
 			["moor_moss", "heals a second, calm", "%", 0.002, 0.2], ["thistle", "pricks for", "", 1.0, 100.0], ["", "", "", 0.0, 0.0],
 			["bog_cotton", "animals later by", "%", 0.05, 1.0], ["bracken", "enemies later by", "%", 0.05, 1.0], ["reeds", "bottle kept", "%", 0.05, 1.0],

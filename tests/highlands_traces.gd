@@ -369,9 +369,9 @@ func _walk() -> void:
 	_drink(["reeds", "reeds"])
 	_check(bag.count("bottle") == 1, "reeds twice: the bottle stays with you")
 	_drink(["foxglove"], "ironhide")
-	_check(is_equal_approx(g.gear.armoured(p, 20.0), 20.0 * (1.0 - Brews.IRON * 1.5)), "foxglove: Ironhide takes %.0f%% off" % (Brews.IRON * 150.0))
+	_check(is_equal_approx(g.gear.armoured(p, 20.0), 20.0 * (1.0 - Brews.IRON * 1.25)), "foxglove: Ironhide takes %.1f%% off" % (Brews.IRON * 125.0))
 	_drink(["foxglove", "foxglove"], "swiftfoot")
-	_check(is_equal_approx(b.pace(p), 1.0 + Brews.SWIFT * 2.0), "twice: Swiftfoot is twice as strong")
+	_check(is_equal_approx(b.pace(p), 1.0 + Brews.SWIFT * 1.5), "twice: Swiftfoot is half as strong again")
 	_drink(["eyebright"])
 	await _frames(2)
 	_check(is_equal_approx(g.charts.sight, 1.0 + Traces.MUCH["eyebright"]), "eyebright: the map opens farther (%.2f)" % g.charts.sight)
@@ -402,13 +402,15 @@ func _loot() -> void:
 		g.loot.foe_died(e)
 		e.queue_free()
 	var coins := func() -> int: return int(purse.coins) + int(purse.get("coming") if purse.get("coming") != null else 0)
+	Sim.seed_with(3)
 	for many in [1, 2]:
 		_drink(["thrift"] if many == 1 else ["thrift", "thrift"])
 		var was: int = coins.call()
-		for k in 10:
+		for k in 30:
 			fell.call("hound")
 		await _frames(90)
-		_check(coins.call() - was == 10 * many, "thrift: %s from an ordinary enemy (%d of ten)" % [["", "a coin", "two coins"][many], coins.call() - was])
+		var got: int = coins.call() - was
+		_check(got == 30 if many == 2 else got > 7 and got < 23, "thrift%s: a coin from %d of 30 ordinary enemies" % [["", "", " twice"][many], got])
 	var had: int = coins.call()
 	fell.call("goat")
 	await _frames(90)
@@ -431,9 +433,9 @@ func _loot() -> void:
 	_drink([])
 	var plain: int = g.levels.fall_costs(0).x
 	_drink(["scabious"])
-	_check(plain > 0 and g.levels.fall_costs(0).x == plain / 2, "scabious: fall, and you lose %d of 100 Memory, not %d" % [g.levels.fall_costs(0).x, plain])
+	_check(plain > 0 and g.levels.fall_costs(0).x == floori(plain * 0.75), "scabious: fall, and you lose %d of 100 Memory, not %d" % [g.levels.fall_costs(0).x, plain])
 	_drink(["scabious", "scabious"])
-	_check(g.levels.fall_costs(0).x == 0, "twice: none")
+	_check(g.levels.fall_costs(0).x == plain / 2, "twice: %d, half" % g.levels.fall_costs(0).x)
 	# Rock.
 	_drink(["coltsfoot"])
 	_check(is_equal_approx(g.tools._brewed(0, "coltsfoot"), Traces.MUCH["coltsfoot"]), "coltsfoot: blows at rock come quicker")
@@ -563,7 +565,7 @@ func _pairs() -> void:
 	var full := 0
 	for k in 300:
 		full += 1 if g.loot._brewed_coins(0, "hound") > 1 else 0
-	_check(full > 12 and full < 55 and g.loot._brewed_coins(0, "goat") == 0, "scabious and thrift: %d enemies in 300 carry a full purse" % full)
+	_check(full > 4 and full < 30 and g.loot._brewed_coins(0, "goat") == 0, "scabious and thrift: %d enemies in 300 carry a full purse" % full)
 	await _shut()
 
 

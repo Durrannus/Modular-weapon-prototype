@@ -28,9 +28,9 @@ const SURPRISE := "toadstool"       # it turns into one of the others as you bre
 const PLANTS := {
 	"harebell": ["You are quicker on your feet with nothing after you.", "You are much quicker with nothing after you."],
 	"yarrow": ["Healing potions heal more.", "Healing potions heal much more."],
-	"thrift": ["Every enemy drops a coin.", "Every enemy drops two coins."],
+	"thrift": ["Some enemies drop a coin.", "Every enemy drops a coin."],
 	"tormentil": ["Animals sometimes leave a second hide.", "Animals often leave a second hide."],
-	"scabious": ["Fall, and you keep more Memory.", "Fall, and you keep all your Memory."],
+	"scabious": ["Fall, and you lose less Memory.", "Fall, and you lose half as much Memory."],
 	"eyebright": ["The map opens farther round you.", "The map opens much farther round you."],
 	"moor_moss": ["You heal slowly out of a fight.", "You heal out of a fight."],
 	"thistle": ["Whoever hits you is pricked.", "Whoever hits you is pricked hard."],
@@ -42,16 +42,16 @@ const PLANTS := {
 	"fiddlehead": ["It lasts longer.", "It lasts much longer."],
 	"bog_myrtle": ["Poison wears off sooner.", "Poison can't take hold."],
 	"sloe": ["A little more health.", "More health."],
-	"foxglove": ["It works more strongly.", "It works twice as strongly."],
+	"foxglove": ["It works more strongly.", "It works much more strongly."],
 	"coltsfoot": ["Rock breaks quicker.", "Rock breaks much quicker."],
 }
 ## How much one of each does (two: twice that).
 static var MUCH := {
 	"harebell": 0.05,        # this much faster on your feet while nothing hunts you
 	"yarrow": 0.10,          # more of your health back from a healing potion
-	"thrift": 1.0,           # coins from every enemy
+	"thrift": 0.5,           # the chance of a coin from an enemy
 	"tormentil": 0.25,       # the chance of a second hide
-	"scabious": 0.5,         # off the share of your Memory that is left where you fall
+	"scabious": 0.25,        # off the share of your Memory that is left where you fall
 	"eyebright": 0.25,       # the map clears this much farther
 	"moor_moss": 0.01,       # the share of your health that comes back each second out of a fight
 	"thistle": 3.0,          # what whoever hits you up close takes
@@ -62,7 +62,7 @@ static var MUCH := {
 	"fiddlehead": 30.0,      # seconds longer
 	"bog_myrtle": 0.5,       # off how long poison lasts
 	"sloe": 10.0,            # more health
-	"foxglove": 0.5,         # stronger, whatever the potion does
+	"foxglove": 0.25,        # stronger, whatever the potion does
 	"coltsfoot": 0.2,        # quicker blows at rock
 }
 ## The few that go well together, both in one potion: [the two by the alphabet, what else they do]. Nobody is told before they
@@ -76,7 +76,7 @@ const PAIRS := [
 ]
 static var PUSH := 340.0            # sloe and thistle: how hard they are pushed (over a tile, for a hound)
 static var QUICK_HEAL := 2.0        # moor moss and yarrow: this many times as fast
-static var PURSE_CHANCE := 0.1      # scabious and thrift: how many enemies carry one ...
+static var PURSE_CHANCE := 0.05      # scabious and thrift: how many enemies carry one ...
 static var PURSE := 10              # ... and what is in it
 static var SPARK_FAR := 1.5         # eyebright and foxglove: this many times as far
 static var LAB_GIVE := 0            # the lab: this plant's heather (1 is the first of PLANTS) and what brews two Mending potions, always there

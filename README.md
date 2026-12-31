@@ -1123,9 +1123,9 @@ Darren, 31 December, of how flowers should grow: "Can u think of a unique way of
 | --- | --- | --- |
 | Harebell | 5% faster on your feet while nothing is after you | 10% |
 | Yarrow | a healing potion gives 50% of your health, not 40% | 60% |
-| Thrift | every enemy drops a coin more | two |
+| Thrift | an enemy drops a coin 1 time in 2 | always |
 | Tormentil | an animal leaves a second hide 1 time in 4 | 1 in 2 |
-| Devil's-bit scabious | if you fall, half of the Memory you would leave there stays with you | all of it |
+| Devil's-bit scabious | if you fall, a quarter of the Memory you would leave there stays with you | half of it |
 | Eyebright | the map opens 25% farther round you | 50% |
 | Moor moss | 1% of your health back every second out of a fight | 2% |
 | Thistle | whoever hits you up close takes 3 | 6 |
@@ -1137,14 +1137,14 @@ Darren, 31 December, of how flowers should grow: "Can u think of a unique way of
 | Fiddlehead | the potion lasts 30 seconds longer | a minute |
 | Bog myrtle | poison wears off in half the time | it doesn't take hold |
 | Sloe | 10 more health | 20 |
-| Foxglove | what the potion does itself is half as strong again | twice as strong |
+| Foxglove | what the potion does itself is a quarter stronger | half as strong again |
 | Coltsfoot | the pickaxe is 20% quicker | 40% |
 
-**Five pairs do something more** when both are in one potion: thistle and sloe push whoever hits you back over a tile; yarrow and moor moss heal twice as fast; harebell and bog cotton: animals can't hear you; thrift and scabious: 1 enemy in 10 carries a purse of 10 coins; eyebright and foxglove: Forge Sparks glow from half as far again. The stand does not name them. The bottle glints when the two are in, and once you have brewed it its card says what the pair does.
+**Five pairs do something more** when both are in one potion: thistle and sloe push whoever hits you back over a tile; yarrow and moor moss heal twice as fast; harebell and bog cotton: animals can't hear you; thrift and scabious: 1 enemy in 20 carries a purse of 10 coins; eyebright and foxglove: Forge Sparks glow from half as far again. The stand does not name them. The bottle glints when the two are in, and once you have brewed it its card says what the pair does.
 
 **Kept apart.** Heather of two plants is two things: other tips on the picture, another name ("Sloe heather"), another stack; so are two bottles of different mixes. They keep what they are in a chest, on the ground, in a save and online. The bed's memory is saved with the world. A world, chest or character from before opens as it was, its heather and potions plain. Beds and rugs that take heather take plain heather only, so nothing good is used up by accident.
 
-**What is Claude's here**, confirmed by nobody: what each plant does and every number; the five pairs; all of the words. **Changed from the list Darren was shown,** because a 1% nobody feels isn't intuitive: harebell was 1%, yarrow 3 points of health, thrift 10% more coins, tormentil 1 in 10, scabious 5% more Memory (now it is about falling, which you notice), eyebright 10%, moor moss 1 health in 10 seconds, thistle "hits hurt 1% less" (now it pricks back, which you see), reeds 1 in 4, wood sorrel a quarter of a second, fiddlehead 20 seconds, bog myrtle 10%, sloe 3 health, foxglove 10%, coltsfoot 5%; and the purses are 1 enemy in 10 with 10 coins, not 1 in 20 with double. Claude's too: touched heather goes in first when the stand is opened, but once it is used up plain heather takes its place, never another kind you didn't choose; the glint; that the Builder's Tool puts what the heather had taken up back in the ground. Every number is in the lab, "The ground remembers", with a row that gives you any plant's heather and enough for two Mending potions to try it with.
+**What is Claude's here**, confirmed by nobody: what each plant does and every number; the five pairs; all of the words. **Changed from the list Darren was shown,** because a 1% nobody feels isn't intuitive: harebell was 1%, yarrow 3 points of health, thrift 10% more coins, tormentil 1 in 10, scabious 5% more Memory (now it is about falling, which you notice), eyebright 10%, moor moss 1 health in 10 seconds, thistle "hits hurt 1% less" (now it pricks back, which you see), reeds 1 in 4, wood sorrel a quarter of a second, fiddlehead 20 seconds, bog myrtle 10%, sloe 3 health, foxglove 10%, coltsfoot 5%; and the purses hold 10 coins, not double. After the Overseer's reading (31 December) three came down again, so an early potion never softens a boss fight or pays for a shop: foxglove from 50% to 25%, thrift from a coin every time to 1 in 2, scabious from half to a quarter (and the purses from 1 in 10 to 1 in 20). Claude's too: touched heather goes in first when the stand is opened, but once it is used up plain heather takes its place, never another kind you didn't choose; the glint; that the Builder's Tool puts what the heather had taken up back in the ground. Every number is in the lab, "The ground remembers", with a row that gives you any plant's heather and enough for two Mending potions to try it with.
 
 **Pictures, all STAND-INS** (the art thread's, `art/farm/remembers.png`, `art/items/heather_*_icon.png`, `bottles.png`): petals on the earth, heather's coloured tips half grown and ripe, its small pictures, the four bottles of a shape each with their liquid.
 
