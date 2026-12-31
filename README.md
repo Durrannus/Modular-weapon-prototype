@@ -253,6 +253,9 @@ Game code must follow these rules, or the two games drift apart:
 | Use (crate, rune, forge, talk) | E or F | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
 | The Highlands: use what is in your hand (version 96): the weapon swings, a tool works what you aim at (hold to keep working), the potion is drunk. The button is drawn under the picked slot | Left click | X or right trigger |
 | The Highlands: gather a heather bush or a flower (version 84), a thistle, toadstools, bog cotton, bracken or reeds (version 166): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
+| The wee farm (after version 177): work the framed tile with the hoe, the watering can or a seed in your hand; pick what is ripe with any of them or any tool (hold to go on along a row) | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or aim with the right stick |
+| The wee farm: with seeds in your hand, turn to the next kind | Right click or R | RB or B |
+| The wee farm: fill the watering can beside a well or open water | Left click, can in hand | X or right trigger, can in hand |
 | The Highlands: pick the next slot of the equipment bar with something in it, or the one before | C or the mouse wheel down; the wheel up | Select or d-pad right; d-pad left |
 | The Highlands: put the weapon in your hand, or go back to the tool you last had (version 96) | 1; the tool's number | D-pad up; d-pad down |
 | The Highlands: use the smelter, the workbench or the anvil by the cave mouth (version 86) | E, when the prompt shows | A (Y with enemies after you: version 138) |
@@ -1074,6 +1077,35 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): which six plants, their names and their words (the Bible says only that the herbalist sells the forest's plants); how many there are and where; how much iron and coal there is (about 750 and 400 tiles a forest, a little over half of it near enough to open ground to be seen); that coal is quicker to dig than iron; how fast a dug way darkens; what cannot be dug; that oak wood is a thing of its own; every number. ALL the new pictures are STAND-INS (the plants, and the icons for iron ore, coal and oak wood); the iron and coal in the rock are the art thread's.
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
+
+## A wee farm (the first builder, 31 December, for the version after 177)
+
+Darren, 31 December: "Yes can we also get a hoe and the ability to craft a watering can from him so you can clear ground to plant trees and flowers. So you can start making potions easier and have a wee farm area", "With a chance when gathering plants to drop a seed", "And maybe the herbalist can sell some seeds with a chain of quests you do for her that unlock more and more seeds from later biomes", "I want them when picked to not regrow only trees if you loose stump."
+
+**Seen, done, answered** (his rule of 31 December: "Make all these new systems intuitive"):
+- *What makes you try it:* the woodcutter hands you his hoe, and from then on a plant you gather now and then drops a small pouch with that plant's picture on it, which goes onto your equipment bar.
+- *What you do:* what you do with every tool. Pick it on the bar, aim, press. The tile it will work is framed before you press.
+- *How you know it worked, or why not:* grass turns to dark earth, the seed lies in it, wet earth is darker and pales as it dries, the plant comes up in three pictures and ripe it looks like the wild one. Where the thing in your hand can do nothing, the frame is faint and crossed out, and a press says why in two or three words ("Only stone here", "A floor is here").
+
+**The hoe** turns grass, moor, a path or a yard to earth, one tile a stroke, anywhere you may build; held down it goes on as you walk. What grew wild there is gathered on the way. **A seed** goes into any bare earth. All the seeds share one slot of the bar: what turns a wall in your hand turns to the next kind. **The can** waters ten tiles and is filled by a press beside a well or open water. **The Builder's Tool** turns earth back to grass; a seed not ripe yet comes back to you.
+
+**Growing.** A plant takes a day in wet earth and twice that in dry; one watering lasts a day; nothing dies and nothing is eaten. Ripe, any tool in your hand picks it: two of the plant and always one of its seeds, one time in four a second. Then it is gone and the earth is bare, so a bed is sown again, not left to itself. All 19 plants that can be gathered have seeds, 13 from the moor and 6 from the forest. Hare's foot, ptarmigan feathers and crushed granite are still only found.
+
+**Trees.** Pine, rowan and oak saplings grow in three days watered, six dry, with no other tree right beside them. A tree is felled like any other and comes again from its stump, unless you take the stump out too.
+
+**The woodcutter** gives his hoe to everybody who has none once he has his room, and teaches the watering can: 2 iron bars and 1 oak wood at the anvil. Then he sells saplings: pine and rowan 6 coins, oak 10. **The herbalist** sells the moor's seeds (4 coins) once she has her satchel back, and shows the forest's beside them, locked. Her next favour: she gives you three foxglove seeds and wants to see five foxgloves grown. The locked seeds' card shows a foxglove and how many of five, ticked when it is done, on the same kind of card as Pip's rug. You keep the flowers, and the forest's seeds (8 coins) are for sale to everybody in that world.
+
+**Two players** work one farm: whoever is first gets the plant, and both see every tile the same. Beds are saved with the world, the water in the can with the character. A world from before has no beds, and nothing in it changes.
+
+**For now** the two forest people live in the lab's forest, so there you get the hoe, a can and everything else to try it with (Pause > Lab > Hollowoak Forest > Walk a new forest). In your own world the lab's page "The wee farm" gives a hoe, a can and seeds, and can make everything grow faster.
+
+**No rockslide comes down on earth somebody has dug.**
+
+**The tools sit in the hand** (Darren, 31 December: "Also the pickaxe on the woman isn't even in her hand it's on her arm"): the art thread mended the grip of every tool on both people, facing away and facing us, and drew the can facing away again, held up with its water falling on the tile ahead. **The moor's six flowers** have their own colours now, wild and planted, and snow lies on heather and bracken in the snow.
+
+**What is Claude's here**, confirmed by nobody: every number above; that wild plants drop seeds only from when somebody in the world has had a hoe, so nobody collects seeds they can't use; one slot for all the seeds; the frame on the tile and its cross; that nothing dies; that a felled tree gives no sapling (he sells them); who sells what and for how much; the foxglove favour; that a sapling wants the eight tiles round it free of other trees; all of the words. The numbers are in the lab: "The wee farm". The rocking chair and the rest of the woodcutter's best stock wait until ancient wood can be had. All of the pictures are STAND-INS: the art thread's beds, seeds, half-grown plants, hoe, can and grips; Claude's six flower colours.
+
+**How it is built.** `scripts/highlands/farm.gd` has the rules, for the Highlands and the forest alike; its head explains how growing is kept without counting from tick to tick. `farm_plants.gd` is the table, a row a plant; `farm_look.gd` draws; `farm_work.gd` has the moves. Shops: `scripts/ui/shop.gd` (tabs, and a locked thing's card), `scripts/forest/herb_shop.gd`, `wood_shop.gd`. Pictures: `tools/new_art/make_moor_flowers.py`, `make_looks.py --given`. Checks: `tests/highlands_farm.gd`; two computers: `TEST=online_farm tests/online_highlands.sh <godot> minutes=6`.
 
 ## Iron, the step after bronze (the second builder, 31 December, for the version after 175)
 

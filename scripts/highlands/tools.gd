@@ -420,15 +420,14 @@ func _seed_after(h: Hand, id: String, way: int) -> String:
 
 
 ## ONE SLOT FOR ALL THE SEEDS (the wee farm, Claude's): whoever has a hoe has the first seeds they come by on their bar; what
-## turns a wall (right mouse, R, RB) puts the next kind in the hand.
+## turns a wall (right mouse, R, RB) puts the next kind in the hand. No words: they are seen to fly there.
 func _seeds_on_bar(i: int) -> void:
 	var h: Hand = hands[i]
 	if h.bag.count(FarmWork.HOE) < 1 or h.kept_off.has(FarmPlants.SEED) or h.items.any(FarmPlants.is_seed):
 		return
 	for id in FarmPlants.SEEDS:
 		if h.bag.count(id) > 0:
-			if put_on(i, id, -1, false) >= 0 and clock > 1.0:
-				news.add(i, id, clock)
+			put_on(i, id, -1, false)
 			return
 
 
