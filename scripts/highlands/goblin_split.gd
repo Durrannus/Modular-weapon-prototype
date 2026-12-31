@@ -134,7 +134,7 @@ func _middle(c: Dictionary) -> Vector2i:
 
 
 func _free(t: Vector2i) -> bool:
-	return foes.nav.is_free(t) and map.kind(t.x, t.y) != LandMap.FLOOR and not _held(t)
+	return foes.nav.is_free(t) and map.kind(t.x, t.y) != LandMap.FLOOR and not _held(t) and not (game.farm != null and game.farm.beds.has(t))
 
 
 ## Is this tile some place's own ground?
@@ -184,7 +184,7 @@ func _built() -> Dictionary:
 			add.call(c["tile"].x, c["tile"].y)
 	for d in game.loot.drops.data():
 		add.call(int(d["x"] / TILE), int(d["y"] / TILE))
-	for t in game._stood_on():
+	for t in game._stood_on() + (game.farm.beds.keys() if game.farm != null else []):      # (and what somebody has dug and planted)
 		add.call(t.x, t.y)
 	return out
 
@@ -467,9 +467,9 @@ func _marks(c := {}) -> void:
 		game.charts.marks.afresh()
 
 
-## Is this tile one of theirs (nothing is built there)?
+## Is this tile one of theirs, or of a camp's that is still to come (nothing is built or dug there)?
 func holds(t: Vector2i) -> bool:
-	return camps.any(func(c): return c.has("there") and c["there"].holds(t)) or market != null and market.holds(t)
+	return camps.any(func(c): return Camp.by_a_rag(c.get("rags", []), t)) or market != null and market.holds(t)
 
 
 ## The two ends of the line, where the gangs leave everybody alone (tiles): the market, and the ways into Hollowoak Forest.
