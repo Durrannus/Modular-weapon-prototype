@@ -231,6 +231,10 @@ func waits(_key: String) -> String:
 	return ""
 
 
+func opener(_key: String) -> String:
+	return ""
+
+
 func later(_key: String) -> bool:
 	return false
 

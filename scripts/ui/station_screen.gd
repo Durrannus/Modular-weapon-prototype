@@ -635,7 +635,9 @@ static func against_words(n: Dictionary) -> String:
 ## needs: [[item, want]]}.
 func card_of(key: String) -> Dictionary:
 	var w := TAG.size.x - TAG_IN * 2.0
-	var needs: Dictionary = stations.needs_of(key)
+	var needs: Dictionary = stations.needs_of(key).duplicate()
+	if stations.opener(key) != "":      # (what opens it, before what it takes; making it never takes that)
+		needs = {stations.opener(key): 1}.merged(needs)
 	var n := numbers_of(key)
 	return {"numbers": n.get("rows", []), "against": Plain.lines(against_words(n), "small", w) if not n.is_empty() else [],
 		"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),

@@ -1065,7 +1065,7 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 Darren, 31 December: "Ok can we keep building ?". Iron is Hollowoak Forest's metal: dug in its iron hills, smelted and worked at the Highlands' own stations once the forge has Rattlecrown's rings. In a world where that is not done yet the smelter says so in a few words, and nothing else speaks of iron.
 
-- **A bar** is 2 iron ore and 1 wood at the plain smelter.
+- **A bar** is 2 iron ore and 1 wood at the plain smelter. While it can't be made yet its card shows what opens it, a picture of Rattlecrown's rings with 0 / 1, first in what it takes (`stations.gd` `OPENS`, `opener`; Darren, 31 December: "Make all these new systems intuitive").
 - **An iron pickaxe or axe** is 2 iron bars and 1 oak wood (the forest's own wood) at the plain anvil, a blow worth 4 of a shoddy one's (bronze 3). The axe goes through the forest's ancient roots. **Granite breaks for any pickaxe from bronze up**: it asked for the word "bronze", so an iron one would have bounced off. A check now tries every make there is.
 - **Weapon parts:** the same three heads, grips, pommels, arrows and crystals for all four weapons as in bronze, 23% stronger metal (8.9 against 7.25). Oak wood goes in where bronze takes wood. Found parts of iron have the extra seat the seats plan gives them (a rare head two, a heavy grip one more).
 - **The smith remakes a part in iron**, once the rings are on the forge and you have held some. A part that has a seat more in iron opens it empty; every rune stays in the seat it was in, in the hand, put away and in your presets.
@@ -1075,6 +1075,8 @@ Darren, 31 December: "Ok can we keep building ?". Iron is Hollowoak Forest's met
   - Rattlecrown, five fights with each weapon and metal, each its own dice: the bot never beat him. In bronze it fell to his three champions in 8 of 20 and reached his third part in 4; in iron 2 of 20 and 9. It took 82 of his 750 health on average in bronze, 140 in iron.
   - So iron is a fair step, and neither boss of the Highlands becomes a walkover in it.
 - **The pictures are stand-ins**: bronze's own shapes in a dark, plain grey (the art thread's iron, `/mnt/project-files/art/iron-set-v1/`; the arena's older iron parts were put in the same grey). On the list of what needs proper art.
+
+**Seen, done, answered** (his rule of 31 December, for every new system): you see grey-brown ore in the forest's hills and dig it like any other; you bring it to the smelter you know, and Iron bar lies there among the slips; it is ready to press, or its card shows the rings it still wants. The bars then open iron slips at the anvil and the smith by themselves.
 
 **To try it: the work yard in the forest** (Pause > Lab > Hollowoak Forest). A small open place in the rock beside the way in has a chest of everything iron takes, as often as you like; a smelter and an anvil; a bench for your weapons; and two racks that dress you from head to foot in bronze or in iron (all four weapons with your runes in them, the tools, the armour with the helm for the weapon in your hand), so the step between them can be felt on the same enemies. You no longer start there with an iron axe (the lab has the switch). There is no inventory screen in the forest yet, so armour made at its anvil is put on at once. What you came in wearing is not brought along, as before. The yard is never saved and goes when the forest joins the real world.
 

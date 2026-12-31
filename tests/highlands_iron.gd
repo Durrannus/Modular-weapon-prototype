@@ -70,9 +70,17 @@ func _run() -> void:
 	for part in ["gate", "made", "granite", "armour", "smith", "old"]:
 		if only in ["", part]:
 			g.loot.forge_twice = part != "gate"
-			call("_" + part)
+			await call("_" + part)
 	print("%s  iron: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## shot=<folder>: a picture of the screen as it stands (run with a window).
+func _shot(name_: String) -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("shot="):
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("%s/%s.png" % [a.substr(5), name_])
 
 
 func _iron_keys() -> Array:
@@ -88,6 +96,15 @@ func _gate() -> void:
 	_check("iron_bar" in st.keys_for("smelter", 0), "with iron ore in the pack it is listed")
 	var why: String = st.why_not(0, "iron_bar")
 	_check(why == Stations.AFTER["twice"] and why.split(" ").size() <= 9 and st.make(0, "iron_bar") == why and bag.count("iron_ore") == 4, "... and says what it waits for, takes nothing (%s)" % why)
+	st.open(0, "smelter")
+	await _frames(2)
+	st.screen.row = st.screen.keys().find("iron_bar")
+	await _frames(2)
+	_check(st.screen.card_of("iron_bar")["needs"] == [["twice_thread", 1], ["iron_ore", 2], ["wood", 1]] and not Stations.needs_of("iron_bar").has("twice_thread"),
+		"its card shows Rattlecrown's rings first, 0 of 1, before the ore")
+	await _shot("iron_waits")
+	st.screen.close()
+	await _frames(2)
 	_check(st.locked(0, "iron_bar") and not st.locked(0, "tin_bar"), "locked, as a recipe nobody taught")
 	_check(_iron_keys().all(func(k): return st.later(k)) and not st.later("tin_axe"), "the anvil does not count iron among what is still to be found")
 	g.owned[0].append("bronze_sabre")
@@ -95,6 +112,7 @@ func _gate() -> void:
 	var smith = g.errands.smith
 	_check(not "bronze_sabre>iron" in smith.keys_for("smith", 0, "sword") and smith.why_not(0, "bronze_sabre>iron") != "", "the smith says nothing of iron either")
 	g.loot.forge_twice = true
+	_check(st.screen.card_of("iron_bar")["needs"] == [["iron_ore", 2], ["wood", 1]], "the rings in the forge: they are off the card")
 	_check(st.why_not(0, "iron_bar") == "" and st.make(0, "iron_bar") == "" and bag.count("iron_ore") == 2 and bag.count("iron_bar") == 10 and bag.count("wood") == 3, "with the rings: 2 iron ore and 1 wood, a bar")
 	_check("bronze_sabre>iron" in smith.keys_for("smith", 0, "sword"), "and the smith works it")
 	_check(_iron_keys().all(func(k): return not st.later(k)), "the anvil counts it now")

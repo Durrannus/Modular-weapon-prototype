@@ -222,6 +222,9 @@ const OF_THE_FOREST := {"wood": "oak_wood"}
 const BLUEPRINTS := {"bronze": "Bring Pip a goat-hide rug first: he teaches bronze for it."}
 ## What a recipe waits for in this world ("after"), and what its station says until then.
 const AFTER := {"twice": "Not until the forge has Rattlecrown's rings."}
+## And the thing that opens it: its picture stands first on the card in what the recipe takes, "0 / 1", so it is seen and not only read
+## (Darren, 31 December: "Make all these new systems intuitive").
+const OPENS := {"twice": "twice_thread"}
 ## A metal of a later biome, and what is done in the world before anybody goes there. Until then a station does not count
 ## its recipes among the ones still to be found ("9 more"), and the smith says nothing of it (reforge.gd).
 const LATER := {"iron": "twice"}
@@ -562,6 +565,11 @@ func knows(i: int, key: String) -> bool:
 func waits(key: String) -> String:
 	var after := str(recipe(key).get("after", ""))
 	return "" if after == "" or done_here(after, game) else str(AFTER[after])
+
+
+## The thing that opens what still waits ("" for nothing, or once it is done), for its picture on the card.
+func opener(key: String) -> String:
+	return str(OPENS[str(recipe(key)["after"])]) if waits(key) != "" else ""
 
 
 ## Has this been done in the world? "twice": its forge has Rattlecrown's rings (loot.gd). The forest's test yard, which
