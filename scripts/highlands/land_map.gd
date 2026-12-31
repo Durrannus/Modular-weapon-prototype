@@ -856,7 +856,7 @@ func follow(its: RefCounted, i: int) -> void:
 ## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'. But the last row
 ## of chunks before the Highlands is moor in both, and both draw it: there the one picture gives way to the other.)
 func elsewhere(cx: int, cy: int) -> bool:
-	return lands.any(func(l): return (l["box"] as Rect2i).grow_side(SIDE_BOTTOM, -CHUNK).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
+	return lands.any(func(l): return (l["box"] as Rect2i).grow_side(SIDE_TOP if l["box"].position.y > MID else SIDE_BOTTOM, -CHUNK).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
 
 
 ## (No two chunks of the land share a number, below zero either: it is far fewer than 1,024 chunks wide.)

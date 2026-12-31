@@ -23,7 +23,7 @@ const THIN_LOG := 0.0                           # ... and the great log over who
 const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
-const SEAM := 13.0                              # rows at its foot over which its picture gives way to the Highlands', where it is part of a world
+const SEAM := 13.0                              # rows at its near side over which its picture gives way to the Highlands', where it is part of a world
 const RIM := 4.0                                # tiles from its other edges in over which it goes dark ...
 const RIM_OUT := 40.0                           # ... and as far out all is dark: no crown stands out over nothing
 const BLACK := Color("000001")                  # (as the Highlands' deep rock is once their light has been over it)
@@ -68,6 +68,7 @@ func _ready() -> void:
 		var px := map.region.position * 40
 		made.material.set_shader_parameter("laid_from", Vector2(posmod(px.x, 512), posmod(px.y, 512)))
 		made.material.set_shader_parameter("seam", SEAM)
+		made.material.set_shader_parameter("below", map.below)
 		made.material.set_shader_parameter("black", Vector3(BLACK.r, BLACK.g, BLACK.b))
 		add_child(_rim(box))
 	ground.material = made.material
@@ -81,14 +82,17 @@ func _rim(box: Rect2) -> Node2D:
 	var n := Node2D.new()
 	n.z_index = 20                    # (over the trees: this view lies 10 under the world)
 	n.draw.connect(func() -> void:
-		var inner := Rect2(box.position + Vector2(RIM, RIM) * TILE, box.size - Vector2(RIM * 2.0, RIM) * TILE)
-		var outer := box.grow_individual(RIM_OUT * TILE, RIM_OUT * TILE, RIM_OUT * TILE, 0.0)
-		var foot := box.end.y - CHUNK * TILE
+		var near := box.position.y + CHUNK * TILE if map.below else box.end.y - CHUNK * TILE
 		var dark := Color(BLACK, 1.0)
 		var none := Color(BLACK, 0.0)
-		var a := [Vector2(inner.position.x, foot), inner.position, Vector2(inner.end.x, inner.position.y), Vector2(inner.end.x, foot)]
-		var b := [Vector2(box.position.x, foot), box.position, Vector2(box.end.x, box.position.y), Vector2(box.end.x, foot)]
-		var c := [Vector2(outer.position.x, foot), outer.position, Vector2(outer.end.x, outer.position.y), Vector2(outer.end.x, foot)]
+		var round_it := func(out: float) -> Array:      # (down one side, along the far end and up the other, so many tiles out)
+			var far := box.end.y + out * TILE if map.below else box.position.y - out * TILE
+			var l := box.position.x - out * TILE
+			var r := box.end.x + out * TILE
+			return [Vector2(l, near), Vector2(l, far), Vector2(r, far), Vector2(r, near)]
+		var a: Array = round_it.call(-RIM)
+		var b: Array = round_it.call(0.0)
+		var c: Array = round_it.call(RIM_OUT)
 		for k in 3:
 			n.draw_polygon([a[k], a[k + 1], b[k + 1], b[k]], [none, none, dark, dark])
 			n.draw_polygon([b[k], b[k + 1], c[k + 1], c[k]], [dark]))

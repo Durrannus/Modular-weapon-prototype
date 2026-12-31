@@ -39,6 +39,7 @@ var game
 var pieces := {}                      # every one: {piece, at (world units), flip, kind, open (where its light is asked), much}
 var open := {}                        # the open tiles along the ways -> how much of the forest there is, 0 to 1
 var _book: Dictionary
+var _down := 1                        # the Highlands lie below the forest; -1: above it
 var _up := {}                         # those on the screen -> their sprites
 var _air: Node2D
 var _clock := 0.0
@@ -49,14 +50,15 @@ var _stood: Array = []                # the tiles its trees stand on
 var _last := ""                       # the tree stood last: no two alike side by side
 
 
-## `ways`: biomes.gd's, each {line: [Vector2]} from the forest's edge to the Highlands' ground.
-func setup(game_, ways: Array) -> void:
+## `ways`: biomes.gd's, each {line: [Vector2]} from the forest's edge to the Highlands' ground, which lies `down` of it (1) or up (-1).
+func setup(game_, ways: Array, down: int) -> void:
 	game = game_
+	_down = down
 	_book = Art.json("forest/edge.json")["pieces"]
 	var fresh := {}
 	for w in ways:
 		_along(w["line"], fresh)
-	_lay(fresh, game.map.things, ways.map(func(w): return w["line"][-2]), int(ways[0]["line"][0].y) if not ways.is_empty() else 0)
+	_lay(fresh, game.map.things, ways.map(func(w): return w["line"][-2]), int(ways[0]["line"][0].y) if not ways.is_empty() else null)
 	_air = Node2D.new()
 	_air.name = "Leaves"
 	_air.z_index = 30
@@ -73,7 +75,7 @@ func came(ways: Array, its: LandMap) -> void:
 			_gone(k)
 	for w in ways:
 		var gate: Vector2i = Vector2i(w["line"][0])
-		for y in range(gate.y - INTO, gate.y):
+		for y in range(gate.y - INTO, gate.y) if _down > 0 else range(gate.y, gate.y + INTO):
 			for x in range(gate.x - WIDE, gate.x + WIDE + 1):
 				var t := Vector2i(x, y)
 				if game.map.walkable(x, y) and its.thick[LandMap.key(x, y)] == 0 and not open.has(t):
@@ -81,8 +83,8 @@ func came(ways: Array, its: LandMap) -> void:
 	_lay(fresh, its.things, [])
 
 
-## Everything on these tiles and on the rock beside them; no tree above row `top` (rock now, but the forest's own ground will be there).
-func _lay(fresh: Dictionary, things: Array, mouths: Array, top := -(1 << 30)) -> void:
+## Everything on these tiles and on the rock beside them; no tree beyond the forest's edge, row `top` (rock now, but its own ground will be there).
+func _lay(fresh: Dictionary, things: Array, mouths: Array, top = null) -> void:
 	open.merge(fresh, true)
 	_grow(fresh, things)
 	_trees(fresh, mouths, top)
@@ -103,7 +105,7 @@ func _along(line: Array, fresh: Dictionary) -> void:
 				var t := Vector2i(x, y)
 				var at := Vector2(t) + Vector2(0.5, 0.5)
 				var on := Geometry2D.get_closest_point_to_segment(at, a, b)
-				if at.distance_to(on) > BESIDE or at.y < line[0].y or not game.map.walkable(x, y):
+				if at.distance_to(on) > BESIDE or (at.y - line[0].y) * _down < 0.0 or not game.map.walkable(x, y):
 					continue
 				var d := from + on.distance_to(a)
 				var much := maxf(lerpf(1.0, BASE, smoothstep(0.0, 1.0, d / minf(REACH, long * 0.8))), MOUTH_MOST * (1.0 - (long - d) / MOUTH))
@@ -119,7 +121,7 @@ func _chance(t: Vector2i, salt: int) -> float:
 func _one(piece: String, at: Vector2, kind: String, lit: Vector2) -> void:
 	var t := Vector2i((at / TILE).floor())
 	_count += 1
-	pieces[_count] = {"piece": piece, "at": at.round(), "flip": _chance(t, 1) < 0.5, "kind": kind, "open": lit}
+	pieces[_count] = {"piece": piece, "at": at.floor(), "flip": _chance(t, 1) < 0.5, "kind": kind, "open": lit}
 
 
 ## Leaves and what is small on the ground.
@@ -148,13 +150,13 @@ func _grow(fresh: Dictionary, things: Array) -> void:
 
 
 ## Trees on top of the rock beside the ways: a crown may hang over a way's side, never over ground behind it.
-func _trees(fresh: Dictionary, mouths: Array, top: int) -> void:
+func _trees(fresh: Dictionary, mouths: Array, top) -> void:
 	var could: Array = []
 	var seen := {}
 	for t: Vector2i in fresh:
 		for off: Vector2i in [Vector2i(0, -3), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-3, -1), Vector2i(3, -1)]:
 			var at := t + off
-			if at.y >= top and not seen.has(at) and _stands(at):
+			if (top == null or (at.y >= top) == (_down > 0)) and not seen.has(at) and _stands(at):
 				could.append([_chance(at, 9), at, t])
 			seen[at] = true
 	could.sort_custom(func(a, b): return a[0] < b[0])

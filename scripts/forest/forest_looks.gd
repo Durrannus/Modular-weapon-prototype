@@ -125,12 +125,16 @@ func dug(tiles: Array) -> Array:
 			for x in range(-REACHES, REACHES + 1):
 				var o := t + Vector2i(x, y)
 				if map.region.has_point(o):
-					_in_rock[_at(o.x, o.y)] = minf(_in_rock[_at(o.x, o.y)], maxi(absi(x), absi(y)) + 0.4 * mini(absi(x), absi(y)))
+					var far := maxi(absi(x), absi(y)) + 0.4 * mini(absi(x), absi(y))
+					_in_rock[_at(o.x, o.y)] = minf(_in_rock[_at(o.x, o.y)], far)
+					_deep[_at(o.x, o.y)] = minf(_deep[_at(o.x, o.y)], far)
 					seen[o] = true
 	_let_light_in(tiles.duplicate(), seen)
 	for o: Vector2i in seen:
 		if map.is_rock(o.x, o.y):
 			_shade[_at(o.x, o.y)] = _beside(o)
+		elif not _under.has(o):
+			_shade[_at(o.x, o.y)] = _wooded(o)
 	for o: Vector2i in seen:
 		var p: Color = fields["soft_b"].get_pixelv(o - at)
 		p.b = _shade[_at(o.x, o.y)]
@@ -234,16 +238,34 @@ func _shades() -> PackedFloat32Array:
 	for i in out.size():
 		if i & 511 == 0:
 			Breath.take()
-		var j := ForestMap.key(i % w + map.region.position.x, i / w + map.region.position.y)
-		out[i] = clampf(WOOD_DARK * (0.4 + 0.6 * _deep[i] / MOST_DEEP), 0.0, 1.0) if map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES] else 0.0
+		out[i] = _in_the_wood(i)
 	for s in map.shades:
 		var r: float = s["r"]
 		var mid := Vector2(s["at"]) - Vector2(map.region.position)
 		for y in range(maxi(int(mid.y - r), 0), mini(int(mid.y + r) + 1, map.region.size.y)):
 			for x in range(maxi(int(mid.x - r), 0), mini(int(mid.x + r) + 1, w)):
-				var f := smoothstep(0.0, 1.0, (r - Vector2(x, y).distance_to(mid)) / SHADE_EDGE)
 				if _in_rock[y * w + x] <= 0.0:
-					out[y * w + x] = maxf(out[y * w + x], f)
+					out[y * w + x] = maxf(out[y * w + x], _deep_shade(s, Vector2(x, y)))
+	return out
+
+
+## How dark close wood is, the deeper the darker (0 where there is none). `i`: which tile, in this forest's own count.
+func _in_the_wood(i: int) -> float:
+	var w := map.region.size.x
+	var j := ForestMap.key(i % w + map.region.position.x, i / w + map.region.position.y)
+	return clampf(WOOD_DARK * (0.4 + 0.6 * _deep[i] / MOST_DEEP), 0.0, 1.0) if map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES] else 0.0
+
+
+## How dark patch `s` of deep shade makes tile `at` (from the forest's corner).
+func _deep_shade(s: Dictionary, at: Vector2) -> float:
+	return smoothstep(0.0, 1.0, (float(s["r"]) - at.distance_to(Vector2(s["at"]) - Vector2(map.region.position))) / SHADE_EDGE)
+
+
+## The shade of one tile that is no rock and was never dug, as `_shades` has it for them all.
+func _wooded(o: Vector2i) -> float:
+	var out := _in_the_wood(_at(o.x, o.y))
+	for s in map.shades:
+		out = maxf(out, _deep_shade(s, Vector2(o - map.region.position)))
 	return out
 
 

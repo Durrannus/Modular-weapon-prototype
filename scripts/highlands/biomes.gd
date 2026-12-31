@@ -35,13 +35,15 @@ const IN_SIGHT := 40.0                # tiles: whoever is this near a way to a b
 const SEEN_FROM := 700.0              # world units: whoever is this near a fall of rock hears it give way
 const STIR := 34                      # ticks from one stone of it that stirs to the next, while what lies behind is being made
 
+const GAP := 16                       # rows of rock at least between the Highlands' ground and the forest's (whole chunks): room for its ways to begin in
+
 const NET_NAME := "biomes"
 const NET_ACTS := ["ready"]
 const TILE := 32.0
 const FOREST := "forest"
 const FORM := 1                       # the form a forest is laid in that nobody has been near yet ...
 const FORMS := [1]                    # ... and all that this game can lay (WorldGen.FORMS: a change to how it is laid is a new one, and the old stay)
-const ASIDE := 70                     # tiles: the forest's middle lies no farther than this to one side of the cave, whatever lies behind it
+const ASIDE := 80                     # tiles: the forest's middle way in lies no farther than this to one side of the cave, wherever the Scrapyard is
 
 static var ON := false                # (until there is a way into it: step four)
 static var NEAR := 190.0              # tiles: somebody this near a biome's ground, and it is laid (at least 25 seconds' walk; on two cores it takes about 23, resting: breath.gd)
@@ -64,7 +66,7 @@ static func plan(map: LandMap, crown: Dictionary, saved: Dictionary) -> Array:
 	var its := _kept(map, saved)
 	var known: bool = its.is_empty() or its["form"] in FORMS
 	var been: bool = known and its.get("changes") is Dictionary
-	var forest := ForestPlan.new(map.seed_value) if its.is_empty() else null
+	var forest := ForestPlan.new(map.seed_value, ForestPlan.ABOVE if _over(crown) else ForestPlan.BELOW) if its.is_empty() else null
 	var at: Vector2i = its["at"] if not its.is_empty() else _place(map, crown, forest)
 	var box := _box(at)
 	map.make_room(FOREST, box)
@@ -73,19 +75,22 @@ static func plan(map: LandMap, crown: Dictionary, saved: Dictionary) -> Array:
 		"form": its.get("form", FORM), "ways": its.get("ways"), "forest": forest, "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null, "life": null, "favour": {}, "folk": its.get("folk")}]
 
 
-## Above all of the Highlands, from the row of chunks where they begin: behind the Scrapyard, where that is what lies north
-## (the older, wide lands have it anywhere), and over the cave where it is not.
+## At the other end of the Highlands from the Scrapyard, whose gatehouse is the goblins' market (Darren, 31 December 2026): beyond
+## their last row of chunks, where the line from its gate through the cave comes out, as near as the land goes that far aside.
 static func _place(map: LandMap, crown: Dictionary, forest: ForestPlan) -> Vector2i:
 	var c := LandMap.CHUNK
-	var mid := LandMap.MID
-	if crown.get("ok", false) and (crown["yard"] as Rect2i).get_center().y < LandMap.MID:
-		mid = clampi((crown["yard"] as Rect2i).get_center().x, LandMap.MID - ASIDE, LandMap.MID + ASIDE)
-	var at := Vector2i(mid - forest.scrap.get_center().x, floori(float(map.region.position.y) / c) * c - ForestPlan.H)
-	# (Two of its three ways in never come down on the Scrapyard itself: then it lies a little farther to one side.)
-	for off: int in [0, 8, -8, 16, -16, 24, -24, 32, -32, 40, -40, 48, -48]:
-		if Ways.shut_by(crown, at + Vector2i(off, 0), forest) < 2:
-			return at + Vector2i(off, 0)
-	return at
+	var over := _over(crown)
+	var y := floori(float(map.region.position.y) / c) * c - GAP - ForestPlan.H if over else ceili(float(map.region.end.y) / c) * c + GAP
+	var aside := 0.0
+	if crown.get("ok", false):
+		var gate := Vector2((crown["yard"] as Rect2i).get_center().x, (crown["yard"] as Rect2i).end.y) - Vector2(LandMap.MID, LandMap.MID)
+		aside = -gate.x * absf(Ways.edge(Vector2i(0, y)) - LandMap.MID) / maxf(absf(gate.y), 1.0)
+	return Vector2i(LandMap.MID + int(clampf(aside, -ASIDE, ASIDE)) - roundi(forest.nodes[forest.node_of("in1")]["at"].x), y)
+
+
+## Above them? Only where the Scrapyard is in their lower half, as it can be in an older, wide land.
+static func _over(crown: Dictionary) -> bool:
+	return crown.get("ok", false) and (crown["yard"] as Rect2i).get_center().y > LandMap.MID
 
 
 ## The whole chunks it takes: its last row is the last of the box.
@@ -126,7 +131,7 @@ static func open_ways(list: Array, map: LandMap, crown: Dictionary, saved: Dicti
 		if b["ways"] == null:
 			b["ways"] = Ways.plan(map, crown, map.seed_value, b["at"], b["forest"], used, homes)
 		b["forest"] = null
-		var its := Ways.cut(map, crown, b["ways"], map.seed_value, b["box"].end.y, used)
+		var its := Ways.cut(map, crown, b["ways"], map.seed_value, b["at"], used)
 		for what: String in out:
 			out[what].append_array(its[what])
 		if not b["been"]:
@@ -188,7 +193,7 @@ func edges() -> void:
 			b["edge"] = Edge.new()
 			b["edge"].name = "ForestEdge"
 			add_child(b["edge"])
-			b["edge"].setup(game, b["ways"])
+			b["edge"].setup(game, b["ways"], Ways.off(b["at"]))
 			if b["state"] == "here":
 				b["edge"].came(b["ways"], b["own"])
 
@@ -303,8 +308,8 @@ func _put_in(b: Dictionary) -> void:
 		if box.has_point(game.solid.bodies[key]["at"] * LandMap.CHUNK):
 			game.solid.changed(key)
 	for x in range(box.position.x, box.end.x, LandMap.CHUNK / 2):
-		game.land.changed(Vector2i(x, box.end.y), true)
-		game.land.changed(Vector2i(x, box.end.y - 1), true)          # (the Highlands' own picture of the last rows: LandMap.elsewhere)
+		game.land.changed(Vector2i(x, Ways.edge(b["at"])), true)
+		game.land.changed(Vector2i(x, Ways.edge(b["at"]) - 1), true)          # (the Highlands' own picture of the rows beside theirs: LandMap.elsewhere)
 	_show(b)
 	enliven()
 	b["edge"].came(b["ways"], b["own"])
@@ -415,6 +420,14 @@ func places_seen() -> int:
 		for q in b["own"].places if b["own"] != null else []:
 			n += 1 if game.charts.seen(floori(q["at"].x), floori(q["at"].y)) else 0
 	return n
+
+
+## Where each way to the forest leaves the Highlands (tiles), the middle one first; []: there is no forest.
+func mouths() -> Array:
+	for b: Dictionary in all:
+		if b["id"] == FOREST and b["ways"] != null:
+			return b["ways"].map(func(w): return w["line"][-1])
+	return []
 
 
 func has_found(place: String) -> bool:

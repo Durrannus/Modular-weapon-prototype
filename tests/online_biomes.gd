@@ -52,7 +52,7 @@ func _life() -> void:
 	var one_first := 0
 	if not there:
 		if me == 1:
-			Net.command(["test_go", float(box.get_center().x) * TILE, float(box.end.y + 100) * TILE])
+			Net.command(["test_go", float(box.get_center().x) * TILE, float(box.position.y - 100 if box.position.y > LandMap.MID else box.end.y + 100) * TILE])
 		while not over and b["state"] == "far":
 			await _step()
 		if me == 1:
@@ -66,7 +66,7 @@ func _life() -> void:
 			await _step()
 		_write("mid")
 		if me == 0:
-			var far: Vector2 = Vector2(g.map.region.end - Vector2i(60, 60)) * TILE
+			var far: Vector2 = Vector2(g.map.region.position + Vector2i(60, 60) if box.position.y > LandMap.MID else g.map.region.end - Vector2i(60, 60)) * TILE
 			Net.command(["test_go", far.x, far.y])         # (and the other is carried off while the rows go in)
 		while not over and b["state"] != "here":
 			await _step()
@@ -157,7 +157,7 @@ func _chop_out() -> void:
 
 ## A tile of this ore that can be stood in front of.
 func _ore_face(its, item: String) -> Vector2i:
-	for y in range(its.region.position.y + 24, its.region.end.y - 30):
+	for y in range(its.region.position.y + 30, its.region.end.y - 30):
 		for x in range(its.region.position.x + 6, its.region.end.x - 6):
 			if its.is_rock(x, y) and not its.fixed(x, y) and its.ore_at(x, y) == item and range(1, 4).all(func(v): return g.foes.nav.is_free(Vector2i(x, y + v))):
 				return Vector2i(x, y)

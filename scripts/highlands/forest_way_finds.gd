@@ -57,6 +57,9 @@ static func on_land(g: WorldGen) -> void:
 				var at := g._take(g._spots(p)["roomy"], [], 1.0, g.far)
 				if at != LandMap.NOWHERE:
 					g._thing(["cairn_%d", "stone_%d"][g.far.randi() % 2] % (g.far.randi() % 2), at)
+				else:
+					p["holds"] = "ore"           # (no room for a stone: something in the wall, then)
+					_ore(g, p)
 
 
 ## A vein in the wall at the place's back, where it is seen from the place.

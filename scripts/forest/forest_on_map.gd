@@ -58,7 +58,7 @@ static func lay(map: ForestMap):
 	for y in range(map.region.position.y, map.region.end.y):
 		var i := ForestMap.key(map.region.position.x, y)
 		for x in range(map.region.position.x, map.region.end.x):
-			var off := mini(mini(x - map.region.position.x, map.region.end.x - 1 - x), y - map.region.position.y)
+			var off := mini(mini(x - map.region.position.x, map.region.end.x - 1 - x), map.region.end.y - 1 - y if map.below else y - map.region.position.y)
 			if off < RAGGED[1] and off < lerpf(RAGGED[0], RAGGED[1], clampf(noise.get_noise_2d(x, y) * 1.2 + 0.4, 0.0, 1.0)) and not map.walkable(x, y):
 				its.bare.append(i)
 			else:

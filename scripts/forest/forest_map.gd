@@ -34,7 +34,8 @@ var little: Array = []                # in a world: small things to take where n
 var shades: Array = []                # deep shade: [{at, r}]
 var scorched := ""                    # the side that looks to the Ashen Fields: "left", "right" or "top"
 var scrap := Rect2i()                 # the Scrapyard's back, in the strip of the moor
-var joined := false                   # it is part of a world: the Highlands begin at its foot
+var joined := false                   # it is part of a world: the Highlands begin at its foot ...
+var below := false                    # ... or, where it lies below them, at its head (highlands/biomes.gd `_place`)
 var above: WeakRef = null              # the whole land's map, once this one is part of a world (`let_in`): what is done to the ground here is done there, too
 var oak_keep := Rect2i()              # the ground kept for the inside of the Hollow Oak
 
@@ -48,10 +49,12 @@ func _init(fresh := true, corner := AREA.position) -> void:
 		bytes.resize(COUNT)
 	thick.fill(TREES)
 	region = Rect2i(corner, AREA.size)
+	below = corner.y > MID
 
 
 func frozen(same = null) -> RefCounted:
 	var f = super(same)
+	f.below = below
 	f.grounds = grounds
 	f.ores = ores
 	f.burn = burn

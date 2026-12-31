@@ -26,7 +26,7 @@ static func lay(gen) -> void:
 	var rock: Array = []               # [[how far from the bear, tile]]
 	var room: Array = []
 	var bear: Vector2 = gen.plan.spots["bear"]["at"]
-	for y in range(4, Plan.H - Plan.STRIP - 6):
+	for y in range(Plan.STRIP + 6 if gen.map.below else 4, Plan.H - (4 if gen.map.below else Plan.STRIP + 6)):
 		Breath.take()
 		for x in range(4, Plan.W - 4):
 			var i: int = ForestMap.key(x + gen.corner.x, y + gen.corner.y)

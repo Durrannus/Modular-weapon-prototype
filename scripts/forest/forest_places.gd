@@ -284,6 +284,8 @@ static func family_tree(s: Dictionary) -> Vector2:
 ## The back of Rattlecrown's Scrapyard, standing up into the strip of moor.
 static func _scrapyard(gen) -> void:
 	var r: Rect2i = gen.plan.scrap
+	if not r.has_area():
+		return
 	for y in range(r.position.y - 3, r.end.y):
 		for x in range(r.position.x - 2, r.end.x + 2):
 			_lay_tile(gen, x, y, ForestMap.CLEAR, ForestMap.ROCK)

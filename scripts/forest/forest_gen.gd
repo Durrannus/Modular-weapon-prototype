@@ -53,13 +53,13 @@ func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways 
 	map = ForestMap.new(true, corner)
 	map.seed_value = seed_value
 	map.joined = ins != null
-	plan = Plan.new(seed_value)
+	plan = Plan.new(seed_value, Plan.LAB if ins == null else (Plan.BELOW if map.below else Plan.ABOVE))
 	fill = Fill.new(plan)
 	dice = plan.dice
 	sites = Sites.new(self)
 	roots = Roots.new(self)
 	map.scorched = plan.scorched
-	map.scrap = Rect2i(plan.scrap.position + corner, plan.scrap.size)
+	map.scrap = Rect2i(plan.scrap.position + corner, plan.scrap.size) if plan.scrap.has_area() else Rect2i()
 	map.oak_keep = Rect2i(plan.keep.position + corner, plan.keep.size)
 	for step: Callable in [_lay_grounds, _open_up, roots.open, _close_in, roots.pinch, _tidy, _break_up, Places.lay.bind(self), _wear_ways, _way_in, _shut_pockets,
 			roots.shut, Ores.lay.bind(self), _tell, _no_long_walks, roots.tell, sites.tell, Trees.lay.bind(self), Plants.lay.bind(self), _fill_spots, map.index]:
@@ -118,7 +118,7 @@ func _middles() -> Array:
 	if plan.hills_down > 0.35:
 		out.append([ForestMap.HILLS, Vector2(rim, lerpf(at["bear"].y + 50, 262.0, plan.hills_down)), 2.0])
 	for id in ["woodcutter", "herbalist", "cart", "ruin"]:
-		out.append([ForestMap.EDGE, at[id] + Vector2(0, 8), -8.0 if id == "ruin" else 0.0])
+		out.append([ForestMap.EDGE, at[id] + Vector2(0, -8 if map.below else 8), -8.0 if id == "ruin" else 0.0])
 	for m in out:
 		m[2] -= plan.grown.get(m[0], 0.0)
 	return out
@@ -132,7 +132,7 @@ func _lay_grounds() -> void:
 	for y in H:
 		Breath.take()
 		for x in W:
-			if y > H - Plan.STRIP + noise(x, y, 17.0, 1) * 5.0 + (noise(x, y * 0.5, 44.0, 31) - 0.35) * wander:
+			if plan.inward(y) < Plan.STRIP - 1 - noise(x, y, 17.0, 1) * 5.0 - (noise(x, y * 0.5, 44.0, 31) - 0.35) * wander:
 				own[y * W + x] = ForestMap.MOOR
 				continue
 			var at := Vector2(x + noise(x, y, 40.0, 2) * 17.0 + noise(x, y, 7.0, 4) * 3.0, y + noise(x, y, 40.0, 3) * 17.0 + noise(x, y, 7.0, 5) * 3.0)
@@ -149,7 +149,7 @@ func _lay_grounds() -> void:
 			var i := ForestMap.key(x + corner.x, y + corner.y)
 			map.grounds[i] = own[y * W + x]
 			map.burn[i] = _scorch(x, y)
-	for y in range(H - Plan.STRIP - 8, H):
+	for y in range(0 if map.below else H - Plan.STRIP - 8, Plan.STRIP + 8 if map.below else H):
 		for x in range(-3, W + 3):
 			if x < 0 or x >= W:
 				map.grounds[ForestMap.key(x + corner.x, y + corner.y)] = ForestMap.MOOR
@@ -210,8 +210,8 @@ func _round(i: int) -> Array:
 
 ## How scorched a tile is: most along the side that looks to the Ashen Fields, fading over about thirty tiles.
 func _scorch(x: int, y: int) -> int:
-	var off: float = {"left": x, "right": W - 1 - x, "top": y}[plan.scorched]
-	var fade := smoothstep(H - Plan.STRIP - 6.0, H - Plan.STRIP - 60.0, float(y))
+	var off: float = {"left": x, "right": W - 1 - x, "top": H - 1 - plan.inward(y)}[plan.scorched]
+	var fade := smoothstep(H - Plan.STRIP - 6.0, H - Plan.STRIP - 60.0, H - 1.0 - plan.inward(y))
 	return int(clampf((30.0 + noise(x, y, 19.0, 6) * 13.0 - off) / 20.0, 0.0, 1.0) * 255.0 * fade)
 
 
@@ -234,16 +234,18 @@ func _open_up() -> void:
 			stamp(at, WAY[ForestMap.MOOR], CORE + 0.5)
 
 
-## The ways that go on out of it, from the glade at the way in down to the last row: each bends to one side and the other, and
+## The ways that go on out of it, from the glade at the way in to the near side's last row: each bends to one side and the other, and
 ## is back where it began in the last row, where the Highlands' own way meets it (forest_ways.gd).
 func _out() -> Array:
 	var out: Array = []
 	for i: int in ins if ins != null else []:
 		var from: Vector2 = plan.nodes[plan.node_of("in%d" % i)]["at"]
 		var line: Array = []
-		for k in range(0, (H - int(from.y)) * 4):
-			var y := int(from.y) + k * 0.25
-			var free := minf(1.0, minf(y - int(from.y), H - 1 - y) / 5.0)
+		var long := int(plan.inward(from.y)) + 1
+		for k in range(0, long * 4):
+			var gone := k * 0.25
+			var free := minf(1.0, minf(gone, long - 1 - gone) / 5.0)
+			var y := from.y + (-gone if map.below else gone)
 			line.append(Vector2(from.x + noise(i * 40.0, y, 11.0, 12) * SWAY * maxf(free, 0.0), y))
 		out.append(line)
 	return out
@@ -256,7 +258,7 @@ func width_of(n: int) -> float:
 
 ## Opens a round patch: over 0 inside `r` tiles, a sure 9 inside `core`.
 func stamp(at: Vector2, r: float, core := 0.0, squash := 1.0) -> void:
-	for y in range(maxi(floori(at.y - r - 3), 3), mini(ceili(at.y + r + 3), H - 1) + 1):
+	for y in range(maxi(floori(at.y - r - 3), 0 if map.below else 3), mini(ceili(at.y + r + 3), H - 4 if map.below else H - 1) + 1):
 		for x in range(maxi(floori(at.x - r - 3), 3), mini(ceili(at.x + r + 3), W - 4) + 1):
 			var d := Vector2(x - at.x, (y - at.y) * squash).length()
 			var v := 9.0 if d <= core else r - d

@@ -39,7 +39,7 @@ func _init(plan_: Plan) -> void:
 
 ## How far up a glade lies, 0 at the Highlands' edge and 1 at the top: the fights and traps thicken that way.
 func _up(n: int) -> float:
-	return clampf(1.0 - plan.nodes[n]["at"].y / float(Plan.H - Plan.STRIP), 0.0, 1.0)
+	return clampf((plan.inward(plan.nodes[n]["at"].y) + 1 - Plan.STRIP) / float(Plan.H - Plan.STRIP), 0.0, 1.0)
 
 
 func _free(n: int) -> bool:
@@ -52,7 +52,7 @@ func _ancients() -> void:
 	var stood: Array = [plan.spots["family"]["door"]]
 	for n: int in order:
 		var at: Vector2 = plan.nodes[n]["at"]
-		if stood.size() > ANCIENTS or not _free(n) or at.y > Plan.H - Plan.STRIP - 34 or _beside(n, "gather"):
+		if stood.size() > ANCIENTS or not _free(n) or plan.inward(at.y) < Plan.STRIP + 33 or _beside(n, "gather"):
 			continue
 		if stood.all(func(s): return s.distance_to(at) >= ANCIENT_APART):
 			holds[n] = "ancient"
@@ -64,7 +64,7 @@ func _dead_ends() -> void:
 	plan._shuffle(ends)
 	var chests := 0
 	for n: int in ends:
-		if chests < CHESTS and plan.nodes[n]["at"].y < Plan.H - Plan.STRIP - 12 and not _beside(n, "find"):
+		if chests < CHESTS and plan.inward(plan.nodes[n]["at"].y) > Plan.STRIP + 11 and not _beside(n, "find"):
 			holds[n] = "chest"
 			chests += 1
 		else:

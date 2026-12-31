@@ -52,7 +52,7 @@ func open() -> void:
 ## Is all the ground within `r` tiles close wood, nothing open near it and nothing but trees and thorns to grow there? What
 ## the glades `own` (nodes) open themselves does not count.
 func _wood(at: Vector2, r: float, own: Array = []) -> bool:
-	if at.x < r + 5 or at.y < r + 5 or at.x > W - r - 6 or at.y > H - Plan.STRIP - r - 8:
+	if at.x < r + 5 or at.x > W - r - 6 or plan.inward(at.y) > H - r - 6 or plan.inward(at.y) < Plan.STRIP + r + 7:
 		return false
 	Breath.take()
 	for y in range(floori(at.y - r), ceili(at.y + r) + 1):

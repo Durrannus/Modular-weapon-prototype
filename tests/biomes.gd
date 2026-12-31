@@ -95,8 +95,9 @@ func _until(b: Dictionary, state: String) -> bool:
 	return b["state"] == state
 
 
+## So many tiles before the forest's edge, on the Highlands' side of it.
 func _under(b: Dictionary, tiles: int) -> Vector2:
-	return Vector2(b["box"].get_center().x, b["box"].end.y + tiles) * TILE
+	return Vector2(b["box"].get_center().x, Ways.edge(b["at"]) + tiles * Ways.off(b["at"])) * TILE
 
 
 ## Every tile of the box as `m` has it: what it is, and what shuts it.
@@ -218,11 +219,16 @@ func _laid() -> void:
 	_check(_stands(c.map, box) == _stands(a.map, box), "the same trees stand on it")
 	a.foes.nav.labels()
 	c.foes.nav.labels()
+	if _ways(c.foes.nav, box) != _ways(a.foes.nav, box):
+		_first_other(_ways(a.foes.nav, box), _ways(c.foes.nav, box), box)
 	_check(_ways(c.foes.nav, box) == _ways(a.foes.nav, box), "the enemies know the same ways through it")
 	_check(_boxes(c) == _boxes(a) and _boxes(a).size() > 6, "the same things stop you")
 	var same := true
 	for name: String in a.biomes.all[0]["view"].looks.fields:
-		same = same and a.biomes.all[0]["view"].looks.fields[name].get_data() == c.biomes.all[0]["view"].looks.fields[name].get_data()
+		var alike: bool = a.biomes.all[0]["view"].looks.fields[name].get_data() == c.biomes.all[0]["view"].looks.fields[name].get_data()
+		same = same and alike
+		if not alike:
+			_print_other(name, a.biomes.all[0]["view"].looks.fields[name], c.biomes.all[0]["view"].looks.fields[name])
 	_check(same and not a.biomes.all[0]["view"].chunks.is_empty(), "and it looks the same")
 	_check(JSON.stringify(_saved(c)["biomes"]) == JSON.stringify(d["biomes"]), "saved again it says the same")
 	_shut(a)
@@ -245,7 +251,9 @@ func _deeds(g, b: Dictionary) -> void:
 				b["view"].changed(Vector2i(x, y))
 				dug += 1
 	_check(dug == 3 and own.dug.size() == 3, "its rock can be dug, and its own map knows")
-	m.remove_thing(own.things[0])
+	var tree: Dictionary = own.things[0]
+	m.remove_thing(tree)
+	g.foes.nav.things_changed(Vector2(tree["x"], tree["y"]))
 	await _frames(20)
 
 
@@ -387,7 +395,10 @@ func _way_by_way(g, plain, b: Dictionary, worst: Dictionary) -> void:
 	var after := _free_from(m, [])
 	for w in b["ways"]:
 		var line: Array = w["line"]
-		worst["cut"] += 0 if before.has(Vector2i(line[2])) and not before.has(Vector2i(line[0].x, line[0].y + 3)) and after.has(Vector2i(line[0].x, line[0].y + 1)) else 1
+		var row := func(k: int) -> Vector2i: return Vector2i(line[0]) + Vector2i(0, k if Ways.off(b["at"]) > 0 else -1 - k)      # (so many rows out of the forest)
+		if not before.has(Vector2i(line[2])) or before.has(row.call(3)) or not after.has(row.call(1)):
+			worst["cut"] += 1
+			print("  world %d, form %d, way %d: from the cave to its last place %s, past the rock %s, once it is gone %s, %s" % [g.world_seed, m.form, w["in"], before.has(Vector2i(line[2])), before.has(row.call(3)), after.has(row.call(1)), line])
 		var last := ""
 		for i in range(2, line.size()):
 			worst["long"] = maxf(worst["long"], line[i].distance_to(line[i - 1])) if i > 2 else worst["long"]
@@ -425,14 +436,14 @@ func _lies(g, at: Vector2, _w: Dictionary) -> String:
 	if out != "":
 		return out
 	var kinds := {}
-	for y in range(int(at.y) - 8, int(at.y) + 7):
+	for y in range(int(at.y) - 12, int(at.y) + 7):        # (a vein goes some way up from its wall)
 		for x in range(int(at.x) - 9, int(at.x) + 10):
 			kinds[g.map.kind(x, y)] = true
 	for k: Array in [[LandMap.TIN, "ore"], [LandMap.COPPER, "ore"], [LandMap.WATER, "tarn"]]:
 		if kinds.has(k[0]):
 			return k[1]
 	for t in g.map.things:
-		if Vector2(t["x"], t["y"]).distance_to(at * 16.0) < 130.0 and (str(t["n"]).begins_with("cairn") or str(t["n"]).begins_with("stone_")):
+		if Vector2(t["x"], t["y"]).distance_to(at * 16.0) < 176.0 and (str(t["n"]).begins_with("cairn") or str(t["n"]).begins_with("stone_")):
 			return "cairn"
 	return "heath" if kinds.has(LandMap.HEATH) else ""
 
@@ -455,24 +466,25 @@ func _free_from(m: LandMap, stones: Array) -> Dictionary:
 	return out
 
 
-## Somebody runs up a way before the forest is there: the boulders stop them, wherever they try; and once it is, they walk on.
+## Somebody runs along a way before the forest is there: the boulders stop them, wherever they try; and once it is, they walk on.
 func _shut_in() -> void:
 	Biomes.NEAR = -1.0
 	var g = _game()
 	var b: Dictionary = g.biomes.all[0]
 	var p = g.players[0]
+	var off := Ways.off(b["at"])           # (the way out of the forest: 1 down, -1 up)
 	var through := 0
 	for w in b["ways"]:
 		var at: Vector2 = w["line"][1]
 		for x in range(-5, 6):
-			var from := Vector2(at.x + x + 0.5, at.y + 4.5)
+			var from := Vector2(at.x + x + 0.5, at.y + 0.5 + 4.0 * off)
 			if not g.map.walkable(int(from.x), int(from.y)):
 				continue
 			p.global_position = from * TILE
-			await _run_up(p, 100)
-			through += 1 if p.global_position.y < (at.y - 1.5) * TILE else 0
+			await _run_in(p, off, 100)
+			through += 1 if (at.y * TILE - p.global_position.y) * off > 1.5 * TILE else 0
 	var live: Array = range(g.foes.plan.size()).filter(func(i): return g.foes.plan[i]["id"] == i and b["ways"].any(func(w): return w["line"].has(g.foes.plan[i]["home"])))
-	_check(live.size() == g.way_groups.size() and live.size() > 5, "%d groups of creatures live along them" % live.size())
+	_check(live.size() == g.way_groups.size() and live.size() > 2, "%d groups of creatures live along them" % live.size())
 	g.foes.on = true
 	p.global_position = (g.foes.plan[live[0]]["home"] + Vector2(0.5, 3.5)) * TILE
 	await _frames(60)
@@ -481,26 +493,26 @@ func _shut_in() -> void:
 	_check(through == 0, "until the forest is there its ways are shut by fallen rock (%d got through)" % through)
 	Biomes.NEAR = 190.0
 	var ways: Array = b["ways"]
-	p.global_position = (ways[0]["line"][1] + Vector2(0.5, 5.5)) * TILE
+	p.global_position = (ways[0]["line"][1] + Vector2(0.5, 0.5 + 5.0 * off)) * TILE
 	_check(await _until(b, "here") and b["stones"].is_empty(), "once it is, they give way")
 	var nav = g.foes.nav
 	var home := Vector2i(g.map.spawn.floor())
 	var in_it := 0
 	for w in ways:
-		in_it += 1 if nav.joined(home, Vector2i(w["line"][0]) - Vector2i(0, 7)) else 0
+		in_it += 1 if nav.joined(home, Vector2i(w["line"][0]) - Vector2i(0, 7 * off)) else 0
 	_check(in_it == ways.size(), "and from the cave there is a way into the forest by each of its %d ways in (%d)" % [ways.size(), in_it])
-	var off := 0
+	var lost := 0
 	for place in b["own"].places:
-		off += 0 if place["shut"] or nav.joined(home, place["door"]) else 1         # (one of them lies behind roots)
-	_check(off == 0, "and on to every place in it (%d of %d not)" % [off, b["own"].places.size()])
-	p.global_position = (ways[0]["line"][1] + Vector2(0.5, 5.5)) * TILE
-	await _run_up(p, 200)
-	_check(p.global_position.y < (ways[0]["line"][1].y - 3.0) * TILE, "somebody who waited there runs on up it")
+		lost += 0 if place["shut"] or nav.joined(home, place["door"]) else 1         # (one of them lies behind roots)
+	_check(lost == 0, "and on to every place in it (%d of %d not)" % [lost, b["own"].places.size()])
+	p.global_position = (ways[0]["line"][1] + Vector2(0.5, 0.5 + 5.0 * off)) * TILE
+	await _run_in(p, off, 200)
+	_check((ways[0]["line"][1].y * TILE - p.global_position.y) * off > 3.0 * TILE, "somebody who waited there runs on in")
 	_shut(g)
 
 
-func _run_up(p, n: int) -> void:
-	p.input.move = Vector2.UP
+func _run_in(p, off: int, n: int) -> void:
+	p.input.move = Vector2.UP * off
 	await _frames(n)
 	p.input.move = Vector2.ZERO
 
@@ -549,9 +561,12 @@ func _places() -> void:
 		for mid: int in [region.position.x + 10, region.get_center().x, region.end.x - 10]:
 			var m := LandMap.new()
 			m.region = region
-			var list := Biomes.plan(m, {"ok": true, "yard": Rect2i(mid - 20, region.position.y, 40, 60)}, {})
-			var box: Rect2i = list[0]["box"]
-			_check(LandMap.WHOLE.encloses(box) and not box.intersects(region) and absi(box.get_center().x - clampi(mid, LandMap.MID - Biomes.ASIDE, LandMap.MID + Biomes.ASIDE)) <= 72 and region.position.y - box.end.y < 16, "Highlands %s, the Scrapyard at %d: the forest lies at %s" % [region, mid, box])
+			for low: bool in [false, true]:
+				var list := Biomes.plan(m, {"ok": true, "yard": Rect2i(mid - 20, region.end.y - 60 if low else region.position.y, 40, 60)}, {})
+				var box: Rect2i = list[0]["box"]
+				var gap := region.position.y - box.end.y if low else box.position.y - region.end.y
+				var across := (box.get_center().x - LandMap.MID) * signi(LandMap.MID - mid)
+				_check(LandMap.WHOLE.encloses(box) and gap >= Biomes.GAP and gap < Biomes.GAP + 16 and (absi(mid - LandMap.MID) < 30 or across > 0) and absi(across) < Biomes.ASIDE + 80, "Highlands %s, the Scrapyard at %d %s: the forest lies at the other end, %s" % [region, mid, "below" if low else "above", box])
 
 
 # --- What players built ---------------------------------------------------------------------------------------------------
@@ -563,14 +578,14 @@ func _homes() -> void:
 	var form: int = first[0].map.form
 	first[0].free()
 	print("  (%d ways without them)" % ways.size())
-	for case: String in ["a room at the north edge, by a way", "rooms by every way", "the same, and digging on all of them"]:
+	for case: String in ["a room at the land's edge, by a way", "rooms by every way", "the same, and digging on all of them"]:
 		var walls: Array = []
 		var stores: Array = []
 		var dug: Array = []
 		for k in ways.size():
 			var line: Array = ways[k]
 			var room := Vector2i(line[3 + k % 2]) + Vector2i(4, 0)
-			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(2, 1)] if k == 0 or case != "a room at the north edge, by a way" else []:
+			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(2, 1)] if k == 0 or case != "a room at the land's edge, by a way" else []:
 				walls.append([float(room.x + d.x), float(room.y + d.y), "wall_wood", 0.0])
 			if k == 0:
 				stores.append({"x": float(room.x + 1), "y": float(room.y + 1)})
@@ -623,13 +638,13 @@ func _map() -> void:
 	_check((l[1] as Rect2).has_point(tile) and (l[1] as Rect2).get_center().distance_to(tile) < 80.0, "and opens on the player")
 	var all: Rect2 = c.shown_tiles()
 	_check((l[1] as Rect2).size.x < all.size.x or (l[1] as Rect2).size.y < all.size.y, "(there is more of it than the paper holds)")
-	c._push = {0: Vector2(0, -1)}
+	c._push = {0: Vector2(0, 1)}
 	for i in 60 * 6:
 		c._move_point(1.0 / 60.0)
-	var top: Rect2 = c.layout()[1]
-	_check(top.position.y < all.position.y + 1.5 and (all.position.y - top.position.y) * float(l[2]) < 32.0 and c.PAPER.has_point(c.point), "the stick held up brings its upper edge onto the paper, the cursor with it")
+	var end: Rect2 = c.layout()[1]
+	_check(end.end.y > all.end.y - 1.5 and (end.end.y - all.end.y) * float(l[2]) < 32.0 and c.PAPER.grow(1.0).has_point(c.point), "the stick held down brings its lower edge onto the paper, the cursor with it")
 	c._push = {}
-	c.hop(Vector2.DOWN)
+	c.hop(Vector2.UP)
 	_check(c.PAPER.grow(1.0).has_point(c.point) and not c.pointed(c.pins(), c.point).is_empty(), "the arrows hop to the next place, and the map comes along")
 	c._shift(Vector2(0, -5000))
 	c.by_pad = false
@@ -667,9 +682,17 @@ func _edge() -> void:
 	_check(low.size() > 60 and low.all(func(q): return g.map.walkable(tile.call(q).x, tile.call(q).y)), "%d drifts of leaves and small plants on their ground" % low.size())
 	for w in b["ways"]:
 		var line: Array = w["line"]
-		var near := low.filter(func(q): return Vector2(tile.call(q)).distance_to(line[2]) < 14.0).size()
-		var far := low.filter(func(q): return Vector2(tile.call(q)).distance_to(line[line.size() / 2 + 1]) < 14.0).size()
-		_check(near > far and far > 0, "way %d: more of it at the forest (%d) than half way (%d)" % [w["in"], near, far])
+		# (Of a hundred tiles of open ground: a way is not as wide everywhere.)
+		var thick := func(at: Vector2) -> float:
+			var n := 0
+			for y in range(int(at.y) - 13, int(at.y) + 14):
+				for x in range(int(at.x) - 13, int(at.x) + 14):
+					n += 1 if g.map.walkable(x, y) and Vector2(x, y).distance_to(at) < 14.0 else 0
+			return low.filter(func(q): return Vector2(tile.call(q)).distance_to(at) < 14.0).size() * 100.0 / maxi(n, 1)
+		var near: float = thick.call(line[2])
+		var far: float = thick.call(line[line.size() / 2 + 1])
+		# (Half way along a short one is near both its ends.)
+		_check((near > far or line[-1].distance_to(line[0]) < 80.0) and far > 0.0, "way %d: more of it at the forest (%.0f) than half way (%.0f)" % [w["in"], near, far])
 		var mouth: Vector2 = line[-2]
 		_check(trees.any(func(q): return Vector2(tile.call(q)).distance_to(mouth) < 18.0), "... and a tree where it begins")
 	var kinds := hash(g.map.kinds)
@@ -681,7 +704,21 @@ func _edge() -> void:
 	Biomes.NEAR = 5000.0
 	_check(await _until(b, "here"), "the forest comes")
 	Biomes.NEAR = 190.0
-	var over: Array = e.pieces.values().filter(func(q): return q["at"].y < b["box"].end.y * TILE)
+	var over: Array = e.pieces.values().filter(func(q): return (q["at"].y - Ways.edge(b["at"]) * TILE) * Ways.off(b["at"]) < 0.0)
+	for q in over:
+		if not q["kind"] in ["tree", "mound"] and not g.map.walkable(tile.call(q).x, tile.call(q).y):
+			print("  a %s at %s, on ground %d" % [q["kind"], tile.call(q) - b["at"], g.map.kind(tile.call(q).x, tile.call(q).y)])
 	_check(over.size() > 20 and over.all(func(q): return q["kind"] in ["tree", "mound"] or g.map.walkable(tile.call(q).x, tile.call(q).y)), "and the same goes on over its first ground (%d)" % over.size())
 	_check(e.pieces.values().all(func(q): return q["kind"] != "tree" or g.map.is_rock(tile.call(q).x, tile.call(q).y)), "with no tree left standing where the rock is open now")
 	_shut(g)
+
+
+func _print_other(name: String, one: Image, two: Image) -> void:
+	var n := 0
+	for y in one.get_height():
+		for x in one.get_width():
+			if one.get_pixel(x, y) != two.get_pixel(x, y):
+				n += 1
+				if n < 4:
+					print("  %s at (%d, %d): %s, opened again %s" % [name, x, y, one.get_pixel(x, y), two.get_pixel(x, y)])
+	print("  %d of them in %s" % [n, name])

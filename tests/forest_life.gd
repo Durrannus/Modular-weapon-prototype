@@ -69,7 +69,7 @@ func _open(world: Dictionary) -> void:
 	p = g.players[0]
 	p.unhurt = true
 	b = g.biomes.all[0]
-	p.global_position = Vector2(b["box"].get_center().x, b["box"].end.y + 60) * TILE
+	p.global_position = Vector2(b["box"].get_center().x, b["box"].position.y - 60 if b["box"].position.y > LandMap.MID else b["box"].end.y + 60) * TILE
 	var from := Time.get_ticks_msec()
 	while b["state"] != "here" and Time.get_ticks_msec() - from < 90000:
 		await physics_frame
@@ -165,7 +165,7 @@ func _lies() -> void:
 
 ## A tile of rock with open ground in front of it, nobody living near, where `is_it` says so.
 func _face(is_it: Callable) -> Vector2i:
-	for y in range(own.region.position.y + 24, own.region.end.y - 30):
+	for y in range(own.region.position.y + 30, own.region.end.y - 30):
 		for x in range(own.region.position.x + 6, own.region.end.x - 6):
 			if own.is_rock(x, y) and not own.fixed(x, y) and is_it.call(x, y) and range(1, 4).all(func(v): return own.walkable(x, y + v)):
 				return Vector2i(x, y)
@@ -180,14 +180,14 @@ func _tools() -> void:
 		var had := _have(item[0])
 		var n := await _swing("pickaxe", Vector2.UP, func(): return not own.is_rock(t.x, t.y))
 		_check(_have(item[0]) == had + 1 and own.walkable(t.x, t.y) and g.map.kind(t.x, t.y) == own.kind(t.x, t.y) and g.foes.nav.is_free(t), "%s dug with your own pickaxe in %d swings, into your own pack, on both maps, and enemies may go there" % [item[0], n])
-	var trees: Array = own.things.filter(func(q): return str(q["n"]).begins_with("wood_oak") and q["y"] < (own.region.end.y - 40) * 16 and range(1, 4).all(func(v): return own.walkable(int(q["x"]) >> 4, (int(q["y"]) >> 4) + v)))
+	var trees: Array = own.things.filter(func(q): return str(q["n"]).begins_with("wood_oak") and _well_in(own, int(q["y"]) >> 4) and range(1, 4).all(func(v): return own.walkable(int(q["x"]) >> 4, (int(q["y"]) >> 4) + v)))
 	var tree: Dictionary = trees[0]
 	await _put(Vector2(tree["x"], tree["y"]) / 16.0 + Vector2(0, 1.0))
 	var before := _have("oak_wood")
 	var cut := await _swing("axe", Vector2.UP, func(): return not own.things.has(tree), 20)
 	await _frames(60)
 	_check(not own.things.has(tree) and _have("oak_wood") > before, "a tree felled in %d swings: %d oak wood" % [cut, _have("oak_wood") - before])
-	var herb: Dictionary = own.herbs.filter(func(h): return h["at"].y < own.region.end.y - 40 and range(-1, 2).all(func(x): return own.walkable(floori(h["at"].x) + x, floori(h["at"].y))))[0]
+	var herb: Dictionary = own.herbs.filter(func(h): return _well_in(own, int(h["at"].y)) and range(-1, 2).all(func(x): return own.walkable(floori(h["at"].x) + x, floori(h["at"].y))))[0]
 	await _put(herb["at"] + Vector2(0, 0.6))
 	var plants := _have(herb["item"])
 	await _swing("axe", Vector2.UP, func(): return own.is_picked(herb["x"], herb["y"]), 3)
@@ -414,3 +414,8 @@ func _saved() -> void:
 	for what in KEPT:
 		var same: bool = str(was[what]) == str(now[what])
 		_check(same, "the world opened again: its %s as they were%s" % [what, "" if same else " (%s, then %s)" % [str(was[what]).left(200), str(now[what]).left(200)]])
+
+
+## Is row `y` well away from where the forest meets the Highlands?
+func _well_in(own: LandMap, y: int) -> bool:
+	return y > own.region.position.y + 40 and y < own.region.end.y - 40

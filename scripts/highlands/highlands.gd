@@ -2244,6 +2244,17 @@ func forest_places() -> int:
 	return biomes.places_seen() if biomes != null and charts != null else 0
 
 
+## Where the middle way into it leaves the Highlands, tiles (Vector2.INF: this world has no forest).
+func forest_mouth() -> Vector2:
+	var all_ := forest_ways()
+	return Vector2.INF if all_.is_empty() else all_[0]
+
+
+## And where each of its ways does (Vector2 tiles, the middle one first; []: this world has no forest).
+func forest_ways() -> Array:
+	return biomes.mouths() if biomes != null else []
+
+
 ## What both computers must agree on. Every system that has a `net_state()` of its own (plain numbers, words and lists of
 ## them) is asked too; it is compared three times a second, so it holds what says that something went apart, not everything.
 func net_state() -> Array:

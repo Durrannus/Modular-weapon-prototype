@@ -17,7 +17,8 @@ uniform sampler2DArray ground : filter_nearest, repeat_enable;
 uniform sampler2DArray face : filter_nearest, repeat_enable;
 uniform sampler2D noise : filter_nearest, repeat_enable;
 uniform vec2 laid_from = vec2(0.0);              // where its corner lies in the 512 px paintings: they go on from the Highlands' without a step
-uniform float seam = 0.0;                        // rows along its foot over which it gives way to the Highlands' own picture of the same ground (0: it lies alone)
+uniform bool below = false;                      // it lies below the Highlands, not above them
+uniform float seam = 0.0;                        // rows along its near side over which it gives way to the Highlands' own picture of the same ground (0: it lies alone)
 
 uniform vec3 black = vec3(0.0275, 0.0235, 0.0353);  // rock so deep that there is nothing to see
 
@@ -197,11 +198,24 @@ vec3 in_light(vec3 c, vec3 shade, vec2 hi, float up, bool of_rock) {
 	return mix((c * away * (1.0 - k) + lum * away * COOLTINT * k * 1.15) * shade, min(c * warm, vec3(1.0)), got.x);
 }
 
+// Is a pixel the top of rock, with no open ground so near in front of it that it is a face?
+bool on_top(vec2 p) {
+	for (int j = 0; j <= 8; j++) {
+		if (rock_at(p + vec2(0.0, float(j) * 8.0)) <= 0.5) { return false; }
+	}
+	return true;
+}
+
 void fragment() {
 	vec2 size = land * T;
 	vec2 hi = floor(UV * 640.0);
 	vec2 p = parted ? origin * 2.5 + hi - corner : floor(UV * size);
-	if (seam > 0.0 && p.y > size.y - seam * T && (p.y - size.y) / T + seam + (rough(p + 440.0) + eased(p, 90.0) * 2.0) * 1.1 > seam * 0.5) { discard; }
+	float down = below ? size.y - 1.0 - p.y : p.y;
+	if (seam > 0.0 && down > size.y - seam * T) {
+		float over = (down - size.y) / T + seam * 0.5 + (rough(p + 440.0) + eased(p, 90.0) * 2.0) * 1.1;     // (tiles over to the Highlands' side)
+		if (abs(over) < 2.5 && on_top(p)) { over += dither_at(p) * 5.0 - 2.5; }    // (their tops of rock go dark otherwise: one goes over into the other)
+		if (over > 0.0) { discard; }
+	}
 	vec2 at = (p + 0.5) / size;
 	float n = rough(p);
 	vec4 a = texture(soft_a, at);
