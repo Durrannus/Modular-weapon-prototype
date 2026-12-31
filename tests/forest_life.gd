@@ -400,6 +400,10 @@ func _now() -> Dictionary:
 
 
 func _saved() -> void:
+	g.crown.beaten = 1                      # (he falls with the forest there: the goblins' new camps join the plan behind its groups)
+	await _frames(60)
+	var camps := _camps()
+	_check(g.split.on and camps.size() >= 10 and _own_groups(), "Rattlecrown falls with the forest there: %d camps, and the forest's groups are still its own" % camps.size())
 	var was := _now()
 	print("      ", was["dug"], " dug, ", was["little"].count(true), " small things, ", was["roots"].count(true), " roots, ", was["chests"].count(true), " chests, ", was["sites"].count(true), " sites")
 	g.world_save["id"] = "test"
@@ -414,6 +418,19 @@ func _saved() -> void:
 	for what in KEPT:
 		var same: bool = str(was[what]) == str(now[what])
 		_check(same, "the world opened again: its %s as they were%s" % [what, "" if same else " (%s, then %s)" % [str(was[what]).left(200), str(now[what]).left(200)]])
+	await _frames(60)
+	_check(str(_camps()) == str(camps) and _own_groups(), "... the goblins' camps as they were, and neither theirs nor the forest's groups mixed up by the other order in the plan")
+
+
+## Every camp of the split goblins: whose, where, who lives there.
+func _camps() -> Array:
+	return g.split.camps.map(func(c): return [c["side"], c["pocket"], c["king"], g.foes.plan[c["band"]]["what"], c["band"] in life.groups])
+
+
+## Do the forest's groups stand where it thinks they do in the plan, with nobody else's among them?
+func _own_groups() -> bool:
+	return not life.groups.is_empty() and life.groups.all(func(k): return g.foes.plan[k]["id"] == k and own.region.has_point(Vector2i((g.foes.plan[k]["home"] as Vector2).floor()))) \
+		and g.split.camps.all(func(c): return not c["band"] in life.groups)
 
 
 ## Is row `y` well away from where the forest meets the Highlands?

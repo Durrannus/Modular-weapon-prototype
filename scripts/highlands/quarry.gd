@@ -67,6 +67,7 @@ const Heard := preload("res://scripts/highlands/noise.gd")
 const KEY := "cellar_key"
 const BLASTS := 3                    # blasts that break the rockfall open (its pictures: whole, cracked, cracked through)
 const MAP_UNIT := 2.0                # world units to one of the map's pixels
+const BOUGHT := 100               # a bought keg's number is this or more
 const PX := Art.NEW_PX               # world units to one of the pictures' pixels
 const TILE := 32.0
 const SORT_BIAS := 14.0              # as land_view.gd: players sort by their middle, things by their feet
@@ -113,6 +114,7 @@ class Piece extends Node2D:
 
 class Keg extends RefCounted:
 	var id := 0
+	var bought := false              # a goblin trader's (goblin_trade.gd): it stays where it is put, and there is no other when it is spent
 	var home := Vector2.ZERO         # where it started, the map's pixels (its foot)
 	var at := Vector2.ZERO           # where it is now
 	var state := "ground"            # ground, carried, dragged, lit, spent
@@ -173,7 +175,7 @@ func setup(plan_: Dictionary) -> void:
 	if ok():
 		_make_fall()
 		for k in (plan["kegs"] as Array).size():
-			_make_keg(k)
+			_make_keg(k, plan["kegs"][k]["foot"])
 		for i in players.size():
 			_make_drop(i)
 	if bool((plan["hut"] as Dictionary).get("ok", false)):
@@ -366,22 +368,21 @@ func needed() -> int:
 func _tick_enough() -> void:
 	var whole := 0
 	for keg: Keg in kegs:
-		whole += 1 if keg.state != "spent" and keg.state != "lit" else 0
+		whole += 1 if keg.state != "spent" and keg.state != "lit" and not keg.bought else 0
 	for keg: Keg in kegs:
 		if whole >= needed():
 			return
-		if keg.state == "spent" and _nearest_player(keg.home) > float(OFF_SCREEN):
+		if keg.state == "spent" and not keg.bought and _nearest_player(keg.home) > float(OFF_SCREEN):
 			keg.state = "ground"
 			keg.at = keg.home
 			whole += 1
 			_place(keg)
 
 
-func _make_keg(k: int) -> void:
-	var p: Dictionary = plan["kegs"][k]
+func _make_keg(k: int, foot: Vector2) -> Keg:
 	var keg := Keg.new()
 	keg.id = k
-	keg.home = p["foot"]
+	keg.home = foot
 	keg.at = keg.home
 	keg.node = Piece.new()
 	keg.node.draws = func(n: Piece) -> void: _draw_keg(n, keg)
@@ -404,6 +405,28 @@ func _make_keg(k: int) -> void:
 		game.interactables.append(keg.it)
 	kegs.append(keg)
 	_place(keg)
+	return keg
+
+
+## A KEG BOUGHT OF A GOBLIN TRADER stands at `at` (world units) from now on. It is a keg like the others, only nobody fetches it, it
+## goes nowhere by itself, and once it is spent it is gone.
+func add_keg(at: Vector2) -> void:
+	var most: int = kegs.reduce(func(n, keg): return maxi(n, keg.id), BOUGHT - 1)
+	_make_keg(most + 1, at / MAP_UNIT).bought = true
+
+
+## How many bought ones stand within `near` of a place (world units).
+func bought_near(at: Vector2, near := 260.0) -> int:
+	return kegs.filter(func(keg): return keg.bought and keg.state == "ground" and _world(keg.at).distance_to(at) < near).size()
+
+
+## Those that are spent are gone.
+func _clear_spent() -> void:
+	for keg: Keg in kegs.filter(func(k): return k.bought and k.state == "spent"):
+		kegs.erase(keg)
+		keg.node.queue_free()
+		keg.ring.queue_free()
+		game.interactables.erase(keg.it)
 
 
 ## With a keg in your arms the use button puts it down, wherever you stand: an entry that goes about with you.
@@ -874,7 +897,7 @@ func _nearest_player(at: Vector2) -> float:
 ## A place in the camp for a keg that is brought back: one of the camp's own, if free, else beside its middle.
 func _camp_spot() -> Vector2:
 	for keg: Keg in kegs:
-		if str(plan["kegs"][keg.id]["where"]) != "camp":
+		if keg.bought or str(plan["kegs"][keg.id]["where"]) != "camp":
 			continue
 		var free := true
 		for other: Keg in kegs:
@@ -889,7 +912,7 @@ func _tick_left(delta: float) -> void:
 	var pack = _pack()
 	var calm: bool = pack != null and not bool(pack.alert)
 	for keg: Keg in kegs:
-		if keg.state != "ground":
+		if keg.state != "ground" or keg.bought:
 			continue
 		if _near_enough(keg.at):
 			keg.alone = 0.0              # (it is where somebody wants it)
@@ -1073,6 +1096,7 @@ func tick(delta: float) -> void:
 		p.burden = 1.0
 		if i < drops.size():
 			drops[i]["at"] = p.global_position
+	_clear_spent()
 	for keg: Keg in kegs:
 		if keg.roll > 0.0:
 			keg.roll = maxf(keg.roll - delta, 0.0)
@@ -1122,8 +1146,12 @@ func world_data() -> Dictionary:
 		return {}
 	var spent: Array = []
 	var lying: Array = []
+	var more: Array = []
 	for keg: Keg in kegs:
-		if keg.state == "spent" or keg.state == "lit":
+		if keg.bought:
+			if not keg.state in ["spent", "lit"]:
+				more.append([snappedf(keg.at.x, 0.1), snappedf(keg.at.y, 0.1)])
+		elif keg.state == "spent" or keg.state == "lit":
 			spent.append(keg.id)          # (a fuse burning as the world is saved has burnt)
 		elif keg.at.distance_to(keg.home) > 1.0:
 			lying.append([keg.id, snappedf(keg.at.x, 0.1), snappedf(keg.at.y, 0.1)])
@@ -1131,7 +1159,7 @@ func world_data() -> Dictionary:
 	for keg: Keg in kegs:
 		if keg.state == "lit" and reaches(keg.at)["fall"]:
 			st = mini(st + 1, BLASTS)
-	return {"quarry": {"stage": st, "spent": spent, "kegs": lying, "key": key_taken}}
+	return {"quarry": {"stage": st, "spent": spent, "kegs": lying, "key": key_taken, "bought": more}}
 
 
 func set_world_data(d) -> void:
@@ -1152,6 +1180,9 @@ func set_world_data(d) -> void:
 		if keg.state == "spent":
 			continue
 		keg.at = Vector2(float(row[1]), float(row[2]))
+	for row in q.get("bought", []) if q.get("bought") is Array and ok() else []:
+		if row is Array and row.size() == 2:
+			add_keg(Vector2(float(row[0]), float(row[1])) * MAP_UNIT)
 	if hut != null:
 		_look_at_hut()
 	for keg: Keg in kegs:

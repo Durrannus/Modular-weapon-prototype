@@ -42,6 +42,10 @@ static func fits(g, t: Vector2i) -> bool:
 func start() -> void:
 	goblins = _band(["goblin", "goblin", "goblin"], at + Vector2(-60, 0), "goblins")
 	hounds = _band(["hound", "hound", "hound"], at + Vector2(60, 10), "hounds")
+	_set_on_each_other()
+
+
+func _set_on_each_other() -> void:
 	# (One Rival for each foe, the same for all who are after it: goblins and hounds take turns at whoever they share.)
 	var them := [_stand_ins(goblins), _stand_ins(hounds)]
 	for k in 2:

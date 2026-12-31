@@ -15,4 +15,5 @@ static func of(amount: float, by) -> float:
 		return amount
 	if by.has_method("is_boss") and by.is_boss():
 		return amount
-	return amount * HARDER
+	var pack = by.get("pack")
+	return amount * HARDER * (1.0 + pack.STEP_HIT * pack.grown(by) if pack != null else 1.0)

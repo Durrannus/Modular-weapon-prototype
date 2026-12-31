@@ -39,8 +39,9 @@ var lying := false
 
 ## The pieces of the brute whose shield just broke, seen as he is seen (`view`: "", "_front" or "_back"; `mirrored`:
 ## the side view facing left), or null where the book has none. Added to the world beside him.
-static func throw(brute: Node2D, feet: Vector2, view: String, mirrored: bool, pixel: float) -> Node2D:
-	var strip: Dictionary = Art.json(BOOK).get("pieces", {}).get("brute_shards" + view, {})
+static func throw(brute: Node2D, feet: Vector2, view: String, mirrored: bool, pixel: float, cloth := "") -> Node2D:
+	var all: Dictionary = Art.json(BOOK).get("pieces", {})
+	var strip: Dictionary = all.get("brute_%s_shards%s" % [cloth, view], all.get("brute_shards" + view, {}))      # (its gang's colour is on the wood)
 	var tex: Texture2D = Art.texture(str(strip.get("file", ""))) if strip.has("file") else null
 	if tex == null or brute == null or brute.get_parent() == null:
 		return null

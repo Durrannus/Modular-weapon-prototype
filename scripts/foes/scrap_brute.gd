@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 ## size, feet and pace as `brute`'s). The Warlord keeps his bronze shield in the picture until his are drawn.
 func art_name() -> String:
 	if broken and not elite and actors_of(BOOK, "enemies").has(BROKEN_ART):
-		return BROKEN_ART
+		return dressed(BROKEN_ART)
 	return super.art_name()
 
 
@@ -131,7 +131,7 @@ func _throw_pieces() -> void:
 	if info.is_empty() or not info.get("strips", {}).has("crack"):
 		return
 	var seen := _shown("crack", info)
-	pieces = ShieldPieces.throw(self, global_position + _feet(), str(seen[0]).trim_prefix("crack"), bool(seen[1]), art_px())
+	pieces = ShieldPieces.throw(self, global_position + _feet(), str(seen[0]).trim_prefix("crack"), bool(seen[1]), art_px(), pack.cloth if pack != null else "")
 	if pieces != null:
 		pieces.wait = crack_len()
 		pieces.visible = pieces.wait <= 0.0
@@ -222,7 +222,7 @@ func _fight(delta: float) -> Vector2:
 
 
 func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
-	if dead or immune:
+	if dead or immune or beside_you():
 		return
 	var weight := blow_weight
 	blow_weight = 0

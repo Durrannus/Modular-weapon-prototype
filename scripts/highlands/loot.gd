@@ -160,6 +160,9 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
 static var FANG_CHANCE := 0.25     # how often a hound has a fang to leave (every one until 26 December 2026; Darren: "hound fangs too common i have 33"). An elite always has
 static var ELITE_MEMORY := 40
+static var GROWN_ORE := 0.35       # goblins grown with the game (goblin_split.gd `step`): how often one leaves an iron ore ...
+static var GROWN_BAR := 0.05       # ... or a bar, ...
+static var GROWN_COINS := 0.25     # ... and how much more an elite's coins are, a step
 static var ELITE_COINS_MIN := 3     # (5 to 10 until version 172, 15 to 30 until 93: every coin number was cut both times)
 static var ELITE_COINS_MAX := 6
 static var ELITE_ORE_MIN := 3       # an elite leaves a little ore (since version 60; bars before)
@@ -773,6 +776,7 @@ func foe_died(e) -> void:
 		return
 	var at: Vector2 = e.global_position + Vector2(0, -8)
 	var elite := bool(e.get("elite"))
+	var grown: int = e.pack.grown(e) if e.get("pack") != null else 0      # (how far his gang has grown: goblin_split.gd)
 	var memory := int(ELITE_MEMORY) if elite else int(MEMORY_FOR.get(str(e.kind), 0))
 	if game != null and "night" in game and game.night != null:
 		memory = roundi(float(memory) * game.night.memory_share(e))      # (a kill in the dark gives more: version 73)
@@ -781,10 +785,10 @@ func foe_died(e) -> void:
 	var kind := "tin_ore"
 	if elite:
 		# What decides what you get is asked of the game's shared dice, so two computers playing together agree.
-		coins = floori(Sim.between(float(ELITE_COINS_MIN), float(ELITE_COINS_MAX) + 0.999))
+		coins = roundi(floorf(Sim.between(float(ELITE_COINS_MIN), float(ELITE_COINS_MAX) + 0.999)) * (1.0 + GROWN_COINS * grown))
 		ore = floori(Sim.between(float(ELITE_ORE_MIN), float(maxi(ELITE_ORE_MAX, ELITE_ORE_MIN)) + 0.999))
 		Sim.chance()          # (the dice once decided copper here: still thrown, so every later roll is as before)
-		kind = "tin_ore"      # version 130, Darren: "enemies don't drop any" copper
+		kind = "tin_ore" if grown == 0 else "iron_ore"      # version 130, Darren: "enemies don't drop any" copper
 	for i in players.size():
 		if is_instance_valid(players[i]):
 			give(i, "memory", memory, at, 0.15)
@@ -799,6 +803,9 @@ func foe_died(e) -> void:
 			give(who, str(item), int(left[item]), at, 0.12)
 		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
 			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)
+		if grown > 0 and str(e.kind) in PART_KINDS:
+			give(who, "iron_ore", 1 if Sim.chance() < float(GROWN_ORE) else 0, at, 0.1)
+			give(who, "iron_bar", 1 if Sim.chance() < float(GROWN_BAR) else 0, at, 0.1)
 	# Its piece of the Warhorn: one, on the ground, while nobody carries that piece and none lies anywhere.
 	var piece := str(HORN.get(str(e.kind), "")) if elite and e.has_meta("horn") and not _horn_mended() else ""
 	if piece != "" and (squad_holds(piece) or drops.has(piece)):

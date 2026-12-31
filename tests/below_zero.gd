@@ -125,11 +125,11 @@ func _copy(to: String, below: bool, repeats := true) -> void:
 	_change(to, H + "land_map.gd", [["const LOW := -384 ", "const LOW := %d " % (mid - 768)], ["const MID := 384 ", "const MID := %d " % mid]])
 	_change(to, H + "world_gen.gd", [
 		# (the Highlands' own ground ends at 0 and at SIZE: there the two would not be alike)
-		["if x < 1 or y < 1 or x >= S - 1 or y >= S - 1:", "if not LandMap.WHOLE.grow(-1).has_point(Vector2i(x, y)):"],
-		["if x < 0 or y < 0 or x >= S or y >= S:", "if not LandMap.WHOLE.has_point(Vector2i(x, y)):"],
-		["if at.x < 2 or at.y < 2 or at.x >= S - 2 or at.y >= S - 2:", "if not LandMap.WHOLE.grow(-2).has_point(at):"],
-		["maxi(floori(at.x - ex), 4)", "floori(at.x - ex)"], ["maxi(floori(at.y - ey), 4)", "floori(at.y - ey)"],
-		["mini(ceili(at.x + ex), S - 5)", "ceili(at.x + ex)"], ["mini(ceili(at.y + ey), S - 5)", "ceili(at.y + ey)"]])
+		["if x < first + 1 or y < first + 1 or x >= past - 1 or y >= past - 1:", "if not LandMap.WHOLE.grow(-1).has_point(Vector2i(x, y)):"],
+		["if x < first or y < first or x >= past or y >= past:", "if not LandMap.WHOLE.has_point(Vector2i(x, y)):"],
+		["if at.x < first + 2 or at.y < first + 2 or at.x >= past - 2 or at.y >= past - 2:", "if not LandMap.WHOLE.grow(-2).has_point(at):"],
+		["maxi(floori(at.x - ex), first + 4)", "floori(at.x - ex)"], ["maxi(floori(at.y - ey), first + 4)", "floori(at.y - ey)"],
+		["mini(ceili(at.x + ex), past - 5)", "ceili(at.x + ex)"], ["mini(ceili(at.y + ey), past - 5)", "ceili(at.y + ey)"]])
 	if not repeats:
 		_change(to, "scripts/forest/forest_map.gd", [["const AREA := Rect2i(239, 200,", "const AREA := Rect2i(%d, %d," % [239 - 384 + mid, 200 - 384 + mid]]])
 		return

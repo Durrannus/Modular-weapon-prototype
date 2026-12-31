@@ -319,7 +319,7 @@ func _grows(m: Dictionary) -> bool:
 ## Is the ground this plant stands on still the moor's own: not laid or built over, nor one of the places' own?
 func open_ground(m: Dictionary) -> bool:
 	var t := LandMap.tile_at(int(m["x"]), int(m["y"]))
-	for name in ["cairns", "fault", "pages", "stashes", "beacons"]:      # (nor on the ground those keep for themselves)
+	for name in ["cairns", "fault", "pages", "stashes", "beacons", "split"]:      # (nor on the ground those keep for themselves)
 		var place = game.get(name) if game != null else null
 		if place != null and place.holds(t):
 			return false

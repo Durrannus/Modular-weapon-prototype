@@ -642,7 +642,7 @@ func _drop_thread(where: Vector2) -> void:
 
 ## What the card says when the first hoard is opened. (Stand-in words: the story is Darren's to write.)
 func won_text() -> String:
-	return "One Blank stone lies in front of the hoard. Carry it to the forge and hand it in: it upgrades this world's forge, and every player may then choose a new rune for their weapon here.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too: with them, everyone in this world can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
+	return "One Blank stone lies in front of the hoard. Carry it to the forge and hand it in: it upgrades this world's forge, and every player may then choose a new rune for their weapon here.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too: with them, everyone in this world can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. The goblins at his gate sell another."
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -721,6 +721,14 @@ func _shot_at() -> bool:
 ## opens it from either side, without the horn: whoever fell and comes back, a friend who joins late and a world loaded
 ## with somebody inside all get through.
 func _tick_gate(delta: float) -> void:
+	if peace():
+		foes.gate_watch = false
+		if not gate_up:                # (the way to the goblins' market: its bars stay up for good)
+			gate_open = true
+			gate_up = true
+			gate_in = -1.0
+			yard.set_gate("main", true, not _near(gate_feet(), GATE_WATCH), false)
+		return
 	if foes != null:
 		foes.gate_watch = not gate_up and (horn or gate_open) and _near(gate_feet(), GATE_WATCH)
 	if gate_in >= 0.0:
@@ -754,6 +762,16 @@ func _raise() -> void:
 	gate_clear = 0.0
 	gate_up = true
 	_show()
+
+
+## Is the Gatehouse the goblins' market by now (goblin_split.gd)? Then the horn is blown at his own gate, at the back of it (his_gate.gd).
+func peace() -> bool:
+	return game != null and "split" in game and game.split != null and game.split.gate != null
+
+
+## Is the way in to him shut, until the horn is blown?
+func _shut() -> bool:
+	return not game.split.gate.run if peace() else not gate_open
 
 
 ## Somebody uses the gate: with the horn, it opens; once it has, anybody raises it again.
@@ -1479,8 +1497,8 @@ func quest(pieces: int) -> Dictionary:
 	if thread == "carried":
 		return {"id": "twice", "name": "The Twice Thread", "text": "Hand Rattlecrown's rings in at the forge: it can thread Twice from then on."}
 	if horn:
-		var text := "Blow the Rusted Warhorn at the Scrapyard gate, far to the %s in the outer ring." % side_word()
-		if gate_open:
+		var text := "Blow the Rusted Warhorn at %s, far to the %s in the outer ring." % ["Rattlecrown's gate, behind the goblins' market" if peace() else "the Scrapyard gate", side_word()]
+		if not _shut():
 			var pulled: int = yard.pulled.size() if yard != null else 0
 			text = "Beat each room of the Scrapyard to open the next, and pull the three levers that open Rattlecrown's door: %d of 3." % pulled
 			if yard != null and yard.all_pulled():
@@ -1503,6 +1521,8 @@ func sign_target() -> Vector2:
 		return hoard_feet() + Vector2(0, -16)
 	if not horn or stage != "wait":
 		return Vector2.INF
+	if peace() and _shut():
+		return (game.split.gate.at() if _anyone_inside() else gate_feet()) + Vector2(0, -30)
 	if gate_open:
 		if not _anyone_inside():
 			return gate_feet() + Vector2(0, -30)      # (back at the gate, which came down behind the squad)
