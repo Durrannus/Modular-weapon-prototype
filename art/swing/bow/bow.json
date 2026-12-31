@@ -2280,6 +2280,44 @@
     ]
    }
   },
+  "steel_arrows": {
+   "name": "Steel Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "slim (21 Nov); lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
   "iron_broadhead": {
    "name": "Iron Broadhead Arrows",
    "fly": {

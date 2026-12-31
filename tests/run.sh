@@ -46,7 +46,7 @@ WEAPONS="test_swing_build blade_shapes holds hand_parts bow bow_runes hammer ham
 CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches cave_opening pad_buttons cave_prison join_code sounds packed code_shape menu_clicks crash_reports steam_link"
 FOREST="forest forest_finds forest_dig forest_foes forest_yard forest_herbalist forest_woodcutter"
 # Run on their own, never by an area: they need a window, or two copies of the game, or are the version's.
-BY_HAND="light_cuts online_forest online_farm online_cave online_highlands online_scenes online_lobby online_saves version_check online_split online_rival"
+BY_HAND="light_cuts online_forest online_farm online_cave online_highlands online_scenes online_lobby online_saves version_check online_split online_rival online_steel"
 # Timed, so run with nothing beside them.
 ALONE=" highlands_snow highlands_foes highlands_potions "
 
