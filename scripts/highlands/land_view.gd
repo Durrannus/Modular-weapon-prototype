@@ -263,7 +263,7 @@ func _ask_wanted(most := 1 << 30) -> Rect2i:
 	var missing: Array = []
 	for cy in range(want.position.y, want.end.y):
 		for cx in range(want.position.x, want.end.x):
-			if not chunks.has(LandMap.chunk_key(cx, cy)):
+			if not chunks.has(LandMap.chunk_key(cx, cy)) and not map.elsewhere(cx, cy):
 				missing.append(Vector2i(cx, cy))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_squared_to(mid) < Vector2(b).distance_squared_to(mid))
 	var view: Rect2 = rig.view_rect()
@@ -284,7 +284,7 @@ func unpainted_in_view() -> int:
 	for cy in range(floori(view.position.y / CHUNK), floori((view.end.y - 1.0) / CHUNK) + 1):
 		for cx in range(floori(view.position.x / CHUNK), floori((view.end.x - 1.0) / CHUNK) + 1):
 			var c = chunks.get(LandMap.chunk_key(cx, cy))
-			if c == null or c["sprite"] == null:
+			if (c == null or c["sprite"] == null) and not map.elsewhere(cx, cy):
 				n += 1
 	return n
 
@@ -356,6 +356,8 @@ func _ensure(cx: int, cy: int, same = null):
 	var key := LandMap.chunk_key(cx, cy)
 	if chunks.has(key):
 		return same
+	if map.elsewhere(cx, cy):
+		return same                    # (another biome's own view draws it: biomes.gd)
 	var c := {"at": Vector2i(cx, cy), "sprite": null, "things": [], "by_thing": {}}
 	_stand_things(c)
 	chunks[key] = c

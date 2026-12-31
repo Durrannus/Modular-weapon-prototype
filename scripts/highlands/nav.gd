@@ -43,7 +43,7 @@ const LOOK := 6000               # when ground is shut, how many tiles are looke
 func setup(map_: LandMap) -> void:
 	var t0 := Time.get_ticks_usec()
 	map = map_
-	region = map.region.grow(2).intersection(LandMap.WHOLE)
+	region = map.all_ground().grow(2).intersection(LandMap.WHOLE)
 	grid.region = region
 	grid.cell_size = Vector2(TILE, TILE)
 	grid.offset = Vector2(TILE, TILE) * 0.5
@@ -73,9 +73,69 @@ func setup(map_: LandMap) -> void:
 	made_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 
-## What every tile is, as far as walking goes (the forest's shut ground counts as rock: forest/foes/forest_nav.gd).
+## What every tile is, as far as walking goes: what is shut by what stands close on it (another biome's trees) counts as
+## rock.
 func _kinds() -> PackedByteArray:
-	return map.kinds
+	if map.lands.is_empty():
+		return map.kinds
+	var out := map.kinds.duplicate()
+	var thick := map.thick
+	for l: Dictionary in map.lands:
+		var box: Rect2i = l["box"]
+		for y in range(box.position.y, box.end.y):
+			var row := LandMap.key(0, y)
+			for i in range(row + box.position.x, row + box.end.x):
+				if thick[i] != 0:
+					out[i] = LandMap.ROCK
+	return out
+
+
+## A row of another biome's ground, all of it rock until now, has been laid on the land (biomes.gd, a few in a tick): its
+## open tiles are free from now on, and each belongs to the stretch of free ground beside or above it. It says nothing of
+## a way's having changed (`stamp`): nobody can have been going there. Far cheaper than `tile_changed` for each.
+func row_laid(y: int, x0: int, x1: int) -> void:
+	var kinds := map.kinds
+	var thick := map.thick
+	var row := LandMap.key(0, y)
+	var up := _at(Vector2i(0, y - 1))
+	var here := _at(Vector2i(0, y))
+	var from := -1
+	var left := 0
+	for x in range(x0, x1 + 1):
+		var k := kinds[row + x]
+		if x == x1 or thick[row + x] != 0 or k >= LandMap.WATER and k <= LandMap.COPPER:
+			if from >= 0:
+				grid.fill_solid_region(Rect2i(from, y, x - from, 1), false)
+			from = -1
+			left = 0
+			continue
+		if from < 0:
+			from = x
+		if not labels_ok:
+			continue
+		var over := label[up + x]
+		if left == 0:
+			left = over
+			if left == 0:
+				left = parent.size()
+				parent.append(left)
+		elif over != 0 and over != left:
+			var a := _find(left)
+			var b := _find(over)
+			if a != b:
+				parent[maxi(a, b)] = mini(a, b)
+		label[here + x] = left
+
+
+## And what stands on it (once every row is laid): each broad thing fills its tile. (Not told to the stretches, as in
+## `labels`: a boulder or a tree never closes a way.)
+func things_laid(list: Array) -> void:
+	for t: Dictionary in list:
+		var at := _tile_of_thing(t)
+		if _broad(t) and region.has_point(at):
+			var key := LandMap.key(at.x, at.y)
+			covered[key] = int(covered.get(key, 0)) + 1
+			grid.set_point_solid(at, true)
 
 
 static func _broad(t: Dictionary) -> bool:
@@ -399,12 +459,12 @@ func clear(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
-## Can one place be seen from the other? Rock hides; water, boulders and bushes do not.
+## Can one place be seen from the other? Rock and close trees hide; water, boulders and bushes do not.
 func sees(from: Vector2, to: Vector2) -> bool:
 	var d := to - from
 	var n := maxi(ceili(d.length() / 14.0), 1)
 	for i in range(1, n):
 		var at := tile_of(from + d * (float(i) / float(n)))
-		if map.is_rock(at.x, at.y):
+		if map.is_rock(at.x, at.y) or not map.thick.is_empty() and map.thick[LandMap.key(at.x, at.y)] != 0:
 			return false
 	return true

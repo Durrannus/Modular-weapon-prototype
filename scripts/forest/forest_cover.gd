@@ -7,6 +7,7 @@ extends RefCounted
 ## Worked out for a chunk at a time in half tiles, from the pieces' own pictures. The same chunk always comes out the same.
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const Breath := preload("res://scripts/breath.gd")
 const CHUNK := ForestMap.CHUNK
 const REACH := 5                       # tiles round a chunk that its own cells are kept for: as far as a piece can stick out
 const SIDE := (CHUNK + REACH * 2) * 2  # half tiles along a side of them
@@ -153,6 +154,7 @@ func _mask(name: String, flip: bool) -> PackedInt32Array:
 	var key := name + ("<" if flip else "")
 	if _masks.has(key):
 		return _masks[key]
+	Breath.take()
 	var p: Dictionary = looks.book[name]
 	var r: Array = p["rect"]
 	var foot := Vector2i(r[2] - p["foot"][0] if flip else p["foot"][0], p["foot"][1])

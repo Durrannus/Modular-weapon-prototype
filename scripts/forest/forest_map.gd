@@ -5,7 +5,8 @@ extends "res://scripts/highlands/land_map.gd"
 ## A forest's walls are its trees. A tile under close trees keeps the ground it stands on in `kinds` (the painter paints
 ## moss and fern there) and is shut by `thick`; rock and water shut as they do everywhere.
 
-const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the land's tiles (while it is a land of its own)
+const Breath := preload("res://scripts/breath.gd")
+const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the land's tiles while it is a land of its own (the lab's); in a world it lies where highlands/biomes.gd puts it
 const RIM := 3                                 # this near the edge of the forest's ground rock is never dug
 const ORES := ["", "iron_ore", "coal"]         # what a tile's ore gives, by `ores`
 
@@ -17,7 +18,6 @@ const GROUNDS := ["The old woods", "The bog", "The thorns", "The iron hills", "T
 enum { CLEAR, TREES, BRAMBLES, BURNT, WALL, TRUNK, ROOTS }
 
 var grounds := PackedByteArray()      # by `key`: which of the six grounds (and the moor's edge) a tile is
-var thick := PackedByteArray()        # by `key`: CLEAR, or what stands on it so close that nobody gets through
 var ores := PackedByteArray()         # by `key`: 1 iron, 2 coal, in the hills' rock
 var burn := PackedByteArray()         # by `key`: how scorched, 0 to 255 (the side that looks to the Ashen Fields)
 var places: Array = []                # [{id, name, at, door, rx, ry, reach}] in tiles (forest_gen.gd PLACES)
@@ -35,7 +35,7 @@ var scrap := Rect2i()                 # the Scrapyard's back, in the strip of th
 var oak_keep := Rect2i()              # the ground kept for the inside of the Hollow Oak
 
 
-func _init(fresh := true) -> void:
+func _init(fresh := true, corner := AREA.position) -> void:
 	super(fresh)
 	if not fresh:
 		return
@@ -43,21 +43,16 @@ func _init(fresh := true) -> void:
 	for bytes in [grounds, thick, ores, burn]:
 		bytes.resize(COUNT)
 	thick.fill(TREES)
-	region = AREA
+	region = Rect2i(corner, AREA.size)
 
 
 func frozen(same = null) -> RefCounted:
 	var f = super(same)
 	f.grounds = grounds
-	f.thick = thick
 	f.ores = ores
 	f.burn = burn
 	f.shades = shades
 	return f
-
-
-func walkable(x: int, y: int) -> bool:
-	return super(x, y) and thick[key(x, y)] == CLEAR
 
 
 func ground(x: int, y: int) -> int:
@@ -120,6 +115,8 @@ func steps(from: Array) -> PackedInt32Array:
 	while n < line.size():
 		var at := line[n]
 		n += 1
+		if n & 1023 == 0:
+			Breath.take()
 		for d in [1, -1, w, -w]:
 			var i: int = at + d
 			if i >= 0 and i < far.size() and far[i] < 0 and open[i] == 1:
@@ -135,6 +132,7 @@ func _open_tiles() -> PackedByteArray:
 	var i := 0
 	for y in range(region.position.y, region.end.y):
 		var row := key(0, y)
+		Breath.take()
 		for x in range(region.position.x, region.end.x):
 			var k := kinds[row + x]
 			if thick[row + x] == CLEAR and (k < WATER or k > COPPER):

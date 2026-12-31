@@ -389,6 +389,11 @@ func seen_count() -> int:
 	return explored.count(255)
 
 
+## Another biome's ground is there now (biomes.gd).
+func land_came() -> void:
+	_dug = -1
+
+
 ## Bring the pictures up to date with what has been seen and dug.
 func _refresh() -> void:
 	if _seen_dirty:
@@ -729,7 +734,7 @@ func tile_at(at: Vector2) -> Vector2i:
 ## Where the squad would land for a click on `tile`: itself if it can be stood on, else the nearest tile that can
 ## within GO_NEAR, else (-1, -1).
 func landing(tile: Vector2i) -> Vector2i:
-	if tile == LandMap.NOWHERE or not map.region.has_point(tile):
+	if tile == LandMap.NOWHERE or not map.all_ground().has_point(tile):
 		return LandMap.NOWHERE
 	if nav != null:
 		var free: Vector2i = nav.nearest_free(tile, GO_NEAR)
@@ -1098,10 +1103,10 @@ func area() -> Rect2:
 ## The part of the land the whole map shows (tiles): everything that has been seen, with a little room around it.
 func shown_tiles() -> Rect2:
 	if lab_on():
-		return Rect2(map.region).grow(2.0)
+		return Rect2(map.all_ground()).grow(2.0)
 	var lo := LandMap.WHOLE.end
 	var hi := LandMap.WHOLE.position - Vector2i.ONE
-	var region: Rect2i = map.region
+	var region := map.all_ground()
 	for y in range(region.position.y, region.end.y):
 		var row := explored.slice(LandMap.key(region.position.x, y), LandMap.key(region.end.x, y))
 		var first := row.find(255)
@@ -1187,7 +1192,8 @@ func _draw_screen() -> void:
 	land.set_meta("src", Rect2(src.position - Vector2(LandMap.WHOLE.position), src.size))      # (the picture begins at the whole land's corner)
 	mat.set_shader_parameter("on_paper", true)
 	mat.set_shader_parameter("dots", scale)
-	mat.set_shader_parameter("whole", Vector4(map.region.position.x, map.region.position.y, map.region.end.x, map.region.end.y) - Vector4.ONE * LandMap.LOW)
+	var ground := map.all_ground()
+	mat.set_shader_parameter("whole", Vector4(ground.position.x, ground.position.y, ground.end.x, ground.end.y) - Vector4.ONE * LandMap.LOW)
 	land.queue_redraw()
 	# The marks and the names go over it, on a child drawn after it.
 	var over := screen.get_node_or_null("Over") as Control

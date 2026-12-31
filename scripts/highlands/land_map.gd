@@ -59,7 +59,15 @@ const FIRST := 1
 var form := FIRST                # which form the land was made in (WorldGen.FORMS: 1 the first, wide one, 2 the smaller one) ...
 var rings: Array = [24.0, 106.0, 204.0, 298.0]   # ... and where its rings end, tiles from the cave (WorldGen.RINGS)
 var main_ways := {}             # (the smaller form) named place -> the tiles down the middle of the main way to it, from the cave out
-var region := Rect2i()           # the part of the map that has anything but solid rock in it
+var region := Rect2i()           # the part of the map that has anything but solid rock in it (the Highlands')
+## OTHER BIOMES ON THE SAME SHEET (README, "Joining the forest to the world, step three"; biomes.gd puts them there while the
+## game runs). `lands`: [{id, box: the ground it lies on, own: its own map, null until it is all in}]. What every tile is
+## and what shuts it is copied onto this map (`lay_row`), so whoever asks this map walks from one to the other; what is
+## done to its ground is kept by its own map (`dig` and the rest hand it on), and saved with it. `wide`: the Highlands
+## and all of them. A box is rock, that nobody digs, until its land is in.
+var lands: Array = []
+var wide := Rect2i()
+var thick := PackedByteArray()   # by `key`: 0, or what stands on a tile so close that nobody gets through (forest_map.gd: trees, thorns, roots). Empty while there is only the Highlands
 ## Ore, as the seams that run through the rock: one entry for every cluster of tin or copper tiles that touch (corners
 ## included): {kind: Veins.TIN or Veins.COPPER, cells: [Vector2i tiles], px: {Vector2i art pixel -> what it is},
 ## pockets: [Vector2i], box: Rect2i in art pixels, set: {tile -> true}, own: {art pixel outside the cluster's own
@@ -215,6 +223,8 @@ func frozen(same = null) -> RefCounted:
 	f.spawn = spawn
 	f.turn = turn
 	f.region = region
+	f.wide = wide
+	f.thick = thick                           # (never changed under a painter but in a land nobody sees yet. `lands` is not handed on: what is dug on a copy is dug on that copy only)
 	f.form = form
 	f.rings = rings
 	f.copper_from = copper_from
@@ -394,6 +404,11 @@ static func rocky(k: int) -> bool:
 func dig(x: int, y: int) -> int:
 	if x < LOW or y < LOW or x >= END or y >= END:
 		return -1
+	var its = own_map(x, y)
+	if its != null:
+		var had: int = its.dig(x, y)
+		set_kind(x, y, its.kind(x, y))
+		return had
 	var was := kinds[key(x, y)]
 	if not rocky(was):
 		return -1
@@ -408,7 +423,7 @@ func dig(x: int, y: int) -> int:
 ## Rock comes down on open ground (version 74: a rockslide): the tile becomes `k` (ROCK, TIN or COPPER). False if it
 ## cannot be walked on now (it is rock or water already) or is outside the land.
 func fill(x: int, y: int, k := ROCK) -> bool:
-	if not inside(x, y) or not walkable(x, y) or not rocky(k):
+	if not inside(x, y) or not walkable(x, y) or not rocky(k) or own_map(x, y) != null:      # (nothing comes down in another biome yet)
 		return false
 	var i := key(x, y)
 	kinds[i] = k
@@ -440,6 +455,9 @@ func add_vein(cells: Array, k: int) -> void:
 ## Rock that can never be dug: the hill the cave mouth is set into (the way down to the forge must stay), and the
 ## rim of the land that has been laid out so far (beyond it the next ring is not made yet).
 func fixed(x: int, y: int) -> bool:
+	var its = own_map(x, y)
+	if its != null:
+		return its.fixed(x, y)
 	if absi(x - mouth.x) <= 4 and y <= mouth.y and y >= mouth.y - 6:
 		return true
 	for k in keeps:
@@ -501,6 +519,10 @@ func remove_thing(t: Dictionary) -> void:
 	things.erase(t)
 	var key := chunk_of(int(t["x"]), int(t["y"]))
 	_take_out(_things_by_chunk, key, t)
+	var its = own_map(int(t["x"]) >> 4, int(t["y"]) >> 4)
+	if its != null:
+		its.remove_thing(t)
+		return
 	if added.has(t):
 		added.erase(t)
 	else:
@@ -601,7 +623,11 @@ func put_back(key: int) -> Dictionary:
 ## A thing is put on the land after the map was made (a stump where a pine stood).
 func add_thing(t: Dictionary) -> void:
 	things.append(t)
-	added.append(t)
+	var its = own_map(int(t["x"]) >> 4, int(t["y"]) >> 4)
+	if its != null:
+		its.add_thing(t)
+	else:
+		added.append(t)
 	_put_in(_things_by_chunk, chunk_of(int(t["x"]), int(t["y"])), t)
 
 
@@ -763,7 +789,54 @@ func walkable(x: int, y: int) -> bool:
 	if x < LOW or y < LOW or x >= END or y >= END:
 		return false
 	var k := kinds[y * ROW + x + ZERO]
-	return k != ROCK and k != TIN and k != COPPER and k != WATER
+	return k != ROCK and k != TIN and k != COPPER and k != WATER and (thick.is_empty() or thick[y * ROW + x + ZERO] == 0)
+
+
+# --- Another biome's ground on this sheet (biomes.gd) --------------------------------------------------------------------
+
+## The map of the biome whose ground tile (x, y) is, once it is in (null: the Highlands, or rock).
+func own_map(x: int, y: int) -> RefCounted:
+	for l: Dictionary in lands:
+		if l["own"] != null and (l["box"] as Rect2i).has_point(Vector2i(x, y)):
+			return l["own"]
+	return null
+
+
+## The Highlands and every biome's box.
+func all_ground() -> Rect2i:
+	return wide if wide.has_area() else region
+
+
+## A biome will lie on `box`, which is rock still.
+func make_room(id: String, box: Rect2i) -> void:
+	lands.append({"id": id, "box": box, "own": null})
+	wide = all_ground().merge(box)
+	if thick.is_empty():
+		thick.resize(COUNT)
+
+
+## One row of a biome's own map (`from`, made at the same place) is copied onto this one.
+func lay_row(from: RefCounted, box: Rect2i, y: int) -> void:
+	var i := key(box.position.x, y)
+	var its: PackedByteArray = from.kinds
+	var shut: PackedByteArray = from.thick
+	for k in range(i, i + box.size.x):
+		kinds[k] = its[k]
+		thick[k] = shut[k]
+
+
+## All its rows are laid: what stands on it stands on this map too, and from now on it is part of the land.
+func let_in(id: String, its: RefCounted) -> void:
+	for t: Dictionary in its.things:
+		stamp_thing(t)
+	for l: Dictionary in lands:
+		if l["id"] == id:
+			l["own"] = its
+
+
+## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'.)
+func elsewhere(cx: int, cy: int) -> bool:
+	return lands.any(func(l): return (l["box"] as Rect2i).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
 
 
 ## (No two chunks of the land share a number, below zero either: it is far fewer than 1,024 chunks wide.)

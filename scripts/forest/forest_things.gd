@@ -13,6 +13,7 @@ const Art := preload("res://scripts/art.gd")
 
 const UNIT := Art.NEW_PX
 const TILE := 32.0
+const PEG_WIDE := 16.0
 const PEGS := ["fight", "trap", "find", "site", "gather", "stag", "spark"]        # the cloths' order in art/forest/pegs.png
 ## What a peg stands for: its words, and its colour on the maps.
 const KINDS := {
@@ -53,16 +54,23 @@ func _init(map_: ForestMap, looks_: Looks) -> void:
 		_spot(s)
 
 
-## One of each is made and let go before anybody walks: the first one of a sheet reads its picture, which takes too long for
-## a frame.
-func make_ready() -> void:
-	var seen := {}
-	for all: Array in chunks.values():
+## The sheets that these are cut from (read ahead by forest_ready.gd; and each one's shadow is drawn): the first of a sheet
+## would read its picture as it is stood, which takes too long for a frame.
+func sheets() -> Array:
+	var out := {"forest/pegs.png": true, "forest/stones.png": true, "smoke/new/smoke.png": true}
+	looks.draw_shadow(PEG_WIDE)
+	for all: Array in chunks.values() + [[{"book": "sites/sites", "piece": "chest"}]]:
 		for t: Dictionary in all:
-			var one := str(t.get("book", "")) + str(t.get("piece", "")) + str(t.get("stone", ""))
-			if not seen.has(one):
-				seen[one] = true
-				stand(t).free()
+			if str(t.get("book", "#")) != "#":
+				var cut := _cut_of(t["book"], t["piece"])
+				if not cut.is_empty():
+					out[cut[0]] = true
+					looks.draw_shadow(float(cut[1][2]))
+			elif t.has("stone"):
+				var box: Array = Art.json("forest/signs.json")["stones"].get(t["stone"], [])
+				if not box.is_empty():
+					looks.draw_shadow(float(box[2]))
+	return out.keys()
 
 
 func _put(at: Vector2, what: Dictionary) -> void:
@@ -105,7 +113,7 @@ func stand(t: Dictionary) -> Node2D:
 	if t.has("stone"):
 		n = _stone(str(t["stone"]))
 	elif t.has("peg"):
-		n = _node([Looks._cut("forest/pegs.png", [18 * int(t["peg"]), 0, 18, 30], Vector2(-5, -28), Color.WHITE)], 16.0)
+		n = _node([Looks._cut("forest/pegs.png", [18 * int(t["peg"]), 0, 18, 30], Vector2(-5, -28), Color.WHITE)], PEG_WIDE)
 	elif t["book"] == "#":
 		n = looks.stand({"name": t["piece"], "at": at, "flip": t["flip"]})
 		if looks.book[t["piece"]].has("smoke"):
@@ -136,6 +144,16 @@ func _node(parts: Array, wide: float) -> Node2D:
 
 ## A piece of one of the game's other sheets: whichever way its book tells where it lies and stands.
 func _piece(sheet: String, piece: String, flip: bool) -> Node2D:
+	var cut := _cut_of(sheet, piece)
+	if cut.is_empty():
+		return Node2D.new()
+	var n := _node([Looks._cut(cut[0], cut[1], -cut[2], Color.WHITE)], float(cut[1][2]))
+	n.scale.x *= -1.0 if flip else 1.0
+	return n
+
+
+## [its picture's file, its box there, its foot in the box], or [].
+static func _cut_of(sheet: String, piece: String) -> Array:
 	var book := Art.json(sheet + ".json")
 	var p: Dictionary = {}
 	for group: String in ["pieces", "objects", "actors"]:
@@ -146,11 +164,8 @@ func _piece(sheet: String, piece: String, flip: bool) -> Node2D:
 		var strip: Dictionary = (p["strips"] as Dictionary).values()[0]
 		box = [strip["box"][0], strip["box"][1], p["cell"][0], p["cell"][1]]
 	if box.is_empty():
-		return Node2D.new()
-	var file := {"highlands/painted/painted": "highlands/painted/objects.png"}.get(sheet, sheet + ".png") as String
-	var n := _node([Looks._cut(file, box, Vector2(-foot[0], -foot[1]), Color.WHITE)], float(box[2]))
-	n.scale.x *= -1.0 if flip else 1.0
-	return n
+		return []
+	return [{"highlands/painted/painted": "highlands/painted/objects.png"}.get(sheet, sheet + ".png"), box, Vector2(foot[0], foot[1])]
 
 
 func _stone(what: String) -> Node2D:

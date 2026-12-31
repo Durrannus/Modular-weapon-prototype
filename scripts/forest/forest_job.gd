@@ -1,0 +1,81 @@
+extends RefCounted
+## ONE HOLLOWOAK FOREST BEING LAID, on a thread of its own, while the game goes on (highlands/biomes.gd): the land from its number, a
+## save's own changes done to it again, and everything its view needs (forest_ready.gd). It touches only what it makes itself
+## and the pictures' files, and never the pool of threads that paints the land: it has a thread of its own, at low priority.
+## `step`, on the game's own thread, first waits for that and then makes the pictures into something to show, one a call.
+
+const ForestGen := preload("res://scripts/forest/forest_gen.gd")
+const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const Ready := preload("res://scripts/forest/forest_ready.gd")
+const Breath := preload("res://scripts/breath.gd")
+
+static var SLOW := 0.0          # (the checks: seconds a computer dawdles before it is done)
+
+var map: ForestMap               # once it is laid (null: not yet, or given up)
+var made: Ready
+var took := {}                   # how long each part took, seconds
+var _stop: Array = []            # something in it: nobody wants the land any more
+var _thread: Thread
+var _gently := false             # the game is played meanwhile: it draws breath (breath.gd)
+
+
+## `stop`: whoever holds this list may put something in it, and the land is given up. `gently`: the game is played meanwhile.
+func start(number: int, at: Vector2i, changes, stop: Array = [], gently := false) -> void:
+	_stop = stop
+	_gently = gently
+	_thread = Thread.new()
+	_thread.start(_work.bind(number, at, changes), Thread.PRIORITY_LOW)
+
+
+func _work(number: int, at: Vector2i, changes) -> void:
+	if _gently:
+		Breath.begin()
+	var from := Time.get_ticks_usec()
+	var its := ForestGen.make(number, at, _stop)
+	if its == null:
+		return
+	if changes is Dictionary:
+		its.apply_changes(changes)
+	took["land"] = float(Time.get_ticks_usec() - from) / 1000000.0
+	from = Time.get_ticks_usec()
+	var pictures := Ready.new()
+	if not pictures.work(its, _stop):
+		pictures.let_go()
+		return
+	took["pictures"] = float(Time.get_ticks_usec() - from) / 1000000.0
+	var till := Time.get_ticks_msec() + int(SLOW * 1000.0)
+	while Time.get_ticks_msec() < till and _stop.is_empty():
+		OS.delay_msec(20)
+	map = its
+	made = pictures
+	Breath.done()
+
+
+## True once all of it is there.
+func step() -> bool:
+	if _thread != null:
+		if _thread.is_alive():
+			return false
+		_thread.wait_to_finish()
+		_thread = null
+	return made != null and made.step()
+
+
+## The same with the game standing still (a world that is opened with the forest in it already): the land and what its view
+## needs, but for what only the game's own thread may do.
+func wait() -> void:
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
+
+
+## Nobody wants it any more (the game is closing).
+func give_up() -> void:
+	_stop.append(true)
+	if _gently:
+		Breath.hurry()
+	wait()
+	if made != null:
+		made.let_go()
+	made = null
+	map = null

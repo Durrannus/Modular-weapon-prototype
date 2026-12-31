@@ -1016,6 +1016,26 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
+## Joining the forest to the world, step three: a forest laid while you play (the places builder, 31 December)
+
+Making a forest takes about five seconds. That can't happen while everybody stands and waits, and a world shouldn't make a forest nobody goes to. **So the forest is made while you play, out of sight, once somebody comes near it.** You can't walk to it yet: the way through the Scrapyard comes with step four, and until then all of this is switched off in the game.
+
+**How it goes.** Somebody comes within 160 tiles, about 22 seconds' run. The computer starts to make the forest beside the game: its land, and every picture it needs. When that is done, it is put into the world a few rows of tiles at a time, in about a second. From then on it is simply there. If somebody falls, travels or walks away meanwhile, it goes on and is finished all the same.
+
+**No hitch.** Filmed in a window at real speed on our machine, which has no graphics card and is slow at drawing: the longest frames are the walk's own, before, during and after. To manage that, the making rests twice as long as it works, and waits whenever the Highlands ahead of you are being painted. That stretches it to about 17 seconds. When somebody already stands within 40 tiles of its edge it stops resting.
+
+**The Highlands don't change.** Every tile, tree and way is where it was. The forest lies in a box of its own above them, and that box is plain rock until the forest is in it.
+
+**Saving.** A forest nobody has set foot in isn't in the save, so it can still change with the game. From the first step in it, the world keeps where it lies, how it was made, and what was dug and felled there. Such a world makes its forest behind the loading screen instead, and it comes out the same, tile for tile. Closing the game in the middle takes a second or so at the most. A world saved in the middle opens as if nobody had come near yet.
+
+**Two players online.** Each computer makes its own forest and says when it is ready. When both are, both put it in on the same ticks. Tried with one computer ten seconds slower than the other, with the one who came near falling and the other carried off in the middle: the two games stayed the same. Nobody can join a game that is already going on, so "a friend who joins in the middle" means starting again from the world as it was saved then. That was tried with a world saved half way in, and with one saved after both had walked there. All of them had the same forest.
+
+**New checks:** `tests/biomes.gd`, and `tests/online_biomes.sh` for two players.
+
+**What comes next (step four):** the forest turned and moved to meet the back of each world's Scrapyard, and the way through. Its enemies, finds, plants, torchlight, nights and map colours have to work in the real world too: in the lab they have a world of their own.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): 160 and 40 tiles; that it rests, and how much; that it is finished whatever anybody does; what a world keeps of a forest and from when; that it lies above the Highlands for now.
+
 ## Joining the forest to the world, step two: room on every side (the places builder, 31 December)
 
 A world was exactly as big as the Highlands needs, with its tiles counted from its top left corner. There was no room above the Scrapyard for a forest. **Now the land has room on every side: 1,536 tiles each way instead of 768.** The Highlands lie where they always lay, and the new room is plain rock nobody can reach. So you see no difference, and a tile's x or y can now be below zero.
@@ -4996,6 +5016,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Joining the forest to the world, step three (31 December).** All Claude's: a forest is made once somebody is within 160 tiles of it, and hurries from 40; it rests twice as long as it works; once begun it is finished whatever anybody does; a world keeps nothing of a forest until somebody has set foot in it, and then where it lies, how it was made and what was done to it; it lies above the Highlands until step four.
 
 **Joining the forest to the world, step two (31 December).** All Claude's: a land of 1,536 tiles each way, with 384 to spare on every side of the Highlands; that an older copy of the game can't open a world this version has saved; the older file kept in `saves/older/worlds/`, and nothing saved if it can't be put there; the words for that.
 

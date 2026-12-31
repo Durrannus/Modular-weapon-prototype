@@ -11,7 +11,6 @@ const OLD_TRUNK := Rect2i(-1, -1, 3, 2)   # what an ancient tree's trunk stands 
 const TRODDEN := {"woodcutter": Vector2(2, 1.5), "herbalist": Vector2(4, 2.5), "cart": Vector2(4, 2.5), "oak": Vector2(3, 2), "camp": Vector2(7, 4.5), "hideout": Vector2(3.5, 2.5)}
 const WELD := Vector2(0, -5)           # where the Weld Stone stands in the ruin, from its middle: before the mural
 const RING := 7                       # how thick the thorns stand round the Stag's grove
-const O := ForestMap.AREA.position
 
 
 static func lay(gen) -> void:
@@ -29,7 +28,7 @@ static func lay(gen) -> void:
 static func _lay_tile(gen, x: int, y: int, thick: int, kind := -1) -> void:
 	if x < 2 or y < 2 or x >= Plan.W - 2 or y >= Plan.H:
 		return
-	var i := ForestMap.key(x + O.x, y + O.y)
+	var i := ForestMap.key(x + gen.corner.x, y + gen.corner.y)
 	gen.map.thick[i] = thick
 	if kind >= 0:
 		gen.map.kinds[i] = kind
@@ -86,7 +85,7 @@ static func sign_of(id: String, s: Dictionary) -> Vector2:
 static func _tread(gen, at: Vector2, half: Vector2) -> void:
 	for t: Vector2i in _each(at, half, 1):
 		if _within(gen, at, half, t.x, t.y, 0.5) > 0.0 and t.x > 2 and t.y > 2 and t.x < Plan.W - 2:
-			var i: int = ForestMap.key(t.x + O.x, t.y + O.y)
+			var i: int = ForestMap.key(t.x + gen.corner.x, t.y + gen.corner.y)
 			if gen.map.thick[i] == ForestMap.CLEAR and gen.map.kinds[i] in [ForestMap.GRASS, ForestMap.SCRUB]:
 				gen.map.kinds[i] = ForestMap.PATH
 
@@ -96,7 +95,7 @@ static func _tread(gen, at: Vector2, half: Vector2) -> void:
 ## `deep`: a house is solid this share of its height back from its foot, so that nobody walks in behind it unseen.
 ## `through`: its doorway is a way in, not a painted dark.
 static func stand(gen, piece: String, foot: Vector2, flip := false, deep := 0.0, through := false) -> void:
-	gen.map.stood.append({"piece": piece, "at": foot + Vector2(O), "flip": flip})
+	gen.map.stood.append({"piece": piece, "at": foot + Vector2(gen.corner), "flip": flip})
 	for t: Vector2i in tiles_of(piece, foot, flip, deep, through):
 		_lay_tile(gen, t.x, t.y, ForestMap.WALL)
 
@@ -154,7 +153,7 @@ static func _shrine(gen, s: Dictionary) -> void:
 	stand(gen, "shrine", s["at"] + Vector2(0.5, 1.0))
 	for t: Vector2i in tiles_of("shrine", s["at"] + Vector2(0.5, 1.0)):
 		if absf(t.x - s["at"].x) > 1.0:
-			gen.map.kinds[ForestMap.key(t.x + O.x, t.y + O.y)] = ForestMap.WATER
+			gen.map.kinds[ForestMap.key(t.x + gen.corner.x, t.y + gen.corner.y)] = ForestMap.WATER
 
 
 ## The keepers' ruin: what is left of nine halls, three by three, each a back wall, two sides coming toward you, and low
@@ -208,7 +207,7 @@ static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 		if gen.dice.randf() < 0.85:
 			_wall(gen, ["ruin_b", "ruin_stub"][gen.dice.randi() % 2], back + Vector2(k * long * 0.34, 6.0), gen.dice.randf() < 0.5)
 		if gen.dice.randf() < 0.8:
-			gen.map.stood.append({"piece": ["ruin_flags", "ruin_flags_b"][gen.dice.randi() % 2], "at": back + Vector2(k * gen.dice.randf_range(1.5, 4.0), gen.dice.randf_range(1.2, 4.6)) + Vector2(O), "flip": gen.dice.randf() < 0.5})
+			gen.map.stood.append({"piece": ["ruin_flags", "ruin_flags_b"][gen.dice.randi() % 2], "at": back + Vector2(k * gen.dice.randf_range(1.5, 4.0), gen.dice.randf_range(1.2, 4.6)) + Vector2(gen.corner), "flip": gen.dice.randf() < 0.5})
 
 
 ## A piece of the ruin's walls, unless a way goes through there or something stands there already.
@@ -216,7 +215,7 @@ static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 static func _wall(gen, piece: String, foot: Vector2, flip := false) -> bool:
 	var through := piece == "ruin_arch"
 	for t: Vector2i in tiles_of(piece, foot, flip, 0.0, through):
-		var i: int = ForestMap.key(t.x + O.x, t.y + O.y)
+		var i: int = ForestMap.key(t.x + gen.corner.x, t.y + gen.corner.y)
 		if gen.open[t.y * Plan.W + t.x] > 0.4 or gen.map.thick[i] == ForestMap.WALL and piece in ["ruin_pillar", "ruin_b", "ruin_stub"]:
 			return false
 	stand(gen, piece, foot, flip, 0.0, through)
@@ -275,7 +274,7 @@ static func _family(gen, s: Dictionary) -> void:
 static func old_tree(gen, at: Vector2, deep := 2) -> void:
 	block(gen, at, Rect2i(OLD_TRUNK.position, Vector2i(OLD_TRUNK.size.x, deep)), ForestMap.TRUNK)
 	block(gen, at, Rect2i(OLD_TRUNK.position + Vector2i(-1, deep - 1), Vector2i(OLD_TRUNK.size.x + 2, 1)), ForestMap.TRUNK)
-	gen.map.stood.append({"piece": "ancient", "at": at.floor() + Vector2(0.5, float(deep) - 1.2) + Vector2(O), "flip": gen.dice.randf() < 0.5})
+	gen.map.stood.append({"piece": "ancient", "at": at.floor() + Vector2(0.5, float(deep) - 1.2) + Vector2(gen.corner), "flip": gen.dice.randf() < 0.5})
 
 
 static func family_tree(s: Dictionary) -> Vector2:
@@ -304,7 +303,7 @@ static func spots(gen) -> void:
 		var at := sign_of(id, p[id])
 		gen._spot("stag", at + (Vector2(1, 1) if id in ["cart", "camp"] else Vector2.ZERO), "place", id)
 		if id in ["shrine", "oak"]:
-			gen.map.stood.append({"piece": "hoofprints", "at": at + Vector2(O) + Vector2(0.5, 1.3), "flip": id == "shrine"})
+			gen.map.stood.append({"piece": "hoofprints", "at": at + Vector2(gen.corner) + Vector2(0.5, 1.3), "flip": id == "shrine"})
 	gen._spot("chest", p["bear"]["at"] + Vector2(-8, -3), "place", "bear")
 	gen._spot("chest", p["shrine"]["at"] + Vector2(-5, -2), "place", "shrine")      # (on the ground round it, to the side)
 	gen._spot("ancient", family_tree(p["family"]), "place", "family")

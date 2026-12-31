@@ -8,6 +8,7 @@ extends Node2D
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Looks := preload("res://scripts/forest/forest_looks.gd")
 const Things := preload("res://scripts/forest/forest_things.gd")
+const Ready := preload("res://scripts/forest/forest_ready.gd")
 const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Art := preload("res://scripts/art.gd")
 
@@ -16,9 +17,6 @@ const TILE := 32.0
 const CHUNK := ForestMap.CHUNK
 const AHEAD := Rect2(-330, -260, 660, 760)     # how much farther than the screen things are stood (a tall tree's foot is far below its crown)
 const A_FRAME := 1                              # chunks stood in a frame, once the screen is full
-const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", "bog", "bog_water", "thorn", "singed", "scorched", "track",
-	"#painted/grass_a", "#painted/dug_floor", "top_forest", "top_iron", "top_coal", "#painted/top_grey_joined"]
-const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]
 const THIN := 0.24                              # the leaves over somebody behind them ...
 const THIN_WOOD := 0.5                          # ... and a trunk or a wall over them
 const THIN_LOG := 0.0                           # ... and the great log over whoever is inside it: its far side and a low near rim are pieces of their own, and stay
@@ -32,30 +30,34 @@ var world: Node2D
 var solid                                       # what stops you (the Highlands' land_solid.gd): told when the land changes
 var rig
 var players: Array = []
+var made: Ready                                  # its pictures, where somebody got them ready beforehand (highlands/biomes.gd)
 var looks: Looks
 var things: Things
 var ground: Polygon2D
 var _known := {}                                # chunk -> what grows there (forest_looks.gd `things_in`), once it is worked out
 var _asked := {}                                # the chunks the thread is at, and ...
 var _task := -1                                 # ... its number (-1: none)
-var _fields := {}                               # the ground's small pictures as the shader has them, by their names there
 var chunks := {}                                # chunk -> {node, tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
 
 
 func _ready() -> void:
 	z_index = -10
-	looks = Looks.new(map)
-	things = Things.new(map, looks)
+	if made == null:
+		made = Ready.new()
+		made.work(map)
+		while not made.step():
+			pass
+	looks = made.looks
+	things = made.things
 	ground = Polygon2D.new()
 	var box := Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE)
 	ground.polygon = PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
 	ground.uv = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	var white := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGB8))
 	ground.texture = white
-	ground.material = _material()
+	made.material.set_shader_parameter("tiles", Vector2(map.region.size))
+	ground.material = made.material
 	add_child(ground)
-	looks.make_shadows()
-	things.make_ready()
 	stand_round(1 << 30)
 
 
@@ -63,39 +65,16 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-
-
-func _material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/forest_ground.gdshader")
-	m.set_shader_parameter("tiles", Vector2(map.region.size))
-	for name: String in looks.fields:
-		_fields[name] = ImageTexture.create_from_image(looks.fields[name])
-		m.set_shader_parameter(name, _fields[name])
-	m.set_shader_parameter("ores", _fields["stone"])       # (read softly, for the veins)
-	m.set_shader_parameter("ground", _array(GROUNDS))
-	m.set_shader_parameter("face", _array(FACES))
-	m.set_shader_parameter("noise", Art.texture("forest/ground/noise.png"))
-	return m
-
-
-func _array(names: Array) -> Texture2DArray:
-	var all: Array[Image] = []
-	for n: String in names:
-		var img: Image = Art.image("res://art/" + ("highlands/" + n.substr(1) if n.begins_with("#") else "forest/ground/" + n) + ".png")
-		img = img.duplicate()
-		img.convert(Image.FORMAT_RGB8)
-		all.append(img)
-	var out := Texture2DArray.new()
-	out.create_from_images(all)
-	return out
+	looks.let_go()
 
 
 func _process(delta: float) -> void:
 	stand_round(A_FRAME)
+	if chunks.is_empty():
+		return                    # (nobody is near: in a world of more than this forest that is most of the time)
 	_thin_crowns(delta)
 	for p in players:
-		if is_instance_valid(p):
+		if is_instance_valid(p) and map.region.has_point(Vector2i((p.global_position / TILE).floor())):
 			var k := 1.0 - DARK * looks.shade_at(p.global_position / TILE)
 			p.modulate = Color(k, k, k)
 
@@ -122,11 +101,12 @@ func stand_round(most: int) -> void:
 	_ask(_chunks_of(far.grow(TILE * CHUNK)))
 
 
-static func _chunks_of(see: Rect2) -> Dictionary:
+func _chunks_of(see: Rect2) -> Dictionary:
 	var side := TILE * CHUNK
 	var out := {}
-	for cy in range(floori(see.position.y / side), floori(see.end.y / side) + 1):
-		for cx in range(floori(see.position.x / side), floori(see.end.x / side) + 1):
+	see = see.intersection(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE))
+	for cy in range(floori(see.position.y / side), ceili(see.end.y / side)) if see.has_area() else []:
+		for cx in range(floori(see.position.x / side), ceili(see.end.x / side)):
 			out[Vector2i(cx, cy)] = true
 	return out
 
@@ -265,7 +245,7 @@ func dug_now(tile: Vector2i) -> void:
 
 func dug(tiles: Array) -> void:
 	for name in looks.dug(tiles):
-		(_fields[name] as ImageTexture).update(looks.fields[name])
+		(made.fields[name] as ImageTexture).update(looks.fields[name])
 
 
 ## Something stands where nothing did (a peg in a room that was shut in the rock).

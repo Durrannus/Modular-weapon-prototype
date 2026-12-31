@@ -30,7 +30,7 @@ func ask(map: LandMap) -> void:
 	if _job >= 0 or map.kinds == _of:
 		return
 	_of = map.kinds.duplicate()
-	var region := map.region
+	var region := map.all_ground()
 	var kinds := _of
 	var out := _out
 	_job = WorkerThreadPool.add_task(func(): out[0] = work(kinds, region), false, "the hills on the map")

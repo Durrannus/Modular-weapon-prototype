@@ -127,6 +127,7 @@ const LandDark := preload("res://scripts/highlands/land_dark.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
 const Tunes := preload("res://scripts/highlands/tunes.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
@@ -226,6 +227,9 @@ var was_busy := {}               # the players whose controls a card or a line o
 var welcome := true             # show the arrival card (tests switch it off)
 var music                       # the music player (scripts/music.gd)
 var room                        # the forge room under the door by the cave (forge_room.gd)
+var biome_plan: Array = []       # the world's other biomes, as the land was laid out (biomes.gd)
+var given_up: Array = []         # something in it: this world is not opened after all (opening.gd)
+var biomes                       # ... and what becomes of them while it is played
 var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
@@ -342,6 +346,8 @@ func lay_land() -> void:
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's.
 	crown_plan = CrownPlan.make(map)
 	CrownPlan.stamp(map, crown_plan)
+	biome_plan = Biomes.plan(map, crown_plan, world_save if not new_world else {})     # (the other biomes: room is made for them, and one that somebody has been in is laid beside all this)
+	Biomes.begin(biome_plan, world_seed, given_up)
 	if crown_plan.get("ok", false):
 		chest_plan.append_array(crown_plan["chests"])
 	QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
@@ -432,6 +438,7 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had, Uniques.far_out(map))
 	Uniques.place(chest_plan, uniques)
 	chest_plan.append_array(QuarryPlan.chests(map, quarry_plan))     # (no unique lies in it: it is dealt nothing)
+	Biomes.finish(biome_plan, map)
 	_laid = map.mark()
 
 
@@ -963,6 +970,10 @@ func _ready() -> void:
 		folk.chart = charts
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
 	rig.snap()
+	biomes = Biomes.new()
+	biomes.name = "Biomes"
+	add_child(biomes)
+	biomes.setup(self, biome_plan)
 	# The first view's pictures were painted from the land as `lay_land` left it. If anything since has changed what a
 	# painter reads (nothing does today), they are thrown away and the view paints its own, as it always did.
 	if not land.ready_made.is_empty() and map.mark() != _laid:
@@ -1530,6 +1541,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(errands.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
+	if biomes != null:
+		world_save.merge(biomes.world_data(), true)
 	world_save["game"] = Version.NUMBER
 	return world_save
 
@@ -2037,6 +2050,7 @@ func _physics_process(delta: float) -> void:
 	if sites != null:
 		sites.tick(delta)
 	_tick_fillers(delta)
+	biomes.tick()
 	if errands != null:
 		errands.tick(delta)
 	if waystones != null:
@@ -2195,6 +2209,7 @@ func net_system(name: String) -> Object:
 		"folk": return folk
 		"hall": return hall
 		"waystones": return waystones
+		"biomes": return biomes
 		"trees_wait": return levels.trees_wait if levels != null else null
 	return null
 
