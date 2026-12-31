@@ -65,6 +65,7 @@ const BuildLights := preload("res://scripts/highlands/build_lights.gd")
 const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
 const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
+const Traces := preload("res://scripts/highlands/traces.gd")
 const FarmWork := preload("res://scripts/highlands/farm_work.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const Sounds := preload("res://scripts/sounds.gd")
@@ -459,12 +460,17 @@ func weapon_in_hand(i: int) -> bool:
 	return (hands[i] as Hand).slot == WEAPON_SLOT
 
 
+## Can it go on the bar? (A potion whatever is mixed in it: traces.gd.)
+static func usable(id: String) -> bool:
+	return Traces.base(id) in USABLE
+
+
 ## Puts a kind of thing from the inventory onto slot k (4 to 7) of player i's bar, or the first free one (k = -1).
 ## Whatever was there comes off (it stays in the inventory: the hotbar never holds the things themselves), and the
 ## same kind elsewhere on the hotbar moves here. The slot it went to, or -1 if it cannot go on.
 func put_on(i: int, id: String, k := -1, light := true) -> int:
 	var h: Hand = hands[i]
-	if not id in USABLE:
+	if not usable(id):
 		return -1
 	if k < 0:
 		k = FIRST_ITEM + h.items.find(id)
@@ -533,7 +539,7 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 		var spare: Array = []
 		for n in hot.size():
 			var id := Bag.now(str(hot[n]))      # (an older name: version 172)
-			if not id in USABLE or id in h.items:
+			if not usable(id) or id in h.items:
 				id = ""
 			if n < h.items.size():
 				h.items[n] = id
@@ -546,7 +552,7 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 	var places = d.get("places")
 	h.places = {}
 	for id in places if places is Dictionary else {}:
-		if Bag.now(str(id)) in USABLE and (places[id] is int or places[id] is float):
+		if usable(Bag.now(str(id))) and (places[id] is int or places[id] is float):
 			h.places[Bag.now(str(id))] = int(places[id])
 	if old:
 		h.slot = WEAPON_SLOT
@@ -588,7 +594,7 @@ func tick(delta: float, busy: bool) -> void:
 			h.bag.add("potion", int(LAB_POTIONS) - h.bag.count("potion"))
 		# Something for the hotbar that comes into the inventory goes on by itself, in the first free slot (unless it
 		# was taken off by hand).
-		for id in USABLE:
+		for id in USABLE + h.bag.mixes().filter(usable):      # (a potion of another mix is another thing)
 			if (not id in BY_HAND or h.places.has(id)) and not h.kept_off.has(id) and h.bag.count(id) > 0 and not id in h.items:
 				if put_on(i, id, _place_for(h, id), false) >= 0 and clock > 1.0:
 					news.add(i, id, clock)
@@ -633,7 +639,7 @@ func tick(delta: float, busy: bool) -> void:
 			h.pause -= delta
 			p.tool_look = _move_look(p, h)
 			continue
-		h.swing += delta
+		h.swing += delta * (1.0 + _brewed(i, "coltsfoot") if TOOLS[h.tool] == "pickaxe" else 1.0)
 		if not h.struck and h.swing >= strike_at(h.length):
 			h.struck = true
 			_strike(i)
@@ -961,6 +967,11 @@ func hold_tool(i: int, tool: String) -> bool:
 	return true
 
 
+## What a plant in a potion gives player i of what it does (brews.gd; 0 without).
+func _brewed(i: int, plant: String) -> float:
+	return game.brews.much(i, plant) if game != null and "brews" in game and game.brews != null else 0.0
+
+
 ## Player i uses the thing of the bar's own in their hand (a potion is drunk). True if it was used.
 func use(i: int) -> bool:
 	var p = players[i]
@@ -982,7 +993,7 @@ func use(i: int) -> bool:
 				return false
 			h.bag.take(id, 1)
 			h.drink_wait = POTION_WAIT
-			var heal: float = p.max_hp * clampf(POTION_HEAL, 0.0, 1.0)
+			var heal: float = p.max_hp * clampf(POTION_HEAL + _brewed(i, "yarrow"), 0.0, 1.0)
 			heal = minf(heal, p.max_hp - p.hp)
 			p.hp += heal
 			p._label("+%d" % roundi(heal), Color("#7fe0c0"))
@@ -2530,8 +2541,8 @@ func _draw_hud() -> void:
 		# What has just come in, beside the hotbar: a picture and how many there are now.
 		var held: Array = []
 		var bag_w := 0.0
-		for item in Bag.ORDER:
-			if h.bag.count(item) > 0 and clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
+		for item in h.bag.listed():
+			if clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
 				held.append(item)
 				bag_w += 17.0 + _head_width(str(h.bag.count(item))) + 5.0
 		var words_w := _head_width(name) + 10.0 + _head_width(words)
@@ -2622,8 +2633,8 @@ func _draw_fresh() -> void:
 	# What has just come in, over the bar: a picture and how many there are now.
 	var held: Array = []
 	var bag_w := 0.0
-	for item in Bag.ORDER:
-		if h.bag.count(item) > 0 and clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
+	for item in h.bag.listed():
+		if clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
 			held.append(item)
 			bag_w += 17.0 + _head_width(str(h.bag.count(item))) + 5.0
 	var mats := Rect2(plate.position.x, plate.position.y - GAINED_ABOVE - (SLOT + 2.0), bag_w + 5.0, SLOT + 2.0)
@@ -2646,7 +2657,7 @@ func _draw_fresh() -> void:
 	for item in held:
 		var count := str(h.bag.count(item))
 		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(item, -9.0))) / 0.7, 0.0, 1.0)
-		if FarmWork.takes(item):
+		if FarmWork.takes(item) or Traces.MARK in item:
 			ItemArt.draw_small(panel, item, Rect2(x, mats.position.y + 3.0, 16.0, 16.0), _f(Color.WHITE))
 		else:
 			_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
@@ -2661,8 +2672,8 @@ func bar_top(i: int) -> float:
 	if not fresh():
 		return belt_rect(i).position.y - 14.0
 	var h: Hand = hands[i]
-	for item in Bag.ORDER:
-		if h.bag.count(item) > 0 and clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
+	for item in h.bag.listed():
+		if clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
 			return bar_plate(i).position.y - GAINED_ABOVE - (SLOT + 2.0)
 	return bar_plate(i).position.y
 

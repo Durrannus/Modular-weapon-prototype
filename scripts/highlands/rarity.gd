@@ -71,7 +71,7 @@ static func known(item) -> bool:
 		return false
 	if is_part(item):
 		return part_of(item) != ""
-	return item == "coins" or Bag.NAMES.has(item) or item in Bag.FarmPlants.SEEDS or Accessories.has(item) or Armour.has(item)
+	return item == "coins" or Bag.NAMES.has(Bag.Traces.base(item)) or item in Bag.FarmPlants.SEEDS or Accessories.has(item) or Armour.has(item)
 
 
 ## How rare a thing is: one of ORDER, or "" for a thing with no rarity (coins, materials).

@@ -269,8 +269,9 @@ func tick(delta: float) -> void:
 
 ## From how far (tiles) player i sees a Spark's light through the rock.
 func _sight(i: int) -> float:
-	if game != null and "brews" in game and game.brews != null and game.brews.has_method("time_left") and game.brews.time_left(i, "night_eye") > 0.0:
-		return SEEN_BY_NIGHT_EYE
+	if game != null and "brews" in game and game.brews != null and game.brews.has_method("time_left"):
+		var far := SEEN_BY_NIGHT_EYE if game.brews.time_left(i, "night_eye") > 0.0 else SEEN
+		return far * (float(game.brews.Traces.SPARK_FAR) if game.brews.pair(i, "eyebright", "foxglove") else 1.0)
 	return SEEN
 
 

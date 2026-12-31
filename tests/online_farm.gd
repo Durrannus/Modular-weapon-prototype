@@ -1,7 +1,8 @@
 extends "res://tests/online_highlands.gd"
 ## Two copies of the game in the same Highlands world, both at work on one wee farm (31 December 2026; farm.gd): they hoe, sow
 ## and water side by side, reach for the same ripe plant at the same moment, pick each other's, fell a grown tree, take its stump
-## out, turn earth back to grass, and turn to the next kind of seed. What each asks the tile is what both games must do. Run as the others are:
+## out, turn earth back to grass, and turn to the next kind of seed; they sow heather where something else was picked, brew with
+## what comes up, and drink it. What each asks the tile is what both games must do. Run as the others are:
 ##   TEST=online_farm OUT=/tmp/online_farm tests/online_highlands.sh /path/to/godot minutes=4
 
 const Plants := preload("res://scripts/highlands/farm_plants.gd")
@@ -96,6 +97,8 @@ func _each(tiles: Array, id: String, name: String, finished: Callable) -> void:
 	for t: Vector2i in tiles:
 		if over or id != "" and not await _hold(id):
 			_count("NOT " + name + ": not in the hand")
+			print("[%s] wanted %s, has %d; the bar %s, slot %d; its beds %s" % [role, id, g.tools.bag_of(me).count(id), str(g.tools.hands[me].items), g.tools.hands[me].slot,
+				str(_plots().map(func(b): return g.farm.beds.get(b, {}).get("p", "none")))])
 			return
 		await _beside(t)
 		_count(name if await _work(Nav.middle_of(t), finished.bind(t), 240) else "NOT " + name)
@@ -152,6 +155,8 @@ func _life() -> void:
 	await _meet()
 	await _each(_plots(1 - me).filter(_grown), "", "picked the other's", func(t): return not _grown(t))
 	await _meet()
+	await _mixing()
+	await _meet()
 	await _trees()
 	await _meet()
 	await _rest(120)
@@ -161,6 +166,50 @@ func _life() -> void:
 		print("FAIL: not everything was done: %s" % str(done))
 	print("[%s] the farm: %s" % [role, str(g.farm.data())])
 	_report(bad.is_empty() and done.get("hoed", 0) == 6 and done.get("sown", 0) == 6 and done.has("felled"))
+
+
+## Heather each in two beds that remember what was picked there; it comes up touched, and is brewed and drunk (traces.gd).
+func _mixing() -> void:
+	var mine: Array = []
+	var by: Array = []
+	for t in _plots():
+		var left: String = g.farm.remembers(g.farm.beds[t])
+		if left != "" and not left in by and mine.size() < 2:
+			mine.append(t)
+			by.append(left)
+	for it in [["heather_seed", 2], ["water_bottle", 1], ["moor_moss", 2]]:
+		Net.command(["test_give"] + it)
+		await _rest(2)
+	await _each(mine, "heather_seed", "sown to be touched", _grown)
+	await _meet()
+	if me == 0:
+		Net.command(["test_days", 2.1])
+	await _rest(30)
+	await _each(mine, "", "picked touched heather", func(t): return not _grown(t))
+	await _rest(60)
+	var bag = g.tools.bag_of(me)
+	_count("two kinds of it" if by.size() == 2 and by.all(func(q): return bag.count("heather=" + q) >= 2) else "NOT two kinds of it")
+	var st = g.stations
+	st.open(me, "brew")
+	await _step()
+	var sc = st.screen
+	sc.row = sc.keys().find("mending")
+	sc.shelf.mix = by.map(func(q): return "heather=" + q)
+	var whole: String = sc.shelf.whole("mending")
+	sc.confirm()
+	await _rest(20)
+	sc.close()
+	_count("brewed" if bag.count(whole) == 1 and "=" in whole else "NOT brewed")
+	if await _hold(whole):
+		for k in 90:
+			if g.brews.time_left(me, "mending") > 0.0:
+				break
+			session.local.attack_held = k % 12 < 6
+			session.local.attack_pressed = k % 12 == 0
+			await _step()
+	_count("drunk" if g.brews.time_left(me, "mending") > 0.0 and g.brews.mixed[me]["mending"].size() == 2 else "NOT drunk")
+	await _meet()
+	print("[%s] in them: %s" % [role, str(g.brews.mixed)])
 
 
 ## A pine each, watered until it is grown; each fells the other's and takes its stump out; then the earth goes back to grass.

@@ -15,6 +15,9 @@ extends Node2D
 ## one time in four, from when somebody here first has a hoe (`begun`: no seeds that nobody could use yet); a tree needs the
 ## eight tiles round it free of other trees.
 ##
+## THE GROUND REMEMBERS (traces.gd): a bed keeps the last plant picked there, its petals lie on it, and heather sown in it comes up
+## touched by that plant and clears it. Wild heather is plain; sowing anything else sweeps it away.
+##
 ## THE RULES are here, how it looks is farm_look.gd's, the moves with hoe, can and seed are farm_work.gd's. It works in the
 ## Highlands and in Hollowoak Forest alike, on what both have (a LandMap, tools.gd); base building is asked where there is any.
 ## A bed grows by the world's own age, not by who is near, so nothing is counted from tick to tick: what it had grown when it
@@ -24,6 +27,8 @@ extends Node2D
 const Plants := preload("res://scripts/highlands/farm_plants.gd")
 const Look := preload("res://scripts/highlands/farm_look.gd")
 const Work := preload("res://scripts/highlands/farm_work.gd")
+const Traces := preload("res://scripts/highlands/traces.gd")
+const MixArt := preload("res://scripts/highlands/mix_art.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -62,7 +67,8 @@ var world: Node2D
 var players: Array = []
 ## tile -> {p: what grows there ("" bare earth), g: how much of it had grown (seconds, wet earth's) at `at` (the world's age),
 ## wet: the age until which it is wet, v: which of its pictures and which way round, up: 0 growing, 1 a tree that has grown (the
-## ground is green again round it), 2 its stump}
+## ground is green again round it), 2 its stump, left: the plant last picked here ("" none), touch: what the heather growing here
+## was touched by}
 var beds := {}
 var grown := {}                         # plant -> how many were grown and picked here (the herbalist asks: scripts/forest/herbalist.gd)
 var begun := false                      # has anybody in this world had a hoe?
@@ -117,6 +123,11 @@ func so_far(b: Dictionary) -> float:
 	var past := maxf(map.age - float(b["at"]), 0.0)
 	var wet := past if int(b["up"]) == 2 else clampf(float(b["wet"]) - float(b["at"]), 0.0, past)
 	return float(b["g"]) + (wet + (past - wet) * float(DRY)) * maxf(float(SPEED), 0.0)
+
+
+## What the ground shows it remembers: the last plant picked here, till heather that takes it up is half grown ("" nothing).
+func remembers(b: Dictionary) -> String:
+	return b["left"] if b["p"] == "" else b["touch"] if share(b) < 0.5 else ""
 
 
 ## The same, 0 a seed to 1 ripe (a tree: grown).
@@ -304,7 +315,7 @@ func hoe(i: int, t: Vector2i) -> bool:
 	for g in tools.plants_near(mid):
 		if not g.has("bed") and tile_of(Vector2(g["x"], g["y"]) * Art.PIXEL) == t:
 			tools._gather(i, {"plant": g, "class": g["class"], "at": mid})
-	_put(t, {"p": "", "g": 0.0, "at": snappedf(map.age, 0.1), "wet": 0.0, "v": 0, "up": 0})
+	_put(t, {"p": "", "g": 0.0, "at": snappedf(map.age, 0.1), "wet": 0.0, "v": 0, "up": 0, "left": "", "touch": ""})
 	return true
 
 
@@ -317,7 +328,7 @@ func turn_back(i: int, t: Vector2i) -> void:
 		harvest(i, t)
 	elif b["p"] != "":
 		_give(i, Plants.seed_of(b["p"]), 1, foot(t))
-		b["p"] = ""
+		b.merge({"p": "", "left": b["touch"], "touch": ""}, true)      # (what the heather had taken up is in the ground again)
 		_put(t, b)
 	else:
 		_put(t, null)
@@ -334,7 +345,8 @@ func sow(i: int, t: Vector2i, id: String) -> bool:
 	if why_sow(t, id) != "" or not tools.bag_of(i).take(id, 1):
 		return false
 	var b: Dictionary = beds[t]
-	b.merge({"p": Plants.of_seed(id), "g": 0.0, "at": snappedf(map.age, 0.1), "v": int(Sim.chance() * 4.0) % 4}, true)
+	b.merge({"p": Plants.of_seed(id), "g": 0.0, "at": snappedf(map.age, 0.1), "v": int(Sim.chance() * 4.0) % 4,
+		"touch": b["left"] if Plants.of_seed(id) == Traces.HEATHER else "", "left": ""}, true)
 	_put(t, b)
 	look.hide_for(t, PutMove.seen_after(players[i]))
 	return true
@@ -355,13 +367,23 @@ func harvest(i: int, t: Vector2i) -> void:
 	var item: String = b["p"]
 	var at := foot(t) - Vector2(0, 6)
 	grown[item] = int(grown.get(item, 0)) + 1
-	b["p"] = ""
+	var got := Traces.touched(item, [b["touch"]])
+	b.merge({"p": "", "touch": "", "left": item if Traces.PLANTS.has(item) else ""}, true)
 	_put(t, b)
+	_petals(b["left"], at)
 	tools._burst(at, 5, tools._cols(item))
 	Sfx.play(game, "swing", -12.0, 1.6)
 	Sfx.play(game, "pickup", -14.0, 1.4)
-	_give(i, item, int(GIVES), at)
+	_give(i, got, int(GIVES), at)
 	_give(i, Plants.seed_of(item), 2 if Sim.chance() < float(SEED_AGAIN) else 1, at)
+
+
+## A few petals come loose as it is picked, and drift down to where they stay.
+func _petals(plant: String, at: Vector2) -> void:
+	var cols := MixArt.petals(plant) if plant != "" else []
+	for k in 9 if not cols.is_empty() else 0:
+		tools.chips.append({"at": at + Vector2(tools.dice.randf_range(-9.0, 9.0), tools.dice.randf_range(-14.0, -4.0)), "vel": Vector2(tools.dice.randf_range(-26.0, 26.0), tools.dice.randf_range(-95.0, -55.0)),
+			"life": tools.dice.randf_range(0.36, 0.5), "col": cols[tools.dice.randi() % cols.size()], "size": Vector2(2, 1) if k % 3 == 0 else Vector2(1, 1), "px": Art.NEW_PX})
 
 
 ## Player i has gathered a wild one: does its seed come with it?
@@ -527,7 +549,7 @@ func data() -> Dictionary:
 	var rows: Array = []
 	for t in beds:
 		var b: Dictionary = beds[t]
-		rows.append([t.x, t.y, b["p"], b["g"], b["at"], b["wet"], b["v"], b["up"]])
+		rows.append([t.x, t.y, b["p"], b["g"], b["at"], b["wet"], b["v"], b["up"], b["left"], b["touch"]])
 	return {"beds": rows, "grown": grown.duplicate(), "begun": begun}
 
 
@@ -551,4 +573,10 @@ func set_data(d) -> void:
 			if _homes() != null and r[2] != "":
 				_homes().back[Plants.seed_of(r[2])] = int(_homes().back.get(Plants.seed_of(r[2]), 0)) + 1
 			continue
-		_put(t, {"p": str(r[2]), "g": float(r[3]), "at": float(r[4]), "wet": float(r[5]), "v": clampi(int(r[6]), 0, 3), "up": clampi(int(r[7]), 0, 2) if Plants.is_tree(r[2]) else 0})
+		_put(t, {"p": str(r[2]), "g": float(r[3]), "at": float(r[4]), "wet": float(r[5]), "v": clampi(int(r[6]), 0, 3), "up": clampi(int(r[7]), 0, 2) if Plants.is_tree(r[2]) else 0,
+			"left": _trace(r, 8) if r[2] == "" else "", "touch": _trace(r, 9) if r[2] == Traces.HEATHER else ""})
+
+
+## A plant a saved bed names there ("": none, or a save from before the ground remembered).
+static func _trace(r: Array, n: int) -> String:
+	return r[n] if r.size() > n and r[n] is String and Traces.PLANTS.has(r[n]) else ""

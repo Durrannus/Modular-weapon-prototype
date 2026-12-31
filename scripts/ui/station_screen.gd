@@ -41,6 +41,7 @@ const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught 
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const PartStats := preload("res://scripts/ui/part_stats.gd")
+const Shelf := preload("res://scripts/ui/brew_shelf.gd")          # (the brewing stand's: which heather goes in)
 
 const SCREEN := Vector2(640, 360)
 ## Where things are, in dots (the menus thread's numbers: its kit's layout.json).
@@ -76,6 +77,7 @@ var note_bad := false         # the news is why nothing happened (red), not what
 var page := 0                 # which of the station's pages is shown (version 103: the anvil's)
 var tab_rects: Array = []     # for the mouse: [[Rect2, page]]
 var root: Control
+var shelf := Shelf.new()
 
 
 func _ready() -> void:
@@ -87,6 +89,7 @@ func _ready() -> void:
 	root.visible = false
 	add_child(root)
 	root.draw.connect(_draw_screen)
+	shelf.screen = self
 
 
 ## What this station makes, top row first (its recipes' keys; at the anvil, then a row to break down each kind of
@@ -149,6 +152,7 @@ func open(i: int, which: String) -> void:
 	top = 0
 	column = 0
 	page = first_page()
+	shelf.open()
 	note = ""
 	opened_at = t
 	root.visible = true
@@ -197,7 +201,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var hit := _under_mouse()
-		if hit >= 0:
+		if not shelf.point(root.get_local_mouse_position()) and hit >= 0:
+			shelf.at = -1
 			row = hit
 			column = row % COLS
 		return
@@ -251,7 +256,10 @@ func _input(event: InputEvent) -> void:
 				"esc", "pad_b": close_by_hand()
 			return
 		var hit := _under_mouse()
-		if hit >= 0:
+		if shelf.point(m):
+			confirm()
+		elif hit >= 0:
+			shelf.at = -1
 			row = hit
 			column = row % COLS
 			confirm()
@@ -269,6 +277,8 @@ func _under_mouse() -> int:
 ## row's near end there; where the station has one page it comes round to the row's other end. Up and down go round too,
 ## and keep to the column they were in past a short row.
 func step(dx: int, dy: int) -> void:
+	if shelf.step(dx, dy):
+		return
 	var n := keys().size()
 	if dx != 0:
 		var line := row / COLS
@@ -313,13 +323,29 @@ func close_by_hand() -> void:
 ## Makes the picked one.
 func confirm() -> void:
 	var made := keys()
-	if made.is_empty():
+	if made.is_empty() or shelf.press():
 		return
 	row = clampi(row, 0, made.size() - 1)
 	var key := str(made[row])
 	var words := _made_words(key)
-	var lent: Dictionary = stations.from_chests(who, key)
-	Net.act(stations, "make", who, [key], func(why): _answer(key, words, lent, str(why)))
+	var lent := lent_of(key)
+	if kind == "brew":
+		Net.act(stations, "brew", who, [key, shelf.mix], func(why): _answer(key, words, lent, str(why)))
+	else:
+		Net.act(stations, "make", who, [key], func(why): _answer(key, words, lent, str(why)))
+
+
+## What it takes, what of that comes out of a chest, and why it cannot be made: at the brewing stand with the heather that is in.
+func needs_for(key: String) -> Dictionary:
+	return stations.brew_needs(key, shelf.mix) if kind == "brew" else stations.needs_of(key)
+
+
+func lent_of(key: String) -> Dictionary:
+	return stations.from_chests(who, key, shelf.mix) if kind == "brew" else stations.from_chests(who, key)
+
+
+func why_not(key: String) -> String:
+	return stations.why_not(who, key, shelf.mix) if kind == "brew" else stations.why_not(who, key)
 
 
 ## What came of it ("" it is made, else why not).
@@ -327,6 +353,8 @@ func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 	if why == "":
 		if kind == "brew":
 			Sounds.say(self, "brew")
+			words = _brewed_words(words)
+			shelf.again()
 		else:
 			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
 		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
@@ -336,6 +364,14 @@ func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 	else:
 		Sfx.play(self, "click", -14.0, 0.7)
 		say(why, 3.0, true)
+
+
+## What came of a brew nobody could know before: what a toadstool turned into, what a good pair does more.
+func _brewed_words(words: String) -> String:
+	var by := Shelf.Traces.plants(str(stations.last_made.get(who, "")))
+	if Shelf.Traces.SURPRISE in Shelf.Traces.plants(shelf.whole(Shelf.Traces.POTIONS[0])):
+		return words + " " + " ".join(PackedStringArray(Shelf.Traces.lines(by)))
+	return words + (" " + str(Shelf.Traces.pair_of(by)[2]) if not Shelf.Traces.pair_of(by).is_empty() else "")
 
 
 ## What a press that made something says.
@@ -406,7 +442,7 @@ func lines_shown() -> int:
 
 ## The board, as tall as the rows it shows.
 func board_rect() -> Rect2:
-	return Rect2(BOARD.position, Vector2(BOARD.size.x, BOARD.size.y + PITCH.y * float(lines_shown()) + 4.0))
+	return Rect2(BOARD.position, Vector2(BOARD.size.x, BOARD.size.y + PITCH.y * float(lines_shown()) + 4.0 + shelf.height()))
 
 
 ## Where slip `k` lies (the first row shown is at the top).
@@ -448,7 +484,7 @@ func sort_of(key: String) -> String:
 func need_mark(key: String) -> String:
 	if stations.tools == null or key.begins_with(stations.BREAK):
 		return ""
-	var needs: Dictionary = stations.needs_of(key)
+	var needs := needs_for(key)
 	for item in needs:
 		if stations.have(who, str(item)) < int(needs[item]):
 			return "need %d" % int(needs[item])
@@ -471,7 +507,7 @@ func mark_of(key: String) -> Array:
 		return ["have it", Crafted.INK2]
 	if stations.locked(who, key):
 		return ["not yet" if stations.waits(key) != "" else "not taught", Crafted.BAD]
-	if stations.why_not(who, key) == "":
+	if why_not(key) == "":
 		return ["ready", Crafted.GOOD]
 	if stations.recipe(key).has("perk"):      # (the Field Anvil costs nothing: it is the place, or something after you)
 		return ["not now" if stations.game.fight_near(who) else "not here", Crafted.BAD]
@@ -481,7 +517,7 @@ func mark_of(key: String) -> Array:
 ## Draws what a recipe makes in the middle of `r`, one art pixel to one dot.
 func draw_made(key: String, r: Rect2, tint := Color.WHITE) -> void:
 	var rec: Dictionary = stations.recipe(key)
-	var id := str(rec.get("id", ""))
+	var id: String = shelf.whole(str(rec.get("id", "")))
 	match str(rec.get("gives", "")):
 		"part":
 			Crafted.part(root, id, r.get_center(), 1.0, 0.0, tint)
@@ -505,6 +541,7 @@ func draw_made_big(key: String, mid: Vector2) -> void:
 	root.draw_set_transform(mid, 0.0, Vector2(2, 2))
 	draw_made(key, Rect2(-20, -20, 40, 40))
 	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	shelf.glint(root, mid)
 
 
 ## The names on this station's tabs.
@@ -541,13 +578,14 @@ func _draw_screen() -> void:
 	for k in range(top * COLS, mini((top + ROWS) * COLS, cells())):
 		if k < made.size():
 			rects.append([slip_rect(k), k])
-			_draw_slip(str(made[k]), slip_rect(k), k == row)
+			_draw_slip(str(made[k]), slip_rect(k), k == row, shelf.at < 0)
 		else:
 			_draw_more(slip_rect(k))
 	if top > 0:
 		Crafted.mark(root, "more_above", Vector2(board.end.x - 10.0, SLIP_AT.y + 2.0))
 	if top + ROWS < lines_all():
 		Crafted.mark(root, "more_below", Vector2(board.end.x - 10.0, SLIP_AT.y + PITCH.y * float(lines_shown()) - 10.0))
+	shelf.draw(root, Vector2(SLIP_AT.x, SLIP_AT.y + PITCH.y * float(lines_shown()) + 2.0))
 	if not made.is_empty():
 		_draw_tag(str(made[row]))
 
@@ -565,7 +603,7 @@ func _what() -> String:
 func prompts(pad: bool) -> Array:
 	var out: Array = []
 	if not keys().is_empty():
-		out.append(["pad_a" if pad else "e", "make it"])
+		out.append(["pad_a" if pad else "e", "make it" if shelf.at < 0 else "put it in"])
 	if pad and pages().size() > 1:      # (with a mouse the tabs are clicked; C turns the page too)
 		out.append_array([["pad_lb", ""], ["pad_rb", "page"]])
 	out.append(["pad_b" if pad else "esc", "leave"])
@@ -578,7 +616,7 @@ func slip_under(_key: String) -> String:
 
 
 ## One paper slip: what it makes, its name on two lines at most, and how you stand with it.
-func _draw_slip(key: String, r: Rect2, picked: bool) -> void:
+func _draw_slip(key: String, r: Rect2, picked: bool, pointed := true) -> void:
 	var untaught: bool = stations.locked(who, key)
 	r = Crafted.slip(root, r, picked, untaught)
 	var breaking := key.begins_with(stations.BREAK)
@@ -595,7 +633,7 @@ func _draw_slip(key: String, r: Rect2, picked: bool) -> void:
 		Crafted.ink(root, r.position + Vector2(0.0, foot + 8.0 * float(said.size())), under, "small", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	var mark := mark_of(key)
 	Crafted.ink(root, r.position + Vector2(0.0, r.size.y - 15.0), str(mark[0]), "text", mark[1], HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	if picked:
+	if picked and pointed:
 		Crafted.cursor(root, r)
 
 
@@ -638,13 +676,21 @@ static func against_words(n: Dictionary) -> String:
 ## needs: [[item, want]]}.
 func card_of(key: String) -> Dictionary:
 	var w := TAG.size.x - TAG_IN * 2.0
-	var needs: Dictionary = stations.needs_of(key).duplicate()
+	var needs := needs_for(key).duplicate()
 	if stations.opener(key) != "":      # (what opens it, before what it takes; making it never takes that)
 		needs = {stations.opener(key): 1}.merged(needs)
 	var n := numbers_of(key)
 	return {"numbers": n.get("rows", []), "against": Plain.lines(against_words(n), "small", w) if not n.is_empty() else [],
 		"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),
-		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])])}
+		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w) + (_more_lines(w) if kind == "brew" else []), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])])}
+
+
+## What the plants in the heather do besides, for the card.
+func _more_lines(w: float) -> Array:
+	var out: Array = []
+	for said in shelf.says():
+		out += Plain.lines(said, "text", w)
+	return out
 
 
 ## How far down the card the last of what a thing takes reaches, without what a chest lends (`c`: a card with less on it).
@@ -661,6 +707,8 @@ static func numbers_length(c: Dictionary) -> float:
 var _tall := {}
 
 func tag_height() -> float:
+	if shelf.on():
+		return TAG_MOST       # (it stays as it is while one heather after another goes in)
 	var on := kind + ":" + page_key()
 	var n := keys().size()
 	var like := "%d %s" % [n, str(stations.game.builds[who].to_save()) if stations.game != null and who < stations.game.builds.size() and stations.game.builds[who] != null else ""]
@@ -672,7 +720,7 @@ func tag_height() -> float:
 			# The most there is to say of it once it is made, all of it out of a chest, without what the thing is (`fits`).
 			var bare := card_of(str(key))
 			bare["about"] = []
-			var needs: Dictionary = stations.needs_of(str(key))
+			var needs := needs_for(str(key))
 			var told := Plain.lines(_made_words(str(key)), "text", w).size() + (Plain.lines("From the chest: %s." % list_words(needs), "text", w).size() if not needs.is_empty() else 0)
 			most = maxf(most, card_length(str(key), bare) + 7.0 * float(needs.size()) + 12.0 + 12.0 * float(told))
 		_tall[on] = [like, clampf(ceilf(most), TAG.size.y, TAG_MOST)]
@@ -693,7 +741,7 @@ func _draw_tag(key: String) -> void:
 	var y := r.position.y + 70.0
 	var c := card_of(key)
 	var bag = stations.tools.bag_of(who) if stations.tools != null else null
-	var lent: Dictionary = stations.from_chests(who, key) if bag != null else {}
+	var lent: Dictionary = lent_of(key) if bag != null else {}
 	var news := _news(key, w)
 	if t >= note_until and need_mark(key) != "" and not fits(key, news.size(), lent.size()):
 		news = []            # (what you are short of stands in red beside what it takes)
@@ -771,7 +819,7 @@ func carried_kind(key: String) -> String:
 	var r: Dictionary = stations.recipe(key)
 	match str(r.get("gives", "")):
 		"item":
-			return str(r["id"])
+			return shelf.whole(str(r["id"]))
 		"bars":
 			return str(r["bar"])
 	return ""
@@ -789,7 +837,7 @@ func _news(key: String, w: float) -> Array:
 			for said in Plain.lines(note.substr(at), "text", w):
 				out.append([said, Crafted.LENT])
 		return out
-	var why := str(stations.why_not(who, key))
+	var why := why_not(key)
 	if why == "" or (stations.has_it(who, key) and why == "You have it already."):
 		return out      # (its slip says "ready" or "have it")
 	var told := Plain.lines(why, "text", w - (20.0 if why.begins_with("It needs fuel") else 0.0))

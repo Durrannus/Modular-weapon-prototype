@@ -32,6 +32,8 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Sim := preload("res://scripts/sim.gd")
+const Traces := preload("res://scripts/highlands/traces.gd")      # (what the plants mixed in a potion do besides)
 
 const TILE := 32.0                 # world units a tile
 const PXU := Art.NEW_PX            # world units to one pixel of the pieces' pictures (40 to a tile)
@@ -62,6 +64,8 @@ var land
 var tools
 var players: Array = []
 var left: Array = []               # a player -> {potion: seconds left}
+var mixed: Array = []              # a player -> {potion: the plants mixed in the one that works}
+var _sum: Array = []               # a player -> {plant: how many of it work in them, two at the most} and {pair: true}, from `mixed`
 var uses: Array = []               # a player -> what the interact button would do here: {} or {what, at, words, lift}
 var hooks: Array = []              # a player -> their entry in the game's interactables
 var _moss := {}                    # chunk key -> [{n, x, y}], worked out the first time it is asked for
@@ -80,7 +84,7 @@ func setup() -> void:
 # --- What a potion does ---------------------------------------------------------------------
 
 static func drinks(id: String) -> bool:
-	return id in KINDS
+	return Traces.base(id) in KINDS
 
 
 func time_left(i: int, id: String) -> float:
@@ -96,49 +100,105 @@ func works(p, id: String) -> bool:
 	return time_left(players.find(p), id) > 0.0
 
 
-## Player i drinks one from their hand (tools.gd `use`). True if it was drunk.
+# --- What is mixed in it (traces.gd) -------------------------------------------------------------
+
+## How much the plants in what player i has drunk give them of what this plant does (0: none of it in them). Two of a plant
+## count, in one potion or in two; a third does no more.
+func much(i: int, plant: String) -> float:
+	return float(_sum[i].get(plant, 0)) * float(Traces.MUCH[plant]) if i >= 0 and i < _sum.size() else 0.0
+
+
+## Has player i drunk these two in one potion?
+func pair(i: int, one: String, other: String) -> bool:
+	return i >= 0 and i < _sum.size() and _sum[i].has(one + Traces.AND + other)
+
+
+## How strongly this potion works in player i: 1 as ever, more with foxglove in it.
+func strength(i: int, id: String) -> float:
+	return 1.0 + float((mixed[i].get(id, []) as Array).count("foxglove")) * float(Traces.MUCH["foxglove"]) if i >= 0 and i < mixed.size() else 1.0
+
+
+## What works in player i has changed: it is added up, and their body is told what the land asks of it.
+func _add_up(i: int) -> void:
+	var out := {}
+	for id in mixed[i]:
+		for plant in mixed[i][id]:
+			out[plant] = mini(int(out.get(plant, 0)) + 1, 2)
+		var row := Traces.pair_of(mixed[i][id])
+		if not row.is_empty():
+			out[row[0] + Traces.AND + row[1]] = true
+	_sum[i] = out
+	var p = players[i]
+	if is_instance_valid(p):
+		p.seen_wild = clampf(1.0 - much(i, "bog_cotton"), 0.0, 1.0)
+		p.seen_foes = clampf(1.0 - much(i, "bracken"), 0.0, 1.0)
+		p.unheard = pair(i, "bog_cotton", "harebell")
+		p.poison_lasts = clampf(1.0 - much(i, "bog_myrtle"), 0.0, 1.0)
+
+
+## The share of their health that comes back to player i each second out of a fight (gear.gd, with the Hearthstone Pebble's).
+func calm_heal(i: int, pebble: float) -> float:
+	return (pebble + much(i, "moor_moss")) * (float(Traces.QUICK_HEAL) if pair(i, "moor_moss", "yarrow") else 1.0)
+
+
+## Player i drinks one from their hand (tools.gd `use`). True if it was drunk. One of another mix takes the place of the first.
 func drink(i: int, id: String) -> bool:
 	_room()
+	var by := Traces.plants(id)
+	var whole := id
+	id = Traces.base(id)
+	var long := lasts(i) + float(by.count("fiddlehead")) * float(Traces.MUCH["fiddlehead"])
 	if i < 0 or i >= left.size() or tools == null:
 		return false
 	var p = players[i]
 	var h = tools.hands[i]
-	if time_left(i, id) > lasts(i) - FULL_ENOUGH:
+	if time_left(i, id) > long - FULL_ENOUGH and mixed[i].get(id, []) == by:
 		tools._tell(p, h, "Still working", true)
 		return false
-	if not h.bag.take(id, 1):
+	if not h.bag.take(whole, 1):
 		return false
-	left[i][id] = lasts(i)
+	left[i][id] = long
+	mixed[i][id] = by
+	_add_up(i)
+	if by.has("reeds") and Sim.chance() < float(by.count("reeds")) * float(Traces.MUCH["reeds"]):
+		tools.won(i, EMPTY, 1, p.global_position)
+		h.gained[EMPTY] = tools.clock
 	p._label(Bag.name_of(id).trim_suffix(" potion").to_upper(), COLOURS[id])
 	Sounds.say(p, "drink")
-	h.gained[id] = tools.clock
+	h.gained[whole] = tools.clock
 	_sight()
 	return true
 
 
 ## How much faster player p walks (gear.gd `pace`).
 func pace(p) -> float:
-	return 1.0 + (float(SWIFT) if works(p, "swiftfoot") else 0.0)
+	var i := players.find(p)
+	var out := float(SWIFT) * strength(i, "swiftfoot") if works(p, "swiftfoot") else 0.0
+	if much(i, "harebell") > 0.0 and not game.fight_near(i):
+		out += much(i, "harebell")
+	return 1.0 + out
 
 
 ## What a hit on player p comes to (gear.gd `armoured`).
 func softened(p, amount: float) -> float:
-	return amount * (1.0 - clampf(float(IRON), 0.0, 1.0)) if works(p, "ironhide") else amount
+	return amount * (1.0 - clampf(float(IRON) * strength(players.find(p), "ironhide"), 0.0, 1.0)) if works(p, "ironhide") else amount
 
 
 ## The map clears farther while anybody has Night-eye in them (the map is the whole squad's).
 func _sight() -> void:
 	if game == null or not ("charts" in game) or game.charts == null:
 		return
-	var far := false
+	var far := 1.0
 	for i in left.size():
-		far = far or time_left(i, "night_eye") > 0.0
-	game.charts.sight = maxf(float(SIGHT), 1.0) if far else 1.0
+		far = maxf(far, (1.0 + (float(SIGHT) - 1.0) * strength(i, "night_eye") if time_left(i, "night_eye") > 0.0 else 1.0) + much(i, "eyebright"))
+	game.charts.sight = far
 
 
 func _room() -> void:
 	while left.size() < players.size():
 		left.append({})
+		mixed.append({})
+		_sum.append({})
 		uses.append({})
 
 
@@ -154,12 +214,18 @@ func tick(delta: float) -> void:
 			for id in KINDS:
 				if tools.bag_of(i).count(id) < 1:
 					tools.bag_of(i).add(id, 1)
+		if int(Traces.LAB_GIVE) > 0:
+			var by: String = Traces.PLANTS.keys()[mini(int(Traces.LAB_GIVE), Traces.PLANTS.size()) - 1]
+			for it in [Traces.touched(Traces.HEATHER, [by]), "water_bottle", "moor_moss"]:
+				tools.bag_of(i).add(it, maxi(2 - tools.bag_of(i).count(it), 0))
 		if time_left(i, "mending") > 0.0:
-			p.hp = minf(p.hp + p.max_hp * float(MEND) * delta, p.max_hp)
+			p.hp = minf(p.hp + p.max_hp * float(MEND) * strength(i, "mending") * delta, p.max_hp)
 		for id in (left[i] as Dictionary).keys():
 			left[i][id] = float(left[i][id]) - delta
 			if float(left[i][id]) <= 0.0:
 				left[i].erase(id)
+				mixed[i].erase(id)
+				_add_up(i)
 				Sfx.play(game, "click", -14.0, 0.7)
 		uses[i] = _use_for(i)
 		if not uses[i].is_empty():
@@ -406,7 +472,7 @@ func _draw_buffs() -> void:
 				continue
 			var a := fade * (1.0 if s > 10.0 else 0.65 + 0.35 * cos(s * TAU * 0.5))
 			var at := Vector2(x, plate.position.y + 3.0 if beside else plate.position.y - 27.0)
-			ItemArt.draw(ci, "item_" + id, at, 1.0, Color(1, 1, 1, a))
+			ItemArt.draw(ci, "item_" + Traces.touched(id, mixed[i].get(id, [])), at, 1.0, Color(1, 1, 1, a))
 			Plain.text(ci, at + Vector2(-3, 15), "%d:%02d" % [int(ceilf(s)) / 60, int(ceilf(s)) % 60], "small", Color(Plain.CREAM, a), HORIZONTAL_ALIGNMENT_CENTER, 22.0)
 			x -= 24.0
 
@@ -418,14 +484,27 @@ func data(i: int) -> Dictionary:
 	for id in KINDS:
 		if time_left(i, id) > 0.0:
 			out[id] = snappedf(time_left(i, id), 1.0)
-	return {"brews": out}
+	var by := {}
+	for id in mixed[i] if i < mixed.size() else {}:
+		if not mixed[i][id].is_empty():
+			by[id] = Traces.key(Traces.touched(id, mixed[i][id]))
+	return {"brews": out}.merged({"mixed": by} if not by.is_empty() else {})
+
+
+func net_state() -> Array:
+	return [left, mixed]
 
 
 func set_data(i: int, d: Dictionary) -> void:
 	_room()
 	left[i] = {}
+	mixed[i] = {}
 	if d.get("brews") is Dictionary:
 		for id in KINDS:
 			var s = (d["brews"] as Dictionary).get(id)
 			if (s is float or s is int) and float(s) > 0.0:
 				left[i][id] = minf(float(s), float(LASTS) * 2.0)     # (a lasting boost may have made it longer)
+				var by = d["mixed"].get(id) if d.get("mixed") is Dictionary else null
+				var whole: String = id + Traces.MARK + by if by is String and by != "" else id
+				mixed[i][id] = Traces.plants(whole) if Traces.makes_sense(whole) else []
+	_add_up(i)

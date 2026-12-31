@@ -490,9 +490,8 @@ static func bag_counts(c: Dictionary) -> Array:
 	var bag := Bag.new()
 	bag.set_data(c.get("bag"))
 	var out: Array = []
-	for item in Bag.ORDER:
-		if bag.count(item) > 0:
-			out.append([item, bag.count(item)])
+	for item in bag.listed():
+		out.append([item, bag.count(item)])
 	return out
 
 

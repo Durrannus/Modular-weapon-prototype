@@ -25,6 +25,7 @@ const TILE := 32.0
 const PX := Art.NEW_PX                 # world units to a picture's pixel (40 to a tile)
 const SORT := 14.0                     # things sort by their feet, players by their middle
 const BOOK := "farm/plants.json"
+const REMEMBERS := "farm/remembers.json"      # what a plant leaves on the ground, and heather touched by it (traces.gd)
 const SNOWY := "_snow"
 const SLICE := 24                      # each bed is looked at once in so many frames, for how it has grown and dried
 const LIGHT_SLICE := 6                 # ... and in so many for the light on it
@@ -95,14 +96,14 @@ static func piece(name: String) -> Dictionary:
 		return _pieces[name]
 	var own: Dictionary = Art.json(BOOK)
 	var out := {}
-	for from in [["farm/plants.png", own.get("pieces", {}), "box"], ["highlands/painted/objects.png", Art.json("highlands/painted/painted.json").get("objects", {}), "rect"],
+	for from in [["farm/plants.png", own.get("pieces", {}), "box"], ["farm/remembers.png", Art.json(REMEMBERS).get("pieces", {}), "box"], ["highlands/painted/objects.png", Art.json("highlands/painted/painted.json").get("objects", {}), "rect"],
 			["forest/trees.png", Art.json("forest/trees.json").get("pieces", {}), "rect"]]:
 		if not from[1].has(name):
 			continue
 		var its: Dictionary = from[1][name]
 		var r: Array = its[from[2]]
 		out = {"tex": _cut(from[0], r), "size": Vector2(r[2], r[3]), "at": Vector2(float(its.get("stands_x", its["foot"][0])), float(its["foot"][1])),
-			"low": own.get("low", {}).get(name, []), "leaves": _cut(from[0], its["leaves"]) if its.has("leaves") else null}
+			"low": own.get("low", {}).get("half_heather" if name.begins_with("half_heather") else "heather_b" if from[0] == "farm/remembers.png" else name, []), "leaves": _cut(from[0], its["leaves"]) if its.has("leaves") else null}
 		break
 	_pieces[name] = out
 	return out
@@ -137,6 +138,8 @@ func name_of(t: Vector2i) -> String:
 		if int(b["up"]) == 2 and k < 0.6:
 			return _of_snow(("shoot_" if k >= 0.15 else "") + str(row[2][which]), snow)
 		return _of_snow("half_" + p, snow) if k >= 0.5 else just_sown(p, t)
+	if k >= 0.5 and b["touch"] != "":
+		return _of_snow(("" if k >= 1.0 else "half_") + "heather_" + b["touch"], snow)
 	if k >= 1.0:
 		return _of_snow(Plants.PLANTS[p][3][v % Plants.PLANTS[p][3].size()], snow)
 	if k >= 0.5:
@@ -425,11 +428,24 @@ func _draw_soil(ci: CanvasItem) -> void:
 		if tex != null:
 			ci.draw_polygon(PackedVector2Array([at, at + Vector2(TILE, 0), at + Vector2(TILE, TILE), at + Vector2(0, TILE)]), PackedColorArray(cols),
 				PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), tex)
+		_draw_left(ci, t)
 		over.append(t)
 	for t in over:
 		for q in shown[t]["over"]:
 			if not farm.map.is_picked(q["x"], q["y"]):
 				_draw_over(ci, t, q)
+
+
+## What the last plant picked here has left lying on the earth.
+func _draw_left(ci: CanvasItem, t: Vector2i) -> void:
+	var plant: String = farm.remembers(farm.beds[t])
+	var its := piece("left_%s_%s_%d" % [plant, "wet" if int(shown[t]["wet"]) > 0 else "dry", posmod(t.x * 7 + t.y * 3, 2)]) if plant != "" else {}
+	if its.is_empty():
+		return
+	var c := Color(0, 0, 0, 0)
+	for l in shown[t]["lights"]:
+		c += l * 0.25
+	ci.draw_texture_rect(its["tex"], Rect2(Vector2(t) * TILE + farm.FOOT - its["at"] * PX, its["size"] * PX), false, Color(c.r, c.g, c.b))
 
 
 ## A tree's and a stump's shadow on the grass.

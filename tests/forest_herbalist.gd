@@ -318,7 +318,7 @@ func _grow() -> void:
 	bag.add("foxglove", 6)
 	check("foxgloves picked wild don't count", her.wanted() == ["foxglove", 0, 5])
 	for k in 5:
-		g.farm.beds[Vector2i(k, 0)] = {"p": "foxglove", "g": 1e7, "at": 0.0, "wet": 0.0, "v": 0, "up": 0}
+		g.farm.beds[Vector2i(k, 0)] = {"p": "foxglove", "g": 1e7, "at": 0.0, "wet": 0.0, "v": 0, "up": 0, "left": "", "touch": ""}
 		g.farm.harvest(0, Vector2i(k, 0))
 		g.farm.beds.erase(Vector2i(k, 0))
 	check("grown ones do", her.wanted() == ["foxglove", 5, 5] and her.aim() == "Tell the herbalist: your foxgloves grew")
