@@ -7,7 +7,6 @@ extends "res://tests/highlands_tools.gd"
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_gather.gd
 
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
-const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 const SEED := 77

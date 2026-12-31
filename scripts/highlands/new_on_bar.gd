@@ -90,7 +90,9 @@ func _draw_flying(tools, ci: CanvasItem, i: int, n: Dictionary, r: Rect2, t: flo
 		at = top.lerp(r.get_center(), ease_in) - Vector2(0, 24.0 * sin(k * PI))
 		big = 2.0 if k < 0.75 else 1.0      # (whole sizes only, so its pixels stay square)
 	var name: String = tools._pic(tools.hands[i], "belt", str(n["what"]))
-	tools._sprite(ci, name, (at - tools._sprite_size(name) * big * 0.5).floor(), big)
+	ci.draw_set_transform(at.floor(), 0.0, Vector2(big, big))
+	tools.draw_named(ci, name, Rect2(-10, -10, 20, 20))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_lit(tools, ci: CanvasItem, i: int, what: String, r: Rect2, t: float, alpha: float) -> void:

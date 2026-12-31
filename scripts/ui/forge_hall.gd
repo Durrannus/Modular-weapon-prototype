@@ -712,7 +712,11 @@ func sub_page(title: String, picture: String, words: String) -> float:
 		y += 10.0
 	var x := IN_X
 	if picture != "":
-		ItemArt.draw(root, picture, Vector2(x, y + 2.0))
+		var item := picture.trim_prefix("item_")
+		if ItemArt.painted(item):
+			ItemArt.draw_small(root, item, Rect2(x - 1.0, y, 20, 20))
+		else:
+			ItemArt.draw(root, picture, Vector2(x, y + 2.0))
 		x += 22.0
 	var told := Plain.lines(words, "text", IN_X + IN_W - x)
 	var n := mini(told.size(), 3)

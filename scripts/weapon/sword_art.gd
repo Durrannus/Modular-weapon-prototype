@@ -391,32 +391,40 @@ static func mirrored(tex: Texture2D) -> Texture2D:
 ## rare, epic and unique parts' glow under it. {"tex", "at"} (where it is drawn from the frame's corner), or {} when a
 ## part is not drawn in the new look. A crystal counts as part of the head it sits in.
 static func joined(blade: String, grip: String, pommel := "", crystal := "") -> Dictionary:
-	var scale := "forge"
 	if not is_new("blades", blade) or not is_new("grips", grip) or (pommel != "" and not is_new("pommels", pommel)):
 		return {}
-	var metal := metal_for(blade)
-	var key := "%s|%s|%s|%s|%s" % [art(blade), art(grip), art(pommel), art(crystal), metal]
+	var key := "%s|%s|%s|%s|%s" % [art(blade), art(grip), art(pommel), art(crystal), metal_for(blade)]
 	if Joined.has(key):
 		return Joined.made(key)
+	var its := pieces(blade, grip, pommel, crystal)
+	return Joined.of(key, its) if not its.is_empty() else {}
+
+
+## The forge pictures it is put together from, as Joined wants them ([] when a part is not drawn in the new look).
+static func pieces(blade: String, grip: String, pommel := "", crystal := "") -> Array:
+	var scale := "forge"
+	if not is_new("blades", blade) or not is_new("grips", grip) or (pommel != "" and not is_new("pommels", pommel)):
+		return []
+	var metal := metal_for(blade)
 	var blade_tex := part_texture("blades", blade, scale)
 	var grip_tex := part_texture("grips", grip, scale, metal)
 	if blade_tex == null or grip_tex == null:
-		return {}
-	var pieces: Array = [{"tex": blade_tex, "rarity": SwingBuild.rarity(blade),
+		return []
+	var got: Array = [{"tex": blade_tex, "rarity": SwingBuild.rarity(blade),
 		"at": Vector2(blade_x(blade, scale), 0) - pic_off("blades", blade, scale, blade_tex, blade_size(blade, scale))}]
 	if crystal != "":
 		var crystal_tex := crystal_texture(crystal, scale)
 		if crystal_tex != null:
 			var seat := Vector2(blade_x(blade, scale), 0) + crystal_at(blade, scale)
-			pieces.append({"tex": crystal_tex, "at": (seat - crystal_tex.get_size() * 0.5).round(), "of": 0})
-	pieces.append({"tex": grip_tex, "rarity": SwingBuild.rarity(grip),
+			got.append({"tex": crystal_tex, "at": (seat - crystal_tex.get_size() * 0.5).round(), "of": 0})
+	got.append({"tex": grip_tex, "rarity": SwingBuild.rarity(grip),
 		"at": grip_origin(blade, scale) - pic_off("grips", grip, scale, grip_tex, grip_size(grip, scale))})
 	var pommel_tex := part_texture("pommels", pommel, scale, metal) if pommel != "" else null
 	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
 	if pommel_tex != null and not pa.is_empty():
-		pieces.append({"tex": pommel_tex, "rarity": SwingBuild.rarity(pommel),
+		got.append({"tex": pommel_tex, "rarity": SwingBuild.rarity(pommel),
 			"at": grip_origin(blade, scale) + Vector2(pa[0], pa[1]) - pic_off("pommels", pommel, scale, pommel_tex, pommel_size(pommel, scale))})
-	return Joined.of(key, pieces)
+	return got
 
 
 ## lit: slot index -> 0..1. A slot above 0.4 swaps to its _lit image.

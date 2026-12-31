@@ -246,18 +246,20 @@ static func price_tag(ci: CanvasItem, mid: Vector2, words: String, things: Array
 		for one in things:
 			w += 17.0 + ceilf(Plain.width("x%d" % int(one[1]))) + 3.0
 	w = maxf(w, 30.0)
-	var r := Rect2((mid - Vector2(w * 0.5, 0)).floor(), Vector2(w, 16))
+	# (Two dots taller for a painted picture, which would lie over its edge otherwise.)
+	var up := 2.0 if things.any(func(one): return ItemArt.painted(str(one[0]))) else 0.0
+	var r := Rect2((mid - Vector2(w * 0.5, up)).floor(), Vector2(w, 16.0 + up))
 	piece(ci, "price_tag", r, tint)
 	var x := r.position.x + 10.0
 	if things.is_empty():
 		ink(ci, Vector2(x, r.position.y + 2.0), words, "text", Color(INK, tint.a), HORIZONTAL_ALIGNMENT_CENTER, w - 13.0)
 	for one in things:
-		var pic := Rect2(x - 1.0, r.position.y - 1.0, 18, 18)
+		var pic := Rect2(x - 1.0, r.position.y - 1.0 + up * 0.5, 18, 18)
 		if ItemArt.icon_used(str(one[0])).size.x > 20.0:      # (the goat-hide rug, too big for a tag)
 			small(ci, ItemArt, str(one[0]), pic, tint)
 		else:
 			ItemArt.draw_small(ci, str(one[0]), pic, tint)
-		ink(ci, Vector2(x + 17.0, r.position.y + 2.0), "x%d" % int(one[1]), "text", Color(INK, tint.a))
+		ink(ci, Vector2(x + 17.0, r.position.y + 2.0 + up * 0.5), "x%d" % int(one[1]), "text", Color(INK, tint.a))
 		x += 20.0 + ceilf(Plain.width("x%d" % int(one[1])))
 
 

@@ -421,12 +421,18 @@ static func joined(limbs: String, grip: String) -> Dictionary:
 	var key := "bow|%s|%s|%s" % [art(limbs), art(grip), SwingBuild.metal_of(limbs)]
 	if Joined.has(key):
 		return Joined.made(key)
-	var bow := _pic("limbs", limbs, "forge")
-	var g := _pic("grips", grip, "forge", limbs)
-	if bow == null or g == null:
-		return {}
-	return Joined.of(key, [{"tex": bow, "at": Vector2.ZERO, "rarity": SwingBuild.rarity(limbs)},
-		{"tex": g, "at": forge_places(limbs, grip)[1], "rarity": SwingBuild.rarity(grip)}])
+	var its := pieces(limbs, grip)
+	return Joined.of(key, its) if not its.is_empty() else {}
+
+
+## The two forge pictures it is put together from, as Joined wants them ([] when one is not drawn in the new look).
+static func pieces(limbs: String, grip: String) -> Array:
+	var bow := _pic("limbs", limbs, "forge") if is_new("limbs", limbs) and is_new("grips", grip) else null
+	var g := _pic("grips", grip, "forge", limbs) if bow != null else null
+	if g == null:
+		return []
+	return [{"tex": bow, "at": Vector2.ZERO, "rarity": SwingBuild.rarity(limbs)},
+		{"tex": g, "at": forge_places(limbs, grip)[1], "rarity": SwingBuild.rarity(grip)}]
 
 
 ## The new art's bow on the anvil: the string, the whole bow, its grip, an arrow

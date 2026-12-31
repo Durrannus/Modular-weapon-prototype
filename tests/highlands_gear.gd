@@ -229,10 +229,10 @@ func _art() -> void:
 	var items: Dictionary = book.get("items", {})
 	_check(Accessories.ORDER.size() == 12 and Accessories.ITEMS.size() == 12 and items.size() == 12, "the twelve accessories, in the rules and in the art's book")
 	for id in Accessories.ORDER:
-		var icon := Art.texture("accessories/%s_icon.png" % id)
+		var icon := ItemArt.trinket(id)
 		var pack := Art.texture("accessories/%s_pack.png" % id)
 		var box := Accessories.box(id)
-		_check(icon != null and icon.get_size() == Vector2(24, 24), "%s has its 24 by 24 picture for the inventory" % id)
+		_check(icon != null and icon.get_size() == Vector2(20, 20) and icon.get_image().get_size() == Vector2i(40, 40), "%s has its painted picture for the inventory, 40 by 40 and drawn half size" % id)
 		_check(pack != null and pack.get_size() == Vector2(box) * 24.0, "%s has its picture for the satchel, the size of its box (%s cells)" % [id, str(box)])
 		var theirs: Array = []
 		for c in items.get(id, {}).get("cells", []):
@@ -1310,7 +1310,7 @@ func _equipment() -> void:
 	for id in Armour.ORDER:
 		_check(Armour.has(id) and Armour.SLOTS.has(Armour.slot_of(id)) and Armour.defence_of(id) > 0 and Bag.stack_of(id) == 1 and Bag.name_of(id) == Armour.name_of(id),
 			"%s is armour, worn on the %s, guards %d, lies alone in its slot" % [id, Armour.slot_of(id), Armour.defence_of(id)])
-		_check(ItemArt.icon(id) != null and ItemArt.icon(id).get_size() == Vector2(24, 24), "(the Art builder's icon for the %s is in the game)" % Armour.name_of(id))
+		_check(ItemArt.painted(id) and ItemArt.icon(id).get_size() == Vector2(20, 20) and ItemArt.icon_used(id).size.x <= 20.0 and ItemArt.icon_used(id).size.x > 5.0, "(the painted icon for the %s is in the game)" % Armour.name_of(id))
 	for slot in Armour.SLOTS:
 		_check(Art.texture("items/slot_%s.png" % slot) != null, "(and the empty %s slot's outline)" % slot)
 	# Version 95: head, body and legs; the boots' own place; the defence ladder.

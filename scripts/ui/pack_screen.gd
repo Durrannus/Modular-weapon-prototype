@@ -1804,9 +1804,9 @@ func _draw_view(i: int) -> void:
 		var lifted: bool = not v.held.is_empty() and str(v.held["from"]) == "bag" and v.held["id"] == id and n == _first_slot_of(i, id)
 		if Accessories.has(id):
 			Rarity.draw_edge(root, Rect2(at, Vector2(SLOT, SLOT)), id)
-			var icon := Art.texture("accessories/%s_icon.png" % id)
+			var icon := ItemArt.trinket(id)
 			if icon != null:
-				root.draw_texture(icon, at, Color(1, 1, 1, 0.3) if lifted else Color.WHITE)
+				root.draw_texture(icon, _mid_slot(at, icon), Color(1, 1, 1, 0.3) if lifted else Color.WHITE)
 		else:
 			_draw_thing(id, int(s[1]), at)
 			var on: int = tools.hotbar_slot(i, id) if _for_hotbar(id) else -1
@@ -1834,7 +1834,7 @@ func _draw_plain_thing(id: String, n: int, sr: Rect2, tint := Color.WHITE, pocke
 	if Bag.is_boss(id):
 		Plain.box(root, sr.grow(-1.0), 8, Color(0, 0, 0, 0), Color(Rarity.ink_of("quest"), 0.8), 2)
 	if Accessories.has(id):
-		var icon := Art.texture("accessories/%s_icon.png" % id)
+		var icon := ItemArt.trinket(id)
 		Rarity.draw_glow(root, id, mid, tint.a)      # (version 172: their own colour, softly)
 		if icon != null:
 			root.draw_texture(icon, (mid - icon.get_size() * 0.5).floor(), tint)
@@ -1892,7 +1892,7 @@ func _draw_pouch(i: int) -> void:
 			Plain.cursor(root, box.grow(-1.0))
 		else:
 			var sr := slot_rect(i, v.slot)
-			var icon := Art.texture("accessories/%s_icon.png" % id)
+			var icon := ItemArt.trinket(id)
 			if icon != null:
 				root.draw_texture(icon, (sr.get_center() - icon.get_size() * 0.5).floor() + Vector2(0, -2.0 if fmod(t, 0.8) < 0.4 else -1.0))
 			Plain.cursor(root, sr)
@@ -2182,7 +2182,7 @@ func _draw_tag_picture(id: String, at: Vector2) -> void:
 			Rarity.draw_glow(root, id, at)
 			root.draw_texture_rect(tex, Rect2((at - tex.get_size()).round(), tex.get_size() * 2.0), false)
 			return
-	var icon := Art.texture("accessories/%s_icon.png" % id) if Accessories.has(id) else ItemArt.icon(id)
+	var icon := ItemArt.trinket(id) if Accessories.has(id) else ItemArt.icon(id)
 	if Accessories.has(id):
 		Rarity.draw_glow(root, id, at)
 	if icon != null:
@@ -2380,6 +2380,11 @@ func _draw_chest(i: int, sx: float, y: float) -> void:
 		_draw_thing(str(share[n][0]), int(share[n][1]), at)
 
 
+## Where a picture's corner goes so that it lies in the middle of the slot whose corner is `at`.
+func _mid_slot(at: Vector2, tex: Texture2D) -> Vector2:
+	return at + ((Vector2(SLOT, SLOT) - tex.get_size()) * 0.5).floor()
+
+
 ## One stack in a slot, its top left at `at`: its picture, and how many under it (not for an accessory, alone in its
 ## slot).
 func _draw_thing(id: String, n: int, at: Vector2) -> void:
@@ -2389,16 +2394,16 @@ func _draw_thing(id: String, n: int, at: Vector2) -> void:
 	else:
 		Rarity.draw_edge(root, Rect2(at, Vector2(SLOT, SLOT)), id)        # (version 120: its rarity's colour)
 	if Accessories.has(id):
-		var icon := Art.texture("accessories/%s_icon.png" % id)
+		var icon := ItemArt.trinket(id)
 		if icon != null:
-			root.draw_texture(icon, at)
+			root.draw_texture(icon, _mid_slot(at, icon))
 		return
 	if Rarity.is_part(id):
 		Rarity.draw_in(root, id, Rect2(at + Vector2(2, 2), Vector2(SLOT - 4.0, SLOT - 4.0)))      # (a found part in a chest)
 		return
 	var icon := ItemArt.icon(id)
 	if icon != null:
-		root.draw_texture(icon, at)      # its own 24 by 24 icon (version 70: the healing potion)
+		root.draw_texture(icon, _mid_slot(at, icon))      # its own icon (version 70: the healing potion)
 	else:
 		ItemArt.draw(root, "item_" + id, at + Vector2(4, 4))
 	if Bag.stack_of(id) > 1 or n > 1:      # (a piece of armour lies alone in its slot, like an accessory)
@@ -2447,9 +2452,9 @@ func _draw_satchel(i: int, sx: float, y: float) -> void:
 				_draw_cursor(i, cell_rect(i, v.cell + c).position)
 		else:
 			var at := slot_rect(i, v.slot).position
-			var icon := Art.texture("accessories/%s_icon.png" % id)
+			var icon := ItemArt.trinket(id)
 			if icon != null:
-				root.draw_texture(icon, at + Vector2(0, -2.0 if fmod(t, 0.8) < 0.4 else -1.0))
+				root.draw_texture(icon, _mid_slot(at, icon) + Vector2(0, -2.0 if fmod(t, 0.8) < 0.4 else -1.0))
 			_draw_cursor(i, at)
 	elif v.side == 0:
 		_draw_cursor(i, slot_rect(i, v.slot).position)
@@ -2544,7 +2549,7 @@ func _draw_character(i: int) -> void:
 		var id: String = gear.worn_in(i, slot) if n != BOOTS_SPOT else gear.boots_of(i)
 		var tex := ItemArt.icon(id) if id != "" else Art.texture("items/slot_%s.png" % slot)
 		if tex != null:
-			root.draw_texture(tex, box.position + Vector2(1, 1))
+			root.draw_texture(tex, (box.get_center() - tex.get_size() * 0.5).floor())
 		root.draw_string(silk, Vector2(box.position.x - 10.0, box.end.y + 8.0), worn_label(n), HORIZONTAL_ALIGNMENT_CENTER, WORN_BOX + 20.0, 8, TEAL if id != "" else FAINT)
 
 	# The numbers, in three groups.

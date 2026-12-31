@@ -1978,7 +1978,8 @@ func _ground() -> void:
 		elif look.has("tex"):
 			var img: Image = (look["tex"] as Texture2D).get_image()
 			var full: Image = Rarity.icon(str(it)).get_image()
-			if img == null or img.get_used_rect().size != img.get_size() or size.x > Rarity.GROUND_BOX.x or size.y > Rarity.GROUND_BOX.y or size.y >= float(full.get_used_rect().size.y) * 0.75 + 1.0:
+			var box: Vector2 = Rarity.GROUND_THING if ItemArt.painted(str(it)) and not Accessories.has(str(it)) and not Armour.has(str(it)) else Rarity.GROUND_BOX      # (version 177: a painted stone or bar lies as big as its old picture there did)
+			if img == null or img.get_used_rect().size != img.get_size() or size.x > box.x or size.y > box.y or size.y >= float(full.get_used_rect().size.y) * 0.75 + 1.0:
 				big.append([it, size, "picture"])
 	var thimble: Vector2 = drops.look_of("tinkers_thimble")["size"]
 	_check(big.is_empty() and thimble.y <= 13.0 and thimble.x <= 12.0 and float(drops.HOVER) <= 6.0,

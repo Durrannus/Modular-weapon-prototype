@@ -17,6 +17,8 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const BarWeapon := preload("res://scripts/weapon/bar_weapon.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
@@ -493,15 +495,18 @@ func _fresh_bars() -> void:
 	for k in Tools.HOTBAR:
 		same = same and tools.slot_rect(0, k) == Hud.equip_slot(n, k)
 	_check(same, "(its eight slots are the plate's)")
-	var belt := Art.texture("items/belt_weapon_%s.png" % tools.weapon_kind(0))
-	_check(tools.slot_of(0, 0) == "weapon" and tools.weapon_kind(0) == str(p.weapon.get("weapon", "sword")) and belt != null and belt.get_size() == Vector2(16, 16),
-		"slot 1 shows the weapon: the Art builder's bar icon of its kind, 16 by 16 like a tool's (version 97)")
+	_check(tools.slot_of(0, 0) == "weapon" and tools.weapon_kind(0) == str(p.weapon.get("weapon", "sword")), "slot 1 shows the weapon")
+	_very_weapon(g)
 	var kinds_drawn := true
 	for kind in ["sword", "bow", "hammer", "staff"]:
 		var b := Art.texture("items/belt_weapon_%s.png" % kind)
-		var c := Art.texture("items/weapon_%s_icon.png" % kind)
-		kinds_drawn = kinds_drawn and b != null and b.get_size() == Vector2(16, 16) and c != null and c.get_size() == Vector2(24, 24)
-	_check(kinds_drawn, "(each kind of weapon has its bar icon, 16 by 16, and its 24 by 24 icon)")
+		kinds_drawn = kinds_drawn and b != null and b.get_size() == Vector2(16, 16)
+	_check(kinds_drawn, "(and each kind has the old bar icon, 16 by 16, to fall back on)")
+	var tools_drawn := true
+	for make in ["", "tin_", "copper_", "bronze_", "iron_"]:
+		for what in ["pickaxe", "axe"]:
+			tools_drawn = tools_drawn and Tools.painted_tool("belt_" + make + what) != ""
+	_check(tools_drawn and Tools.painted_tool("belt_mallet") == "builders_tool", "(each tool of each metal has a painted icon)")
 	var clear := true
 	var under := true
 	for k in Tools.HOTBAR:
@@ -533,9 +538,30 @@ func _fresh_bars() -> void:
 	await _frames(5)
 	_check(not g.tools.fresh() and g.tools.belt_rect(0).position.x < 320.0 and g.tools.belt_rect(1).position.x > 320.0 and g.tools.belt_rect(0).position != Hud.equip_slot(Hud.actives(g.players[0]), 0).position,
 		"two players: each has their own hotbar on their own side, as before (%s, %s)" % [str(g.tools.belt_rect(0)), str(g.tools.belt_rect(1))])
+	_very_weapon(g)
 	g.queue_free()
 	await _frames(3)
 	_check(not Hud.new_look and not Hud.fresh(1), "leaving the Highlands, the new look is off (the arena and the cave keep the HUD they had)")
+
+
+## Slot 1 is the very weapon that player has (Darren, 31 December 2026: "No I want a small pic of the exact weapon they use").
+func _very_weapon(g) -> void:
+	var tools = g.tools
+	var last: int = g.players.size() - 1
+	var shown := func(i: int) -> Texture2D: return BarWeapon.of(tools.weapon_parts(i))
+	var first: Texture2D = shown.call(0)
+	_check(first != null and first.get_width() <= int(Tools.SLOT * 2.0) and first.get_height() <= int(Tools.SLOT * 2.0) and first == BarWeapon.of(g.players[0].weapon),
+		"small, put together from the parts of the one in the hand, and inside the slot (version 177)")
+	var b = g.builds[0]
+	var was: String = b.pommel
+	b.pommel = "heavy_pommel" if was != "heavy_pommel" else "keen_pommel"
+	_check(shown.call(0) != first, "another end piece on it and the picture is another at once")
+	if last > 0:
+		_check(shown.call(1) == first, "and only on the slot of the player whose weapon it is")
+	b.pommel = was
+	g.set_hands_empty(0, true)
+	_check(shown.call(0) == first, "taken off it is still shown, as it was")
+	g.set_hands_empty(0, false)
 
 
 ## A shape's area (the shoelace sum).
