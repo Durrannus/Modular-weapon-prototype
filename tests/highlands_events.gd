@@ -123,6 +123,11 @@ func _slide() -> void:
 			ok = false
 	_check(ok and (spot["tiles"] as Array).size() <= Events.SLIDE_WIDE * Events.SLIDE_DEEP, "its spot is open ground across a narrow way, a few tiles off (%s)" % str(spot.get("tiles", [])))
 	_check(g.foes.nav.sees(q.global_position, spot.get("middle", Vector2.ZERO)), "in plain view")
+	var dug: Vector2i = spot["tiles"][0]
+	var could: bool = ev._may_fill(dug)
+	g.farm._put(dug, {"p": "", "g": 0.0, "at": 0.0, "wet": 0.0, "v": 0, "up": 0})
+	_check(could and not ev._may_fill(dug), "none comes down on earth somebody has dug")
+	g.farm._put(dug, null)
 	_check(ev.start_slide(q) and ev.running == "slide" and ev.started == 1, "a rockslide starts")
 	_check(g.loot.said == str(Events.WORDS["slide"]), "a line says so first (%s)" % g.loot.said)
 	var tiles: Array = ev.slide["tiles"]
