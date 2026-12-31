@@ -1536,7 +1536,7 @@ func store_tile(i: int) -> Vector2i:
 
 ## Why a chest cannot be put down on this tile ("" if it can).
 func no_store(tile: Vector2i) -> String:
-	if Vector2(tile - map.mouth).length() > float(STORE_REACH) and not map.laid.has(tile.y * LandMap.SIZE + tile.x):
+	if Vector2(tile - map.mouth).length() > float(STORE_REACH) and not map.laid.has(LandMap.key(tile.x, tile.y)):
 		return "Only at your base"            # (its hills, or any floor somebody has laid: base building)
 	if game != null and "homes" in game and game.homes != null and game.homes._under_torch(tile):
 		return "A torch hangs here"

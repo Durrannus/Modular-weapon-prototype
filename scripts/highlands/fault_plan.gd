@@ -671,17 +671,17 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 			if pair[1] != null:
 				LandMap._take_out(pair[1], map.chunk_key(int(it["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(it["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), it)
 	for t: Vector2i in (plan["fall"] as Array) + (plan["shut"] as Array):
-		map.kinds[t.y * S + t.x] = LandMap.ROCK
+		map.kinds[LandMap.key(t.x, t.y)] = LandMap.ROCK
 	for t: Vector2i in plan["way"]:
-		map.kinds[t.y * S + t.x] = LandMap.SCREE
+		map.kinds[LandMap.key(t.x, t.y)] = LandMap.SCREE
 	for t: Vector2i in plan["seam"]:
-		map.kinds[t.y * S + t.x] = LandMap.COPPER
+		map.kinds[LandMap.key(t.x, t.y)] = LandMap.COPPER
 	map.add_vein(plan["seam"], LandMap.COPPER)
 	map.keeps.append_array(plan["keeps"])
 	# The cavern, dark under the hill, and its veil.
 	var tiles := PackedInt32Array()
 	for t: Vector2i in plan["room"]:
-		tiles.append(t.y * S + t.x)
+		tiles.append(LandMap.key(t.x, t.y))
 	tiles.sort()
 	var was := PackedByteArray()
 	var v := map.veils.size()

@@ -442,7 +442,7 @@ func _run() -> void:
 	# The daylight's end in a tunnel's mouth, with no lamp by it (the lights put down there are taken up again).
 	for k in [lamps.find(near_open), lamps.find(at_quarry)]:
 		var t := Vector2i(int(lamps[k]["x"]) / 16, int(lamps[k]["y"]) / 16)
-		g.homes.take_down({"what": "thing", "k": t.y * LandMap.SIZE + t.x, "tile": t})
+		g.homes.take_down({"what": "thing", "k": LandMap.key(t.x, t.y), "tile": t})
 		await _look(g, "the daylight's end in a tunnel %d" % (k + 1), _beside(m, Vector2(float(lamps[k]["x"]), float(lamps[k]["y"])) * 2.0), false)
 	await _fillers(g)
 	# Somebody's own small light, in a dug tunnel no lamp reaches: beside a wall, and in a corner.

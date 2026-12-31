@@ -55,7 +55,7 @@ func setup(map_: LandMap) -> void:
 	var kinds := _kinds()
 	for y in range(region.position.y, region.end.y):
 		var x := region.position.x
-		var row := y * LandMap.SIZE
+		var row := LandMap.key(0, y)
 		while x < region.end.x:
 			var k := kinds[row + x]
 			if k != LandMap.ROCK and k != LandMap.TIN and k != LandMap.COPPER and k != LandMap.WATER:
@@ -93,7 +93,7 @@ func _cover(t: Dictionary, by: int) -> void:
 	var at := _tile_of_thing(t)
 	if not region.has_point(at):
 		return
-	var key := at.y * LandMap.SIZE + at.x
+	var key := LandMap.key(at.x, at.y)
 	covered[key] = int(covered.get(key, 0)) + by
 	if int(covered[key]) <= 0:
 		covered.erase(key)
@@ -110,7 +110,7 @@ func stood(t: Dictionary) -> void:
 func block(tile: Vector2i) -> void:
 	if not region.has_point(tile):
 		return
-	blocked[tile.y * LandMap.SIZE + tile.x] = true
+	blocked[LandMap.key(tile.x, tile.y)] = true
 	_shut(tile, true)
 	stamp += 1
 
@@ -119,7 +119,7 @@ func block(tile: Vector2i) -> void:
 func unblock(tile: Vector2i) -> void:
 	if not region.has_point(tile):
 		return
-	var key := tile.y * LandMap.SIZE + tile.x
+	var key := LandMap.key(tile.x, tile.y)
 	blocked.erase(key)
 	_shut(tile, covered.has(key) or not map.walkable(tile.x, tile.y))
 	stamp += 1
@@ -129,7 +129,7 @@ func unblock(tile: Vector2i) -> void:
 func tile_changed(tile: Vector2i) -> void:
 	if not region.has_point(tile):
 		return
-	var key := tile.y * LandMap.SIZE + tile.x
+	var key := LandMap.key(tile.x, tile.y)
 	_shut(tile, covered.has(key) or blocked.has(key) or not map.walkable(tile.x, tile.y))
 	stamp += 1
 
@@ -141,7 +141,7 @@ func things_changed(foot_px: Vector2) -> void:
 		for i in range(-2, 3):
 			var at := c + Vector2i(i, j)
 			if region.has_point(at):
-				covered.erase(at.y * LandMap.SIZE + at.x)
+				covered.erase(LandMap.key(at.x, at.y))
 	var cx := floori(float(c.x) / LandMap.CHUNK)
 	var cy := floori(float(c.y) / LandMap.CHUNK)
 	for dj in range(-1, 2):
@@ -149,13 +149,13 @@ func things_changed(foot_px: Vector2) -> void:
 			for t in map.things_in(cx + di, cy + dj):
 				var at := _tile_of_thing(t)
 				if _broad(t) and absi(at.x - c.x) <= 2 and absi(at.y - c.y) <= 2 and region.has_point(at):
-					var key := at.y * LandMap.SIZE + at.x
+					var key := LandMap.key(at.x, at.y)
 					covered[key] = int(covered.get(key, 0)) + 1
 	for j in range(-2, 3):
 		for i in range(-2, 3):
 			var at := c + Vector2i(i, j)
 			if region.has_point(at):
-				var key := at.y * LandMap.SIZE + at.x
+				var key := LandMap.key(at.x, at.y)
 				_shut(at, covered.has(key) or blocked.has(key) or not map.walkable(at.x, at.y))
 	stamp += 1
 
@@ -202,7 +202,7 @@ func labels() -> void:
 	for key: int in blocked:
 		kinds[key] = LandMap.ROCK
 	for y in h:
-		var row_k := (y + region.position.y) * LandMap.SIZE + region.position.x
+		var row_k := LandMap.key(region.position.x, y + region.position.y)
 		var row_l := y * w
 		var left := 0
 		for x in w:

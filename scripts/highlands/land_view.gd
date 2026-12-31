@@ -473,7 +473,7 @@ func hold() -> void:
 ## painted again, with those beside them, and their things stood again.
 func room_found(keys: Array, tiles: PackedInt32Array) -> void:
 	for i in tiles:
-		changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+		changed(LandMap.tile(i))
 	for key in keys:
 		_restand(key)
 

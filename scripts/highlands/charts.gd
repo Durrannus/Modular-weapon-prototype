@@ -233,7 +233,7 @@ static func snow_image(m: LandMap) -> Image:
 			for x in range(maxi(int(c.x) - r, 0), mini(int(c.x) + r + 1, LandMap.SIZE)):
 				var deep := Snow.depth(m, x + 0.5, y + 0.5)
 				if deep > 0.0:
-					data[y * LandMap.SIZE + x] = 128 + int(clampf(deep, 0.0, 1.0) * 127.0)       # (over half: snow. How deep: the hills on the whole map whiten bit by bit)
+					data[LandMap.key(x, y)] = 128 + int(clampf(deep, 0.0, 1.0) * 127.0)       # (over half: snow. How deep: the hills on the whole map whiten bit by bit)
 	return Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, data)
 
 
@@ -353,7 +353,7 @@ func reveal(at: Vector2) -> void:
 		var half := wide.x * sqrt(1.0 - dy * dy)
 		var a := maxi(floori(c.x - half + 0.5), x0)
 		var b := mini(floori(c.x + half - 0.5), x1)
-		var row := y * LandMap.SIZE
+		var row := LandMap.key(0, y)
 		for x in range(a, b + 1):
 			if explored[row + x] == 0:
 				explored[row + x] = 255
@@ -365,14 +365,14 @@ func clear_round(at: Vector2, r: float) -> void:
 	var c := at / TILE
 	for y in range(maxi(floori(c.y - r), 0), mini(ceili(c.y + r), LandMap.SIZE - 1) + 1):
 		for x in range(maxi(floori(c.x - r), 0), mini(ceili(c.x + r), LandMap.SIZE - 1) + 1):
-			if explored[y * LandMap.SIZE + x] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
-				explored[y * LandMap.SIZE + x] = 255
+			if explored[LandMap.key(x, y)] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
+				explored[LandMap.key(x, y)] = 255
 				_seen_dirty = true
 
 
 ## Has somebody seen tile (x, y)?
 func seen(x: int, y: int) -> bool:
-	return x >= 0 and y >= 0 and x < LandMap.SIZE and y < LandMap.SIZE and explored[y * LandMap.SIZE + x] != 0
+	return x >= 0 and y >= 0 and x < LandMap.SIZE and y < LandMap.SIZE and explored[LandMap.key(x, y)] != 0
 
 
 ## Is tile (x, y) drawn on the maps? What has been seen, or all of it while the lab's switch is on.
@@ -1061,7 +1061,7 @@ func shown_tiles() -> Rect2:
 	var hi := Vector2i(-1, -1)
 	var region: Rect2i = map.region
 	for y in range(region.position.y, region.end.y):
-		var row := explored.slice(y * LandMap.SIZE + region.position.x, y * LandMap.SIZE + region.end.x)
+		var row := explored.slice(LandMap.key(region.position.x, y), LandMap.key(region.end.x, y))
 		var first := row.find(255)
 		if first < 0:
 			continue

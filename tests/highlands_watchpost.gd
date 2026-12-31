@@ -141,7 +141,7 @@ func _ways() -> void:
 	_check(not nav.blocked.is_empty() and nav.labels_ok, "with the ruin's walls up, what hangs together on the land is worked out once and trusted")
 	var fine := true
 	for key: int in nav.blocked:
-		fine = fine and nav.label[nav._at(Vector2i(key % LandMap.SIZE, key / LandMap.SIZE))] == 0
+		fine = fine and nav.label[nav._at(LandMap.tile(key))] == 0
 	_check(fine, "and no shut tile is part of any stretch")
 	_check(nav.joined(Vector2i(g.map.spawn), Vector2i(((g.foes.plan[1] as Dictionary)["home"] as Vector2).floor())), "the camp can be walked to from the cave")
 	await _end(g)

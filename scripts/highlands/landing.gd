@@ -50,7 +50,7 @@ static func stands(game, at: Vector2, near := []) -> bool:
 	var nav = _nav(game)
 	for off in [Vector2.ZERO, Vector2(-ROOM, 0), Vector2(ROOM, 0), Vector2(0, -ROOM), Vector2(0, ROOM)]:
 		var t := Nav.tile_of(at + off)
-		if not game.map.walkable(t.x, t.y) or nav != null and nav.blocked.has(t.y * LandMap.SIZE + t.x):
+		if not game.map.walkable(t.x, t.y) or nav != null and nav.blocked.has(LandMap.key(t.x, t.y)):
 			return false
 	for row in near:
 		var solid: Rect2 = row["solid"]
@@ -68,7 +68,7 @@ static func hidden(game, at: Vector2, near: Array) -> bool:
 			return true
 	var nav = _nav(game)
 	var under := Nav.tile_of(feet) + Vector2i(0, 1)
-	return nav != null and nav.blocked.has(under.y * LandMap.SIZE + under.x)
+	return nav != null and nav.blocked.has(LandMap.key(under.x, under.y))
 
 
 ## What stands near `to`: [{foot, picture, solid}] in world units.

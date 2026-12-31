@@ -183,10 +183,10 @@ func by_a_base(c: Vector2) -> bool:
 		return false
 	for built: Dictionary in [homes.walls, homes.clads, homes.doors, homes.things, homes.benches, homes.tops, map.laid]:
 		for k in built:
-			if c.distance_to(Vector2(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)) < OF_BASE:
+			if c.distance_to(Vector2(LandMap.tile(int(k)))) < OF_BASE:
 				return true
 	for k in homes.torches:                  # (a torch's number is its wall's times four, and its side)
-		if c.distance_to(Vector2((int(k) / 4) % LandMap.SIZE, (int(k) / 4) / LandMap.SIZE)) < OF_BASE:
+		if c.distance_to(Vector2(LandMap.tile(int(k) / 4))) < OF_BASE:
 			return true
 	return false
 

@@ -714,7 +714,7 @@ func _saved() -> void:
 	# A world from before there were any, where somebody has dug just where the first would lie.
 	world.erase("stashes")
 	var there: Vector2i = plan[0]["tile"]
-	world["dug"] = (world["dug"] if world.get("dug") is Array else []) + [(there.y - 2) * LandMap.SIZE + there.x]
+	world["dug"] = (world["dug"] if world.get("dug") is Array else []) + [LandMap.key(there.x, there.y - 2)]
 	g = _game(WORLD, 1, false, world)
 	await _frames(4)
 	_check(g.stash_plan.size() >= 3 and not g.stash_plan.any(func(o): return o["tile"] == there) and g.stashes.undone.is_empty(), "an older world gets its own, all tied, none where the players have been digging")

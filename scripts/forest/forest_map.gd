@@ -57,11 +57,11 @@ func frozen(same = null) -> RefCounted:
 
 
 func walkable(x: int, y: int) -> bool:
-	return super(x, y) and thick[y * SIZE + x] == CLEAR
+	return super(x, y) and thick[key(x, y)] == CLEAR
 
 
 func ground(x: int, y: int) -> int:
-	return grounds[y * SIZE + x] if inside(x, y) else OLD_WOODS
+	return grounds[key(x, y)] if inside(x, y) else OLD_WOODS
 
 
 ## The iron hills are dug like the Highlands' rock. What is fixed: the moor's rock at the forest's foot, the edge of the land,
@@ -71,13 +71,13 @@ func fixed(x: int, y: int) -> bool:
 
 
 func ore_at(x: int, y: int) -> String:
-	return ORES[ores[y * SIZE + x]] if inside(x, y) and is_rock(x, y) else ""
+	return ORES[ores[key(x, y)]] if inside(x, y) and is_rock(x, y) else ""
 
 
 func dig(x: int, y: int) -> int:
 	var was := super(x, y)
 	if was >= 0:
-		ores[y * SIZE + x] = 0
+		ores[key(x, y)] = 0
 	return was
 
 
@@ -88,7 +88,7 @@ func cut_roots(k: int) -> void:
 		return
 	r["cut"] = true
 	for t: Vector2i in r["tiles"]:
-		thick[t.y * SIZE + t.x] = CLEAR
+		thick[key(t.x, t.y)] = CLEAR
 	r["stands"]["piece"] = str(r["stands"]["piece"]) + "_cut"
 
 
@@ -134,7 +134,7 @@ func _open_tiles() -> PackedByteArray:
 	out.resize(region.size.x * region.size.y)
 	var i := 0
 	for y in range(region.position.y, region.end.y):
-		var row := y * SIZE
+		var row := key(0, y)
 		for x in range(region.position.x, region.end.x):
 			var k := kinds[row + x]
 			if thick[row + x] == CLEAR and (k < WATER or k > COPPER):

@@ -184,12 +184,12 @@ func _same() -> void:
 		for i in [6, 7, 8]:
 			var t := Vector2i(c4.x * CH + i, c4.y * CH + j)
 			if f.is_rock(t.x, t.y):
-				clad[t.y * LandMap.SIZE + t.x] = Pieces.WOOD if j < 7 else Pieces.STONE
+				clad[LandMap.key(t.x, t.y)] = Pieces.WOOD if j < 7 else Pieces.STONE
 			else:
-				laid[t.y * LandMap.SIZE + t.x] = Pieces.STONE if j < 7 else Pieces.WOOD
+				laid[LandMap.key(t.x, t.y)] = Pieces.STONE if j < 7 else Pieces.WOOD
 	f.clad = clad
 	f.laid = laid
-	f.walled = {(c4.y * CH + 6) * LandMap.SIZE + c4.x * CH + 7: Pieces.WOOD}
+	f.walled = {LandMap.key(c4.x * CH + 7, c4.y * CH + 6): Pieces.WOOD}
 	_check(clad.size() >= 10 and laid.size() >= 5, "(a dug room with walls on its rock, floors and a wall in it: %d and %d)" % [clad.size(), laid.size()])
 	for d in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(-1, 0)]:
 		_check(_pair(f, c4 + d), "and with that tunnel built out, by its chunk %s" % str(d))
@@ -250,7 +250,7 @@ func _ore() -> void:
 		for i in m.kinds.size():
 			if m.kinds[i] != row[1]:
 				continue
-			var t := Vector2i(i % LandMap.SIZE, i / LandMap.SIZE)
+			var t := LandMap.tile(i)
 			if m.kind(t.x, t.y + 1) != LandMap.GRASS or m.kind(t.x - 1, t.y) != row[1] or m.kind(t.x + 1, t.y) != row[1] or m.kind(t.x - 1, t.y + 1) != LandMap.GRASS or m.kind(t.x + 1, t.y + 1) != LandMap.GRASS or t.y % CH < 2 or Snow.depth(m, t.x, t.y) > -1.0:
 				continue
 			var c := Vector2i(t.x / CH, t.y / CH)

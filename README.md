@@ -1001,6 +1001,20 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
+## Joining the forest to the world, step one: one way to number a tile (the places builder, 31 December)
+
+The forest is still a test world of its own. To stand behind the Scrapyard in a real world, the land has to grow upward and sideways, past where its tiles are counted from today. Every tile has a number, and about eighty scripts worked that number out for themselves. If the way of counting changed, each of them would be wrong at once.
+
+**So this step gives them one pair of sums, and changes nothing you can see.** `LandMap.key(x, y)` gives a tile's number, and `LandMap.tile(k)` gives the tile back. Every script asks them now. The numbers are the same as before, so no world, no save and no picture changes.
+
+**How that was made sure of.** Before the change and after it, the same things were made and compared: fifteen Highlands lands, eight forests, and nine whole worlds opened, painted and saved again. Eight of those nine were saved by the real older versions (120, 130, 141, 146, 160, 167, 172 and 173), with digging, felled trees, opened rooms, slid rock and walls in them. All of it came out the same, to the last tile and the last saved field.
+
+**A new check** (`tests/code_shape.gd`) reads every script and fails if one works out a tile's number by hand again.
+
+**What comes next:** the land gets room on every side and the numbers count from its new corner, with older worlds' numbers read the old way (step two); then a land is laid while the game runs (step three); then the forest goes behind the Scrapyard (step four).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the order of the four steps, and doing the numbers alone first; the two sums' names; that the check refuses sums by hand.
+
 ## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December)
 
 Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting built", "I liked how it felt and looked so let's get going with it, I will change as we go but it's a great start". It is still a test world of its own (Pause > Lab > Hollowoak Forest) and still never saved. No enemies yet.
@@ -4951,6 +4965,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Joining the forest to the world, step one (31 December).** All Claude's: doing it in four steps, the numbers of the tiles first and alone; the names of the two sums; a check that refuses the sum written by hand. Nothing in the game changes.
 
 **Hollowoak Forest's first three enemies (30 December).** Darren's: that they are built with stand-in art, and that he judges the attacks by fighting them. Claude's: all their numbers, who lives where, that a dodge tears you out of root grabbers, what bog and thorns do, that poison goes through a dodge and can finish you, how an elf is found out, how dark they are in the shade. The whole list is in "Hollowoak Forest's first three enemies".
 

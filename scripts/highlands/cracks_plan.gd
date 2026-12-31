@@ -156,7 +156,7 @@ static func _plain(g: Dictionary, x: int, y: int, grey: bool) -> bool:
 	var k := map.kind(x, y)
 	if (k != LandMap.ROCK if grey else not LandMap.rocky(k)):
 		return false
-	return not map.is_granite(x, y) and map.veil_at(x, y) < 0 and not map.fixed(x, y) and not g["used"].has(Vector2i(x, y)) and not map.clad.has(y * LandMap.SIZE + x)
+	return not map.is_granite(x, y) and map.veil_at(x, y) < 0 and not map.fixed(x, y) and not g["used"].has(Vector2i(x, y)) and not map.clad.has(LandMap.key(x, y))
 
 
 ## What each of them is: ice in the snow; elsewhere never the same as its nearest, nor as the next one on where that can

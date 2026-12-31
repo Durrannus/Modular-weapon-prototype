@@ -255,7 +255,7 @@ func hide_buried(cx: int, cy: int, margin := CHUNK) -> void:
 	var y1 := mini((cy + 1) * CHUNK + margin, SIZE - 1)
 	var hide := PackedInt32Array()
 	for y in range(y0, y1):
-		var row := y * SIZE
+		var row := key(0, y)
 		for x in range(x0, x1):
 			var k := kinds[row + x]
 			if k != TIN and k != COPPER or seen_ore.has(row + x):
@@ -275,14 +275,14 @@ func see_ore(at: Vector2, r: float) -> Array:
 	for y in range(mid.y - ri, mid.y + ri + 1):
 		for x in range(mid.x - ri, mid.x + ri + 1):
 			var k := kind(x, y)
-			if (k != TIN and k != COPPER) or seen_ore.has(y * SIZE + x) or ore_shows(x, y):
+			if (k != TIN and k != COPPER) or seen_ore.has(key(x, y)) or ore_shows(x, y):
 				continue
 			if Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(at) <= r:
 				out.append(Vector2i(x, y))
 	if not out.is_empty():
 		var now := seen_ore.duplicate()
 		for t: Vector2i in out:
-			now[t.y * SIZE + t.x] = true
+			now[key(t.x, t.y)] = true
 		seen_ore = now
 	return out
 
@@ -300,7 +300,7 @@ func ore_shows(x: int, y: int) -> bool:
 		return true
 	for d in range(1, UNDER_FACE + 1):
 		for i in range(-1, 2):
-			if kind(x + i, y + d) == k and (seen_ore.has((y + d) * SIZE + x + i) or _opens(x + i, y + d)):
+			if kind(x + i, y + d) == k and (seen_ore.has(key(x + i, y + d)) or _opens(x + i, y + d)):
 				return true
 	return false
 
@@ -329,6 +329,21 @@ static func _take_out(by: Dictionary, key: int, it) -> void:
 	by[key] = now
 
 
+## A TILE'S NUMBER, AND BACK. `key` is the one sum that makes a tile's number out of its place, `tile` the one that undoes
+## it: where a tile is in `kinds` and the other sheets, its key in `dug`, `veil_of`, `laid` and every other dictionary by
+## tile, and what a world save holds. Never write the sum out by hand: how tiles are counted is going to change, so that
+## other biomes can lie round the Highlands (README, "Joining the forest to the world"). What holds however they are
+## counted: `key` counts along a row, so the tile to the right is one more and the one below it SIZE more; `key(0, y)` is
+## where row y begins. The five asked most (`kind`, `set_kind`, `tone`, `is_rock`, `walkable`) write the sum out here,
+## because a call for each tile made laying a land a fifth slower: they change with `key`.
+static func key(x: int, y: int) -> int:
+	return y * SIZE + x
+
+
+static func tile(k: int) -> Vector2i:
+	return Vector2i(k % SIZE, k / SIZE)
+
+
 func inside(x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < SIZE and y < SIZE
 
@@ -353,7 +368,7 @@ func tone(x: int, y: int) -> int:
 
 ## Is this tile granite, still standing?
 func is_granite(x: int, y: int) -> bool:
-	return granite.has(y * SIZE + x) and is_rock(x, y) and not filled.has(y * SIZE + x)
+	return granite.has(key(x, y)) and is_rock(x, y) and not filled.has(key(x, y))
 
 
 static func rocky(k: int) -> bool:
@@ -365,14 +380,14 @@ static func rocky(k: int) -> bool:
 func dig(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
 		return -1
-	var was := kinds[y * SIZE + x]
+	var was := kinds[key(x, y)]
 	if not rocky(was):
 		return -1
-	kinds[y * SIZE + x] = FLOOR
-	if filled.has(y * SIZE + x):
-		filled.erase(y * SIZE + x)       # (rock that slid onto open ground: dug out, the ground is as it was made)
+	kinds[key(x, y)] = FLOOR
+	if filled.has(key(x, y)):
+		filled.erase(key(x, y))       # (rock that slid onto open ground: dug out, the ground is as it was made)
 	else:
-		dug[y * SIZE + x] = FLOOR
+		dug[key(x, y)] = FLOOR
 	return was
 
 
@@ -381,7 +396,7 @@ func dig(x: int, y: int) -> int:
 func fill(x: int, y: int, k := ROCK) -> bool:
 	if not inside(x, y) or not walkable(x, y) or not rocky(k):
 		return false
-	var i := y * SIZE + x
+	var i := key(x, y)
 	kinds[i] = k
 	filled[i] = k                        # (on a dug tile it stays dug under it: loading digs it, then fills it. Since
 	return true                          # version 76 slid rock is always remembered as slid, as it is painted as a heap)
@@ -424,7 +439,7 @@ func fixed(x: int, y: int) -> bool:
 func veil_at(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
 		return -1
-	return int(veil_of.get(y * SIZE + x, -1))
+	return int(veil_of.get(key(x, y), -1))
 
 
 ## Lifts veil v: its tiles are what they really are again (a tile of it that was dug is too: its wall was only ever
@@ -458,7 +473,8 @@ func unveil(v: int) -> bool:
 func veil_chunks(v: int) -> Array:
 	var out := {}
 	for i in (veils[v]["tiles"] as PackedInt32Array):
-		out[chunk_key((i % SIZE) / CHUNK, (i / SIZE) / CHUNK)] = true
+		var t := tile(i)
+		out[chunk_key(t.x / CHUNK, t.y / CHUNK)] = true
 	return out.keys()
 
 
@@ -630,7 +646,7 @@ func apply_changes(d) -> int:
 	if d.get("dug") is Array:
 		for v in d["dug"]:
 			var i := int(v)
-			if (v is int or v is float) and i >= 0 and i < SIZE * SIZE and rocky(kinds[i]) and not fixed(i % SIZE, i / SIZE):
+			if (v is int or v is float) and i >= 0 and i < SIZE * SIZE and rocky(kinds[i]) and not fixed(tile(i).x, tile(i).y):
 				kinds[i] = FLOOR
 				dug[i] = FLOOR
 			else:
@@ -652,9 +668,9 @@ func apply_changes(d) -> int:
 			if ok:
 				var i := int(v[0])
 				var k := int(v[1])
-				ok = i >= 0 and i < SIZE * SIZE and fill(i % SIZE, i / SIZE, k)
+				ok = i >= 0 and i < SIZE * SIZE and fill(tile(i).x, tile(i).y, k)
 				if ok and k != ROCK:
-					(ore[k] as Array).append(Vector2i(i % SIZE, i / SIZE))
+					(ore[k] as Array).append(tile(i))
 			if not ok:
 				odd += 1
 		for k in ore:
@@ -761,7 +777,7 @@ func index_veins() -> void:
 		var k: int = pair[0]
 		var i := kinds.find(k)
 		while i >= 0:
-			var start := Vector2i(i % SIZE, i / SIZE)
+			var start := tile(i)
 			if not seen.has(start) and start.x >= 1 and start.y >= 1:
 				var cells: Array = []
 				var stack: Array = [start]
@@ -887,7 +903,7 @@ func reach(from: Vector2i) -> PackedByteArray:
 		var y := at / w
 		var x := at - y * w
 		var row_s := y * w
-		var row_k := (y + y0) * SIZE + x0
+		var row_k := key(x0, y + y0)
 		var l := x
 		while l > 0:
 			var kk := k[row_k + l - 1]
@@ -907,7 +923,7 @@ func reach(from: Vector2i) -> PackedByteArray:
 			if ny < 0 or ny >= h:
 				continue
 			var n_s := ny * w
-			var n_k := (ny + y0) * SIZE + x0
+			var n_k := key(x0, ny + y0)
 			var in_run := false
 			for i in range(l, r + 1):
 				var kk := k[n_k + i]
@@ -939,7 +955,7 @@ func open_share(r0: float, r1: float) -> float:
 	var k := kinds
 	for y in range(maxi(region.position.y, maxi(MID - far, 0)), mini(region.end.y, mini(MID + far + 1, SIZE))):
 		var dy := (y - MID) * (y - MID)
-		var row := y * SIZE
+		var row := key(0, y)
 		for x in range(maxi(region.position.x, maxi(MID - far, 0)), mini(region.end.x, mini(MID + far + 1, SIZE))):
 			var d2 := float((x - MID) * (x - MID) + dy)
 			if d2 < lo or d2 > hi:

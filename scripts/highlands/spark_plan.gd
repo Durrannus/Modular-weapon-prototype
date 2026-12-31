@@ -116,7 +116,7 @@ static func untouched(map: LandMap, tile: Vector2i) -> bool:
 	for j in range(-2, 3):
 		for i in range(-2, 3):
 			var t := tile + Vector2i(i, j)
-			var n := t.y * LandMap.SIZE + t.x
+			var n := LandMap.key(t.x, t.y)
 			if not LandMap.rocky(map.kind(t.x, t.y)) or map.clad.has(n) or map.walled.has(n):
 				return false
 	return true

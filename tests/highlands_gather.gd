@@ -234,7 +234,7 @@ func _wild() -> void:
 	if spots.has("thistle"):
 		var w: Dictionary = spots["thistle"][0]
 		var t := Vector2i(int(w["x"]) / LandMap.TILE_PX, int(w["y"]) / LandMap.TILE_PX)
-		m.laid[t.y * LandMap.SIZE + t.x] = "floor_plank"
+		m.laid[LandMap.key(t.x, t.y)] = "floor_plank"
 		_check(not tools.plants_near(spots["thistle"][1]).any(func(q): return int(q["x"]) == int(w["x"]) and int(q["y"]) == int(w["y"])), "one that a laid floor lies over cannot be gathered")
 	g.queue_free()
 	await _frames(3)

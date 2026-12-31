@@ -240,7 +240,7 @@ func lands(t: Vector2i) -> bool:
 	for j in range(-2, 3):
 		for i in range(-2, 3):
 			var u := t + Vector2i(i, j)
-			var k := u.y * LandMap.SIZE + u.x
+			var k := LandMap.key(u.x, u.y)
 			if map.laid.has(k) or map.walled.has(k):
 				return false
 			if map.walkable(u.x, u.y):

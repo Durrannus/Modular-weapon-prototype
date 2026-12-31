@@ -76,7 +76,7 @@ func _make_fields() -> void:
 	var i := 0
 	for y in range(map.region.position.y, map.region.end.y):
 		for x in range(map.region.position.x, map.region.end.x):
-			var j := y * ForestMap.SIZE + x
+			var j := ForestMap.key(x, y)
 			var k := map.kinds[j]
 			match map.grounds[j]:
 				ForestMap.OLD_WOODS: a[i * 4] = 255
@@ -202,7 +202,7 @@ func _depths(rock_only: bool) -> PackedFloat32Array:
 	out.resize(w * h)
 	for y in h:
 		for x in w:
-			var j := (y + map.region.position.y) * ForestMap.SIZE + x + map.region.position.x
+			var j := ForestMap.key(x + map.region.position.x, y + map.region.position.y)
 			var shut: bool = ForestMap.rocky(map.kinds[j]) or not rock_only and map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES, ForestMap.BURNT]
 			var v := MOST_DEEP if shut else 0.0
 			if shut and x > 0:
@@ -226,7 +226,7 @@ func _shades() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(_deep.size())
 	for i in out.size():
-		var j := (i / w + map.region.position.y) * ForestMap.SIZE + i % w + map.region.position.x
+		var j := ForestMap.key(i % w + map.region.position.x, i / w + map.region.position.y)
 		out[i] = clampf(WOOD_DARK * (0.4 + 0.6 * _deep[i] / MOST_DEEP), 0.0, 1.0) if map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES] else 0.0
 	for s in map.shades:
 		var r: float = s["r"]
@@ -269,7 +269,7 @@ func _first(x: int, y: int, rx: int, ry: int, salt: int) -> bool:
 
 
 func _thick(x: int, y: int) -> int:
-	return map.thick[y * ForestMap.SIZE + x] if map.region.has_point(Vector2i(x, y)) else ForestMap.TREES
+	return map.thick[ForestMap.key(x, y)] if map.region.has_point(Vector2i(x, y)) else ForestMap.TREES
 
 
 ## Everything that grows in a chunk: [{name, at (world units, its foot), flip}]. (Asked from a thread too, one at a time.)
@@ -384,7 +384,7 @@ func _small(x: int, y: int) -> String:
 		return ""
 	var g := map.ground(x, y)
 	var often: float = {ForestMap.FERNS: 0.55, ForestMap.OLD_WOODS: 0.22, ForestMap.EDGE: 0.16, ForestMap.BOG: 0.2}.get(g, 0.05)
-	if chance(x, y, 8) > often or not _first(x, y, 1, 1, 3) or map.burn[y * ForestMap.SIZE + x] > 90:
+	if chance(x, y, 8) > often or not _first(x, y, 1, 1, 3) or map.burn[ForestMap.key(x, y)] > 90:
 		return ""
 	return _one_of(["fern_b", "fern_a", "fern_b"] if g == ForestMap.FERNS else ["mush_a", "fern_b", "mush_b", "fern_b"], x, y)
 
@@ -397,7 +397,7 @@ func _one_of(names: Array, x: int, y: int) -> String:
 
 func _soil_under(at: Vector2) -> String:
 	var t := Vector2i((at / TILE).floor())
-	var j := t.y * ForestMap.SIZE + t.x
+	var j := ForestMap.key(t.x, t.y)
 	if map.burn[j] > 150:
 		return "scorched"
 	return SOIL.get(map.grounds[j], "moss")

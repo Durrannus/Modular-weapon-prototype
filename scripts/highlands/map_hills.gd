@@ -65,7 +65,7 @@ static func work(kinds: PackedByteArray, region: Rect2i) -> PackedByteArray:
 		out[n * 2] = 128
 	for y in range(maxi(region.position.y, 1), mini(region.end.y, size - 1)):
 		for x in range(maxi(region.position.x, 1), mini(region.end.x, size - 1)):
-			var k := y * size + x
+			var k := LandMap.key(x, y)
 			var h := high[k]
 			if h == 0:
 				continue
@@ -91,13 +91,13 @@ static func _heights(kinds: PackedByteArray, region: Rect2i) -> PackedInt32Array
 	var y1 := mini(region.end.y, size - 1)
 	for y in range(y0 - 1, y1 + 1):      # (the land goes on past its edge: no slope there)
 		for x in [x0 - 1, x1] if y >= y0 and y < y1 else range(x0 - 1, x1 + 1):
-			out[y * size + x] = most
+			out[LandMap.key(x, y)] = most
 	for y in range(y0, y1):
-		for k in range(y * size + x0, y * size + x1):
+		for k in range(LandMap.key(x0, y), LandMap.key(x1, y)):
 			if LandMap.rocky(kinds[k]):
 				out[k] = mini(most, mini(mini(out[k - 1], out[k - size]) + STEP, mini(out[k - size - 1], out[k - size + 1]) + STEP + 1))
 	for y in range(y1 - 1, y0 - 1, -1):
-		for k in range(y * size + x1 - 1, y * size + x0 - 1, -1):
+		for k in range(LandMap.key(x1 - 1, y), LandMap.key(x0 - 1, y), -1):
 			if out[k] > 0:
 				out[k] = mini(out[k], mini(mini(out[k + 1], out[k + size]) + STEP, mini(out[k + size + 1], out[k + size - 1]) + STEP + 1))
 	return out

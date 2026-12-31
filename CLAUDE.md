@@ -75,7 +75,7 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/cave/` | The tutorial cave (`cave.gd`), its crawler, burrower, forge guardian, hazards, screen furniture. |
 | `scripts/highlands/highlands.gd` | The Highlands game: makes the world, players, systems, saving hooks, the Highlands-only shares. |
 | `scripts/highlands/opening.gd` | Opening a Highlands world while the loading screen plays: `start(g)`, `stage` ("land": `game.lay_land()` on a thread; "paint": the first view's chunks on the painting threads, each from `LandMap.frozen()`, never every thread at once; more in the notes. |
-| `scripts/highlands/world_gen.gd`, `land_map.gd` | Making a map from a seed (rings, places, ore, dressing, pine groves); the map as tiles. |
+| `scripts/highlands/world_gen.gd`, `land_map.gd` | Making a map from a seed (rings, places, ore, dressing, pine groves); the map as tiles. A tile's number is `LandMap.key(x, y)`, and `LandMap.tile(k)` undoes it: never write the sum out (`tests/code_shape.gd` fails). |
 | `scripts/highlands/land_painter.gd`, `land_view.gd`, `veins.gd` | Painting the land from the art kit (and the snow kit round the Den: `_snow_edge`); showing it near the camera; ore veins. |
 | `scripts/highlands/painted_land.gd` | THE PAINTED LOOK. Static, run on the painting threads: `ON` (a switch, not in the lab), `load_art()` (the pictures in `art/highlands/painted/`, from `tools/new_art/cut_world.py`), `paint(m, cx, cy, art, sheets, glow)` -> {img, floor}; more in the notes. |
 | `scripts/highlands/land_helper.gd`, `native/`, `tools/land_helper/` | THE LAND HELPER: the slow half of painting a chunk in C, about 20 times as fast, the same bytes. |

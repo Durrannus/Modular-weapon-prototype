@@ -112,7 +112,7 @@ static func tarns(m: LandMap) -> Array:
 		if not seen.has(from):
 			var water := _water(m, from, seen)
 			if water.size() >= TARN_LEAST:
-				out.append(water.reduce(func(sum, k): return sum + Vector2(k % LandMap.SIZE, k / LandMap.SIZE), Vector2.ZERO) / float(water.size()) + Vector2(0.5, 0.5))
+				out.append(water.reduce(func(sum, k): return sum + Vector2(LandMap.tile(k)), Vector2.ZERO) / float(water.size()) + Vector2(0.5, 0.5))
 		from = m.kinds.find(LandMap.WATER, from + 1)
 	return out
 

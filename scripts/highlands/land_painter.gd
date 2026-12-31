@@ -914,7 +914,7 @@ const FLOOR_RIM := 15          # and how far it reaches under the rock beside it
 static func _slides(lit: Image, m: LandMap, x0: int, y0: int) -> void:
 	if m.filled.is_empty() or slide_rock == null:
 		return
-	var slid := func(x: int, y: int) -> bool: return m.filled.has(y * LandMap.SIZE + x)
+	var slid := func(x: int, y: int) -> bool: return m.filled.has(LandMap.key(x, y))
 	var any := false
 	for lj in KW:
 		for li in KW:

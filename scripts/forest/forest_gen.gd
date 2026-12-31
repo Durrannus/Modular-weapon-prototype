@@ -134,13 +134,13 @@ func _lay_grounds() -> void:
 	_one_piece(own)
 	for y in H:
 		for x in W:
-			var i := (y + O.y) * SIZE + x + O.x
+			var i := ForestMap.key(x + O.x, y + O.y)
 			map.grounds[i] = own[y * W + x]
 			map.burn[i] = _scorch(x, y)
 	for y in range(H - Plan.STRIP - 8, H):
 		for x in range(-3, W + 3):
 			if x < 0 or x >= W:
-				map.grounds[(y + O.y) * SIZE + x + O.x] = ForestMap.MOOR
+				map.grounds[ForestMap.key(x + O.x, y + O.y)] = ForestMap.MOOR
 
 
 ## Every ground in one piece (Darren: "they can stretch but they are one piece"): a scrap of one cut off from the rest of
@@ -237,7 +237,7 @@ func stamp(at: Vector2, r: float, core := 0.0, squash := 1.0) -> void:
 func _close_in() -> void:
 	for y in H:
 		for x in W:
-			var i := (y + O.y) * SIZE + x + O.x
+			var i := ForestMap.key(x + O.x, y + O.y)
 			var g := map.grounds[i]
 			var v := open[y * W + x]
 			map.thick[i] = ForestMap.CLEAR
@@ -255,14 +255,14 @@ func _tidy() -> void:
 		var shut: Array = []
 		for y in range(3, H - 3):
 			for x in range(4, W - 4):
-				var i := (y + O.y) * SIZE + x + O.x
+				var i := ForestMap.key(x + O.x, y + O.y)
 				var is_open := map.thick[i] == ForestMap.CLEAR and not ForestMap.rocky(map.kinds[i]) and map.kinds[i] != ForestMap.WATER
 				if (map.thick[i] != ForestMap.CLEAR or is_open and open[y * W + x] < 9.0) and not _in_block(x, y, is_open):
 					(shut if is_open else clear).append(Vector2i(x, y))
 		for t: Vector2i in clear:
-			map.thick[(t.y + O.y) * SIZE + t.x + O.x] = ForestMap.CLEAR
+			map.thick[ForestMap.key(t.x + O.x, t.y + O.y)] = ForestMap.CLEAR
 		for t: Vector2i in shut:
-			var i := (t.y + O.y) * SIZE + t.x + O.x
+			var i := ForestMap.key(t.x + O.x, t.y + O.y)
 			_shut(i, map.grounds[i], t.x, t.y, -0.5)
 		if clear.is_empty() and shut.is_empty():
 			break
@@ -274,7 +274,7 @@ func _drown_scraps() -> void:
 	var under: Array = []
 	for y in range(3, H - 3):
 		for x in range(4, W - 4):
-			var i := (y + O.y) * SIZE + x + O.x
+			var i := ForestMap.key(x + O.x, y + O.y)
 			if map.thick[i] == ForestMap.CLEAR or not (map.kinds[i - 1] == ForestMap.WATER or map.kinds[i + 1] == ForestMap.WATER or map.kinds[i - SIZE] == ForestMap.WATER or map.kinds[i + SIZE] == ForestMap.WATER):
 				continue
 			if not [0, -1, -SIZE, -SIZE - 1].any(func(o): return [0, 1, SIZE, SIZE + 1].all(func(d): return map.thick[i + o + d] != ForestMap.CLEAR)):
@@ -330,13 +330,13 @@ func _with(i: int, g: int, x: int, y: int, v: float) -> int:
 
 
 func closes(x: int, y: int) -> int:
-	var i := (y + O.y) * SIZE + x + O.x
+	var i := ForestMap.key(x + O.x, y + O.y)
 	return _with(i, map.grounds[i], x, y, -3.0)
 
 
 ## A tile that wood stands on whatever `_close_in` made of it.
 func close(x: int, y: int) -> void:
-	var i := (y + O.y) * SIZE + x + O.x
+	var i := ForestMap.key(x + O.x, y + O.y)
 	if closes(x, y) in [ForestMap.TREES, ForestMap.BRAMBLES, ForestMap.BURNT]:
 		open[y * W + x] = -1.0
 		_shut(i, map.grounds[i], x, y, -3.0)
@@ -367,7 +367,7 @@ func _shut_pockets() -> void:
 		for x in W:
 			var t := Vector2i(x, y) + O
 			if map.walkable(t.x, t.y) and seen[y * W + x] == 0 and not Places.meant_shut(self, Vector2(x, y)):
-				_shut(t.y * SIZE + t.x, map.ground(t.x, t.y), x, y, -2.0)
+				_shut(ForestMap.key(t.x, t.y), map.ground(t.x, t.y), x, y, -2.0)
 
 
 # ---------------------------------------------------------------------------------------------- what the map is told

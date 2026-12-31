@@ -550,10 +550,10 @@ func _hills() -> void:
 	for y in range(100, 300):
 		for x in range(100, 300):
 			if x < 160 or x > 180:
-				kinds[y * size + x] = LandMap.GRASS
+				kinds[LandMap.key(x, y)] = LandMap.GRASS
 	var pic := Charts.MapHills.work(kinds, region)
-	var at := func(x: int, y: int) -> int: return pic[(y * size + x) * 2]
-	var ink := func(x: int, y: int) -> int: return pic[(y * size + x) * 2 + 1]
+	var at := func(x: int, y: int) -> int: return pic[LandMap.key(x, y) * 2]
+	var ink := func(x: int, y: int) -> int: return pic[LandMap.key(x, y) * 2 + 1]
 	_check(at.call(163, 200) > 150 and at.call(177, 200) < 106, "a ridge between two plains is lit on its left side and dark on its right (%d, %d)" % [at.call(163, 200), at.call(177, 200)])
 	_check(ink.call(170, 200) == 255 and ink.call(165, 200) == 0 and at.call(130, 200) == 128, "its top is inked, its sides and the plain are not")
 	var hills = Charts.MapHills.new()
@@ -566,7 +566,7 @@ func _hills() -> void:
 	hills.ask(m)
 	_check(hills._job < 0, "and it is not worked out again while the land is the same")
 	kinds = kinds.duplicate()
-	kinds[200 * size + 170] = LandMap.FLOOR
+	kinds[LandMap.key(170, 200)] = LandMap.FLOOR
 	m.kinds = kinds
 	hills.ask(m)
 	_check(hills._job >= 0, "but it is after rock was dug")

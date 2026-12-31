@@ -114,7 +114,7 @@ func false_gaps() -> Array:
 	for i in reach.size():
 		var t := map.region.position + Vector2i(i % tw, i / tw)
 		var k := map.kind(t.x, t.y)
-		what[i] = 1 if reach[i] == 1 else (2 if map.thick[t.y * ForestMap.SIZE + t.x] == ForestMap.CLEAR or ForestMap.rocky(k) or k == ForestMap.WATER else 0)
+		what[i] = 1 if reach[i] == 1 else (2 if map.thick[ForestMap.key(t.x, t.y)] == ForestMap.CLEAR or ForestMap.rocky(k) or k == ForestMap.WATER else 0)
 	var far := {}
 	var line := PackedInt32Array()
 	for i in reach.size():
@@ -150,7 +150,7 @@ func false_gaps() -> Array:
 			break
 		var t := Vector2i(i % w / Q, i / w / Q) + map.region.position
 		if out.all(func(o): return Vector2(o["at"] - t).length() > 3.0):
-			out.append({"at": t, "deep": far[i], "thick": map.thick[t.y * ForestMap.SIZE + t.x], "ground": map.ground(t.x, t.y)})
+			out.append({"at": t, "deep": far[i], "thick": map.thick[ForestMap.key(t.x, t.y)], "ground": map.ground(t.x, t.y)})
 	return out
 
 

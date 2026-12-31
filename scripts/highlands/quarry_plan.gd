@@ -356,8 +356,8 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		var tiles := PackedInt32Array()
 		for y in range(room.position.y, room.end.y):
 			for x in range(room.position.x, room.end.x):
-				tiles.append(y * LandMap.SIZE + x)
-		tiles.append(wall.y * LandMap.SIZE + wall.x)
+				tiles.append(LandMap.key(x, y))
+		tiles.append(LandMap.key(wall.x, wall.y))
 		tiles.sort()
 		var was := PackedByteArray()
 		var v := map.veils.size()
@@ -383,11 +383,11 @@ static func shut(map: LandMap, plan: Dictionary) -> void:
 	var tiles := PackedInt32Array()
 	for t: Vector2i in plan["way"]:
 		if not (t in plan["fall"]):
-			tiles.append(t.y * LandMap.SIZE + t.x)
+			tiles.append(LandMap.key(t.x, t.y))
 	var room: Rect2i = plan["room"]
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
-			tiles.append(y * LandMap.SIZE + x)
+			tiles.append(LandMap.key(x, y))
 	tiles.sort()
 	var was := PackedByteArray()
 	var v := map.veils.size()

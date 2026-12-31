@@ -54,8 +54,8 @@ static func inner_mark(m: LandMap) -> String:
 	for y in range(LandMap.MID - INNER, LandMap.MID + INNER + 1):
 		for x in range(LandMap.MID - INNER, LandMap.MID + INNER + 1):
 			if (x - LandMap.MID) * (x - LandMap.MID) + (y - LandMap.MID) * (y - LandMap.MID) <= INNER * INNER:
-				kinds.append(m.kinds[y * LandMap.SIZE + x])
-				tones.append(m.tones[y * LandMap.SIZE + x])
+				kinds.append(m.kinds[LandMap.key(x, y)])
+				tones.append(m.tones[LandMap.key(x, y)])
 	ctx.update(kinds)
 	ctx.update(tones)
 	var far := float(INNER * 16)

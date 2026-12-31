@@ -44,7 +44,7 @@ static func _by_the_chest(map: LandMap, plan: Dictionary) -> Vector2i:
 	var dry := {}
 	for i in (v["tiles"] as PackedInt32Array).size():
 		if v["kinds"][i] == LandMap.FLOOR:
-			dry[Vector2i(int(v["tiles"][i]) % LandMap.SIZE, int(v["tiles"][i]) / LandMap.SIZE)] = true
+			dry[LandMap.tile(int(v["tiles"][i]))] = true
 	var chest: Vector2i = plan["chest"]
 	var busy := {chest: true, chest + Vector2i(0, 1): true}
 	for key in ["crystals", "glints"]:

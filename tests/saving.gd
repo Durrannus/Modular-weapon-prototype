@@ -484,11 +484,11 @@ func _land() -> void:
 		m.unveil(room)
 		for i in (m.veils[room]["tiles"] as PackedInt32Array):
 			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
-				var t := Vector2i(i % LandMap.SIZE, i / LandMap.SIZE) + d
+				var t := LandMap.tile(i) + d
 				if beyond.x < 0 and m.kind(t.x, t.y) == LandMap.ROCK and t.distance_to(wall) > 4.0:
 					beyond = t
 		m.dig(beyond.x, beyond.y)
-	_check(room >= 0 and m.opened == [room] and m.veil_at(wall.x, wall.y) < 0 and not m.dug.has(wall.y * LandMap.SIZE + wall.x) and m.dug.has(beyond.y * LandMap.SIZE + beyond.x),
+	_check(room >= 0 and m.opened == [room] and m.veil_at(wall.x, wall.y) < 0 and not m.dug.has(LandMap.key(wall.x, wall.y)) and m.dug.has(LandMap.key(beyond.x, beyond.y)),
 		"a hidden room found is remembered as found, and its wall is not a hole dug (it was only ever the veil)")
 	for t: Vector2i in [rock[0], tin[0], copper[0], rock[0] + Vector2i(1, 0)]:
 		m.dig(t.x, t.y)
@@ -526,7 +526,7 @@ func _land() -> void:
 	var grass := Vector2i(int(o.spawn.x), int(o.spawn.y))
 	var kinds := o.kinds.duplicate()
 	var things := str(o.things)
-	odd = o.apply_changes({"dug": [grass.y * LandMap.SIZE + grass.x, -5, 99999999, "x", o.mouth.y * LandMap.SIZE + o.mouth.x], "gone": [12345, "y"],
+	odd = o.apply_changes({"dug": [LandMap.key(grass.x, grass.y), -5, 99999999, "x", LandMap.key(o.mouth.x, o.mouth.y)], "gone": [12345, "y"],
 		"added": [{"n": "giant_relic", "x": 100, "y": 100}, {"n": "pine_stump", "x": -50000, "y": 3}, "z", {"n": "pine_stump"}]})
 	_check(odd == 11 and o.kinds == kinds and str(o.things) == things, "changes that do not fit the land (open ground, the cave's own hill, things that are not there or cannot be put) change nothing (%d passed over)" % odd)
 	_check(o.apply_changes("rubbish") == 0 and o.apply_changes({"dug": "x"}) == 0 and o.kinds == kinds, "and rubbish in place of the changes does nothing")

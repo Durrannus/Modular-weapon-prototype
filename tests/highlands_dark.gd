@@ -146,7 +146,7 @@ func _places() -> void:
 	var in_deep := 0
 	var walled := 0
 	for i in g.map.veils[30]["tiles"]:
-		var t := Vector2i(i % SIZE, i / SIZE)
+		var t := LandMap.tile(i)
 		if b.open(t) and b.why_not("wall_torch", t) == "":
 			in_deep += 1
 			if b.why_not("chair", t) != "":

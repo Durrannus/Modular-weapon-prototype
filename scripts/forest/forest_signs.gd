@@ -52,7 +52,7 @@ static func _stand(gen, n: Dictionary, line: PackedVector2Array, what: String) -
 			var t := Vector2i(at) + ForestMap.AREA.position
 			if gen.map.walkable(t.x, t.y) and gen.map.kind(t.x, t.y) != ForestMap.PATH and _clear_of(gen, at, n):
 				gen._spot("stone", at, "glade", what)
-				gen.map.thick[t.y * ForestMap.SIZE + t.x] = ForestMap.TRUNK
+				gen.map.thick[ForestMap.key(t.x, t.y)] = ForestMap.TRUNK
 				return
 
 

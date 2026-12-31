@@ -12,7 +12,6 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Art := preload("res://scripts/art.gd")
-const SIZE := ForestMap.SIZE
 const TILE := 32.0
 
 var failed := 0
@@ -75,7 +74,7 @@ func _land(s: int, m: ForestMap) -> void:
 	var wrong := 0
 	for y in range(m.region.position.y, m.region.end.y):
 		for x in range(m.region.position.x, m.region.end.x):
-			var o: int = m.ores[y * SIZE + x]
+			var o: int = m.ores[ForestMap.key(x, y)]
 			if o == 0:
 				continue
 			n[o] += 1

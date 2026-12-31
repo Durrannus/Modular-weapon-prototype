@@ -141,7 +141,7 @@ func _sense_chests() -> void:
 # --- Vein Breaker and what an ore teaches ----------------------------------------------------------
 
 static func key(t: Vector2i) -> int:
-	return t.y * LandMap.SIZE + t.x
+	return LandMap.key(t.x, t.y)
 
 
 ## Has a Vein Breaker cracked this tile?
@@ -182,7 +182,7 @@ func mined(i: int, t: Vector2i, kind: int) -> void:
 func crack_marks(clock: float) -> Array:
 	var out: Array = []
 	for k in cracks:
-		var t := Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)
+		var t := LandMap.tile(int(k))
 		if map.ore_shows(t.x, t.y):
 			out.append({"hits": 1.0 - SHARE, "need": 1.0, "at": clock, "target": {"tile": t, "kind": map.kind(t.x, t.y)}})
 	return out

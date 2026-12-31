@@ -90,7 +90,7 @@ static func _spot(map: LandMap, p: Dictionary, want: Vector2, keep: Array) -> Ve
 
 ## Not on rock kept for good, nor under anything hidden: the ground a named place has already spoken for.
 static func _open(map: LandMap, t: Vector2i) -> bool:
-	return map.walkable(t.x, t.y) and not map.fixed(t.x, t.y) and not map.veil_of.has(t.y * LandMap.SIZE + t.x)
+	return map.walkable(t.x, t.y) and not map.fixed(t.x, t.y) and not map.veil_of.has(LandMap.key(t.x, t.y))
 
 
 static func _near(at: Vector2, stand: Array) -> bool:

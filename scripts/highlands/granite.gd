@@ -65,25 +65,26 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 			inside[int(k)] = true
 		var ring := {}
 		for k in tiles:
-			var tx := int(k) % LandMap.SIZE
-			var ty := int(k) / LandMap.SIZE
+			var at_t := LandMap.tile(int(k))
+			var tx := at_t.x
+			var ty := at_t.y
 			for j in range(-SHELL_THICK, SHELL_THICK + 1):
 				for i in range(-SHELL_THICK, SHELL_THICK + 1):
-					var q := (ty + j) * LandMap.SIZE + tx + i
+					var q := LandMap.key(tx + i, ty + j)
 					if not inside.has(q):
 						ring[q] = true
 		var whole := {}
 		for q in ring:
-			var t := Vector2i(int(q) % LandMap.SIZE, int(q) / LandMap.SIZE)
+			var t := LandMap.tile(int(q))
 			# (Ore in the shell is under granite too, or it would be a door for any pickaxe.)
 			if m.is_rock(t.x, t.y) and not m.veil_of.has(q) and not m.fixed(t.x, t.y):
 				whole[q] = true
 		var at_door := false
 		# (A hidden room lies right behind a thin wall by open ground: that wall is its door, and is granite as well.)
 		for k in tiles:
-			var t := Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)
+			var t := LandMap.tile(int(k))
 			for s: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
-				var q := (t.y + s.y) * LandMap.SIZE + t.x + s.x
+				var q := LandMap.key(t.x + s.x, t.y + s.y)
 				if not inside.has(q) and not whole.has(q) and m.walkable(t.x + s.x, t.y + s.y):
 					whole[int(k)] = true
 					at_door = at_door or soft.has(t)
@@ -106,15 +107,15 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 			for j in range(-4, 5):
 				for i in range(-4, 5):
 					var t := mid + Vector2i(i, j)
-					var rag := 0.8 + 0.4 * _hash(m, t.y * LandMap.SIZE + t.x, 7)
+					var rag := 0.8 + 0.4 * _hash(m, t.y * 768 + t.x, 7)          # (dice, not a tile's number: it must stay as it was if `LandMap.key` ever counts another way)
 					if Vector2(float(i) / rx, float(j) / ry).length() > rag:
 						continue
-					if m.kind(t.x, t.y) != LandMap.ROCK or m.fixed(t.x, t.y) or m.veil_of.has(t.y * LandMap.SIZE + t.x) or soft.has(t) \
+					if m.kind(t.x, t.y) != LandMap.ROCK or m.fixed(t.x, t.y) or m.veil_of.has(LandMap.key(t.x, t.y)) or soft.has(t) \
 							or Vector2(t).distance_to(cave) < NEAR:
 						continue
-					out[t.y * LandMap.SIZE + t.x] = true
+					out[LandMap.key(t.x, t.y)] = true
 	for t: Vector2i in soft:
-		out.erase(t.y * LandMap.SIZE + t.x)
+		out.erase(LandMap.key(t.x, t.y))
 	m.granite = out
 
 

@@ -232,7 +232,7 @@ func _process(_delta: float) -> void:
 	var see: Rect2 = rig.view_rect()
 	ash.global_position = see.position + Vector2(see.size.x * 0.4, -60)
 	var t := Vector2i((see.get_center() / TILE).floor())
-	ash.emitting = map.region.has_point(t) and map.burn[t.y * ForestMap.SIZE + t.x] > 40
+	ash.emitting = map.region.has_point(t) and map.burn[ForestMap.key(t.x, t.y)] > 40
 	_say_what_is_near()
 
 
@@ -255,7 +255,7 @@ func dug_at(tile: Vector2i) -> void:
 	if v < 0:
 		return
 	map.unveil(v)
-	var tiles := Array(map.veils[v]["tiles"]).map(func(i): return Vector2i(i % ForestMap.SIZE, i / ForestMap.SIZE))
+	var tiles := Array(map.veils[v]["tiles"]).map(func(i): return ForestMap.tile(i))
 	for t: Vector2i in tiles:
 		land.changed(t)
 		foes.nav.tile_changed(t)

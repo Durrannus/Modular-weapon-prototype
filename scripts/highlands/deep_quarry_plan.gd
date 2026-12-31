@@ -41,7 +41,7 @@ const SOFT_R := 92                   # ... and each reaching this far
 
 
 static func _i(t: Vector2i) -> int:
-	return t.y * LandMap.SIZE + t.x
+	return LandMap.key(t.x, t.y)
 
 
 ## {ok, middle (the tile its middle is on), round ({tile: true}), plug (the way's first two by two tiles, what blocks it),
@@ -202,7 +202,7 @@ static func used(save: Dictionary, dug: bool) -> Dictionary:
 	if dug and save.get("dug") is Array:
 		for v in save["dug"]:
 			if v is float or v is int:
-				out[Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE)] = true
+				out[LandMap.tile(int(v))] = true
 	return out
 
 

@@ -68,7 +68,7 @@ static func lay(m, cx: int, cy: int, out: PackedByteArray, O: PackedByteArray, f
 	var any := false
 	for j in H:
 		for i in W:
-			if granite.has((y0 - 1 + j) * LandMap.SIZE + x0 - 1 + i) and m.is_granite(x0 - 1 + i, y0 - 1 + j):
+			if granite.has(LandMap.key(x0 - 1 + i, y0 - 1 + j)) and m.is_granite(x0 - 1 + i, y0 - 1 + j):
 				G[j * W + i] = 1
 				any = true
 	if not any:

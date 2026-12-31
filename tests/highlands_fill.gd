@@ -797,7 +797,7 @@ func _older() -> void:
 	var dug: Vector2i = CracksPlan.room(c)[3]
 	fresh.free()
 	for form in [WorldGen.FIRST, WorldGen.NEWEST]:
-		var old := {"form": form, "lay": 0, "land": WorldGen.GEN, "seed": WORLD, "dug": [float(dug.y * LandMap.SIZE + dug.x)] if form == WorldGen.FIRST else [],
+		var old := {"form": form, "lay": 0, "land": WorldGen.GEN, "seed": WORLD, "dug": [float(LandMap.key(dug.x, dug.y))] if form == WorldGen.FIRST else [],
 			"built": {"floors": [[float(b["tile"].x), float(b["tile"].y), "wood"]]} if form == WorldGen.FIRST else {}}
 		var g = _game(WORLD, 1, old, true)
 		await _frames(4)

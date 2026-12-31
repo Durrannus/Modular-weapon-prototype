@@ -414,8 +414,8 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	var tiles := PackedInt32Array()
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
-			tiles.append(y * LandMap.SIZE + x)
-	tiles.append(wall.y * LandMap.SIZE + wall.x)
+			tiles.append(LandMap.key(x, y))
+	tiles.append(LandMap.key(wall.x, wall.y))
 	tiles.sort()
 	var was := PackedByteArray()
 	var v := map.veils.size()

@@ -1113,7 +1113,7 @@ func _wear_key(t: Dictionary) -> int:
 	if t.has("plant"):
 		return -500000000 - LandMap.plant_key(int(t["plant"]["x"]), int(t["plant"]["y"]))
 	if t.has("tile"):
-		return int(t["tile"].y) * LandMap.SIZE + int(t["tile"].x)
+		return LandMap.key(int(t["tile"].x), int(t["tile"].y))
 	return -1 - LandMap.thing_key(t["thing"])
 
 

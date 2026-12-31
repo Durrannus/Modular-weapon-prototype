@@ -188,7 +188,7 @@ func _vein() -> void:
 	g.tools.hands[0].tool = 0
 	var full: Array = g.tools.plan(ceili(whole))
 	_check(g.tools.length_for(g.tools.hands[0], target.call(by[0])) * float(g.tools.plan(g.tools.blows_for(g.tools.hands[0], target.call(by[0])))[0]) < float(full[0]) * float(full[1]), "and less time to mine")
-	_check(g.delver.cracks.keys().all(func(k): return Vector2i(k % LandMap.SIZE, k / LandMap.SIZE) in by), "nothing but the ore touching it is")
+	_check(g.delver.cracks.keys().all(func(k): return LandMap.tile(k) in by), "nothing but the ore touching it is")
 	var seen: int = g.delver.crack_marks(0.0).size()
 	_check(seen > 0 and g.delver.crack_marks(0.0).all(func(w): return g.tools.crack_of(int(w["target"]["kind"]), float(w["hits"]), float(w["need"])) != ""), "%d of them show their cracks" % seen)
 	_perks(g, 0, ["ore_sense"])
@@ -212,7 +212,7 @@ func _straight(g, n: int) -> Array:
 	var out: Array = []
 	for k in range(1, n + 1):
 		out.append(foot + Vector2i(0, -k))
-		m.kinds[(foot.y - k) * LandMap.SIZE + foot.x] = LandMap.TIN
+		m.kinds[LandMap.key(foot.x, foot.y - k)] = LandMap.TIN
 	return out
 
 

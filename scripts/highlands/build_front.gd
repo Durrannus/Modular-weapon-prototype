@@ -16,7 +16,6 @@ const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 
 const T := Pieces.T
-const SIZE := Pieces.SIZE
 const RISE := 28                  # half of the face's 56
 const SHOULDER := 14              # where the rock ends, or the wall does, it falls away over this many columns
 const OVER := SHOULDER + 2        # columns looked at past the tile's sides
@@ -37,7 +36,7 @@ static func _rock_at(m, x: int, y: int, u: int) -> bool:
 	var tx := x + floori(float(u) / T)
 	if not m.is_rock(tx, y):
 		return false
-	var k := y * SIZE + tx
+	var k := LandMap.key(tx, y)
 	if not m.walled.has(k):
 		return true
 	# (A wall on that rock: it hides what is behind it by itself, and the ground may run in under it.)
@@ -53,7 +52,7 @@ static func _rock_at(m, x: int, y: int, u: int) -> bool:
 ## Does a wall or a door show its face in column `u` of tile (x, y)?
 static func _face_at(walled: Dictionary, x: int, y: int, u: int) -> bool:
 	var tx := x + floori(float(u) / T)
-	if not walled.has(y * SIZE + tx):
+	if not walled.has(LandMap.key(tx, y)):
 		return false
 	var n := Pieces.part(u - (tx - x) * T)
 	return int(Pieces.shape(walled, tx, y)[n]) < T and not bool(Pieces.goes_on(walled, tx, y)[n])
@@ -124,10 +123,10 @@ static func edge(m, x: int, y: int) -> PackedInt32Array:
 	var near := PackedInt32Array()
 	for j in range(-2, 3):
 		for i in range(-3, 4):
-			near.append(int(m.walled.get((y + j) * SIZE + x + i, 0)))
+			near.append(int(m.walled.get(LandMap.key(x + i, y + j), 0)))
 	for i in range(-2, 3):
 		near.append(1 if m.is_rock(x + i, y + 1) else 0)
-	var k := y * SIZE + x
+	var k := LandMap.key(x, y)
 	_kept_lock.lock()
 	var had: Array = _edges.get(k, [])
 	_kept_lock.unlock()
@@ -199,7 +198,7 @@ static func boxes(m, x0: int, y0: int, ch: int, ox: int, oy: int) -> PackedInt64
 	var walled: Dictionary = m.walled
 	for y in range(y0 - 3, y0 + ch + 4):
 		for x in range(x0 - 3, x0 + ch + 3):
-			if not walled.has(y * SIZE + x):
+			if not walled.has(LandMap.key(x, y)):
 				continue
 			var e := edge(m, x, y)
 			if e.is_empty():
@@ -207,7 +206,7 @@ static func boxes(m, x0: int, y0: int, ch: int, ox: int, oy: int) -> PackedInt64
 			for r: Array in _runs(e, 0, e.size()):
 				var u: int = r[0]
 				# (Beside the tile only on bare ground: a wall there has its own, and rock is rock already.)
-				if (u < 0 and (walled.has(y * SIZE + x - 1) or m.is_rock(x - 1, y))) or (u >= T and (walled.has(y * SIZE + x + 1) or m.is_rock(x + 1, y))):
+				if (u < 0 and (walled.has(LandMap.key(x - 1, y)) or m.is_rock(x - 1, y))) or (u >= T and (walled.has(LandMap.key(x + 1, y)) or m.is_rock(x + 1, y))):
 					continue
 				out.append_array([x * T + u - ox, y * T + int(r[2]) - oy, r[1], T - int(r[2]) + mini(DEEP, T - int(r[2])), 0])
 	return out
@@ -229,7 +228,7 @@ static func uneven(m, x0: int, y0: int, img: Image) -> Image:
 	var lay: Array = []
 	for y in range(y0 - 1, y0 + CH):
 		for x in range(x0, x0 + CH):
-			if walled.has(y * SIZE + x) and m.is_rock(x, y + 1):
+			if walled.has(LandMap.key(x, y)) and m.is_rock(x, y + 1):
 				var e := edge(m, x, y)
 				if not e.is_empty():
 					lay.append(_piece(e, Vector2i(x, y), Vector2i(x0, y0), img))
@@ -371,7 +370,7 @@ class Front extends Node2D:
 
 ## What of tile t's picture stands in front of its wall ([] nothing).
 static func runs(m, t: Vector2i) -> Array:
-	if not m.walled.has(t.y * SIZE + t.x):
+	if not m.walled.has(LandMap.key(t.x, t.y)):
 		return []
 	var e := edge(m, t.x, t.y)
 	if e.is_empty():
@@ -422,7 +421,7 @@ static func keep(homes) -> void:
 		var at: Vector2i = (chunks[key]["at"] as Vector2i) * CH
 		for y in CH:
 			for x in CH:
-				var k: int = (at.y + y) * SIZE + at.x + x
+				var k: int = LandMap.key(at.x + x, at.y + y)
 				if homes.map.walled.has(k):
 					make(homes, k)
 	for key in homes.front_pics.keys():

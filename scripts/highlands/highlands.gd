@@ -590,7 +590,7 @@ func _built_on(fits: bool) -> Dictionary:
 			if v is Array and v.size() == 2 and (v[0] is int or v[0] is float):
 				for y in range(-1, 2):
 					for x in range(-1, 2):
-						out[Vector2i(int(v[0]) % LandMap.SIZE + x, int(v[0]) / LandMap.SIZE + y)] = true
+						out[LandMap.tile(int(v[0])) + Vector2i(x, y)] = true
 	return out
 
 
@@ -1300,9 +1300,9 @@ func find_room(v: int) -> bool:
 		for t in veil["things"]:
 			foes.nav.stood(t)
 		for i in tiles:
-			foes.nav.tile_changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+			foes.nav.tile_changed(LandMap.tile(i))
 	if homes != null:
-		homes.opened(Array(tiles).map(func(i): return Vector2i(i % LandMap.SIZE, i / LandMap.SIZE)))
+		homes.opened(Array(tiles).map(func(i): return LandMap.tile(i)))
 	var chests: int = loot.uncover() if loot != null else 0
 	if loot != null:
 		loot.say(ROOM_FOUND if bool(veil["hidden"]) or chests > 0 else HOLLOW_FOUND)

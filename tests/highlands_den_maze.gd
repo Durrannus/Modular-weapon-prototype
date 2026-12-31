@@ -258,7 +258,7 @@ func _built_since() -> void:
 			var save := kept.duplicate(true)
 			save["built"] = {"pieces": spots.map(func(t): return [t.x, t.y, "wood_wall"])}
 			save["stores"] = spots.map(func(t): return {"at": [t.x * TILE + 16.0, t.y * TILE + 16.0], "x": t.x, "y": t.y})
-			save["filled"] = spots.map(func(t): return [t.y * LandMap.SIZE + t.x, LandMap.ROCK])
+			save["filled"] = spots.map(func(t): return [LandMap.key(t.x, t.y), LandMap.ROCK])
 			g = _land(seed_value, JSON.parse_string(JSON.stringify(save)))
 			if _laid(g.den_plan) != words:
 				bad += " %d" % seed_value

@@ -725,7 +725,7 @@ func _digging() -> void:
 	_check(tools.bag_of(0).count("stone") == 1, "and one stone goes in the bag (%d)" % tools.bag_of(0).count("stone"))
 	await _swing_end(h)
 	_check(h.length < 0.0 and p.tool_dir == Vector2.ZERO and p.tool_move == 1.0 and p.stowed and tools.tool_of(0) == "pickaxe", "when the swing ends you walk at your pace again, and the pickaxe stays in the hand")
-	_check(m.dug.has(tile.y * LandMap.SIZE + tile.x) and m.dug.size() == 1, "the map remembers what was dug, for the world save")
+	_check(m.dug.has(LandMap.key(tile.x, tile.y)) and m.dug.size() == 1, "the map remembers what was dug, for the world save")
 	await _frames(3)
 	g.land.settle()
 	var after: Image = (g.land.chunks[chunk]["sprite"] as Sprite2D).texture.get_image()
@@ -1980,7 +1980,7 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 				ore = Vector2i(x, y)
 	_check(ore.x >= 0, "there is buried ore just behind a face")
 	if ore.x >= 0:
-		var idx := ore.y * LandMap.SIZE + ore.x
+		var idx := LandMap.key(ore.x, ore.y)
 		_check(not m.seen_ore.has(idx), "nobody has seen it yet")
 		p.global_position = (Vector2(ore) + Vector2(0.5, 2.5)) * 32.0
 		g.rig.snap()

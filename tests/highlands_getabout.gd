@@ -128,10 +128,11 @@ func _plans() -> void:
 		var bad := 0
 		var nearest := INF
 		for k in map.granite:
-			if deep.has(Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)):
+			if deep.has(LandMap.tile(int(k))):
 				continue
-			var x := int(k) % LandMap.SIZE
-			var y := int(k) / LandMap.SIZE
+			var at_t := LandMap.tile(int(k))
+			var x := at_t.x
+			var y := at_t.y
 			if not map.is_rock(x, y) or map.fixed(x, y):
 				bad += 1
 			nearest = minf(nearest, Vector2(x, y).distance_to(cave))
@@ -145,9 +146,9 @@ func _plans() -> void:
 		for name in map.sites:
 			var p: Dictionary = map.pockets[int(map.sites[name]["pocket"])]
 			for k in map.granite:
-				if deep.has(Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)):
+				if deep.has(LandMap.tile(int(k))):
 					continue
-				if Vector2(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE).distance_to(p["at"]) < minf(float(p["rx"]), float(p["ry"])) + 4.0:
+				if Vector2(LandMap.tile(int(k))).distance_to(p["at"]) < minf(float(p["rx"]), float(p["ry"])) + 4.0:
 					named += 1
 		_check(named == 0, "land %d: none by a named place" % s)
 		# The stones.
@@ -164,7 +165,7 @@ func _plans() -> void:
 		var stand := true
 		for w in plan:
 			var t: Vector2i = w["tile"]
-			if not map.walkable(t.x, t.y) or map.veil_of.has(t.y * LandMap.SIZE + t.x):
+			if not map.walkable(t.x, t.y) or map.veil_of.has(LandMap.key(t.x, t.y)):
 				stand = false
 			for c in g.chest_plan:
 				if (c["tile"] as Vector2i) == t:
@@ -180,7 +181,7 @@ func _plans() -> void:
 						must[t + Vector2i(i, j)] = true
 			var hard := 0
 			for t: Vector2i in must:
-				hard += int(map.granite.has(t.y * LandMap.SIZE + t.x))
+				hard += int(map.granite.has(LandMap.key(t.x, t.y)))
 			_check(must.size() > 100 and hard == 0, "land %d: no granite on any of the %d tiles you dig or walk to the Fault's altar" % [s, must.size()])
 			_check(_way_to(map, g.fault_plan["altar"], must), "land %d: and a tin pickaxe gets from the crack's mouth to the altar" % s)
 		var body = g.pages_plan.get("body")
@@ -205,11 +206,11 @@ func _way_to(map: LandMap, altar: Vector2i, must: Dictionary) -> bool:
 	var stack: Array = [altar]
 	while not stack.is_empty():
 		var t: Vector2i = stack.pop_back()
-		if not must.has(t) and map.walkable(t.x, t.y) and not map.veil_of.has(t.y * LandMap.SIZE + t.x):
+		if not must.has(t) and map.walkable(t.x, t.y) and not map.veil_of.has(LandMap.key(t.x, t.y)):
 			return true
 		for s: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n := t + s
-			if seen.has(n) or map.granite.has(n.y * LandMap.SIZE + n.x) or map.fixed(n.x, n.y) or not must.has(n) and not map.walkable(n.x, n.y):
+			if seen.has(n) or map.granite.has(LandMap.key(n.x, n.y)) or map.fixed(n.x, n.y) or not must.has(n) and not map.walkable(n.x, n.y):
 				continue
 			seen[n] = true
 			stack.append(n)
@@ -219,19 +220,19 @@ func _way_to(map: LandMap, altar: Vector2i, must: Dictionary) -> bool:
 ## Could a tin or copper pickaxe dig to this tile? (Out from it, through whatever is not granite and not kept for good,
 ## to open ground outside the place it lies in.)
 func _reached(map: LandMap, from: Vector2i) -> bool:
-	var own := int(map.veil_of.get(from.y * LandMap.SIZE + from.x, -1))
+	var own := int(map.veil_of.get(LandMap.key(from.x, from.y), -1))
 	var seen := {from: true}
 	var stack: Array = [from]
 	while not stack.is_empty():
 		var t: Vector2i = stack.pop_back()
-		var k := t.y * LandMap.SIZE + t.x
+		var k := LandMap.key(t.x, t.y)
 		if map.walkable(t.x, t.y) and int(map.veil_of.get(k, -1)) != own:
 			return true
 		if seen.size() > 1500:
 			return true
 		for s: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n := t + s
-			if seen.has(n) or map.granite.has(n.y * LandMap.SIZE + n.x) or map.fixed(n.x, n.y) and int(map.veil_of.get(n.y * LandMap.SIZE + n.x, -1)) != own:
+			if seen.has(n) or map.granite.has(LandMap.key(n.x, n.y)) or map.fixed(n.x, n.y) and int(map.veil_of.get(LandMap.key(n.x, n.y), -1)) != own:
 				continue
 			seen[n] = true
 			stack.append(n)
@@ -244,7 +245,7 @@ func _reached(map: LandMap, from: Vector2i) -> bool:
 func _foot_of(map: LandMap) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	for k in map.granite:
-		var t := Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)
+		var t := LandMap.tile(int(k))
 		if map.kind(t.x, t.y) == LandMap.ROCK and map.walkable(t.x, t.y + 1) and map.walkable(t.x, t.y + 2) and map.walkable(t.x, t.y + 3) \
 				and (best.x < 0 or Vector2(t).distance_to(Vector2(LandMap.MID, LandMap.MID)) < Vector2(best).distance_to(Vector2(LandMap.MID, LandMap.MID))):
 			best = t
@@ -307,7 +308,7 @@ func _granite() -> void:
 	var line: Array = map.sites["fault"]["line"]
 	var near := 0
 	for k in map.granite:
-		var at := Vector2(int(k) % LandMap.SIZE + 0.5, int(k) / LandMap.SIZE + 0.5)
+		var at := Vector2(LandMap.tile(int(k))) + Vector2(0.5, 0.5)
 		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[0], line[1])) < Granite.CRACK_ROOM - 6.0:
 			near += 1
 	_check(near == 0, "no granite by the Fault's crack, whose rockfalls any pickaxe digs (%d)" % near)
@@ -323,7 +324,7 @@ func _same_stone(map: LandMap) -> void:
 		return
 	var chunks := {}
 	for k in map.granite:
-		chunks[Vector2i(int(k) % LandMap.SIZE / GranitePaint.CH, int(k) / LandMap.SIZE / GranitePaint.CH)] = true
+		chunks[LandMap.tile(int(k)) / GranitePaint.CH] = true
 	var wrong: Array = []
 	var took := [0, 0, 0]                       # by the helper, by the script, with no granite at all
 	var all: Dictionary = map.granite

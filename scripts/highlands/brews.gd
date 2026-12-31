@@ -265,7 +265,7 @@ static func _hash(a: int, b: int, c: int) -> int:
 
 ## Is this open ground nobody dug, beside water or right under rock (dug or not: digging never moves the moss)?
 func _damp(x: int, y: int) -> bool:
-	if not map.walkable(x, y) or map.dug.has(y * LandMap.SIZE + x) or map.kind(x, y) == LandMap.FLOOR:
+	if not map.walkable(x, y) or map.dug.has(LandMap.key(x, y)) or map.kind(x, y) == LandMap.FLOOR:
 		return false
 	for d in [[0, -1], [-1, 0], [1, 0], [0, 1]]:
 		var nx: int = x + int(d[0])
@@ -274,12 +274,12 @@ func _damp(x: int, y: int) -> bool:
 			return false
 		if map.kind(nx, ny) == LandMap.WATER:
 			return true
-	return map.is_rock(x, y - 1) or map.dug.has((y - 1) * LandMap.SIZE + x)
+	return map.is_rock(x, y - 1) or map.dug.has(LandMap.key(x, y - 1))
 
 
 ## The moss in chunk (cx, cy): [{n, x, y (its foot, art pixels)}], none, one or two cushions.
 func moss_in(cx: int, cy: int) -> Array:
-	var ck := cy * LandMap.SIZE + cx
+	var ck := LandMap.chunk_key(cx, cy)
 	if _moss.has(ck):
 		return _moss[ck]
 	var out: Array = []
@@ -323,7 +323,7 @@ func open_ground(m: Dictionary) -> bool:
 		var place = game.get(name) if game != null else null
 		if place != null and place.holds(t):
 			return false
-	var k := t.y * LandMap.SIZE + t.x
+	var k := LandMap.key(t.x, t.y)
 	return not map.laid.has(k) and not map.walled.has(k) and (game == null or game.homes == null or not game.homes.stands(t))
 
 

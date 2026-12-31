@@ -42,7 +42,7 @@ func tile_of(at: Vector2) -> Vector2i:
 
 ## Not for them: a base, a boss's ground, the Scrapyard, the Hound Den.
 func barred(t: Vector2i) -> bool:
-	var i := t.y * LandMap.SIZE + t.x
+	var i := LandMap.key(t.x, t.y)
 	if map.laid.has(i) or game.homes != null and (game.homes.walls.has(i) or game.homes.taken.has(i)):
 		return true
 	if game.crown_plan.get("ok", false) and (game.crown_plan["yard"] as Rect2i).has_point(t):
@@ -57,7 +57,7 @@ func at_home(t: Vector2i) -> bool:
 		return false
 	for y in range(-3, 4):
 		for x in range(-3, 4):
-			var i := (t.y + y) * LandMap.SIZE + t.x + x
+			var i := LandMap.key(t.x + x, t.y + y)
 			if map.laid.has(i) or h.walls.has(i) or h.taken.has(i):
 				return true
 	return false

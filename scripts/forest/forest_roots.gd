@@ -11,7 +11,6 @@ extends RefCounted
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Plan := preload("res://scripts/forest/forest_plan.gd")
 const O := ForestMap.AREA.position
-const SIZE := ForestMap.SIZE
 const W := Plan.W
 const H := Plan.H
 
@@ -225,7 +224,7 @@ func shut() -> void:
 		if tiles.is_empty() or xs.max() - xs.min() >= WIDEST:
 			continue
 		for t: Vector2i in tiles:
-			gen.map.thick[t.y * SIZE + t.x] = ForestMap.ROOTS
+			gen.map.thick[ForestMap.key(t.x, t.y)] = ForestMap.ROOTS
 		var piece := {"piece": ["roots_a", "roots_b"][dice.randi() % 2], "at": Vector2((xs.min() + xs.max() + 1) * 0.5, at.y + 0.9), "flip": dice.randf() < 0.5}
 		gen.map.stood.append(piece)
 		gen.map.roots.append({"at": at, "tiles": tiles, "stands": piece, "cut": false, "secret": Vector2i(f["secret"]) + O if f["secret"] != null else Vector2i(-1, -1), "holds": ""})

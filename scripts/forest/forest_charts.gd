@@ -27,7 +27,7 @@ func _ready() -> void:
 	data.fill(FOG)
 	for y in range(map.region.position.y, map.region.end.y):
 		for x in range(map.region.position.x, map.region.end.x):
-			var i := y * ForestMap.SIZE + x
+			var i := ForestMap.key(x, y)
 			data[i] = _code(i)
 			shut[i] = 255 if data[i] < WAY and map.thick[i] != ForestMap.CLEAR else 0
 	kinds_img = Image.create_from_data(ForestMap.SIZE, ForestMap.SIZE, false, Image.FORMAT_R8, data)
@@ -53,7 +53,7 @@ func _refresh() -> void:
 		for v: int in map.opened:
 			now.append_array(Array(map.veils[v]["tiles"]))
 		for i: int in now:
-			kinds_img.set_pixel(i % ForestMap.SIZE, i / ForestMap.SIZE, Color8(_code(i), 0, 0))
+			kinds_img.set_pixelv(ForestMap.tile(i), Color8(_code(i), 0, 0))
 		kinds_tex.update(kinds_img)
 	super()
 

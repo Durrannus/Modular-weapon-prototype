@@ -488,7 +488,7 @@ static func roomy_mouth(map: LandMap, plan: Dictionary) -> bool:
 	# (asked as the land will be once the tunnels are cut: one that turns right behind the mouth leaves it no wall)
 	var was := {}
 	for t: Vector2i in tiles(plan):
-		var i := t.y * LandMap.SIZE + t.x
+		var i := LandMap.key(t.x, t.y)
 		was[i] = map.kinds[i]
 		map.kinds[i] = LandMap.FLOOR
 	var roomy := false

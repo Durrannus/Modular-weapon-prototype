@@ -12,7 +12,6 @@ const TRODDEN := {"woodcutter": Vector2(2, 1.5), "herbalist": Vector2(4, 2.5), "
 const WELD := Vector2(0, -5)           # where the Weld Stone stands in the ruin, from its middle: before the mural
 const RING := 7                       # how thick the thorns stand round the Stag's grove
 const O := ForestMap.AREA.position
-const SIZE := ForestMap.SIZE
 
 
 static func lay(gen) -> void:
@@ -30,7 +29,7 @@ static func lay(gen) -> void:
 static func _lay_tile(gen, x: int, y: int, thick: int, kind := -1) -> void:
 	if x < 2 or y < 2 or x >= Plan.W - 2 or y >= Plan.H:
 		return
-	var i := (y + O.y) * SIZE + x + O.x
+	var i := ForestMap.key(x + O.x, y + O.y)
 	gen.map.thick[i] = thick
 	if kind >= 0:
 		gen.map.kinds[i] = kind
@@ -87,7 +86,7 @@ static func sign_of(id: String, s: Dictionary) -> Vector2:
 static func _tread(gen, at: Vector2, half: Vector2) -> void:
 	for t: Vector2i in _each(at, half, 1):
 		if _within(gen, at, half, t.x, t.y, 0.5) > 0.0 and t.x > 2 and t.y > 2 and t.x < Plan.W - 2:
-			var i: int = (t.y + O.y) * SIZE + t.x + O.x
+			var i: int = ForestMap.key(t.x + O.x, t.y + O.y)
 			if gen.map.thick[i] == ForestMap.CLEAR and gen.map.kinds[i] in [ForestMap.GRASS, ForestMap.SCRUB]:
 				gen.map.kinds[i] = ForestMap.PATH
 
@@ -155,7 +154,7 @@ static func _shrine(gen, s: Dictionary) -> void:
 	stand(gen, "shrine", s["at"] + Vector2(0.5, 1.0))
 	for t: Vector2i in tiles_of("shrine", s["at"] + Vector2(0.5, 1.0)):
 		if absf(t.x - s["at"].x) > 1.0:
-			gen.map.kinds[(t.y + O.y) * SIZE + t.x + O.x] = ForestMap.WATER
+			gen.map.kinds[ForestMap.key(t.x + O.x, t.y + O.y)] = ForestMap.WATER
 
 
 ## The keepers' ruin: what is left of nine halls, three by three, each a back wall, two sides coming toward you, and low
@@ -217,7 +216,7 @@ static func _hall(gen, back: Vector2, great: bool, last: bool) -> void:
 static func _wall(gen, piece: String, foot: Vector2, flip := false) -> bool:
 	var through := piece == "ruin_arch"
 	for t: Vector2i in tiles_of(piece, foot, flip, 0.0, through):
-		var i: int = (t.y + O.y) * SIZE + t.x + O.x
+		var i: int = ForestMap.key(t.x + O.x, t.y + O.y)
 		if gen.open[t.y * Plan.W + t.x] > 0.4 or gen.map.thick[i] == ForestMap.WALL and piece in ["ruin_pillar", "ruin_b", "ruin_stub"]:
 			return false
 	stand(gen, piece, foot, flip, 0.0, through)

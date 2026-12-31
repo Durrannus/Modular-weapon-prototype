@@ -198,14 +198,14 @@ static func data(maze: Dictionary) -> Dictionary:
 
 
 static func _numbers(tiles: Array) -> Array:
-	return tiles.map(func(t): return t.y * LandMap.SIZE + t.x)
+	return tiles.map(func(t): return LandMap.key(t.x, t.y))
 
 
 static func _tiles(numbers) -> Array:
 	var out: Array = []
 	for v in numbers if numbers is Array else []:
 		if v is float or v is int:
-			out.append(Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE))
+			out.append(LandMap.tile(int(v)))
 	return out
 
 

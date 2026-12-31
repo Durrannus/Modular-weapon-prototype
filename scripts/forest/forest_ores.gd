@@ -9,7 +9,6 @@ extends RefCounted
 const Plan := preload("res://scripts/forest/forest_plan.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const O := ForestMap.AREA.position
-const SIZE := ForestMap.SIZE
 
 const COAL_SHARE := 0.38               # of the hills' rock, the part nearest the bear's cave: coal lies there, iron in the rest
 const WANDER := 9.0                    # tiles by which the line between them wanders
@@ -29,7 +28,7 @@ static func lay(gen) -> void:
 	var bear: Vector2 = gen.plan.spots["bear"]["at"]
 	for y in range(4, Plan.H - Plan.STRIP - 6):
 		for x in range(4, Plan.W - 4):
-			var i: int = (y + O.y) * SIZE + x + O.x
+			var i: int = ForestMap.key(x + O.x, y + O.y)
 			if gen.map.grounds[i] != ForestMap.HILLS or gen.map.kinds[i] != ForestMap.ROCK:
 				continue
 			var d := deep[y * Plan.W + x]
@@ -42,7 +41,7 @@ static func lay(gen) -> void:
 		var t: Vector2i = rock[n][1]
 		var coal := n < rock.size() * COAL_SHARE
 		if not gen.map.fixed(t.x + O.x, t.y + O.y) and gen.noise(t.x, t.y, 7.0 if coal else 6.0, 12 if coal else 11) > (COAL if coal else IRON):
-			gen.map.ores[(t.y + O.y) * SIZE + t.x + O.x] = 2 if coal else 1
+			gen.map.ores[ForestMap.key(t.x + O.x, t.y + O.y)] = 2 if coal else 1
 	_pockets(gen, room)
 
 
@@ -74,7 +73,7 @@ static func _pocket(gen, at: Vector2) -> void:
 	var kinds := PackedByteArray()
 	for y in range(-1, 2):
 		for x in range(-1, 2):
-			var i: int = (int(at.y) + y + O.y) * SIZE + int(at.x) + x + O.x
+			var i: int = ForestMap.key(int(at.x) + x + O.x, int(at.y) + y + O.y)
 			tiles.append(i)
 			kinds.append(ForestMap.FLOOR)
 			gen.map.ores[i] = 0

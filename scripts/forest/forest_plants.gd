@@ -71,7 +71,7 @@ static func _one(map: ForestMap, dice: RandomNumberGenerator, mid: Vector2, from
 static func _fits(map: ForestMap, at: Vector2, t: Vector2i, patch: Dictionary, anywhere: bool) -> bool:
 	if not HERBS.has(map.ground(t.x, t.y)) or not map.walkable(t.x, t.y) or not map.walkable(t.x, t.y + 1) and not anywhere:
 		return false
-	if map.kind(t.x, t.y) == ForestMap.WATER or not anywhere and not map.kind(t.x, t.y) in [ForestMap.GRASS, ForestMap.SCRUB] or patch.is_empty() and map.burn[t.y * ForestMap.SIZE + t.x] > 90:
+	if map.kind(t.x, t.y) == ForestMap.WATER or not anywhere and not map.kind(t.x, t.y) in [ForestMap.GRASS, ForestMap.SCRUB] or patch.is_empty() and map.burn[ForestMap.key(t.x, t.y)] > 90:
 		return false
 	if map.herbs.any(func(h): return h["at"].distance_to(at) < APART) or map.spots.any(func(s): return not is_same(s, patch) and (Vector2(s["at"]) + Vector2(0.5, 0.8)).distance_to(at) < CLEAR):
 		return false

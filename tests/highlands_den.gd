@@ -183,7 +183,7 @@ func _plans() -> void:
 		DenPlan.open_mouth(m, plan)
 		var wide: Array = plan["wide"]
 		var now := m.kinds.duplicate()
-		n["cut"] += 1 if wide.all(func(t): return stamped[t.y * LandMap.SIZE + t.x] == LandMap.ROCK) else 0
+		n["cut"] += 1 if wide.all(func(t): return stamped[LandMap.key(t.x, t.y)] == LandMap.ROCK) else 0
 		tiles = DenPlan.tiles(plan)
 		n["kept"] += 1 if first.keys().all(func(t): return m.kind(t.x, t.y) == LandMap.FLOOR) and tiles.size() == first.size() + wide.size() else 0
 		var cols: Vector2i = plan["cols"]
@@ -203,7 +203,7 @@ func _plans() -> void:
 			for x in range(-1, 2):
 				used[torch + Vector2i(x, y)] = true
 		DenPlan.open_mouth(m, other["used"], used)
-		n["built"] += 1 if used.keys().all(func(t): return m.kind(t.x, t.y) == stamped[t.y * LandMap.SIZE + t.x]) else 0
+		n["built"] += 1 if used.keys().all(func(t): return m.kind(t.x, t.y) == stamped[LandMap.key(t.x, t.y)]) else 0
 		m.kinds = now
 		var box := Rect2i(plan["mouth"] - Vector2i(60, 60), Vector2i(120, 120))
 		var all := _reach(m, plan["mouth"], box)

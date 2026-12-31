@@ -347,7 +347,7 @@ func _saved() -> void:
 	first = fresh.sites_plan["sites"][0]
 	fresh.free()
 	var t: Vector2i = first["tile"]
-	old["dug"] = (old.get("dug", []) as Array) + [float((t.y - 1) * LandMap.SIZE + t.x)]
+	old["dug"] = (old.get("dug", []) as Array) + [float(LandMap.key(t.x, t.y - 1))]
 	g = _game(WORLD, 1, old)
 	await _frames(3)
 	_check(g.sites_plan["sites"].size() >= 6 and g.sites_plan["streams"].size() >= 4, "an older world is given them too (%d sites, %d streams)" % [g.sites_plan["sites"].size(), g.sites_plan["streams"].size()])

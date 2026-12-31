@@ -259,7 +259,7 @@ static func clear_view(map: LandMap, tiles: Array) -> Array:
 
 ## Open ground, now or once the hidden room `room` (tile's index -> its kind) is found.
 static func _open_in(map: LandMap, room: Dictionary, x: int, y: int) -> bool:
-	var k := y * LandMap.SIZE + x
+	var k := LandMap.key(x, y)
 	return not LandMap.rocky(int(room[k])) if room.has(k) else _open(map, x, y)
 
 

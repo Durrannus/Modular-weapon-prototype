@@ -63,7 +63,7 @@ static func put_out(map: LandMap, fault: Dictionary, deep: Dictionary, crown: Di
 ## to it. (LandLight.make, on the painting threads.)
 static func round_dark(m: LandMap, x: int, y: int) -> float:
 	var at: Vector2i = m.round_at
-	if at.x < 0 or absi(x - at.x) > 14 or absi(y - at.y) > 14 or m.veil_of.has(at.y * LandMap.SIZE + at.x):
+	if at.x < 0 or absi(x - at.x) > 14 or absi(y - at.y) > 14 or m.veil_of.has(LandMap.key(at.x, at.y)):
 		return 1.0
 	var share := 1.0 - smoothstep(ROUND + ROUND_OUT.x, ROUND + ROUND_OUT.y, Vector2(x - at.x, y - at.y).length())
 	return 1.0 - share * clampf((ROUND_LIGHT - 0.1) / 0.9, 0.0, 1.0)
@@ -73,7 +73,7 @@ static func round_dark(m: LandMap, x: int, y: int) -> float:
 ## while it is shut). No light of its own: the far ends of nine pools, which add up. (Drawn by highlands_light.gdshader.)
 static func round_glow(m: LandMap) -> Vector4:
 	var at: Vector2i = m.round_at
-	if at.x < 0 or m.veil_of.has(at.y * LandMap.SIZE + at.x):
+	if at.x < 0 or m.veil_of.has(LandMap.key(at.x, at.y)):
 		return Vector4.ZERO
 	return Vector4(at.x * 16.0 + 8.0, at.y * 16.0 + 8.0, (ROUND + 1.6) * 16.0, ROUND_GLOW)
 

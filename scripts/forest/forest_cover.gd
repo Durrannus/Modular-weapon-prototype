@@ -139,7 +139,7 @@ func _open(from: Vector2i) -> PackedByteArray:
 	for y in range(0, SIDE, 2):
 		for x in range(0, SIDE, 2):
 			var t := (from + Vector2i(x, y)) / 2
-			if map.region.has_point(t) and map.thick[t.y * ForestMap.SIZE + t.x] in [ForestMap.CLEAR, ForestMap.ROOTS] and not ForestMap.rocky(map.kind(t.x, t.y)):
+			if map.region.has_point(t) and map.thick[ForestMap.key(t.x, t.y)] in [ForestMap.CLEAR, ForestMap.ROOTS] and not ForestMap.rocky(map.kind(t.x, t.y)):
 				var i := y * SIDE + x
 				out[i] = 1
 				out[i + 1] = 1

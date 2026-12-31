@@ -411,7 +411,7 @@ func _older() -> void:
 	hash.start(HashingContext.HASH_SHA256)
 	var kinds := m.kinds.duplicate()
 	for t: Vector2i in g.den_plan["maze"]["tiles"]:       # (the Den's maze, version 167, is cut into every older world)
-		kinds[t.y * LandMap.SIZE + t.x] = LandMap.ROCK
+		kinds[LandMap.key(t.x, t.y)] = LandMap.ROCK
 	# (The room behind the Old Quarry's rockfall is hidden till it breaks, since version 172: the same room, its stone and its lantern, and a chest.)
 	var room: Dictionary = m.veils[int(g.quarry_plan["veil"])]
 	_check(room["tiles"].size() == 22 and Array(room["tiles"]).all(func(i): return kinds[i] == LandMap.ROCK), "the keg room's %d tiles are hidden in it now" % room["tiles"].size())
