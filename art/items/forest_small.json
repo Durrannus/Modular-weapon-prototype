@@ -1,0 +1,257 @@
+{
+ "note": "What Hollowoak Forest gives, small: STAND-INS by tools/new_art/make_forest_plants.py.",
+ "sprites": {
+  "item_iron_ore": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_iron_ore": {
+   "box": [
+    18,
+    1,
+    9,
+    7
+   ],
+   "size": [
+    9,
+    7
+   ],
+   "foot": [
+    4,
+    7
+   ]
+  },
+  "item_coal": {
+   "box": [
+    1,
+    18,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_coal": {
+   "box": [
+    18,
+    18,
+    9,
+    7
+   ],
+   "size": [
+    9,
+    7
+   ],
+   "foot": [
+    4,
+    7
+   ]
+  },
+  "item_oak_wood": {
+   "box": [
+    1,
+    35,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_oak_wood": {
+   "box": [
+    18,
+    35,
+    10,
+    6
+   ],
+   "size": [
+    10,
+    6
+   ],
+   "foot": [
+    5,
+    6
+   ]
+  },
+  "item_wood_sorrel": {
+   "box": [
+    1,
+    52,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_wood_sorrel": {
+   "box": [
+    18,
+    52,
+    12,
+    12
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_fiddlehead": {
+   "box": [
+    1,
+    69,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_fiddlehead": {
+   "box": [
+    18,
+    69,
+    12,
+    12
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bog_myrtle": {
+   "box": [
+    1,
+    86,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bog_myrtle": {
+   "box": [
+    18,
+    86,
+    12,
+    12
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_sloe": {
+   "box": [
+    1,
+    103,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_sloe": {
+   "box": [
+    18,
+    103,
+    12,
+    12
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_foxglove": {
+   "box": [
+    1,
+    120,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_foxglove": {
+   "box": [
+    18,
+    120,
+    12,
+    12
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_coltsfoot": {
+   "box": [
+    1,
+    137,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_coltsfoot": {
+   "box": [
+    18,
+    137,
+    12,
+    12
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

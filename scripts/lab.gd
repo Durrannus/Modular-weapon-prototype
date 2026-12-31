@@ -45,7 +45,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -615,6 +615,21 @@ static func _build_rows() -> void:
 	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
+	g = "Hollowoak Forest: roots, honey, mushrooms"
+	_add(p, g, "Dark at the end of a way dug into its hills", "forest_looks:UNDER_DARK", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Ancient roots need an axe blow worth", "forest_finds:ROOT_AXE", "", 0.5, 1.0, 10.0)
+	_add(p, g, "Blows of a shoddy axe they would take", "forest_finds:ROOT_BLOWS", "n", 1.0, 1.0, 200.0)
+	_add(p, g, "An iron axe to try them with (0 = your own)", "forest_finds:LAB_AXE", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Honey heals", "forest_finds:HONEY_HEALS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... and is back after", "forest_finds:HONEY_BACK", "s", 30.0, 1.0, 9000.0)
+	_add(p, g, "The great mushroom does good", "forest_finds:MUSH_GOOD", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its good lasts", "forest_finds:MUSH_LASTS", "s", 15.0, 1.0, 1800.0)
+	_add(p, g, "... walking faster by", "forest_finds:MUSH_PACE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "... and mending each second", "forest_finds:MUSH_MENDS", "%", 0.001, 0.0, 0.1)
+	_add(p, g, "Its poison takes", "forest_finds:MUSH_POISON", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "... over", "forest_finds:MUSH_ILL", "s", 1.0, 1.0, 120.0)
+	_add(p, g, "Another has grown after", "forest_finds:MUSH_BACK", "s", 30.0, 1.0, 9000.0)
+	_forest_foe_rows(p)
 	g = "The snow round the Hound Den"
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)
@@ -625,10 +640,16 @@ static func _build_rows() -> void:
 	_add(p, g, "Copper", "tools:NEED/copper", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A boulder", "tools:NEED/boulder", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A pine", "tools:NEED/pine", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Its stump", "tools:NEED/stump", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "An oak of Hollowoak Forest", "tools:NEED/oak", "n", 1.0, 1.0, 60.0)
+	_add(p, g, "A thin young tree of it", "tools:NEED/thin", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Iron in its hills", "tools:NEED/iron", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Coal in its hills", "tools:NEED/coal", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "One blow of a shoddy tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of an iron tool counts as", "tools:POWER/iron", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)
@@ -1372,6 +1393,63 @@ static func _build_rows() -> void:
 	var book: Dictionary = load(SCRIPTS["sounds"]).get("BOOK")
 	for name in book:
 		_add("Sounds", str(book[name]["group"]), str(book[name]["name"]), "sounds:BOOK/%s/db" % name, "db")
+
+
+## Hollowoak Forest's enemies, on the Highlands' page beside the forest's other numbers.
+static func _forest_foe_rows(p: String) -> void:
+	var g := "Hollowoak Forest: what its enemies do to you"
+	_add(p, g, "Enemies in the forest (0 = none; open it again)", "forest_foes:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Traps with an elf by them (open it again)", "forest_plan:AT_TRAPS", "n", 1.0, 0.0, 12.0)
+	_add(p, g, "Poison takes, each second", "ills:POISON", "", 0.5, 0.0, 20.0)
+	_add(p, g, "... for", "ills:POISON_FOR", "s", 0.5, 0.0, 20.0)
+	_add(p, g, "Each root grabber on you slows you by", "ills:GRAB_SLOW", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "... this many of them count", "ills:GRAB_MOST", "n", 1.0, 0.0, 5.0)
+	_add(p, g, "So many at once hold you still", "ills:HOLD_AT", "n", 1.0, 1.0, 9.0)
+	_add(p, g, "... for", "ills:HOLD_FOR", "s", 0.1, 0.0, 5.0)
+	_add(p, g, "... and nothing holds you again for", "ills:HOLD_AGAIN", "s", 0.5, 0.0, 20.0)
+	_add(p, g, "Shoved into the bog, slower by", "ills:MIRE", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "... for", "ills:MIRE_FOR", "s", 0.25, 0.0, 10.0)
+	_add(p, g, "Shoved into the thorns, they take", "ills:THORNS", "n", 1.0, 0.0, 60.0)
+	g = "Hollowoak Forest: the walking stump"
+	_add(p, g, "Health", "walking_stump:HP", "n", 5.0, 5.0, 900.0)
+	_add(p, g, "Walks at", "walking_stump:SPEED", "n", 5.0, 10.0, 300.0)
+	_add(p, g, "Stirs with you this near", "walking_stump:NEAR", "n", 6.0, 30.0, 300.0)
+	_add(p, g, "Its shove hits for", "walking_stump:SHOVE", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "... and throws you this many tiles", "walking_stump:SHOVE_TILES", "", 0.5, 0.0, 8.0)
+	_add(p, g, "Its smack hits for", "walking_stump:SMACK", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "The warning before either", "walking_stump:WINDUP", "s", 0.05, 0.2, 2.0)
+	_add(p, g, "How far they reach", "walking_stump:REACH", "n", 4.0, 40.0, 160.0)
+	_add(p, g, "Off balance after a shove", "walking_stump:OFF", "s", 0.1, 0.0, 5.0)
+	_add(p, g, "Still after a smack", "walking_stump:REST", "s", 0.1, 0.0, 5.0)
+	_add(p, g, "Walks round you this long, then smacks", "walking_stump:PATIENCE", "s", 0.25, 0.0, 10.0)
+	g = "Hollowoak Forest: root grabbers"
+	_add(p, g, "Health", "root_grabber:HP", "n", 1.0, 1.0, 200.0)
+	_add(p, g, "Run at", "root_grabber:SPEED", "n", 5.0, 10.0, 300.0)
+	_add(p, g, "Stir with you this near", "root_grabber:NEAR", "n", 6.0, 30.0, 300.0)
+	_add(p, g, "A leap hits for", "root_grabber:JUMP", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "They leap from", "root_grabber:FROM", "n", 4.0, 30.0, 200.0)
+	_add(p, g, "The warning before a leap", "root_grabber:CROUCH", "s", 0.05, 0.15, 2.0)
+	_add(p, g, "In the air for", "root_grabber:FLY", "s", 0.05, 0.1, 1.0)
+	_add(p, g, "How far they aim ahead of you", "root_grabber:LEAD", "%", 0.1, 0.0, 1.0)
+	_add(p, g, "Between one's leap and the next one's", "root_grabber:TURNS", "s", 0.05, 0.0, 3.0)
+	_add(p, g, "One holds on for, at most", "root_grabber:CLING", "s", 0.5, 0.5, 30.0)
+	_add(p, g, "Swept off, in the air for", "root_grabber:KNOCKED", "s", 0.05, 0.1, 2.0)
+	_add(p, g, "... and dazed after it", "root_grabber:DAZED", "s", 0.1, 0.0, 5.0)
+	_add(p, g, "Still after a leap that missed", "root_grabber:REST", "s", 0.1, 0.0, 5.0)
+	g = "Hollowoak Forest: the wood elf"
+	_add(p, g, "Health", "wood_elf:HP", "n", 5.0, 5.0, 600.0)
+	_add(p, g, "Creeps at (you walk at 143)", "wood_elf:CREEP", "n", 5.0, 10.0, 300.0)
+	_add(p, g, "Runs at", "wood_elf:RUN", "n", 5.0, 10.0, 300.0)
+	_add(p, g, "After you from this far", "wood_elf:SEES", "n", 10.0, 60.0, 600.0)
+	_add(p, g, "Its stab from behind", "wood_elf:STAB_BACK", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "... and to your face", "wood_elf:STAB_FACE", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "Each of its two cuts", "wood_elf:CUT", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "The warning before a stab or the cuts", "wood_elf:WINDUP", "s", 0.05, 0.2, 2.0)
+	_add(p, g, "Between two elves' stabs at one player", "wood_elf:TURNS", "s", 0.25, 0.0, 10.0)
+	_add(p, g, "Hit as it raises its knives, no hiding for", "wood_elf:OPEN_FOR", "s", 0.5, 0.0, 20.0)
+	_add(p, g, "You find it out from this near", "wood_elf:SPOT_NEAR", "n", 10.0, 0.0, 300.0)
+	_add(p, g, "... looking at it for", "wood_elf:SPOT_FOR", "s", 0.05, 0.05, 3.0)
+	_add(p, g, "Under its leaves between tries", "wood_elf:REST", "s", 0.1, 0.1, 8.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

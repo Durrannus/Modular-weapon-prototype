@@ -97,7 +97,10 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"} 
 ##   ore         3     2      2       1
 ##   a pine      5     4      3       2
 ##   granite     -     -      -       2
-static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0}
+## Iron (30 December 2026) is Hollowoak Forest's: nobody can make it yet, and the lab gives an axe of it there to cut the
+## ancient roots with (scripts/forest/forest_finds.gd). Until it has pictures of its own it borrows LOOKS_LIKE's.
+static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0, "iron": 4.0}
+const LOOKS_LIKE := {"iron": "tin"}
 ## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
 ## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
 ## counts for as many of the old quick blows as it takes the time of; what a tile, an ore, a tree or a chest costs
@@ -158,14 +161,15 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
 ## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as three: two blows of it (Claude's).
-static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}
+static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4, "stump": 4, "oak": 12, "thin": 2, "iron": 4, "coal": 3}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
 ## 2026: "too mucn copper and tin come from veins, just one per mined part is fine").
 const TILE_GIVES := {LandMap.ROCK: ["stone", 1], LandMap.TIN: ["tin_ore", 1], LandMap.COPPER: ["copper_ore", 1]}
 const RUBBLE := ["stone", "granite"]      # left lying when there is no room for it: digging is always possible
-const THING_GIVES := {"pine": ["wood", 3], "boulder": ["stone", 2]}
-const THING_TOOL := {"pine": "axe", "boulder": "pickaxe"}
+const THING_GIVES := {"pine": ["wood", 3], "boulder": ["stone", 2], "stump": ["wood", 1], "oak": ["wood", 5], "thin": ["wood", 1]}
+const THING_TOOL := {"pine": "axe", "boulder": "pickaxe", "stump": "axe", "oak": "axe", "thin": "axe"}
+const TREES := ["pine", "oak", "thin"]      # what is felled (the forest's: scripts/forest/forest_trees.gd; a thin tree leaves no stump and is gone for good)
 ## GATHERING (version 84). Darren, 29 November 2026: "I want flowers to be gatherable too add that to gatherables note for
 ## potions later", with the heather bushes of his fix list of 24 November. The work button gathers a heather bush or a
 ## flower by hand, whichever tool is picked (when the tool has nothing of its own to work in reach), in one blow: it
@@ -185,6 +189,11 @@ static var GATHER_EACH := 1         # how many one plant gives
 ## however long. Claude's choices: the wait is counted in played time from the felling (not by nights seen); a
 ## felled tree in a save from before this version starts its wait when the world is opened; a tree whose foot rock has
 ## slid over waits until it is dug out; boulders do not come back.
+## STUMPS COME OUT (Darren, 28 and 30 December 2026: a stump left alone grows back; a couple more hits take it out for
+## good). A few more blows of any axe (NEED "stump") and the stump is gone: that tree never stands there again, and the
+## spot can be walked over and built on. The tree's wait is then LandMap.NEVER, so a world needs no new line in its save
+## and an older one opens as it was. Claude's: how many blows, the one wood it gives, no Memory for it, and that whoever
+## felled the tree must let the button go first, so that nobody digs a stump out by holding on a moment too long.
 static var TREE_NIGHTS := 3.0       # whole days and nights before a felled tree may grow back
 const OUT_OF_SIGHT := 3.0 * TILE    # world units past the edge of any screen
 const TREE_REACH := Vector2(3.0, 7.0) * TILE    # how far a tree's picture can stand out from its foot: sideways, upwards
@@ -240,6 +249,7 @@ class Hand:
 	var pause := 0.0              # the tool stays where it struck for a moment (a blow that lands has weight)
 	var dir := Vector2.DOWN       # where this swing goes
 	var target := {}              # what it will strike, or struck ({}: nothing)
+	var just_felled := -1         # the tree this one felled with the button still held: its stump is left alone till they let go
 	var picked_at := -9.0         # when the picked tool last changed (the belt lights up)
 	var gained := {}              # item -> when some last went into the bag
 	var places := {}              # a kind of thing that ran out -> which of the four slots it was in
@@ -561,6 +571,8 @@ func tick(delta: float, busy: bool) -> void:
 			_stop(p, h)
 			continue
 		var work: bool = inp.attack_held and not p.need_release
+		if not inp.attack_held and h.swing < 0.0:
+			h.just_felled = -1      # (not in the swing still going on when the button comes up: it would strike the stump)
 		if h.swing < 0.0 and work:
 			_begin(p, h)
 		if h.swing < 0.0:
@@ -740,11 +752,16 @@ static func move_frame(swing: float, chained: bool, length := -1.0) -> int:
 static func move_sheet(who: String, tool: String, make: String) -> String:
 	if not who in moves().get("bodies", []):
 		return ""
-	for m in [make, "basic"]:
+	for m in [look_of(make), "basic"]:
 		var name := "body/tools/%s_%s_%s" % [who, m, tool]
 		if Art.texture(name + ".png") != null:
 			return name
 	return ""
+
+
+## The make whose pictures a tool of this make is drawn with.
+static func look_of(make: String) -> String:
+	return str(LOOKS_LIKE.get(make, make))
 
 
 ## What player i carries in their hand now, as `_carried` says it.
@@ -771,7 +788,7 @@ func carry_look(p, tool: String, make: String) -> Dictionary:
 	var book: Dictionary = Art.json(CARRY)
 	if book.is_empty() or not str(p.character) in moves().get("bodies", []):
 		return {}
-	for m in [make, "basic"] if make != "" else [""]:
+	for m in [look_of(make), "basic"] if make != "" else [""]:
 		if m != "" and not "%s_%s" % [m, tool] in book["tools"]:
 			continue
 		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool] if m != "" else BuildLights.sheet(str(p.character), tool))      # (no make: a torch, a lantern)
@@ -786,7 +803,7 @@ func belt_sheets(i: int) -> Array:
 	var out: Array = []
 	for tool in TOOLS:
 		var make := str(hands[i].belt.get(tool, ""))
-		for m in [make, "basic"] if make != "" and who in moves().get("bodies", []) else []:
+		for m in [look_of(make), "basic"] if make != "" and who in moves().get("bodies", []) else []:
 			var name := "body/tools/%s_%s_%s" % [who, m, tool]
 			if FileAccess.file_exists(Art.ART_DIR + name + ".png"):
 				out.append(name + ".png")
@@ -935,16 +952,20 @@ func use(i: int) -> bool:
 
 
 static func thing_class(t: Dictionary) -> String:
-	var n := str(t["n"])
-	if (n.begins_with("pine_") and n != "pine_stump") or n.begins_with("rowan_"):
+	var n := str(t.get("n", ""))
+	if is_stump(n) or n == "stump":
+		return "stump"
+	if n.begins_with("pine_") or n.begins_with("rowan_"):
 		return "pine"             # (a rowan is felled like a pine, version 65)
+	if n.begins_with("wood_"):
+		return "thin" if n.begins_with("wood_sap") else "oak"      # (Hollowoak Forest's: scripts/forest/forest_trees.gd)
 	if n.begins_with("boulder_"):
 		return "boulder"
 	return ""
 
 
-## The stump along `dir` within the tool's reach, what stops you at its foot (no size: none): the axe finds nothing on it,
-## but whoever swings on over the tree they have just felled is not to walk into it.
+## The stump along `dir` within the tool's reach, what stops you at its foot (no size: none): the axe finds nothing on it
+## while the button that felled it is held, but whoever swings on over the tree they have just felled is not to walk into it.
 func _stump_ahead(from: Vector2, dir: Vector2) -> Rect2:
 	var c := Vector2i((from / CHUNK).floor())
 	for k in 9:
@@ -1002,7 +1023,7 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 			for i in range(-1, 2):
 				for t in map.things_in(cx + i, cy + j):
 					var cls := thing_class(t)
-					if cls == "" or THING_TOOL[cls] != tool:
+					if cls == "" or THING_TOOL[cls] != tool or LandMap.thing_key(t) == h.just_felled:
 						continue
 					var box := thing_box(t)
 					var d := 6.0
@@ -1268,7 +1289,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			game.delver.mined(i, tile, int(t["kind"]))
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
-		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
+		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}.get(what, "rock"), at):
 			_dust(at)
 		_burst(at, 6, _cols(what))
 		p.shake = maxf(p.shake, 2.0)
@@ -1276,26 +1297,30 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		var thing: Dictionary = t["thing"]
 		var foot := Vector2(float(thing["x"]), float(thing["y"]))
 		var ground := Vector2i(int(foot.x) / LandMap.TILE_PX, int(foot.y) / LandMap.TILE_PX)      # its shadow is painted into the ground
-		if str(t["class"]) == "pine":
+		if str(t["class"]) in TREES:
 			var lands := _fell(thing, p.global_position)
 			map.remove_thing(thing)
 			var left := stump_of(str(thing["n"]))
 			# (A tree's own stump is cut from its trunk, so it is mirrored where the tree stood mirrored.)
-			map.add_thing({"n": left, "x": int(thing["x"]), "y": int(thing["y"]), "f": left != "pine_stump" and bool(thing.get("f", false))})
-			map.regrow_at(thing, map.age + tree_wait())
+			if left != "":
+				map.add_thing({"n": left, "x": int(thing["x"]), "y": int(thing["y"]), "f": left != "pine_stump" and bool(thing.get("f", false))})
+				map.regrow_at(thing, map.age + tree_wait())
 			Sfx.play(game, "slam", -14.0, 1.3)
 			Sfx.play(game, "swing", -10.0, 0.6)
 			at = lands[0]
 			after = lands[1]
 			later.append({"t": after, "tile": ground, "at": at, "i": i})
+			h.just_felled = LandMap.thing_key(thing)
 		else:
 			map.remove_thing(thing)
+			if str(t["class"]) == "stump" and thing_class(map.taken(LandMap.thing_key(thing))) in TREES:
+				map.regrow_at(thing, LandMap.NEVER)
 			Sfx.play(game, "slam", -13.0, 1.5)
 			Sfx.play(game, "thud", -8.0, 0.8)
 			at = (foot + Vector2(0, -6)) * UNIT
-			if not _play("burst_rock", at):
+			if what == "wood" or not _play("burst_rock", at):
 				_dust(at)
-			_burst(at, 6, _cols("stone"))
+			_burst(at, 6, _cols(what))
 			land.changed(ground)
 			p.shake = maxf(p.shake, 2.0)
 		land.things_changed(foot)
@@ -1312,7 +1337,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		var spot := at + away * dice.randf_range(5.0, 9.0) + away.rotated(PI * 0.5) * dice.randf_range(4.0, 10.0) * (1.0 if n % 2 == 0 else -1.0)
 		flies.append({"from": at, "spot": spot, "i": i, "t": -after, "wait": LIE + 0.08 * float(n), "item": str(gives[0])})
 	# Mining ore and felling a pine are worth a little Memory (loot.gd says how much).
-	if game != null and "loot" in game and game.loot != null:
+	if game != null and "loot" in game and game.loot != null and str(t.get("class", "")) != "stump":
 		game.loot.worked(i, str(gives[0]), at, after)
 	h.target = {}
 
@@ -1326,6 +1351,8 @@ func won(i: int, item: String, n: int, at: Vector2, after := 0.0) -> int:
 	if got < n and game != null and "loot" in game and game.loot != null and game.loot.drops != null:
 		game.loot.drops.pile(item, n - got, at, after)
 		full(i, "Your inventory is full: it stays on the ground")
+	elif got < n:
+		full(i)
 	return got
 
 
@@ -1388,6 +1415,8 @@ func look_for_ore() -> int:
 ## approved felling: cut from that tree's trunk, so never wider than the tree; the rowan's is grey): the things
 ## "stump_pine", "stump_pine_b" and "stump_rowan" (land_painter.gd OWN_STUMPS). Otherwise the old "pine_stump".
 static func stump_of(tree: String) -> String:
+	if Painter.thing_info(tree).has("stump"):
+		return str(Painter.thing_info(tree)["stump"])      # (the forest's say it themselves; "" leaves none)
 	if Painter.Painted.ON:
 		var own := "stump_" + str(Painter.Painted.piece_of.get(tree, ""))
 		if own in Painter.OWN_STUMPS and Painter.Painted.piece_of.get(own, "") == own:
@@ -1396,7 +1425,7 @@ static func stump_of(tree: String) -> String:
 
 
 static func is_stump(name: String) -> bool:
-	return name == "pine_stump" or name in Painter.OWN_STUMPS
+	return name == "pine_stump" or name in Painter.OWN_STUMPS or name.begins_with("wood_stump")
 
 
 ## A world felled in before version 138: its stumps become their trees' own (the tree that stood there is still
@@ -1438,7 +1467,7 @@ func date_felled() -> void:
 static func date_felled_on(m: LandMap) -> void:
 	var taken := m.taken_all()
 	for key in taken:
-		if thing_class(taken[key]) == "pine" and not m.regrow.has(key):
+		if thing_class(taken[key]) in ["pine", "oak"] and not m.regrow.has(key):
 			m.regrow_at(taken[key], m.age + tree_wait())
 
 
@@ -1520,8 +1549,10 @@ func _tip(p, h: Hand, t: Dictionary) -> Vector2:
 
 ## What a thing is made of, for its chips and its sound: "stone", "tin_ore", "copper_ore" or "wood".
 func _stuff(t: Dictionary) -> String:
+	if t.has("gives") and t.has("tile"):
+		return str(t["gives"][0])
 	if t.has("thing"):
-		return "wood" if str(t["class"]) == "pine" else "stone"
+		return "wood" if THING_TOOL.get(str(t["class"]), "") == "axe" else "stone"
 	if t.get("granite", false):
 		return "granite"
 	match int(t["kind"]):
@@ -2034,6 +2065,8 @@ func _tell_granite() -> void:
 
 ## What a tile or a thing gives: [item, how many].
 static func gives_of(t: Dictionary) -> Array:
+	if t.has("gives"):
+		return t["gives"]             # (Hollowoak Forest's iron, coal and oak: scripts/forest/forest_tools.gd)
 	if t.get("granite", false) and int(t["kind"]) == LandMap.ROCK:
 		return ["granite", 1]
 	return TILE_GIVES[int(t["kind"])] if t.has("tile") else THING_GIVES[str(t["class"])]
@@ -2044,6 +2077,7 @@ func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
 	if t.get("granite", false):
 		name = "granite"
+	name = str(t.get("as", name))
 	var share: float = game.delver.SHARE if t.has("tile") and _cracked(t["tile"]) else 1.0
 	return maxf(float(NEED.get(name, 1)) * share, 1.0)      # (ore a Vein Breaker has cracked: delver.gd)
 
@@ -2171,7 +2205,7 @@ func _tex(info: Dictionary) -> Texture2D:
 ## The picture of player h's tool of this kind ("hand" or "belt"): its make's own ("hand_tin_pickaxe"), or the basic
 ## one where there is none (the mallet, bronze).
 func _pic(h: Hand, kind: String, tool: String) -> String:
-	var make := str(h.belt.get(tool, "basic"))
+	var make := look_of(str(h.belt.get(tool, "basic")))
 	var own := "%s_%s_%s" % [kind, make, tool]
 	return own if make != "basic" and boxes.has(own) else "%s_%s" % [kind, tool]
 

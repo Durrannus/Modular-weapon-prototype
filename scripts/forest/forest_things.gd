@@ -1,7 +1,8 @@
 extends RefCounted
 ## What people and beasts have left in Hollowoak Forest: a stand-in for everything the named places will hold, so that each
 ## can be seen where it will be and at its size; the carved stones; the ancient trees; and a peg with a strip of cloth
-## wherever a fight, a trap, a find or something to gather will be. Looks only: what stops you is the map's (forest_places.gd).
+## wherever a fight, a trap or a find will be. Looks only: what stops you is the map's (forest_places.gd). The plants that can be
+## gathered are the map's `herbs` (forest_plants.gd).
 ##
 ## All stand-ins: the big pieces are the art thread's first go, the small ones borrowed from the Highlands.
 
@@ -16,7 +17,7 @@ const PEGS := ["fight", "trap", "find", "site", "gather", "stag", "spark"]      
 ## What a peg stands for: its words, and its colour on the maps.
 const KINDS := {
 	"fight": ["A fight", "e0402c"], "trap": ["A trap", "f08a2c"], "find": ["A find", "ffe05a"], "chest": ["A hidden chest", "ffe05a"],
-	"site": ["A small site", "ff8ad0"], "gather": ["Something to gather", "7fe06a"], "ancient": ["An ancient tree", "7fe06a"],
+	"site": ["A small site", "ff8ad0"], "honey": ["A honey tree", "ffb84a"], "log": ["A hollow log", "ff8ad0"], "ring": ["A mushroom ring", "ff8ad0"], "roost": ["An owl's roost", "ff8ad0"], "roots": ["Ancient roots", "c8a070"], "gather": ["Something to gather", "7fe06a"], "ancient": ["An ancient tree", "7fe06a"],
 	"stag": ["A sign of the Stag", "7fd6ee"], "spark": ["A Forge Spark", "a060ff"], "stone": ["A carved stone", "f4ead0"]}
 ## Small things about a place, borrowed: [book, piece, tiles from its middle, flipped]. ("#" is the forest's own book.) The
 ## big ones, which stop you, are the map's `stood`.
@@ -43,9 +44,25 @@ func _init(map_: ForestMap, looks_: Looks) -> void:
 	for p in map.places:
 		_place(p)
 	for t in map.stood:
-		_put(t["at"], {"book": "#", "piece": t["piece"], "flip": t["flip"]})
+		t["book"] = "#"                      # (the map's own entry: when its piece changes, forest_view.gd stands it anew)
+		_put(t["at"], t)
+	for h in map.herbs:
+		h["book"] = "#"
+		_put(h["at"], h)
 	for s in map.spots:
 		_spot(s)
+
+
+## One of each is made and let go before anybody walks: the first one of a sheet reads its picture, which takes too long for
+## a frame.
+func make_ready() -> void:
+	var seen := {}
+	for all: Array in chunks.values():
+		for t: Dictionary in all:
+			var one := str(t.get("book", "")) + str(t.get("piece", "")) + str(t.get("stone", ""))
+			if not seen.has(one):
+				seen[one] = true
+				stand(t).free()
 
 
 func _put(at: Vector2, what: Dictionary) -> void:
@@ -64,13 +81,20 @@ func _spot(s: Dictionary) -> void:
 	match str(s["kind"]):
 		"stone":
 			_put(at, {"stone": s["what"]})
-		"ancient":
-			pass                             # (it stands there itself)
+		"ancient", "site", "roots", "gather":
+			pass                             # (they stand there themselves)
 		"chest":
-			_put(at, {"book": "sites/sites", "piece": "chest", "flip": false, "says": "chest"})
+			s["stands"] = {"book": "sites/sites", "piece": "chest", "flip": false}
+			_put(at, s["stands"])
 		_:
-			if s["where"] != "pocket":
-				_put(at, {"peg": PEGS.find(s["kind"]), "says": s["kind"]})
+			if s["where"] != "pocket" and not s.has("lives"):      # (somebody lives there: foes/forest_plan.gd)
+				peg(s)
+
+
+func peg(s: Dictionary) -> Dictionary:
+	var it := {"peg": PEGS.find(s["kind"]), "says": s["kind"]}
+	_put(Vector2(s["at"]) + Vector2(0.5, 0.8), it)
+	return it
 
 
 # --- Each as something to draw --------------------------------------------------------------------------------------------

@@ -8,17 +8,20 @@ extends Node2D
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Looks := preload("res://scripts/forest/forest_looks.gd")
 const Things := preload("res://scripts/forest/forest_things.gd")
+const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Art := preload("res://scripts/art.gd")
 
+const UNIT := Art.NEW_PX                         # world units to a picture's pixel
 const TILE := 32.0
 const CHUNK := ForestMap.CHUNK
 const AHEAD := Rect2(-330, -260, 660, 760)     # how much farther than the screen things are stood (a tall tree's foot is far below its crown)
-const A_FRAME := 3                              # chunks stood in one frame, once the screen is full
+const A_FRAME := 1                              # chunks stood in a frame, once the screen is full
 const GROUNDS := ["moss_a", "moss_b", "moss_c", "litter_a", "litter_b", "fern", "bog", "bog_water", "thorn", "singed", "scorched", "track",
 	"#painted/grass_a", "#painted/dug_floor", "top_forest", "top_iron", "top_coal", "#painted/top_grey_joined"]
 const FACES := ["face_forest", "face_iron_full", "face_coal_full", "#painted/face_grey"]
 const THIN := 0.24                              # the leaves over somebody behind them ...
 const THIN_WOOD := 0.5                          # ... and a trunk or a wall over them
+const THIN_LOG := 0.0                           # ... and the great log over whoever is inside it: its far side and a low near rim are pieces of their own, and stay
 const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
@@ -26,11 +29,16 @@ const DARK := 0.16                              # how much darker people are in 
 
 var map: ForestMap
 var world: Node2D
+var solid                                       # what stops you (the Highlands' land_solid.gd): told when the land changes
 var rig
 var players: Array = []
 var looks: Looks
 var things: Things
 var ground: Polygon2D
+var _known := {}                                # chunk -> what grows there (forest_looks.gd `things_in`), once it is worked out
+var _asked := {}                                # the chunks the thread is at, and ...
+var _task := -1                                 # ... its number (-1: none)
+var _fields := {}                               # the ground's small pictures as the shader has them, by their names there
 var chunks := {}                                # chunk -> {node, tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
 
 
@@ -46,7 +54,15 @@ func _ready() -> void:
 	ground.texture = white
 	ground.material = _material()
 	add_child(ground)
+	looks.make_shadows()
+	things.make_ready()
 	stand_round(1 << 30)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 func _material() -> ShaderMaterial:
@@ -54,8 +70,9 @@ func _material() -> ShaderMaterial:
 	m.shader = load("res://shaders/forest_ground.gdshader")
 	m.set_shader_parameter("tiles", Vector2(map.region.size))
 	for name: String in looks.fields:
-		m.set_shader_parameter(name, ImageTexture.create_from_image(looks.fields[name]))
-	m.set_shader_parameter("ores", ImageTexture.create_from_image(looks.fields["stone"]))       # (read softly, for the veins)
+		_fields[name] = ImageTexture.create_from_image(looks.fields[name])
+		m.set_shader_parameter(name, _fields[name])
+	m.set_shader_parameter("ores", _fields["stone"])       # (read softly, for the veins)
 	m.set_shader_parameter("ground", _array(GROUNDS))
 	m.set_shader_parameter("face", _array(FACES))
 	m.set_shader_parameter("noise", Art.texture("forest/ground/noise.png"))
@@ -83,25 +100,60 @@ func _process(delta: float) -> void:
 			p.modulate = Color(k, k, k)
 
 
-## Stands the chunks the camera is near, at most `most` of them that were not there, and takes down the far ones.
+## Stands the chunks the camera is near, at most `most` of them that were not there, and takes down the far ones. What grows
+## in a chunk takes longer to work out than a frame can spare, so a thread does it, before the chunk is wanted; only one that
+## is on the screen already is not waited for.
 func stand_round(most: int) -> void:
 	var see: Rect2 = rig.view_rect() if rig != null and rig.is_inside_tree() else Rect2(map.spawn * TILE - Vector2(512, 288), Vector2(1024, 576))
-	see = Rect2(see.position + AHEAD.position, see.size + AHEAD.size)
-	var side := TILE * CHUNK
-	var want := {}
-	for cy in range(floori(see.position.y / side), floori(see.end.y / side) + 1):
-		for cx in range(floori(see.position.x / side), floori(see.end.x / side) + 1):
-			want[Vector2i(cx, cy)] = true
+	var far := Rect2(see.position + AHEAD.position, see.size + AHEAD.size)
+	var want := _chunks_of(far)
 	for c: Vector2i in chunks.keys():
 		if not want.has(c):
 			chunks[c]["node"].queue_free()
 			chunks.erase(c)
+	_take()
+	var now := _chunks_of(see)
 	for c: Vector2i in want:
 		if most <= 0:
 			break
-		if not chunks.has(c):
+		if not chunks.has(c) and (_known.has(c) or now.has(c) or most > A_FRAME):
 			chunks[c] = _stand(c)
 			most -= 1
+	_ask(_chunks_of(far.grow(TILE * CHUNK)))
+
+
+static func _chunks_of(see: Rect2) -> Dictionary:
+	var side := TILE * CHUNK
+	var out := {}
+	for cy in range(floori(see.position.y / side), floori(see.end.y / side) + 1):
+		for cx in range(floori(see.position.x / side), floori(see.end.x / side) + 1):
+			out[Vector2i(cx, cy)] = true
+	return out
+
+
+## The thread is asked for what grows in the chunks that are not known yet, all of them at one go.
+func _ask(want: Dictionary) -> void:
+	if _task >= 0:
+		return
+	for c: Vector2i in want:
+		if not _known.has(c):
+			_asked[c] = []
+	if not _asked.is_empty():
+		_task = WorkerThreadPool.add_task(_work_out.bind(looks, _asked))
+
+
+static func _work_out(looks_: Looks, asked: Dictionary) -> void:
+	for c: Vector2i in asked:
+		(asked[c] as Array).assign(looks_.things_in(c))
+
+
+func _take() -> void:
+	if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_known.merge(_asked)
+	_asked = {}
 
 
 ## The squad has been put down somewhere else (the map's click): what stands there is stood at once.
@@ -112,15 +164,115 @@ func jumped() -> void:
 func _stand(c: Vector2i) -> Dictionary:
 	var node := Node2D.new()
 	node.y_sort_enabled = true
-	var tall: Array = []
-	for s: Node2D in looks.things_in(c).map(looks.stand) + things.chunks.get(c, []).map(things.stand):
-		node.add_child(s)
-		if s.has_node("Leaves"):
-			tall.append([s.get_node("Leaves"), "leaves", s])
-		if s.has_node("Body") and looks.book[s.get_meta("piece")]["rect"][3] > TALL:
-			tall.append([s.get_node("Body"), "rect", s])
+	var out := {"node": node, "tall": []}
+	if not _known.has(c):
+		_known[c] = looks.things_in(c)
+	for t in _known[c]:
+		_add(out, looks.stand(t))
+	for t in things.chunks.get(c, []):
+		_add(out, _thing(t))
+	for t in map.things_in(c.x, c.y):
+		_add(out, stand_thing(t))
 	world.add_child(node)
-	return {"node": node, "tall": tall}
+	return out
+
+
+func _add(to: Dictionary, s: Node2D) -> void:
+	to["node"].add_child(s)
+	if s.has_node("Leaves"):
+		to["tall"].append([s.get_node("Leaves"), "leaves", s])
+	if s.has_node("Body") and looks.book[s.get_meta("piece")]["rect"][3] > TALL and not looks.book[s.get_meta("piece")].get("flat", false):
+		to["tall"].append([s.get_node("Body"), "rect", s])
+
+
+func _drop(from: Dictionary, s: Node2D) -> void:
+	from["tall"] = from["tall"].filter(func(p): return p[2] != s)
+	s.queue_free()
+
+
+## Something of the map's own `stood`, or a chest: it knows its entry, by which it is found again.
+func _thing(t: Dictionary) -> Node2D:
+	var n := things.stand(t)
+	n.set_meta("of", t)
+	return n
+
+
+## A tree an axe can fell, or its stump (forest_trees.gd): one of the map's `things`.
+func stand_thing(t: Dictionary) -> Node2D:
+	var n := looks.stand({"name": Trees.PIECES[t["n"]], "at": Vector2(t["x"], t["y"]) * Art.PIXEL, "flip": t["f"]})
+	n.set_meta("of", t)
+	return n
+
+
+# --- What changes while it is walked in (tools.gd and forest_finds.gd say so) --------------------------------------------
+
+func _chunk_of(at: Vector2) -> Dictionary:
+	return chunks.get(Vector2i((at / (TILE * CHUNK)).floor()), {})
+
+
+## The node of one of the map's things or entries (null: that ground is not on the screen).
+func _node_in(c: Dictionary, of: Dictionary) -> Node2D:
+	for n: Node2D in c["node"].get_children() if not c.is_empty() else []:
+		if n.has_meta("of") and is_same(n.get_meta("of"), of) and not n.is_queued_for_deletion():
+			return n
+	return null
+
+
+func sprite_of(t: Dictionary) -> Node2D:
+	return _node_in(_chunk_of(Vector2(t["x"], t["y"]) * Art.PIXEL), t)
+
+
+func node_of(entry: Dictionary) -> Node2D:
+	return _node_in(_chunk_of(entry["at"] * TILE), entry)
+
+
+## An entry looks different now: another piece stands where it stood.
+func restand(entry: Dictionary) -> void:
+	var c := _chunk_of(entry["at"] * TILE)
+	var was := _node_in(c, entry)
+	if was != null:
+		_drop(c, was)
+		_add(c, _thing(entry))
+
+
+## Trees of the map's have come or gone round this foot (the map's pixels): only they are stood or taken down.
+func things_changed(foot: Vector2) -> void:
+	var at := Vector2i((foot * Art.PIXEL / (TILE * CHUNK)).floor())
+	solid.changed(ForestMap.chunk_key(at.x, at.y))
+	if not chunks.has(at):
+		return
+	var now: Array = map.things_in(at.x, at.y)
+	for n: Node2D in chunks[at]["node"].get_children():
+		if n.has_meta("of") and n.get_meta("of").has("n") and not now.any(func(t): return is_same(t, n.get_meta("of"))):
+			_drop(chunks[at], n)
+	for t in now:
+		if _node_in(chunks[at], t) == null:
+			_add(chunks[at], stand_thing(t))
+
+
+## A tile lets people through, or stops them, as it did not before.
+func changed(tile: Vector2i, _soon := false) -> void:
+	for y in [-1, 1]:
+		for x in [-1, 1]:
+			var c := (Vector2(tile + Vector2i(x, y)) / CHUNK).floor()
+			solid.changed(ForestMap.chunk_key(int(c.x), int(c.y)))
+
+
+## Rock has been dug out here: the ground shows it in the same frame.
+func dug_now(tile: Vector2i) -> void:
+	dug([tile])
+
+
+func dug(tiles: Array) -> void:
+	for name in looks.dug(tiles):
+		(_fields[name] as ImageTexture).update(looks.fields[name])
+
+
+## Something stands where nothing did (a peg in a room that was shut in the rock).
+func stand_new(entry: Dictionary) -> void:
+	var c := _chunk_of(entry["at"] * TILE)
+	if not c.is_empty():
+		_add(c, _thing(entry))
 
 
 ## What stands over somebody behind it goes thin.
@@ -132,5 +284,5 @@ func _thin_crowns(delta: float) -> void:
 			var to := 1.0
 			for p in players:
 				if is_instance_valid(p) and p.global_position.y < foot.y and looks.hides(part[2], part[1], p.global_position + Vector2(0, -22)):
-					to = THIN if part[1] == "leaves" else THIN_WOOD
+					to = THIN if part[1] == "leaves" else THIN_LOG if part[2].get_meta("piece") == "log_great" else THIN_WOOD
 			over.modulate.a = move_toward(over.modulate.a, to, delta * (1.0 - THIN) / (THIN_IN if to < 1.0 else THIN_OUT))

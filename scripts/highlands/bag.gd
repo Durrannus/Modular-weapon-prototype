@@ -39,7 +39,8 @@ const PACKS := [
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
-	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone"]
+	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone",
+	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "blank_stone": "Blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -56,6 +57,9 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"cache_map": "Buried-cache map",
 	# The moor's small plants (wild_plants.gd): for later.
 	"thistle": "Thistle", "toadstool": "Toadstool", "bog_cotton": "Bog cotton", "bracken": "Bracken", "reeds": "Reeds",
+	# Hollowoak Forest's (forest_ores.gd, forest_trees.gd, forest_plants.gd).
+	"iron_ore": "Iron ore", "coal": "Coal", "oak_wood": "Oak wood", "wood_sorrel": "Wood sorrel", "fiddlehead": "Fiddleheads", "bog_myrtle": "Bog myrtle", "sloe": "Sloes",
+	"foxglove": "Foxglove", "coltsfoot": "Coltsfoot",
 	# Potions (brews.gd).
 	"water_bottle": "Bottle of water", "hare_foot": "Hare's foot", "moor_moss": "Moor moss", "brewing_stand": "Brewing stand", "well": "Well",
 	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion"}
@@ -84,6 +88,9 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"bog_cotton": "White tufts from the water's edge.",
 	"bracken": "Rust-tipped fronds, pulled up by the root.",
 	"reeds": "Cut at the water's edge.",
+	"iron_ore": "Ore from the iron hills.", "coal": "A black stone that burns.", "oak_wood": "Hard wood from Hollowoak Forest.",
+	"wood_sorrel": "A small white flower of the old woods.", "fiddlehead": "Young ferns, still curled up.", "bog_myrtle": "A sweet-smelling shrub of the bog.",
+	"sloe": "Dark, sour berries off the thorns.", "foxglove": "Tall purple bells. A strong medicine.", "coltsfoot": "A yellow flower of stony ground.",
 	# What the wildlife leaves (version 85).
 	"hide_small": "A rock hare's hide.",
 	"hide_large": "A mountain goat's hide.",

@@ -7,7 +7,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Plan := preload("res://scripts/forest/forest_plan.gd")
 const Art := preload("res://scripts/art.gd")
 const PX := 40.0                       # picture pixels to a tile
-const OLD_TRUNK := Rect2i(-2, -1, 5, 2)   # what an ancient tree's trunk and roots stand on
+const OLD_TRUNK := Rect2i(-1, -1, 3, 2)   # what an ancient tree's trunk stands on; the row its roots spread along is one more to either side
 const TRODDEN := {"woodcutter": Vector2(2, 1.5), "herbalist": Vector2(4, 2.5), "cart": Vector2(4, 2.5), "oak": Vector2(3, 2), "camp": Vector2(7, 4.5), "hideout": Vector2(3.5, 2.5)}
 const WELD := Vector2(0, -5)           # where the Weld Stone stands in the ruin, from its middle: before the mural
 const RING := 7                       # how thick the thorns stand round the Stag's grove
@@ -111,6 +111,8 @@ static func tiles_of(piece: String, foot: Vector2, flip := false, deep := 0.0, t
 		var from := Vector2(-b[2] if flip else b[0], minf(b[1], -deep * float(info["rect"][3]))) / PX + foot
 		var to := Vector2(-b[0] if flip else b[2], b[3]) / PX + foot
 		var a := Vector2i(from.round())
+		if to.y - from.y < 0.7:
+			a.y = floori((from.y + to.y) * 0.5)      # (a thin wall: the row it stands on, never the one before it)
 		var z := Vector2i(to.round()).max(a + Vector2i.ONE)
 		for y in range(a.y, z.y):
 			for x in range(a.x, z.x):
@@ -273,6 +275,7 @@ static func _family(gen, s: Dictionary) -> void:
 ## An ancient tree, its trunk and roots shut.
 static func old_tree(gen, at: Vector2, deep := 2) -> void:
 	block(gen, at, Rect2i(OLD_TRUNK.position, Vector2i(OLD_TRUNK.size.x, deep)), ForestMap.TRUNK)
+	block(gen, at, Rect2i(OLD_TRUNK.position + Vector2i(-1, deep - 1), Vector2i(OLD_TRUNK.size.x + 2, 1)), ForestMap.TRUNK)
 	gen.map.stood.append({"piece": "ancient", "at": at.floor() + Vector2(0.5, float(deep) - 1.2) + Vector2(O), "flip": gen.dice.randf() < 0.5})
 
 
@@ -304,7 +307,7 @@ static func spots(gen) -> void:
 		if id in ["shrine", "oak"]:
 			gen.map.stood.append({"piece": "hoofprints", "at": at + Vector2(O) + Vector2(0.5, 1.3), "flip": id == "shrine"})
 	gen._spot("chest", p["bear"]["at"] + Vector2(-8, -3), "place", "bear")
-	gen._spot("chest", p["shrine"]["at"] + Vector2(-9, -8), "place", "shrine")
+	gen._spot("chest", p["shrine"]["at"] + Vector2(-5, -2), "place", "shrine")      # (on the ground round it, to the side)
 	gen._spot("ancient", family_tree(p["family"]), "place", "family")
 
 

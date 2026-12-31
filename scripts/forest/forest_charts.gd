@@ -13,7 +13,7 @@ const SHUT := ["2f4632", "35503f", "3f3a34", "2f4632", "3f5d3f", "48663f", "4866
 enum { WAY = 7, POOL, STONES, IRON, COAL, THORN, SCORCH, WALLS }
 const REST := {WAY: "dcc888", POOL: "35565a", STONES: "6b4f36", IRON: "b8764a", COAL: "24201f", THORN: "6e4a3e", SCORCH: "6b625c", WALLS: "d8cdb4"}
 const KEY_AT := Vector2(34, 60)
-const KEY := ["fight", "trap", "find", "site", "gather", "stag", "spark", "stone"]
+const KEY := ["fight", "trap", "find", "site", "roots", "gather", "stag", "spark", "stone"]
 
 
 func _ready() -> void:
@@ -42,6 +42,20 @@ func _ready() -> void:
 	for m: ShaderMaterial in [mat, corner_mat]:
 		m.set_shader_parameter("palette", ImageTexture.create_from_image(pal))
 		m.set_shader_parameter("snow", ImageTexture.create_from_image(Image.create_from_data(ForestMap.SIZE, ForestMap.SIZE, false, Image.FORMAT_R8, shut)))
+
+
+## Only what has been dug since is drawn anew (the Highlands' map would draw it all, in its own colours).
+func _refresh() -> void:
+	if map.dug.size() != _dug or map.opened.size() != _found:
+		_dug = map.dug.size()
+		_found = map.opened.size()
+		var now: Array = map.dug.keys()
+		for v: int in map.opened:
+			now.append_array(Array(map.veils[v]["tiles"]))
+		for i: int in now:
+			kinds_img.set_pixel(i % ForestMap.SIZE, i / ForestMap.SIZE, Color8(_code(i), 0, 0))
+		kinds_tex.update(kinds_img)
+	super()
 
 
 func _code(i: int) -> int:
@@ -89,7 +103,7 @@ func pins() -> Array:
 
 static func _words_for(s: Dictionary) -> String:
 	var inside := {"spark": ", a Forge Spark in it", "chest": ", a chest in it"}.get(s["what"], "") as String if s["kind"] == "ancient" else ""
-	return Things.KINDS[s["kind"]][0] + inside
+	return Things.KINDS[s["what"] if s["kind"] == "site" else s["kind"]][0] + inside
 
 
 func _draw_icon(ci: CanvasItem, id: String, c: Vector2) -> void:

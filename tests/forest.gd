@@ -15,7 +15,9 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const LabScreen := preload("res://scripts/ui/lab_screen.gd")
 const Save := preload("res://scripts/save.gd")
+const Gaps := preload("res://tests/forest_gaps.gd")
 const TILE := 32.0
+const LOOKED_AT := 5                           # forests whose woods are gone round by eye (forest_gaps.gd), unless seeds= says more
 var tiles_a_second: float = 220.0 * Highlands.PLAYER_PACE / 32.0          # (player.gd MOVE_SPEED)
 
 var failed := 0
@@ -34,6 +36,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	Forest.ForestFoes.ON = 0          # (its enemies are not what is tried here: tests/forest_foes.gd)
 	if only != "game":
 		_lands()
 	if only != "land":
@@ -57,11 +60,35 @@ func _lands() -> void:
 			var was: Array = sums.get(k, [INF, 0.0, -INF])
 			sums[k] = [minf(was[0], is_so[k]), was[1] + is_so[k] / seeds, maxf(was[2], is_so[k])]
 		_rules(s, m, is_so)
+		if s <= LOOKED_AT or seeds > 12:
+			_seen(s, m)
 	for k in sums:
 		print("  %-34s least %6.2f   middle %6.2f   most %6.2f" % [k, sums[k][0], sums[k][1], sums[k][2]])
 	for id in walks:
 		walks[id].sort()
 		print("  walk to %-26s %3.0f s (%.0f to %.0f)" % [id, walks[id][walks[id].size() / 2], walks[id][0], walks[id][-1]])
+
+
+## If you can see a gap you can walk through it, and what can be walked to looks like it (Darren, 29 and 30 December).
+func _seen(s: int, m: ForestMap) -> void:
+	var g := Gaps.new(m)
+	var gaps := g.false_gaps()
+	check("%d: no false gap in the woods %s" % [s, gaps.slice(0, 3)], gaps.is_empty())
+	var all: Array = m.glades.map(func(q): return q["at"]) + m.spots.filter(func(q): return q["where"] != "pocket").map(func(q): return q["at"])
+	var hidden := g.hidden(all)
+	check("%d: every way to a glade looks like one %s" % [s, hidden.slice(0, 3)], hidden.is_empty())
+	# The ancient roots look as shut as they are, and once they are cut the way through them looks open and is.
+	for k in m.roots.size():
+		m.cut_roots(k)
+	var cut := Gaps.new(m)
+	gaps = cut.false_gaps()
+	check("%d: no false gap once the roots are cut %s" % [s, gaps.slice(0, 3)], gaps.is_empty())
+	var behind: Array = m.roots.filter(func(r): return r["secret"].x >= 0).map(func(r): return r["secret"])
+	hidden = cut.hidden(behind + m.roots.map(func(r): return r["at"]))
+	check("%d: every way behind the roots looks like one %s" % [s, hidden.slice(0, 3)], hidden.is_empty())
+	var from := m.reach(Vector2i(m.spawn))
+	for t: Vector2i in behind:
+		check("%d: the secret glade at %s is come to once its roots are cut" % [s, t], range(-2, 3).any(func(d): return from[(t.y + d - m.region.position.y) * m.region.size.x + t.x - m.region.position.x] == 1))
 
 
 func _measure(m: ForestMap) -> Dictionary:
@@ -144,7 +171,33 @@ func _rules(s: int, m: ForestMap, is_so: Dictionary) -> void:
 	check("%d: 60%% of the open places hold something (%.0f)" % [s, is_so["open places that hold something, %"]], is_so["open places that hold something, %"] >= 60.0)
 	check("%d: no empty dead end" % s, is_so["empty dead ends"] == 0.0)
 	check("%d: never the same kind twice running (%d)" % [s, is_so["twice running"]], is_so["twice running"] == 0.0)
-	check("%d: ten chests, five sparks, four of the Stag's signs" % s, is_so["spots: chest"] == 10.0 and is_so["spots: spark"] == 5.0 and is_so["spots: stag"] == 4.0)
+	_more(s, m, got)
+	check("%d: ten chests, five sparks, four of the Stag's signs" % s, is_so["spots: chest"] == 10.0 + m.spots.filter(func(q): return q["where"] in ["log", "secret"]).size() and is_so["spots: spark"] == 5.0 and is_so["spots: stag"] == 4.0)
+
+
+## Ancient roots, the four small sites and the trees an axe can fell (30 December).
+func _more(s: int, m: ForestMap, got: Callable) -> void:
+	check("%d: some roots, with glades behind some of them and short ways behind others (%d)" % [s, m.roots.size()], m.roots.size() >= 4 and m.roots.any(func(r): return r["secret"].x >= 0))
+	for r in m.roots:
+		check("%d: roots a way wide at %s" % [s, r["at"]], r["tiles"].size() >= 4 and r["tiles"].size() <= 10 and r["tiles"].all(func(t): return not m.walkable(t.x, t.y)))
+		if r["secret"].x >= 0:
+			check("%d: nobody is behind the roots at %s before they are cut" % [s, r["at"]], not range(-2, 3).any(func(d): return got.call(r["secret"] + Vector2i(0, d))))
+	var many := {}
+	for q in m.small:
+		many[q["kind"]] = many.get(q["kind"], 0) + 1
+		var near: Array = m.small.filter(func(o): return o != q)
+		near.sort_custom(func(a, b): return Vector2(a["at"]).distance_to(q["at"]) < Vector2(b["at"]).distance_to(q["at"]))
+		check("%d: the %s at %s is not what any of its three nearest are" % [s, q["kind"], q["at"]], near.slice(0, 3).all(func(o): return o["kind"] != q["kind"]))
+		check("%d: the %s at %s is come to" % [s, q["kind"], q["at"]], got.call(q["at"]))
+		if q["kind"] == "log":
+			check("%d: the log at %s is walked through" % [s, q["at"]], range(-4, 6).all(func(x): return got.call(q["at"] + Vector2i(x, 0)) and got.call(q["at"] + Vector2i(x, -1))) and not m.walkable(q["at"].x, q["at"].y + 1) and not m.walkable(q["at"].x, q["at"].y - 2))
+	for q in m.spots:
+		if q["kind"] == "chest" and q["where"] != "secret":
+			check("%d: the chest at %s (%s) is come to" % [s, q["at"], q["where"]], [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP].any(func(d): return got.call(q["at"] + d)))
+	check("%d: all four kinds of small site %s" % [s, many], many.size() == 4)
+	check("%d: trees to fell (%d)" % [s, m.things.size()], m.things.size() > 40)
+	for t in m.things:
+		check("%d: the tree at %d,%d stands in the open" % [s, t["x"] >> 4, t["y"] >> 4], got.call(Vector2i(t["x"] >> 4, t["y"] >> 4)))
 
 
 # --- In the game ----------------------------------------------------------------------------------------------------------
