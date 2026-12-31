@@ -1078,7 +1078,7 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
 
-## A wee farm (the first builder, 31 December, for the version after 177)
+## A wee farm (the first builder, 31 December, version 177)
 
 Darren, 31 December: "Yes can we also get a hoe and the ability to craft a watering can from him so you can clear ground to plant trees and flowers. So you can start making potions easier and have a wee farm area", "With a chance when gathering plants to drop a seed", "And maybe the herbalist can sell some seeds with a chain of quests you do for her that unlock more and more seeds from later biomes", "I want them when picked to not regrow only trees if you loose stump."
 
@@ -1107,7 +1107,7 @@ Darren, 31 December: "Yes can we also get a hoe and the ability to craft a water
 
 **How it is built.** `scripts/highlands/farm.gd` has the rules, for the Highlands and the forest alike; its head explains how growing is kept without counting from tick to tick. `farm_plants.gd` is the table, a row a plant; `farm_look.gd` draws; `farm_work.gd` has the moves. Shops: `scripts/ui/shop.gd` (tabs, and a locked thing's card), `scripts/forest/herb_shop.gd`, `wood_shop.gd`. Pictures: `tools/new_art/make_moor_flowers.py`, `make_looks.py --given`. Checks: `tests/highlands_farm.gd`; two computers: `TEST=online_farm tests/online_highlands.sh <godot> minutes=6`.
 
-## The goblins split after Rattlecrown falls (the second builder, 31 December, for the version after 177)
+## The goblins split after Rattlecrown falls (the second builder, 31 December, version 177)
 
 Darren, 31 December: "The scrap yard gatehouse is the market now and from the market the world is split into two factions and at the other end is the entrance to hollowoak", "To re-do rattlecrown you go up to his main gate and blow the horn. The horn has to be sold in the market so you can re run it whenever you want", "if you kill more red faction than blue it makes them friendly vise versa", "Faction alliance slowly lowers if you haven't killed the other factions enemies recently", "I don't want the highlands to be just a big area with no fighting so they would become hostile again", "Yes and pip tells you how each faction currently feels about you". And of the market: "let's make the goblin market upgrade as the game goes on so the more areas you explore means more traders appear", "so it's worth coming back now and again to check the market", "The market doesn't belong to a faction and the goblins get stronger as the game goes on too".
 

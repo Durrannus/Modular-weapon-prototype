@@ -39,6 +39,7 @@ func _life() -> void:
 	await _order(["test_split_grown", 1])
 	await _camp("brute", {"brute": 1, "shaman": 1}, "hostile", true)
 	_count("they have grown" if at_["step"] == 1 else "the growing not done")
+	await _gangs({"brute": 1, "shaman": 1}, 1)
 	await _camp("shaman", {"brute": 1, "shaman": 1}, "hostile", true)
 	await _order(["test_split_days", 6, {"brute": 5, "shaman": 4}])
 	await _rest(120)
@@ -152,18 +153,18 @@ func _gate() -> void:
 	await _rest(90)
 
 
-func _gangs(feels: Dictionary) -> void:
+func _gangs(feels: Dictionary, step := 0) -> void:
 	await _order(["test_split_away", feels])
 	await _rest(60)
 	await _order(["test_split_gangs"])
 	await _rest(60)
-	if g.scenes.now == null:
+	if g.scenes.now == null or g.scenes.now.hounds == null or g.scenes.now.hounds.step != step:
 		_count("the gangs' fight not done")
 		return
 	var now = g.scenes.now
 	await _weapon()
 	await _clear(func(): return not is_instance_valid(now) or now.over or now.goblins.living().is_empty() or now.hounds.living().is_empty(), 60 * 30, 1200.0)
-	_count("the gangs' fight")
+	_count("the gangs' fight" if step == 0 else "the grown gangs' fight")
 	await _rest(200)
 	await _order(["test_split_none"])
 	g.scenes.on = false
