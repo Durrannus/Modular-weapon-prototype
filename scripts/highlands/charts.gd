@@ -1261,6 +1261,8 @@ func _shown_in(region: Rect2i) -> Rect2:
 		r = r.merge(Rect2(smoke - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
 	if light_tile() != Vector2.INF:
 		r = r.merge(Rect2(light_tile() - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
+	for m in _asked_for():
+		r = r.merge(Rect2(m["at"], Vector2.ZERO).grow(m["r"] + 6.0))
 	# Never closer than three screen pixels a tile.
 	var a := area()
 	var least := a.size / 3.0
@@ -1287,7 +1289,7 @@ func layout() -> Array:
 	if _woods_map != null:
 		var own := _scale_of(_shown_in(map.region))
 		if own > scale + 0.01:
-			return _part_of(src, own)
+			return _part_of(src.grow_individual(12.0 / own, 30.0 / own, 12.0 / own, 12.0 / own), own)      # (room for a mark at its edge, clear of the name's plate)
 	var size := src.size * scale
 	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale, false]
 

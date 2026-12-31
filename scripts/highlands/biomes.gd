@@ -407,6 +407,16 @@ func marks() -> Array:
 	return _life().herbalist.marks() if _life() != null else []
 
 
+## How many of their named places somebody has seen (by the world's own map, so alike on both computers): the goblins and their
+## market go by it (highlands.gd `forest_places`).
+func places_seen() -> int:
+	var n := 0
+	for b: Dictionary in all:
+		for q in b["own"].places if b["own"] != null else []:
+			n += 1 if game.charts.seen(floori(q["at"].x), floori(q["at"].y)) else 0
+	return n
+
+
 func has_found(place: String) -> bool:
 	return place != "hideout" or _life() != null and _life().herbalist.kept.has("found")
 

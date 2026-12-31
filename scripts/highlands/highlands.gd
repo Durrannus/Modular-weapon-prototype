@@ -2239,6 +2239,11 @@ func net_system(name: String) -> Object:
 	return null
 
 
+## How many of Hollowoak Forest's named places somebody has seen.
+func forest_places() -> int:
+	return biomes.places_seen() if biomes != null and charts != null else 0
+
+
 ## What both computers must agree on. Every system that has a `net_state()` of its own (plain numbers, words and lists of
 ## them) is asked too; it is compared three times a second, so it holds what says that something went apart, not everything.
 func net_state() -> Array:

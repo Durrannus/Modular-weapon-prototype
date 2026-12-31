@@ -627,7 +627,7 @@ func _map() -> void:
 	for i in 60 * 6:
 		c._move_point(1.0 / 60.0)
 	var top: Rect2 = c.layout()[1]
-	_check(absf(top.position.y - all.position.y) < 1.5 and c.PAPER.has_point(c.point), "the stick held up brings its upper edge onto the paper, the cursor with it")
+	_check(top.position.y < all.position.y + 1.5 and (all.position.y - top.position.y) * float(l[2]) < 32.0 and c.PAPER.has_point(c.point), "the stick held up brings its upper edge onto the paper, the cursor with it")
 	c._push = {}
 	c.hop(Vector2.DOWN)
 	_check(c.PAPER.grow(1.0).has_point(c.point) and not c.pointed(c.pins(), c.point).is_empty(), "the arrows hop to the next place, and the map comes along")
@@ -637,7 +637,8 @@ func _map() -> void:
 	c.point = Vector2(320, c.PAPER.end.y - 2.0)
 	for i in 60 * 6:
 		c._move_point(1.0 / 60.0)
-	_check(absf((c.layout()[1] as Rect2).end.y - all.end.y) < 1.5, "the mouse at the lower edge moves it down to its end")
+	var low: float = (c.layout()[1] as Rect2).end.y - all.end.y
+	_check(low > -1.5 and low * float(l[2]) < 14.0, "the mouse at the lower edge moves it down to its end")
 	c.point = Vector2(320, 180)
 	var still: Rect2 = c.layout()[1]
 	for i in 30:

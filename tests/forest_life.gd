@@ -285,7 +285,13 @@ func _herbalist() -> void:
 	_check(g.folk.aim() == "Follow the smoke on the horizon.", "nothing is asked of whoever only walks by (%s)" % g.folk.aim())
 	await _use()
 	_check((await _hear()) == Herbalist.ASK and her.kept.has("asked") and g.folk.aim() == "Find the herbalist's satchel", "she asks for it, and that is the goal while you are in the forest")
+	g.charts.open()
+	var drawn: Rect2 = g.charts.layout()[1]
+	_check(drawn.has_point(plan["ring"]["at"]) or g.charts.shown_tiles().encloses(Rect2(plan["ring"]["at"], Vector2.ZERO).grow(plan["ring"]["r"])), "the whole map goes as far as the ring she drew")
+	g.charts.close()
+	var places: int = g.forest_places()
 	g.charts.reveal(plan["lies"] * TILE)
+	_check(places >= 1 and g.forest_places() == places + 1, "a place counts as found once it is on the map (%d, then %d)" % [places, g.forest_places()])
 	_check(_on_map("satchel") and not _on_map("hideout"), "her ring is on the map, the hideout itself is not")
 	await _put(plan["lies"] + Vector2(0, 1.2))
 	_check(_on_map("hideout") and not _on_map("satchel"), "once found it is, and the ring is gone")
