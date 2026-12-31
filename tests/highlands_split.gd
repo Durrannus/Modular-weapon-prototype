@@ -430,7 +430,11 @@ func _beside(g, t: Vector2i) -> void:
 	_stand(p, red.home + Vector2(0, 40))
 	await _frames(30)
 	var one = red.living()[0]
-	_check(red.spares() and not one.players().has(p) and blue.living()[0].players().has(p), "friends go for the others and not for you")
+	var foe = blue.living()[0]
+	var far: bool = foe.global_position.distance_to(p.global_position) > foe.pack.FEUD_NEAR
+	_check(red.spares() and not one.players().has(p) and foe.players().has(p) != far, "friends go for the others and not for you")
+	_stand(p, foe.global_position + Vector2(0, 90))
+	_check(foe.players().has(p) and not one.players().has(p), "  the others for you as well, once you are near")
 	one.Threat.dealer = p
 	one.take_hit(5.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	one.Threat.dealer = null
