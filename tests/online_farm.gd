@@ -188,18 +188,18 @@ func _mixing() -> void:
 	await _each(mine, "", "picked touched heather", func(t): return not _grown(t))
 	await _rest(60)
 	var bag = g.tools.bag_of(me)
-	_count("two kinds of it" if by.size() == 2 and by.all(func(q): return bag.count("heather~" + q) >= 2) else "NOT two kinds of it")
+	_count("two kinds of it" if by.size() == 2 and by.all(func(q): return bag.count("heather=" + q) >= 2) else "NOT two kinds of it")
 	var st = g.stations
 	st.open(me, "brew")
 	await _step()
 	var sc = st.screen
 	sc.row = sc.keys().find("mending")
-	sc.shelf.mix = by.map(func(q): return "heather~" + q)
+	sc.shelf.mix = by.map(func(q): return "heather=" + q)
 	var whole: String = sc.shelf.whole("mending")
 	sc.confirm()
 	await _rest(20)
 	sc.close()
-	_count("brewed" if bag.count(whole) == 1 and "~" in whole else "NOT brewed")
+	_count("brewed" if bag.count(whole) == 1 and "=" in whole else "NOT brewed")
 	if await _hold(whole):
 		for k in 90:
 			if g.brews.time_left(me, "mending") > 0.0:

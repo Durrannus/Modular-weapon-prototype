@@ -13,11 +13,11 @@ extends RefCounted
 ## `MUCH` its number (all of them in the lab), `PAIRS` the few that go well together. What each does is asked where it is felt
 ## (brews.gd `much`): gear.gd, loot.gd, pack.gd, herd.gd, noise.gd, tools.gd, ills.gd, charts.gd, forge_sparks.gd.
 ##
-## HOW IT IS CARRIED: the thing's own name with the plants after a "~": "heather~harebell", "swiftfoot~harebell+sloe" (by the
+## HOW IT IS CARRIED: the thing's own name with the plants after a "=": "heather=harebell", "swiftfoot=harebell+sloe" (by the
 ## alphabet, so the same mix is the same thing). So it lies in a slot, a chest, on the ground, in a save and goes online like
 ## any other thing, and two of different mixes never lie in one stack. "swiftfoot" alone is a plain one, as every older save's.
 
-const MARK := "~"
+const MARK := "="                   # (a weapon part has "~" in its name, and nothing has this)
 const AND := "+"
 const HEATHER := "heather"
 const PLACES := 2                   # how many heathers go into a potion

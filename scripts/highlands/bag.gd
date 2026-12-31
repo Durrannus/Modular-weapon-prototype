@@ -24,7 +24,7 @@ extends RefCounted
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
-const Traces := preload("res://scripts/highlands/traces.gd")      # (heather and potions touched by a plant: "heather~harebell")
+const Traces := preload("res://scripts/highlands/traces.gd")      # (heather and potions touched by a plant: "heather=harebell")
 
 const COLS := 6
 const SLOTS := 24                 # with no backpack: four rows

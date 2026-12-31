@@ -3,7 +3,7 @@ extends RefCounted
 ## of what is mixed in it (Darren, 31 December 2026: "The potion bottles make the potions just the colour of what's mixed").
 ##
 ## The art thread's stand-ins: a potion's own bottle with a hole in it and its liquid in three greys (art/items/bottles.png), and
-## the three colours of every mix (art/items/mix.json, worked out there). item_art.gd asks here for whatever has a "~" in it.
+## the three colours of every mix (art/items/mix.json, worked out there). item_art.gd asks here for whatever has a "=" in it.
 
 const Traces := preload("res://scripts/highlands/traces.gd")
 const Art := preload("res://scripts/art.gd")

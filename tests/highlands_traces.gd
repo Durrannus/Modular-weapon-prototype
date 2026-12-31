@@ -124,32 +124,34 @@ func _lists() -> void:
 	_check(all.all(func(q): return q == Traces.SURPRISE or Traces.MUCH.has(q)) and Traces.MUCH.keys().all(func(q): return all.has(q)), "each has its number, but the toadstool, which turns into another")
 	_check(all.all(func(q): return Traces.PLANTS[q].size() == 2 and Traces.PLANTS[q].all(func(w): return w.length() < 60 and w.ends_with("."))), "each says in one short line what it does, once and twice over")
 	_check(Traces.PAIRS.all(func(r): return r.size() == 3 and r[0] < r[1] and all.has(r[0]) and all.has(r[1])), "the pairs are of plants there are, by the alphabet")
-	_check(Traces.touched("swiftfoot", ["sloe", "harebell"]) == "swiftfoot~harebell+sloe" and Traces.touched("mending", []) == "mending" and Traces.touched("mending", ["nonsense"]) == "mending", "a mix has one name whichever went in first")
-	_check(Traces.base("swiftfoot~harebell+sloe") == "swiftfoot" and Traces.plants("swiftfoot~harebell+sloe") == ["harebell", "sloe"] and Traces.plants("heather") == [], "and tells what is in it")
-	var good := ["heather", "stone", "heather~sloe", "mending~sloe", "mending~sloe+sloe", "mending~sloe+thistle"]
-	var bad := ["heather~", "heather~nonsense", "heather~sloe+sloe", "mending~thistle+sloe", "mending~sloe+sloe+sloe", "stone~sloe", "mending~sloe+", "mending~sloe~sloe"]
+	_check(Traces.touched("swiftfoot", ["sloe", "harebell"]) == "swiftfoot=harebell+sloe" and Traces.touched("mending", []) == "mending" and Traces.touched("mending", ["nonsense"]) == "mending", "a mix has one name whichever went in first")
+	_check(Traces.base("swiftfoot=harebell+sloe") == "swiftfoot" and Traces.plants("swiftfoot=harebell+sloe") == ["harebell", "sloe"] and Traces.plants("heather") == [], "and tells what is in it")
+	var part := "part:rapier~rare~bronze~5:0"
+	_check(Traces.makes_sense(part) and Traces.base(part) == part and Traces.plants(part).is_empty(), "a weapon part's own name is left alone (%s)" % part)
+	var good := ["heather", "stone", "heather=sloe", "mending=sloe", "mending=sloe+sloe", "mending=sloe+thistle"]
+	var bad := ["heather=", "heather=nonsense", "heather=sloe+sloe", "mending=thistle+sloe", "mending=sloe+sloe+sloe", "stone=sloe", "mending=sloe+", "mending=sloe=sloe"]
 	_check(good.all(Traces.makes_sense) and not bad.any(Traces.makes_sense), "what a save says of it is looked at (%s)" % str(bad.filter(Traces.makes_sense)))
 	var seen := {}
 	for k in 400:
 		seen[Traces.surprise(float(k) / 400.0)] = true
 	_check(seen.size() == 17 and not seen.has(Traces.SURPRISE), "a toadstool turns into any of the seventeen others")
 	# In the bag.
-	_check(Bag.name_of("heather~harebell") == "Harebell heather" and Bag.name_of("heather~bog_cotton") == "Bog cotton heather" and Bag.name_of("heather~reeds") == "Reed heather" and Bag.name_of("swiftfoot~harebell") == Bag.name_of("swiftfoot"), "touched heather is called by its plant, a potion keeps its name")
-	_check(Bag.text_of("heather~sloe") == "In a potion: a little more health." and Bag.text_of("mending~sloe+thistle").ends_with("Whoever hits you is pricked. A little more health. Whoever hits you is pushed back."), "and says what it does (\"%s\")" % Bag.text_of("mending~sloe+thistle"))
+	_check(Bag.name_of("heather=harebell") == "Harebell heather" and Bag.name_of("heather=bog_cotton") == "Bog cotton heather" and Bag.name_of("heather=reeds") == "Reed heather" and Bag.name_of("swiftfoot=harebell") == Bag.name_of("swiftfoot"), "touched heather is called by its plant, a potion keeps its name")
+	_check(Bag.text_of("heather=sloe") == "In a potion: a little more health." and Bag.text_of("mending=sloe+thistle").ends_with("Whoever hits you is pricked. A little more health. Whoever hits you is pushed back."), "and says what it does (\"%s\")" % Bag.text_of("mending=sloe+thistle"))
 	var b := Bag.new()
 	b.add("heather", 60)
-	b.add("heather~harebell", 60)
-	b.add("heather~sloe", 1)
-	b.add("mending~sloe", 1)
+	b.add("heather=harebell", 60)
+	b.add("heather=sloe", 1)
+	b.add("mending=sloe", 1)
 	b.add("mending", 1)
-	_check(b.slots.size() == 5 and b.count("heather") == 60 and b.count("heather~harebell") == 60, "different ones never lie in one stack")
-	b.add("heather~harebell", 60)
-	_check(b.slots.size() == 6 and Bag.stack_of("heather~harebell") == Bag.STACK and Bag.stack_of("mending~sloe") == Bag.stack_of("mending"), "the same ones do, as many as of the plain")
+	_check(b.slots.size() == 5 and b.count("heather") == 60 and b.count("heather=harebell") == 60, "different ones never lie in one stack")
+	b.add("heather=harebell", 60)
+	_check(b.slots.size() == 6 and Bag.stack_of("heather=harebell") == Bag.STACK and Bag.stack_of("mending=sloe") == Bag.stack_of("mending"), "the same ones do, as many as of the plain")
 	var back := Bag.new()
 	back.set_data(JSON.parse_string(JSON.stringify(b.data())))
 	_check(str(back.data()) == str(b.data()), "a save keeps them")
-	back.set_data([["heather~nonsense", 3], ["mending~thistle+sloe", 2], ["heather~sloe", 1]])
-	_check(back.slots == [["heather", 3], ["mending", 2], ["heather~sloe", 1]], "one that makes no sense becomes a plain one, never nothing (%s)" % str(back.slots))
+	back.set_data([["heather=nonsense", 3], ["mending=thistle+sloe", 2], ["heather=sloe", 1]])
+	_check(back.slots == [["heather", 3], ["mending", 2], ["heather=sloe", 1]], "one that makes no sense becomes a plain one, never nothing (%s)" % str(back.slots))
 	_pictures(all)
 
 
@@ -217,7 +219,7 @@ func _bed() -> void:
 	_check(f.look.name_of(t) == "heather_harebell", "and more so grown")
 	bag.set_data([])
 	f.harvest(0, t)
-	_check(bag.count("heather~harebell") == 2 and bag.count("heather") == 0 and bag.count("heather_seed") >= 1, "picked, it is harebell heather, and its seeds are heather's")
+	_check(bag.count("heather=harebell") == 2 and bag.count("heather") == 0 and bag.count("heather_seed") >= 1, "picked, it is harebell heather, and its seeds are heather's")
 	_check(f.remembers(b) == "" and b["touch"] == "", "and the bed is clear again")
 	_grown(t, "sloe")
 	f.harvest(0, t)
@@ -272,15 +274,15 @@ func _stand() -> void:
 	_key(sc, KEY_ENTER)
 	_check(bag.count("mending") == 1 and bag.count("heather") == 4, "and brews a plain potion")
 	sc.close()
-	bag.add("heather~harebell", 2)
-	bag.add("heather~sloe", 1)
-	bag.add("heather~thistle", 1)
+	bag.add("heather=harebell", 2)
+	bag.add("heather=sloe", 1)
+	bag.add("heather=thistle", 1)
 	sc.open(0, "brew")
 	await process_frame
-	_check(sc.shelf.on() and sc.shelf.all.map(func(h): return h[0]) == ["heather", "heather~harebell", "heather~thistle", "heather~sloe"], "with touched heather it shows every kind you have")
-	_check(sc.shelf.mix == ["heather~harebell", "heather~harebell"] and sc.shelf.whole("mending") == "mending~harebell+harebell", "the bottles are at once in its colour")
+	_check(sc.shelf.on() and sc.shelf.all.map(func(h): return h[0]) == ["heather", "heather=harebell", "heather=thistle", "heather=sloe"], "with touched heather it shows every kind you have")
+	_check(sc.shelf.mix == ["heather=harebell", "heather=harebell"] and sc.shelf.whole("mending") == "mending=harebell+harebell", "the bottles are at once in its colour")
 	_check(sc.shelf.says() == [Traces.PLANTS["harebell"][1]] and sc.card_of("mending")["about"].size() > 2, "and the card says what it does before you brew")
-	_check(sc.card_of("mending")["needs"] == [["water_bottle", 1], ["heather~harebell", 2], ["moor_moss", 2]], "and what it takes")
+	_check(sc.card_of("mending")["needs"] == [["water_bottle", 1], ["heather=harebell", 2], ["moor_moss", 2]], "and what it takes")
 	sc.row = 2
 	_key(sc, KEY_DOWN)
 	_check(sc.shelf.at >= 0 and sc.row == 2, "down from the potions is the heather")
@@ -288,16 +290,16 @@ func _stand() -> void:
 	_key(sc, KEY_D)
 	_key(sc, KEY_D)
 	_key(sc, KEY_ENTER)
-	_check(sc.shelf.mix == ["heather~harebell", "heather~thistle"] and bag.count("mending") == 1, "a press puts one in, and the one longest in comes out")
+	_check(sc.shelf.mix == ["heather=harebell", "heather=thistle"] and bag.count("mending") == 1, "a press puts one in, and the one longest in comes out")
 	_pad(sc, JOY_BUTTON_DPAD_RIGHT)
 	_pad(sc, JOY_BUTTON_A)
-	_check(sc.shelf.mix == ["heather~thistle", "heather~sloe"] and sc.shelf.says().size() == 2 and sc.shelf.glints(), "on a controller too; two that go well together glint, and the card does not say why")
+	_check(sc.shelf.mix == ["heather=thistle", "heather=sloe"] and sc.shelf.says().size() == 2 and sc.shelf.glints(), "on a controller too; two that go well together glint, and the card does not say why")
 	_key(sc, KEY_ENTER)
-	_check(sc.shelf.mix == ["heather~thistle", "heather~sloe"], "(the only sloe is in already: it stays)")
+	_check(sc.shelf.mix == ["heather=thistle", "heather=sloe"], "(the only sloe is in already: it stays)")
 	_pad(sc, JOY_BUTTON_DPAD_UP)
 	_check(sc.shelf.at < 0 and sc.row == 2, "up again are the potions")
 	_pad(sc, JOY_BUTTON_A)
-	_check(bag.count("mending~sloe+thistle") == 1 and bag.count("heather~sloe") == 0 and bag.count("heather~thistle") == 0 and bag.count("heather") == 4, "it is brewed of those two")
+	_check(bag.count("mending=sloe+thistle") == 1 and bag.count("heather=sloe") == 0 and bag.count("heather=thistle") == 0 and bag.count("heather") == 4, "it is brewed of those two")
 	_check(sc.note.contains(Traces.PAIRS[0][2]) and sc.note_until > sc.t, "and now it says what they do together (\"%s\")" % sc.note)
 	_check(sc.shelf.mix == ["heather", "heather"], "used up, plain heather goes in, never another kind nobody chose")
 	# The mouse.
@@ -307,22 +309,22 @@ func _stand() -> void:
 		_check(sc.shelf.point((sc.shelf.rects[1][0] as Rect2).get_center()) and sc.shelf.at == 1 and not sc.shelf.point(Vector2(-5, -5)), "the mouse points at one too")
 	sc.close()
 	# A toadstool.
-	bag.set_data([["water_bottle", 9], ["moor_moss", 20], ["heather~toadstool", 8]])
+	bag.set_data([["water_bottle", 9], ["moor_moss", 20], ["heather=toadstool", 8]])
 	var got := {}
 	for k in 4:
-		_check(st.brew(0, "mending", ["heather~toadstool", "heather~toadstool"]) == "", "(a potion with toadstools in it)")
+		_check(st.brew(0, "mending", ["heather=toadstool", "heather=toadstool"]) == "", "(a potion with toadstools in it)")
 	for s in bag.slots:
 		if Traces.base(s[0]) == "mending":
 			got[s[0]] = true
 	_check(got.size() >= 2 and not got.keys().any(func(id): return "toadstool" in id or Traces.plants(id).size() != 2), "what comes of it nobody knows before (%s)" % str(got.keys()))
 	# What is not there, or makes no sense, is not brewed.
-	bag.set_data([["water_bottle", 9], ["moor_moss", 20], ["heather~sloe", 1], ["heather", 1]])
-	_check(st.brew(0, "mending", ["heather~sloe", "heather~sloe"]) == "You need 2 sloe heather.", "two where you have one: \"%s\"" % st.brew(0, "mending", ["heather~sloe", "heather~sloe"]))
-	_check(st.brew(0, "mending", ["heather~sloe"]) != "" and st.brew(0, "mending", ["heather~nonsense", "heather"]) != "" and st.brew(0, "tin_bar", ["heather", "heather"]) != "" and st.brew(0, "mending", ["stone", 5]) != "" and bag.count("water_bottle") == 9, "nor anything odd")
-	_check(st.brew(0, "mending", ["heather~sloe", "heather"]) == "" and bag.count("mending~sloe") == 1 and bag.count("heather") == 0, "one touched and one plain goes")
+	bag.set_data([["water_bottle", 9], ["moor_moss", 20], ["heather=sloe", 1], ["heather", 1]])
+	_check(st.brew(0, "mending", ["heather=sloe", "heather=sloe"]) == "You need 2 sloe heather.", "two where you have one: \"%s\"" % st.brew(0, "mending", ["heather=sloe", "heather=sloe"]))
+	_check(st.brew(0, "mending", ["heather=sloe"]) != "" and st.brew(0, "mending", ["heather=nonsense", "heather"]) != "" and st.brew(0, "tin_bar", ["heather", "heather"]) != "" and st.brew(0, "mending", ["stone", 5]) != "" and bag.count("water_bottle") == 9, "nor anything odd")
+	_check(st.brew(0, "mending", ["heather=sloe", "heather"]) == "" and bag.count("mending=sloe") == 1 and bag.count("heather") == 0, "one touched and one plain goes")
 	# A bed and a rug are made of plain heather alone.
-	bag.set_data([["wood", 10], ["hide_small", 4], ["heather~sloe", 20]])
-	_check(st.make(0, "bed") != "" and bag.count("heather~sloe") == 20, "nothing else uses up touched heather")
+	bag.set_data([["wood", 10], ["hide_small", 4], ["heather=sloe", 20]])
+	_check(st.make(0, "bed") != "" and bag.count("heather=sloe") == 20, "nothing else uses up touched heather")
 	Near.ALL = 0.0
 	await _shut()
 
@@ -335,10 +337,10 @@ func _bar() -> void:
 	await _frames(12)
 	var h = g.tools.hands[0]
 	h.items[3] = ""
-	bag.add("mending~harebell+harebell", 1)
+	bag.add("mending=harebell+harebell", 1)
 	await _frames(12)
-	_check(h.items.has("mending~harebell+harebell"), "a mixed potion goes onto the bar by itself (%s)" % str(h.items))
-	g.inputs[0].slot_pick = Tools.FIRST_ITEM + h.items.find("mending~harebell+harebell")
+	_check(h.items.has("mending=harebell+harebell"), "a mixed potion goes onto the bar by itself (%s)" % str(h.items))
+	g.inputs[0].slot_pick = Tools.FIRST_ITEM + h.items.find("mending=harebell+harebell")
 	await _frames(3)
 	g.inputs[0].slot_pick = -1
 	await _frames(40)
@@ -347,7 +349,7 @@ func _bar() -> void:
 		g.inputs[0].attack_pressed = k < 2
 		await _frames(1)
 	_check(g.brews.time_left(0, "mending") > 0.0 and g.brews.mixed[0].get("mending", []) == ["harebell", "harebell"], "and the button drinks it (%s)" % str(g.brews.mixed[0]))
-	_check(not h.items.has("mending~harebell+harebell") and bag.count("mending~harebell+harebell") == 0, "drunk, it is off the bar")
+	_check(not h.items.has("mending=harebell+harebell") and bag.count("mending=harebell+harebell") == 0, "drunk, it is off the bar")
 	await _shut()
 
 
@@ -378,8 +380,8 @@ func _walk() -> void:
 	_check(is_equal_approx(g.charts.sight, 1.0) and is_equal_approx(g.gear.pace(p), 1.0) and b._sum[0].is_empty(), "a plain one does nothing besides")
 	# One of another mix takes the place of the first; the same one is not wasted.
 	_drink(["sloe"])
-	bag.add("mending~sloe", 1)
-	_check(not b.drink(0, "mending~sloe") and bag.count("mending~sloe") == 1, "the same one again at once is not wasted")
+	bag.add("mending=sloe", 1)
+	_check(not b.drink(0, "mending=sloe") and bag.count("mending=sloe") == 1, "the same one again at once is not wasted")
 	_more(["thistle"])
 	_check(b.mixed[0]["mending"] == ["thistle"] and b.much(0, "sloe") == 0.0 and b.much(0, "thistle") > 0.0, "one of another mix takes its place")
 	_more(["thistle", "thistle"], "ironhide")
@@ -578,11 +580,11 @@ func _saved() -> void:
 	f.harvest(0, bed + Vector2i(1, 0))
 	bag.add("heather_seed", 1)
 	f.sow(0, bed + Vector2i(1, 0), "heather_seed")
-	bag.set_data([["heather~sloe", 4], ["swiftfoot~harebell+sloe", 1]])
+	bag.set_data([["heather=sloe", 4], ["swiftfoot=harebell+sloe", 1]])
 	_more(["harebell", "sloe"])
 	_more([], "ironhide")
 	var at: Vector2 = p.global_position + Vector2(70, 10)
-	g.loot.drops.drop("heather~thistle", 3, at, false, at)
+	g.loot.drops.drop("heather=thistle", 3, at, false, at)
 	await _frames(2)
 	var who: Dictionary = JSON.parse_string(JSON.stringify(g._character_now(0)))
 	var world: Dictionary = g._world_now().duplicate(true)
@@ -593,9 +595,9 @@ func _saved() -> void:
 	await _open(world, [who])
 	f = g.farm
 	_check(str(f.data()["beds"]) == beds and f.remembers(f.beds[bed]) == "foxglove" and f.remembers(f.beds[bed + Vector2i(1, 0)]) == "sloe" and f.beds[bed + Vector2i(1, 0)]["touch"] == "sloe", "the beds remember after a save")
-	_check(bag.count("heather~sloe") == 4 and bag.count("swiftfoot~harebell+sloe") == 1, "what you carry is as it was")
+	_check(bag.count("heather=sloe") == 4 and bag.count("swiftfoot=harebell+sloe") == 1, "what you carry is as it was")
 	_check(g.brews.mixed[0]["mending"] == ["harebell", "sloe"] and g.brews.mixed[0]["ironhide"] == [] and g.brews.much(0, "sloe") > 0.0, "and what works in you")
-	_check(str(g.loot.drops.data()).contains("heather~thistle"), "and what lies on the ground")
+	_check(str(g.loot.drops.data()).contains("heather=thistle"), "and what lies on the ground")
 	# From before.
 	var old: Dictionary = world.duplicate(true)
 	for r in old["farm"]["beds"]:

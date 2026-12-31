@@ -1148,7 +1148,7 @@ Darren, 31 December, of how flowers should grow: "Can u think of a unique way of
 
 **Pictures, all STAND-INS** (the art thread's, `art/farm/remembers.png`, `art/items/heather_*_icon.png`, `bottles.png`): petals on the earth, heather's coloured tips half grown and ripe, its small pictures, the four bottles of a shape each with their liquid.
 
-**How it is built.** `scripts/highlands/traces.gd` is the table and the rule; its head says how a mix is carried (it is the thing's own name with the plants after it, "swiftfoot~harebell+sloe", so slots, chests, saves and the online game needed nothing new). `mix_art.gd` colours the bottles and has the petals, `scripts/ui/brew_shelf.gd` is the heather on the stand. A bed's `left` and `touch` are in `farm.gd`; what a plant does is asked where it is felt, with `brews.gd` `much(i, plant)`. Checks: `tests/highlands_traces.gd`; two computers: `TEST=online_farm`.
+**How it is built.** `scripts/highlands/traces.gd` is the table and the rule; its head says how a mix is carried (it is the thing's own name with the plants after it, "swiftfoot=harebell+sloe", so slots, chests, saves and the online game needed nothing new). `mix_art.gd` colours the bottles and has the petals, `scripts/ui/brew_shelf.gd` is the heather on the stand. A bed's `left` and `touch` are in `farm.gd`; what a plant does is asked where it is felt, with `brews.gd` `much(i, plant)`. Checks: `tests/highlands_traces.gd`; two computers: `TEST=online_farm`.
 
 ## Iron, the step after bronze (the second builder, 31 December, for the version after 175)
 
