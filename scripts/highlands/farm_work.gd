@@ -135,7 +135,7 @@ func _hoe(tools, i: int, p) -> void:
 	if not done and n >= int(Art.json(BOOKS[HOE]).get("hit", 5)):
 		done = true
 		if tools.farm.hoe(i, tile):
-			tools._burst(tools.farm.foot(tile) - Vector2(0, 6), 8, EARTH)
+			tools._burst(tools.farm.foot(tile) - Vector2(0, 6), 8, EARTH, 0.6)
 			Sfx.play(tools.game, "thud", -8.0, 1.25)
 			p.squash = Vector2(1.05, 0.96)
 	p.tool_look = _look(p, n)
@@ -151,7 +151,7 @@ func _pour(tools, i: int, p) -> void:
 		tools.hands[i].water = maxi(int(tools.hands[i].water) - 1, 0)
 		tools.farm.pour(tile)
 		Sounds.say(p, "bottle_fill")
-		tools._burst(tools.farm.foot(tile) - Vector2(0, 4), 5, WATER)
+		tools._burst(tools.farm.foot(tile) - Vector2(0, 10), 7, WATER, 0.3)
 	if done and t >= _until(frames, first.size() + pour.size()) and p.input.attack_held:
 		var next: Vector2i = tools.farm.aim(i)
 		if next != tile and tools.farm.asks(i, CAN, next)[0] == "pour":

@@ -48,17 +48,19 @@ class Soil extends Node2D:
 		look._draw_soil(self)
 
 
-## The frames, over the land and everybody.
+## The frames, on the land under everybody, and once more, faintly, over them: the tile before you when you face away is
+## behind your own back.
 class Marks extends Node2D:
 	var look
+	var much := 1.0
 
 	func _draw() -> void:
-		look._draw_marks(self)
+		look._draw_marks(self, much)
 
 
 var farm
 var soil: Soil
-var frames: Marks
+var frames: Array = []                 # [the one on the ground, the faint one over it]
 var rows: Node2D                       # what grows, sorted with everything else that stands in the world
 var shown := {}                        # tile -> {node: Sprite2D or null, name, wet, lights: the tile's four corners', over: the wild plants that hang over it}
 var _frame := 0
@@ -70,10 +72,13 @@ func _ready() -> void:
 	soil.look = self
 	soil.z_index = -9
 	add_child(soil)
-	frames = Marks.new()
-	frames.look = self
-	frames.z_index = 39
-	add_child(frames)
+	for over in [false, true]:
+		var m := Marks.new()
+		m.look = self
+		m.z_index = 39 if over else -8
+		m.much = 0.3 if over else 1.0
+		add_child(m)
+		frames.append(m)
 	rows = Node2D.new()
 	rows.name = "Farm"
 	rows.y_sort_enabled = true
@@ -332,7 +337,8 @@ func topple(t: Vector2i, from: Vector2) -> Array:
 
 func _process(delta: float) -> void:
 	_frame += 1
-	frames.queue_redraw()
+	for m in frames:
+		m.queue_redraw()
 	if shown.is_empty():
 		return
 	var all: Array = shown.keys()
@@ -558,23 +564,23 @@ func _draw_over(ci: CanvasItem, t: Vector2i, q: Dictionary) -> void:
 
 # --- The frame on the tile it will work ------------------------------------------------------------------------------------------------------
 
-func _draw_marks(ci: CanvasItem) -> void:
+func _draw_marks(ci: CanvasItem, much: float) -> void:
 	for m in farm.marks:
 		if m.is_empty():
 			continue
 		var r := Rect2(Vector2(m[0]) * TILE, Vector2(TILE, TILE))
 		if int(m[1]) == 1:
-			ci.draw_rect(r, Color(CREAM, 0.13))
-			_frame_in(ci, r, Color(CREAM, 0.9), 1.0)
+			ci.draw_rect(r, Color(CREAM, 0.13 * much))
+			_frame_in(ci, r, Color(CREAM, 0.9 * much), 1.0)
 			if Plants.is_seed(m[2]) and farm.beds.has(m[0]) and farm.beds[m[0]]["p"] == "":
-				ItemArt.draw_small(ci, m[2], Rect2(r.get_center() - Vector2(10, 10), Vector2(20, 20)), Color(1, 1, 1, 0.75))
+				ItemArt.draw_small(ci, m[2], Rect2(r.get_center() - Vector2(10, 10), Vector2(20, 20)), Color(1, 1, 1, 0.75 * much))
 			continue
-		_frame_in(ci, r, Color(CREAM, 0.38), 0.3)
+		_frame_in(ci, r, Color(CREAM, 0.38 * much), 0.3)
 		if int(m[1]) < 0:
 			var mid := r.get_center()
 			for k in range(-4, 5):
 				for way in [1.0, -1.0]:
-					ci.draw_rect(Rect2(mid + Vector2(float(k), float(k) * way) * PX * 1.5 - Vector2(PX, PX), Vector2(PX, PX) * 2.0), Color(CREAM, 0.42))
+					ci.draw_rect(Rect2(mid + Vector2(float(k), float(k) * way) * PX * 1.5 - Vector2(PX, PX), Vector2(PX, PX) * 2.0), Color(CREAM, 0.42 * much))
 
 
 ## A frame round a tile; `whole` under 1: only so much of each side, from the corners.

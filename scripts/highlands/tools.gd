@@ -1736,10 +1736,10 @@ func _chip(at: Vector2, from: Vector2, n: int, cols: Array) -> void:
 
 
 ## It breaks: pieces fly out all round.
-func _burst(at: Vector2, n: int, cols: Array) -> void:
+func _burst(at: Vector2, n: int, cols: Array, hard := 1.0) -> void:
 	for k in n:
 		var dir := Vector2.RIGHT.rotated(TAU * (float(k) + dice.randf()) / float(n))
-		chips.append({"at": at + dir * dice.randf_range(2.0, 10.0), "vel": dir * dice.randf_range(80.0, 210.0) + Vector2(0, -70.0),
+		chips.append({"at": at + dir * dice.randf_range(2.0, 10.0), "vel": (dir * dice.randf_range(80.0, 210.0) + Vector2(0, -70.0)) * hard,
 			"life": dice.randf_range(0.35, 0.65), "col": cols[dice.randi() % cols.size()], "size": [Vector2(3, 2), Vector2(2, 2), Vector2(2, 2), Vector2(2, 1), Vector2(1, 1)][dice.randi() % 5]})
 
 

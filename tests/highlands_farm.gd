@@ -271,7 +271,7 @@ func _grow() -> void:
 	for k in 4:
 		names.append(f.look.name_of(a))
 		_days(0.2501)
-	_check(names == ["seed_wet", "sprout_%s_wet" % Art.json("farm/plants.json")["sprout"].get("harebell", "pair"), "half_flowers_a", "half_flowers_a"], "it is seen to grow: %s" % [names])
+	_check(names == ["seed_wet", "sprout_%s_wet" % Art.json("farm/plants.json")["sprout"].get("harebell", "pair"), Plants.PLANTS["harebell"][2], Plants.PLANTS["harebell"][2]], "it is seen to grow: %s" % [names])
 	_check(f.ripe(f.beds[a]) and not f.ripe(f.beds[b]) and absf(f.share(f.beds[b]) - 0.5) < 0.02, "a day in wet earth and it is ripe; dry it is half way")
 	_check(f.wetness(f.beds[a]) == 0, "... and one watering has lasted that day")
 	_days(1.01)
