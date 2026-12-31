@@ -28,10 +28,9 @@ static func things() -> Dictionary:
 	return Art.json(BOOK).get("things", {})
 
 
-## Where a camp's rags stand: three tiles at most. `free`: may something stand on this tile? `not_on`: tiles kept for something
-## else (the market's stalls). Always the same for the same ground.
-static func rags_for(home: Vector2i, r: float, free: Callable, not_on := {}) -> Array:
-	var far := clampi(int(r) + 1, 4, 9) if not_on.is_empty() else 12
+## Where a camp's rags stand: three tiles at most. `free`: may something stand on this tile? Always the same for the same ground.
+static func rags_for(home: Vector2i, r: float, free: Callable) -> Array:
+	var far := clampi(int(r) + 1, 4, 9)
 	var out: Array = []
 	for want in [Vector2i(-far + 1, -2), Vector2i(far - 1, -1), Vector2i(far - 2, 3)]:
 		var best := Vector2i(-1, -1)
@@ -40,7 +39,7 @@ static func rags_for(home: Vector2i, r: float, free: Callable, not_on := {}) -> 
 			for x in range(home.x - far, home.x + far + 1):
 				var t := Vector2i(x, y)
 				var d := Vector2(t - home - want).length_squared()
-				if d >= least or not_on.has(t) or out.any(func(o): return maxi(absi(o.x - t.x), absi(o.y - t.y)) < 4) or not _open(t, free):
+				if d >= least or out.any(func(o): return maxi(absi(o.x - t.x), absi(o.y - t.y)) < 4) or not _open(t, free):
 					continue
 				least = d
 				best = t

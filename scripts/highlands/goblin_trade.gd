@@ -2,7 +2,7 @@ extends RefCounted
 ## WHAT ONE TRADER OF THE GOBLINS' MARKET SELLS AND BUYS (goblin_market.gd: who trades there and when they come). One of these for each
 ## of them; their screen is ui/stall.gd. Everybody pays the same and it never changes: the market is no gang's.
 ##
-##   kegs      blasting kegs; a bought one stands beside his stall
+##   kegs      blasting kegs; a bought one stands beside his stall. And the Rusted Warhorn, always: another go at Rattlecrown (his_gate.gd)
 ##   maps      marks the nearest place nobody has seen yet on your map
 ##   hides     buys hides, meat and gut
 ##   barrel    a found weapon part, one a day, another at every dawn: the reason to look in again
@@ -20,6 +20,7 @@ const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 
 static var KEG_PRICE := 12
 static var MARK_PRICE := 5
+static var HORN_PRICE := 10           # (the Overseer's)
 static var PART_PRICE := {"common": 15, "rare": 35, "epic": 70}
 static var TRINKET_PRICE := 180
 static var POTIONS := {"potion": 30, "swiftfoot": 35, "ironhide": 35, "mending": 35, "night_eye": 35}
@@ -31,8 +32,9 @@ const KEGS := 3
 const MARK_ROUND := 7.0              # tiles of fog off the map round a place he marks
 const KEG := "goblin_keg"
 const MARK := "goblin_mark"
-const NAMES := {KEG: "Blasting keg", MARK: "A place on your map"}
-const TEXTS := {KEG: "Light it and stand well back.", MARK: "He has been somewhere you haven't."}
+const HORN := "goblin_horn"
+const NAMES := {HORN: "Rusted Warhorn", KEG: "Blasting keg", MARK: "A place on your map"}
+const TEXTS := {HORN: "Blow it at Rattlecrown's gate.", KEG: "Light it and stand well back.", MARK: "He has been somewhere you haven't."}
 ## What each says as you come to him, one after the other. (Claude's; not voiced.)
 const GREETINGS := {
 	"kegs": ["Boom. You want boom?", "Don't drop it. Don't drop it."],
@@ -84,7 +86,7 @@ func greeting(_i: int) -> String:
 ## What lies on his counter.
 func wares() -> Array:
 	match id:
-		"kegs": return [KEG] if game.quarry != null and game.quarry.ok() else []
+		"kegs": return ([KEG] if game.quarry != null and game.quarry.ok() else []) + [HORN]
 		"maps": return [MARK] if to_mark() != Vector2.INF else []
 		"barrel", "trinkets": return [] if gone() else [todays()]
 		"peddler": return SWAPS.keys()
@@ -121,7 +123,7 @@ func price(item: String) -> int:
 		return int(PART_PRICE.get(Rarity.of(item), PART_PRICE["common"]))
 	if Accessories.has(item):
 		return TRINKET_PRICE
-	return int({KEG: KEG_PRICE, MARK: MARK_PRICE}.get(item, POTIONS.get(item, 0)))
+	return int({HORN: HORN_PRICE, KEG: KEG_PRICE, MARK: MARK_PRICE}.get(item, POTIONS.get(item, 0)))
 
 
 ## What he pays for one.
@@ -155,7 +157,12 @@ func buy(i: int, item: String) -> String:
 			return "He wants %d %s. You have %d." % [int(need[m]), Bag.name_of(m).to_lower(), bag.count(m)]
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
-	if item == KEG:
+	if item == HORN:
+		if game.crown.horn:
+			return "You have one."
+		game.crown.horn = true
+		game.crown._show()
+	elif item == KEG:
 		if game.quarry.bought_near(_foot()) >= KEGS:
 			return "Take the ones you have first."
 		game.quarry.add_keg(_keg_spot())

@@ -40,6 +40,8 @@ var quiet := {}                # plan index -> true: nobody comes to live there 
 ## The Scrapyard (version 49): its rooms' groups are added to the plan by the game, each with a "room". They are only
 ## on the land while somebody is inside its walls (`yard`, world units), and they come back only while nobody is.
 var yard := Rect2()
+var rooms := Rect2()           # since the goblins split: the part of it that is still his, from his own gate up (his_gate.gd)
+var haven := Rect2()           # nobody is after anybody in here: the goblins' market (goblin_split.gd)
 var within := Rect2()          # as much of `yard` as its groups are after somebody in: down to the gate's bars (crown.gd; none: all of it)
 var gate_watch := false        # somebody who can open the Scrapyard gate is near it: the Gatehouse is manned before it opens (crown.gd)
 var cover_extra: Array = []    # more for a slinger to stand behind than the land's things: [[its middle (world units), how wide (art pixels)]]
@@ -112,7 +114,8 @@ func _wake(i: int) -> Pack:
 		pack.turn(str(g["side"]), str(g.get("mood", "hostile")))        # (since the goblins split: goblin_split.gd)
 	pack.step = int(g.get("step", 0))
 	if g.has("room"):
-		pack.inside = within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)
+		pack.inside = rooms if rooms.size.x > 0.0 else within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)
+	pack.haven = haven
 	packs[i] = pack
 	rare.roll(i, g, Vector2(map.mouth))
 	var members: Array = g["members"]
@@ -134,6 +137,7 @@ func _put(pack: Pack, i: int, k: int, at: Vector2) -> void:
 		e.set_meta("horn", true)                 # (one of the three world elites who carry the Warhorn's pieces)
 	at = _apart(at, pack)
 	e.pack = pack
+	e.immune = pack.side == "trade"
 	e.nav = nav
 	e.home = at
 	e.position = at
@@ -247,12 +251,20 @@ func _cover(home: Vector2, far: float) -> Array:
 	return out
 
 
+## Nobody is after anybody in there from now on (world units).
+func keep_out(r: Rect2) -> void:
+	haven = r
+	for pack in packs.values():
+		pack.haven = r
+
+
 ## Is anybody of the squad inside the Scrapyard's walls?
 func inside_yard() -> bool:
-	if yard.size.x <= 0.0:
+	var walls := rooms if rooms.size.x > 0.0 else yard
+	if walls.size.x <= 0.0:
 		return false
 	for p in players:
-		if is_instance_valid(p) and yard.has_point(p.global_position):
+		if is_instance_valid(p) and walls.has_point(p.global_position):
 			return true
 	return false
 

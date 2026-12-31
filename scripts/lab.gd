@@ -1442,6 +1442,7 @@ static func _split_rows(p: String) -> void:
 	_add(p, g, "Market: every trader is there (1)", "goblin_market:EVERYBODY", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Market: a blasting keg", "goblin_trade:KEG_PRICE", "", 1.0, 0.0, 999.0)
 	_add(p, g, "Market: a place on your map", "goblin_trade:MARK_PRICE", "", 1.0, 0.0, 999.0)
+	_add(p, g, "Market: the Rusted Warhorn", "goblin_trade:HORN_PRICE", "", 1.0, 0.0, 999.0)
 	_add(p, g, "Market: a trinket", "goblin_trade:TRINKET_PRICE", "", 10.0, 0.0, 9999.0)
 
 

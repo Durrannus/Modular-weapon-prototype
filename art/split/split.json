@@ -410,106 +410,6 @@
    "frames": 1,
    "fps": 7
   },
-  "rag_trade_red": {
-   "file": "rag_trade_red.png",
-   "cell": [
-    40,
-    66
-   ],
-   "foot": [
-    9,
-    62
-   ],
-   "solid": [
-    -3,
-    -3,
-    6,
-    4
-   ],
-   "rows": [
-    "plain",
-    "snow"
-   ],
-   "frames": 6,
-   "fps": 7,
-   "gang": "trade",
-   "leans": "brute"
-  },
-  "rag_trade_blue": {
-   "file": "rag_trade_blue.png",
-   "cell": [
-    40,
-    66
-   ],
-   "foot": [
-    9,
-    62
-   ],
-   "solid": [
-    -3,
-    -3,
-    6,
-    4
-   ],
-   "rows": [
-    "plain",
-    "snow"
-   ],
-   "frames": 6,
-   "fps": 7,
-   "gang": "trade",
-   "leans": "shaman"
-  },
-  "rag_trade_red_small": {
-   "file": "rag_trade_red_small.png",
-   "cell": [
-    28,
-    45
-   ],
-   "foot": [
-    9,
-    41
-   ],
-   "solid": [
-    -3,
-    -3,
-    6,
-    4
-   ],
-   "rows": [
-    "plain",
-    "snow"
-   ],
-   "frames": 6,
-   "fps": 7,
-   "gang": "trade",
-   "leans": "brute"
-  },
-  "rag_trade_blue_small": {
-   "file": "rag_trade_blue_small.png",
-   "cell": [
-    28,
-    45
-   ],
-   "foot": [
-    9,
-    41
-   ],
-   "solid": [
-    -3,
-    -3,
-    6,
-    4
-   ],
-   "rows": [
-    "plain",
-    "snow"
-   ],
-   "frames": 6,
-   "fps": 7,
-   "gang": "trade",
-   "leans": "shaman"
-  },
   "keeper": {
    "file": "keeper.png",
    "cell": [
@@ -770,15 +670,15 @@
     -1
    ]
   },
-  "rag_trade_red_wide": {
-   "file": "rag_trade_red_wide.png",
+  "rag_tusk_friend": {
+   "file": "rag_tusk_friend.png",
    "cell": [
-    40,
-    66
+    49,
+    85
    ],
    "foot": [
-    9,
-    62
+    13,
+    81
    ],
    "solid": [
     -3,
@@ -792,17 +692,21 @@
    ],
    "frames": 6,
    "fps": 7,
-   "leans": "brute"
+   "gang": "brute",
+   "light": [
+    -8,
+    -31
+   ]
   },
-  "rag_trade_red_wide_small": {
-   "file": "rag_trade_red_wide_small.png",
+  "rag_eye_friend": {
+   "file": "rag_eye_friend.png",
    "cell": [
-    30,
-    45
+    39,
+    87
    ],
    "foot": [
-    9,
-    41
+    16,
+    83
    ],
    "solid": [
     -3,
@@ -816,17 +720,21 @@
    ],
    "frames": 6,
    "fps": 7,
-   "leans": "brute"
+   "gang": "shaman",
+   "light": [
+    8,
+    -14
+   ]
   },
-  "rag_trade_blue_wide": {
-   "file": "rag_trade_blue_wide.png",
+  "rag_tusk_friend_small": {
+   "file": "rag_tusk_friend_small.png",
    "cell": [
-    40,
-    66
+    35,
+    55
    ],
    "foot": [
-    9,
-    62
+    12,
+    51
    ],
    "solid": [
     -3,
@@ -840,17 +748,21 @@
    ],
    "frames": 6,
    "fps": 7,
-   "leans": "shaman"
+   "gang": "brute",
+   "light": [
+    -6,
+    -18
+   ]
   },
-  "rag_trade_blue_wide_small": {
-   "file": "rag_trade_blue_wide_small.png",
+  "rag_eye_friend_small": {
+   "file": "rag_eye_friend_small.png",
    "cell": [
-    28,
-    45
+    22,
+    52
    ],
    "foot": [
-    9,
-    41
+    12,
+    48
    ],
    "solid": [
     -3,
@@ -864,7 +776,11 @@
    ],
    "frames": 6,
    "fps": 7,
-   "leans": "shaman"
+   "gang": "shaman",
+   "light": [
+    -7,
+    -8
+   ]
   }
  }
 }

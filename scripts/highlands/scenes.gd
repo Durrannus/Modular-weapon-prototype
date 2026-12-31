@@ -103,7 +103,7 @@ func _may_be() -> Array:
 
 
 func _between(p) -> bool:
-	return is_instance_valid(p) and absf(p.global_position.x / TILE - Deal.cave().x) < Deal.STRIP + 14.0
+	return is_instance_valid(p) and absf(Deal.aside(map, p.global_position / TILE)) < Deal.STRIP + 14.0
 
 
 ## Which way everybody has been going: looked at every few seconds.

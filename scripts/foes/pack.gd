@@ -20,7 +20,8 @@ const LOOK_EVERY := 0.2
 ## Scrapyard's rooms (a group with a "room") are under a roof and see as by day.
 static var sight_share := 1.0
 static var wild := false
-const WAVES := 300.0           # a trader waves at somebody this near
+const WAVES := 300.0           # a friend waves at somebody this near
+const DUCKS := 110.0           # and one of the market's ducks from a blow swung this near
 const Creature := preload("res://scripts/foes/creature.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 
@@ -35,6 +36,7 @@ var howls := 0                 # how many times its leader has called hounds in 
 var cover: Array = []          # what a slinger can throw from behind: [[the thing's middle (world), its half width]]
 var nav = null
 var inside := Rect2()          # a Scrapyard room's group (world units): it sees, hears and hunts only who is in here (none: everybody)
+var haven := Rect2()           # whoever is in here is left alone, by everybody (the goblins' market)
 var feud := false              # at odds with another group (scenes/rivals.gd): it fights on with no player near
 var poked := false             # one of a room's group was hit while nobody it could fight was in there: from outside the gate (crown.gd shuts it)
 ## The moor's creatures (version 63, creature.gd): seeing or hearing a player wakes nothing, only a blow does, and
@@ -59,7 +61,7 @@ var _look := 0.0
 var _up: Array = []            # the players standing, this tick
 
 
-## Whose it is from now on and how it feels: "trade" and "friendly" fight only who hits them.
+## Whose it is from now on and how it feels: "friendly" fights only who hits it, "trade" nobody.
 func turn(to: String, how := "hostile") -> void:
 	side = to
 	mood = "friendly" if to == "trade" else how
@@ -107,7 +109,7 @@ func _guard() -> void:
 		e.watch(who.global_position)
 
 
-## Traders wave at whoever comes: two of them turn and do it, once for every time somebody comes.
+## Friends wave at whoever comes, once for every time somebody comes: one of a gang's camp, two of the market's.
 func _greet() -> void:
 	var near := INF
 	var who = null
@@ -123,10 +125,19 @@ func _greet() -> void:
 	if _hello:
 		return
 	_hello = true
-	var by := members.filter(func(e): return e.has_method("wave_at"))
+	var by := members.filter(func(e): return e.has_method("wave_at") and e.can_wave())
 	by.sort_custom(func(a, b): return a.global_position.distance_squared_to(who.global_position) < b.global_position.distance_squared_to(who.global_position))
-	for e in by.slice(0, 2):
+	for e in by.slice(0, 2 if side == "trade" else 1):
 		e.wave_at(who.global_position)
+
+
+## The market's goblins fight nobody and nothing hurts them (foes.gd). A blow swung beside one makes him duck.
+func _duck() -> void:
+	for p in _up:
+		if p.current_step >= 0:
+			for e in members:
+				if e.global_position.distance_to(p.global_position) < DUCKS:
+					e.duck()
 
 
 ## The wildlife and the capercaillie (version 85, wild.gd): a neutral group that the sight of a player, or since version
@@ -187,7 +198,7 @@ func tick(delta: float, players: Array) -> void:
 	var up: Array = []
 	for p in players:
 		if is_instance_valid(p) and not p.is_down and p.is_in_group("player") and p.knocked_out_timer <= 0.0 \
-				and (inside.size.x <= 0.0 or inside.has_point(p.global_position)):
+				and (inside.size.x <= 0.0 or inside.has_point(p.global_position)) and (side == "trade" or haven.size.x <= 0.0 or not haven.has_point(p.global_position)):
 			up.append(p)
 	_up = up
 	if alert:
@@ -228,8 +239,9 @@ func tick(delta: float, players: Array) -> void:
 		_look *= 0.5
 		_shy()
 		if mood == "friendly":
+			_greet()
 			if side == "trade":
-				_greet()
+				_duck()
 			return
 		if alert or not wild:
 			return

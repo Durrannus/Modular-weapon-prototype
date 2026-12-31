@@ -535,7 +535,16 @@ func wary() -> float:
 	return clampf(float(DOZE_SIGHT), 0.0, 1.0) if life in DOZING and not fighting() else 1.0
 
 
-## A trader waves at somebody there (pack.gd, `_greet`). One with no picture for it stands and looks at them.
+func can_wave() -> bool:
+	return _art_info().get("strips", {}).has("wave")
+
+
+## Down behind his arms for a moment (pack.gd, `_duck`: the sitting picture stands in for it).
+func duck() -> void:
+	_set_life("sit", 1.2)
+
+
+## A friend waves at somebody there (pack.gd, `_greet`).
 func wave_at(at: Vector2) -> void:
 	_face_to(at)
 	_set_life("wave", WAVE_TIME)

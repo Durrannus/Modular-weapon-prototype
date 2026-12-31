@@ -1,13 +1,14 @@
 extends Node2D
 ## THE GOBLINS SPLIT (31 December 2026; the Game Bible, Highlands doc, "After he falls: the goblins split"). The first time
 ## Rattlecrown falls in a world his goblins fall out over who comes after him. A big brute takes one half of the map and an old
-## shaman the other, each with a gang in his own colour, and at the bottom end of the line between them they trade with everybody.
-## Darren: "split the factions 50/50 making the trading hub at the center of the line"; "if you kill more red faction than blue it
+## shaman the other, each with a gang in his own colour, and at the end of the line between them, in the Scrapyard's Gatehouse, they
+## trade with everybody. Darren: "The scrap yard gatehouse is the market now and from the market the world is split into two factions
+## and at the other end is the entrance to hollowoak"; "if you kill more red faction than blue it
 ## makes them friendly vise versa"; "Faction alliance slowly lowers if you haven't killed the other factions enemies recently";
 ## "I don't want the highlands to be just a big area with no fighting so they would become hostile again".
 ##
 ## Who goes where is goblin_deal.gd's, how a camp looks goblin_camp.gd's, the market goblin_market.gd's, the two gangs' fights
-## scenes/gangs.gd's, how one of them behaves pack.gd's (`mood`). HERE: that it happened; how each gang FEELS about the players, one
+## scenes/gangs.gd's, how one of them behaves pack.gd's (`mood`), the way to a rematch with him his_gate.gd's. HERE: that it happened; how each gang FEELS about the players, one
 ## number from 0 to MOST, both 0 as he falls; whose each camp is and in what mood; the two kings and who comes after them. All of it
 ## once a world, for everybody; a world he fell in before this was made has it as it opens.
 ##
@@ -16,7 +17,8 @@ extends Node2D
 ## their weapons up, from there on they are friends. Two camps a side (goblin_deal.gd, "stubborn") never care either way.
 ##
 ## A camp moves, or changes its rags and its mood, only while nobody could see it. Nothing players built, dropped or stored is
-## touched. The Scrapyard, the Old Quarry, the Watchpost and the Slinger Roost stay the old king's, as they were.
+## touched. The Scrapyard behind his own gate, the Old Quarry, the Watchpost and the Slinger Roost stay the old king's, as they were;
+## the Gatehouse's hounds and the watch outside it are gone for good.
 ##
 ## Claude's choices: every number; that a king counts as he falls and the rest of his camp then for nothing more; that his place is
 ## empty until AFTER days have gone by, when another has taken it; that a band somebody of you had a hand in counts, whoever ended it.
@@ -26,6 +28,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Deal := preload("res://scripts/highlands/goblin_deal.gd")
 const Camp := preload("res://scripts/highlands/goblin_camp.gd")
 const Market := preload("res://scripts/highlands/goblin_market.gd")
+const HisGate := preload("res://scripts/highlands/his_gate.gd")
 const Stall := preload("res://scripts/ui/stall.gd")
 
 static var ON := 1                   # the lab: 0 never, 1 once he has fallen, 2 as a world opens
@@ -51,16 +54,18 @@ var players: Array = []
 var foes
 var crown
 var on := false
-var camps: Array = []                # {pocket, side, king, stubborn, pitches, mood, rags, band (its place in foes.plan, -1 until it has one), home (tiles), there}
+var camps: Array = []                # {pocket, side, king, stubborn, mood, rags, band (its place in foes.plan, -1 until it has one), home (tiles), there}
 var feels := {"brute": 0, "shaman": 0}
 var beaten := {"brute": 0, "shaman": 0}      # the day one of that gang's RIVALS was last beaten
 var kings := {}                      # "brute", "shaman" -> the day he fell, while nobody has his place
 var dawn := 0                        # the last day that has been reckoned with
 var said := {}                       # what Pip has told of each gang: its mood (folk.gd)
 var market                           # goblin_market.gd, once it is there
+var gate                             # and with it the gate behind it, Rattlecrown's own (his_gate.gd)
 var stall: Stall                     # the traders' screen (ui/stall.gd)
 var new_face := false                # somebody new trades there and Pip has not told of him
 var _kept_market = null              # the market as the world kept it
+var _kept_gate = null                # and his gate
 var _hands := {}                     # a band's number -> true: one of it fell to a player since it was last whole
 var _waiting: Array = []             # camps that have still to move
 var _creatures: Array = []           # and groups of the moor's creatures: [its place in foes.plan, its new pocket]
@@ -73,6 +78,7 @@ func setup(saved, relaid := false) -> void:
 	add_child(stall)
 	var told: Dictionary = saved if saved is Dictionary else {}
 	_kept_market = told.get("market")
+	_kept_gate = told.get("gate")
 	new_face = bool(told.get("new_face", false))
 	for side in GANGS:
 		feels[side] = clampi(int(_of(told, "feels", side, 0)), 0, MOST)
@@ -91,6 +97,7 @@ func setup(saved, relaid := false) -> void:
 		for row in _creatures:
 			_shift(row)
 		_creatures.clear()
+		_open_market()
 
 
 static func _of(told: Dictionary, what: String, side: String, other_: Variant) -> Variant:
@@ -107,10 +114,10 @@ func begin(saved = null) -> void:
 	if camps.is_empty():
 		dawn = day()
 		var clear := _built()
-		camps = Deal.deal(map, plan, func(at: Vector2, r: float): return _is_clear(clear, at, r), _free)["camps"]
+		camps = Deal.deal(map, plan, func(at: Vector2, r: float): return _is_clear(clear, at, r), forest_ways())["camps"]
 		for c in camps:
 			c["mood"] = "hostile"
-			c["rags"] = Camp.rags_for(_middle(c), minf(float(map.pockets[c["pocket"]]["rx"]), float(map.pockets[c["pocket"]]["ry"])), _free, Market.ground(c["pitches"]))
+			c["rags"] = Camp.rags_for(_middle(c), minf(float(map.pockets[c["pocket"]]["rx"]), float(map.pockets[c["pocket"]]["ry"])), _free)
 		for side in GANGS:
 			beaten[side] = dawn
 	else:
@@ -143,10 +150,10 @@ func _held(t: Vector2i) -> bool:
 func _read(saved) -> Array:
 	var out: Array = []
 	for row in saved if saved is Array else []:
-		if not (row is Array) or row.size() < 7 or int(row[0]) < 0 or int(row[0]) >= map.pockets.size() or not str(row[1]) in ["trade"] + GANGS:
+		if not (row is Array) or row.size() < 6 or int(row[0]) < 0 or int(row[0]) >= map.pockets.size() or not str(row[1]) in GANGS:
 			return []
 		out.append({"band": -1, "pocket": int(row[0]), "side": str(row[1]), "king": bool(row[2]), "stubborn": bool(row[3]), "mood": str(row[4]),
-			"rags": _tiles(row[5]), "pitches": _tiles(row[6])})
+			"rags": _tiles(row[5])})
 	return out
 
 
@@ -197,7 +204,7 @@ func _arrive(c: Dictionary) -> void:
 	var p: Dictionary = map.pockets[c["pocket"]]
 	if c["band"] < 0:
 		c["band"] = foes.plan.size()
-		foes.plan.append({"id": foes.plan.size(), "what": "goblins", "site": "", "members": Deal.NEW_CAMP.get(c["side"], Deal.MARKET).duplicate(true)})
+		foes.plan.append({"id": foes.plan.size(), "what": "goblins", "site": "", "members": Deal.NEW_CAMP[c["side"]].duplicate(true)})
 	var g: Dictionary = foes.plan[c["band"]]
 	_off(c["band"])
 	g.merge({"pocket": c["pocket"], "home": p["at"], "r": maxf(float(p["rx"]), float(p["ry"]))}, true)
@@ -214,21 +221,41 @@ func _arrive(c: Dictionary) -> void:
 	add_child(place)
 	place.begin()
 	c["there"] = place
-	if c["side"] == "trade":
-		_open_market(c)
 	_marks(c)
 
 
-func _open_market(c: Dictionary) -> void:
+## The market, in the Scrapyard's Gatehouse: whoever kept it is gone, and the watch on the ground outside, and its front bars stay up
+## for good (crown.gd `peace`). Only while nobody could see it: as a rule while whoever beat him is still in his room.
+func _open_market() -> void:
+	if crown == null or not crown.ok() or not crown.group_of.has("gatehouse"):
+		return
+	var its: int = crown.group_of["gatehouse"]
+	var watch: Array = range(foes.plan.size()).filter(func(i): return str(foes.plan[i].get("site", "")) == "scrapyard" and not foes.plan[i].has("room"))
+	if not ([its] + watch).all(func(i): return _may_move(i, foes.plan[i]["home"])):
+		return
+	for i in [its] + watch:
+		_off(i)
+	for i in watch:
+		foes.plan[i].merge({"what": "nobody", "members": []}, true)
+	foes.plan[its].erase("room")
+	foes.plan[its].merge({"what": "goblins", "members": Deal.MARKET.duplicate(true), "side": "trade", "mood": "friendly", "step": 0}, true)
 	market = Market.new()
 	market.name = "Market"
 	for k in ["game", "map", "world", "players"]:
 		market.set(k, get(k))
 	market.split = self
-	market.camp = c
 	market.setup(_kept_market)
 	add_child(market)
 	market.begin()
+	gate = HisGate.new()
+	gate.name = "HisGate"
+	for k in ["game", "crown", "foes", "players"]:
+		gate.set(k, get(k))
+	gate.setup(_kept_gate)
+	add_child(gate)
+	gate.begin()
+	foes.keep_out(Rect2(foes.yard.position.x, gate.at().y, foes.yard.size.x, foes.yard.end.y - gate.at().y))
+	_marks()
 
 
 ## Player i buys one of the things a trader has: "" it is theirs, else why not. (On both computers, on the same tick.)
@@ -249,7 +276,7 @@ func _fill(c: Dictionary) -> void:
 		c["base"] = (Deal.BRUTE_CAMP if c["side"] == "brute" else Deal.SHAMAN_CAMP).duplicate(true)
 		if kings.has(c["side"]):
 			c["base"][0] = ["goblin", false]         # (nobody has his place yet)
-	c["step"] = 0 if c["side"] == "trade" else step()
+	c["step"] = step()
 	g["step"] = c["step"]
 	g["members"] = (c["base"] as Array).duplicate(true) + Deal.more(c["step"])
 
@@ -319,8 +346,6 @@ func mood(side: String) -> String:
 
 ## And one of its camps: what it will be as soon as nobody sees it change (`c["mood"]` is what it is).
 func mood_of(c: Dictionary) -> String:
-	if c["side"] == "trade":
-		return "friendly"
 	return "hostile" if c["stubborn"] else mood(c["side"])
 
 
@@ -389,6 +414,8 @@ func _dawn() -> void:
 # --- The game's ticks ----------------------------------------------------------------------------------
 
 func tick(delta: float) -> void:
+	if gate != null:
+		gate.tick(delta)
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -410,10 +437,12 @@ func tick(delta: float) -> void:
 			_creatures.erase(row)
 			_shift(row)
 	for c in camps:
-		if c.has("there") and (c["mood"] != mood_of(c) or c.has("heir") or c["side"] != "trade" and c["step"] != step()) and _at_rest(c["band"]) and unseen(c["home"]):
+		if c.has("there") and (c["mood"] != mood_of(c) or c.has("heir") or c["step"] != step()) and _at_rest(c["band"]) and unseen(c["home"]):
 			_change(c)
 	if market != null:
 		market.look()
+	else:
+		_open_market()
 
 
 ## A camp is in another mood from now on: other rags, other clothes, and whoever fell in it is back. And a new king has come.
@@ -443,20 +472,20 @@ func holds(t: Vector2i) -> bool:
 	return camps.any(func(c): return c.has("there") and c["there"].holds(t)) or market != null and market.holds(t)
 
 
-## The goblins' market, its middle (tiles); INF: there is none.
-func market_at() -> Vector2:
-	for c in camps:
-		if c["side"] == "trade":
-			return c["home"]
-	return Vector2.INF
+## The two ends of the line, where the gangs leave everybody alone (tiles): the market, and the ways into Hollowoak Forest.
+func quiet() -> Array:
+	return [Deal.market(map)] + forest_ways()
+
+
+## (The joined land says where they are; none until it does.)
+func forest_ways() -> Array:
+	return game.forest_ways() if game.has_method("forest_ways") else []
 
 
 ## What the map calls a camp of theirs (map_marks.gd): "" for a band that is nobody's.
 func mark_of(i: int) -> String:
 	for c in camps:
 		if c["band"] == i and c.has("there"):
-			if c["side"] == "trade":
-				return "market_new" if market != null and market.anybody_new() else "market"
 			var name := "red" if c["side"] == "brute" else "blue"
 			return name + ("_king" if c["king"] and not kings.has(c["side"]) else ("" if c["mood"] == "hostile" else "_" + str(c["mood"])))
 	return ""
@@ -507,11 +536,11 @@ static func _rank(of: String) -> int:
 func world_data() -> Dictionary:
 	if not on:
 		return {}
-	return {"split": {"camps": camps.map(func(c): return [c["pocket"], c["side"], c["king"], c["stubborn"], c["mood"], _pairs(c["rags"]), _pairs(c["pitches"])]),
+	return {"split": {"camps": camps.map(func(c): return [c["pocket"], c["side"], c["king"], c["stubborn"], c["mood"], _pairs(c["rags"])]),
 		"feels": feels.duplicate(), "beaten": beaten.duplicate(), "kings": kings.duplicate(), "dawn": dawn, "said": said.duplicate(),
-		"market": market.data() if market != null else _kept_market, "new_face": new_face}}
+		"market": market.data() if market != null else _kept_market, "gate": gate.data() if gate != null else _kept_gate, "new_face": new_face}}
 
 
 ## Online: what must be the same on both computers.
 func net_state() -> Array:
-	return [on, feels, beaten, kings, dawn, said, _hands.keys(), _waiting.size(), _creatures.size(), new_face, market.net_state() if market != null else [], camps.map(func(c): return [c["pocket"], c["band"], c["mood"], c.has("there"), c.has("heir")])]
+	return [on, feels, beaten, kings, dawn, said, _hands.keys(), _waiting.size(), _creatures.size(), new_face, market.net_state() if market != null else [], gate.net_state() if gate != null else [], camps.map(func(c): return [c["pocket"], c["band"], c["mood"], c.has("there"), c.has("heir")])]

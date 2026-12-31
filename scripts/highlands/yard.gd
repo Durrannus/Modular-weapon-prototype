@@ -321,6 +321,8 @@ func _tick_rules() -> void:
 		return
 	var of: Dictionary = crown.group_of
 	for name in ["gatehouse", "crane", "furnace"]:
+		if name == "gatehouse" and crown.peace():
+			continue                 # (Rattlecrown's own gate now: his_gate.gd)
 		if not opened.has(name) and of.has(name) and crown.beaten_all(int(of[name])):
 			set_gate(name, true)
 			if name == "furnace":

@@ -4,6 +4,7 @@ extends "res://scripts/ui/shop.gd"
 ## only buys, the peddler swaps.
 
 const ICONS := {"goblin_mark": "cache_map"}
+const HORN_PICTURE := "split/horn.png"
 const EMPTY := {"barrel": "The barrel is empty. There is something else in it tomorrow.", "trinkets": "Sold for today. He has another tomorrow.", "maps": "He knows of no place you haven't seen."}
 
 const NOTHING := "He buys hides, gut and meat. You have none."
@@ -79,6 +80,8 @@ func _dealt(item: String, cost: int, why: String) -> void:
 	Sfx.play(self, "pickup", -8.0, 0.9 if selling else 1.1)
 	if selling:
 		say("+%d" % cost)
+	elif item == folk.HORN:
+		say("Blow it at the gate behind you.", 4.0)
 	elif item == folk.KEG:
 		say("It stands beside the stall.", 4.0)
 	elif item == folk.MARK:
@@ -112,18 +115,28 @@ func can_pay(item: String) -> bool:
 	return need.keys().all(func(m): return folk.tools.bag_of(who).count(m) >= int(need[m]))
 
 
+## (The horn is the squad's, one for the world.)
+func have_it(item: String) -> bool:
+	return bool(folk.game.crown.horn) if item == folk.HORN else super(item)
+
+
 func name_of(item: String) -> String:
 	var n: int = 1 if selling else folk.count(item)
 	return super(item) + (" x%d" % n if n > 1 else "")
 
 
 func carries(item: String) -> int:
-	if item in [folk.KEG, folk.MARK]:
+	if item in [folk.KEG, folk.MARK, folk.HORN]:
 		return -1
 	return int(folk.tools.bag_of(who).count(item)) if selling else super(item)
 
 
 func draw_ware(item: String, r: Rect2, tint := Color.WHITE) -> void:
+	if item == folk.HORN:
+		var horn := Art.texture(HORN_PICTURE)
+		if horn != null:
+			root.draw_texture(horn, (r.get_center() - horn.get_size() * 0.5).floor(), tint)
+		return
 	if item == folk.KEG:
 		var book: Dictionary = Art.json("quarry/quarry.json").get("pieces", {}).get("keg", {})
 		var tex := Art.texture("quarry/quarry.png")
