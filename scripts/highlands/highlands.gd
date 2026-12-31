@@ -454,6 +454,8 @@ func _open_ways(fits: bool, groups: Array) -> Dictionary:
 	var out := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {})
 	way_groups = out["groups"]
 	groups.append_array(way_groups)
+	strip_scenery_hares(map)                # (what lives on the land is no scenery along the ways either)
+	herd_plan.append_array(Herd.take(map))
 	return out
 
 

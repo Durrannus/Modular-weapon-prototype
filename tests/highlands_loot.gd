@@ -524,6 +524,7 @@ func _chest() -> void:
 	planned.append_array(g.chest_plan.filter(func(c): return int(c["id"]) == 9206))     # (the Den's islet's: tests/highlands_den_small.gd)
 	planned.append_array(Cracks.chests(g.map, g.crack_plan))     # (and the keepers' caches in the grottos)
 	planned.append_array(QuarryPlan.chests(g.map, g.quarry_plan))     # (and the room behind the Quarry's rockfall)
+	planned.append_array(g.chest_plan.filter(func(c): return int(c["id"]) >= 9400 and int(c["id"]) < 9700))     # (and along the ways to the forest: tests/biomes.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
