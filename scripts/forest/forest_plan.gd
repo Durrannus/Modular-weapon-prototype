@@ -65,6 +65,11 @@ var mirrored := false                 # the hills on the first border's side, no
 var hills_down := 0.0                 # how far toward the Highlands the hills run: 0 short and wide, 1 long and thin
 var grown := {}                       # a ground -> how much bigger (or smaller, below 0) it is than its fair share, tiles
 
+var deals := 0                        # how often it was dealt before it came out whole, and the most tries at the places in one deal
+var tries := 0
+var apart := APART                    # how far apart the places lie: less only in `_make_do`
+static var DEALS := 12                # deals before it makes do (tests/forest.gd: 0, and every forest does)
+
 
 func _init(seed_value: int, shape_: Shape, gates_: Array) -> void:
 	shape = shape_
@@ -76,9 +81,12 @@ func _init(seed_value: int, shape_: Shape, gates_: Array) -> void:
 	dice.seed = seed_value
 	scorched = dice.randi() % 3
 	_measure()
-	for again in 12:
+	for again in DEALS:
+		deals += 1
 		if _deal():
 			break
+	if spots.size() < PLACES.size() or not _whole():
+		_make_do()
 	_mark_main()
 
 
@@ -86,8 +94,11 @@ func _init(seed_value: int, shape_: Shape, gates_: Array) -> void:
 func _deal() -> bool:
 	for i in 400:
 		Breath.take()
+		tries = maxi(tries, i + 1)
 		if _deal_places(1.0 + maxf(i - 40, 0.0) * 0.02):
 			break
+	if spots.size() < PLACES.size():
+		return false
 	for i in 5:
 		nodes.clear()
 		links.clear()
@@ -97,6 +108,80 @@ func _deal() -> bool:
 		if _whole():
 			return true
 	return false
+
+
+## THE WAY OUT where no deal came out whole (never seen in 640 worlds tried): a world must open. Every place goes where there is room for
+## it nearest to where the layout has it, closer together only if there is none, and whatever no way reaches gets one, found tile by tile.
+func _make_do() -> void:
+	var boxes := _layout()
+	for share_of: float in [1.0, 0.75, 0.5, 0.0]:
+		apart = APART * share_of
+		spots.clear()
+		if ["oak", "grove", "camp", "bear", "shrine", "ruin", "woodcutter", "herbalist", "cart", "hideout", "family"].all(func(id): return _put_near(id, boxes[id])):
+			break
+	nodes.clear()
+	links.clear()
+	_deal_nodes()
+	_join()
+	_reach_all()
+	_drop_lost()
+
+
+## A place on the nearest ground it can stand on to where its layout has it; false: there is none.
+func _put_near(id: String, box: Array) -> bool:
+	const STEP := 4
+	Breath.take()
+	var want := spot(1.0 - box[0] if mirrored else box[0], box[1])
+	var may: Array = []
+	for y in range(STEP, H - STEP, STEP):
+		for x in range(STEP, W - STEP, STEP):
+			if inside(Vector2(x, y), RIM, HILLSIDE):
+				may.append(Vector2(x, y))
+	may.sort_custom(func(a, b): return a.distance_squared_to(want) < b.distance_squared_to(want))
+	for at: Vector2 in may:
+		_set_down(id, at)
+		if _stands(id):
+			return true
+	spots.erase(id)
+	return false
+
+
+## A way to each place and way in that has none, from the nearest glade that the main way in leads to.
+func _reach_all() -> void:
+	for a in nodes.size():
+		var led := _led()
+		if led.has(a) or (nodes[a]["place"] == "" and nodes[a]["entry"] < 0):
+			continue
+		var way := _walk(a, led.keys().filter(func(n): return nodes[n]["place"] == ""))
+		var b: int = node_of("in0") if way.is_empty() else led.keys().filter(func(n): return nodes[n]["at"] == way[-1])[0]
+		_link(Vector2i(mini(a, b), maxi(a, b)))
+		if not way.is_empty():
+			line_of(a, b)["line"] = PackedVector2Array(way)
+
+
+## The tiles from a glade to the nearest of some others, through what is free; []: there is no way.
+func _walk(from: int, to: Array) -> Array:
+	var start: Vector2 = nodes[from]["at"].round()
+	var ends := {}
+	for n: int in to:
+		ends[nodes[n]["at"].round()] = nodes[n]["at"]
+	var back := {start: start}
+	var line := [start]
+	var next := 0
+	while next < line.size():
+		var at: Vector2 = line[next]
+		next += 1
+		if ends.has(at):
+			var out := [ends[at]]
+			while at != start:
+				at = back[at]
+				out.push_front(at)
+			return out
+		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+			if not back.has(at + d) and inside(at + d, RIM * 0.5, 4.0) and _free(at + d, nodes[from]["place"], ""):
+				back[at + d] = at
+				line.append(at + d)
+	return []
 
 
 ## The ways in of a forest that is a land of its own (the lab's): one about every EVERY tiles along the Highlands' side, the main one in the middle.
@@ -236,9 +321,12 @@ func _deal_places(loose: float) -> bool:
 
 
 func _put(id: String, box: Array, loose: float) -> void:
-	var p: Array = PLACES[id]
 	var across: float = clampf(box[0] + dice.randf_range(-box[2], box[2]) * loose, 0.02, 0.98)
-	var at := spot(1.0 - across if mirrored else across, clampf(box[1] + dice.randf_range(-box[3], box[3]) * loose, 0.02, 0.98)).round()
+	_set_down(id, spot(1.0 - across if mirrored else across, clampf(box[1] + dice.randf_range(-box[3], box[3]) * loose, 0.02, 0.98)).round())
+
+
+func _set_down(id: String, at: Vector2) -> void:
+	var p: Array = PLACES[id]
 	spots[id] = {"id": id, "name": p[0], "at": at, "half": p[1], "door": at + p[2]}
 	if id == "oak":
 		keep = Rect2i(Vector2i(at) - Vector2i(OAK_KEEP.x / 2, OAK_KEEP.y + 5), OAK_KEEP)
@@ -253,7 +341,7 @@ func _stands(id: String) -> bool:
 		return _holds(Rect2(keep), 2.0) and not _on_way_in(Rect2(keep).grow(7))
 	if Rect2(keep).grow(3).intersects(its):
 		return false
-	return spots.keys().all(func(o): return o == id or spots[o]["at"].distance_to(spots[id]["at"]) >= APART and not its.grow(5).intersects(ground_of(o)))
+	return spots.keys().all(func(o): return o == id or spots[o]["at"].distance_to(spots[id]["at"]) >= apart and not its.grow(5).intersects(ground_of(o)))
 
 
 ## Does one of the ways in come over this ground?
@@ -344,8 +432,8 @@ func _whole() -> bool:
 	return range(gates.size()).all(func(i): return node_of("in%d" % i) >= 0 and degree(node_of("in%d" % i)) > 0)
 
 
-## A glade that no way could reach is no glade: the trees keep it.
-func _drop_lost() -> void:
+## The glades that the main way in leads to.
+func _led() -> Dictionary:
 	var seen := {node_of("in0"): true}
 	var line := seen.keys()
 	while not line.is_empty():
@@ -353,6 +441,12 @@ func _drop_lost() -> void:
 			if not seen.has(n):
 				seen[n] = true
 				line.append(n)
+	return seen
+
+
+## A glade that no way could reach is no glade: the trees keep it.
+func _drop_lost() -> void:
+	var seen := _led()
 	var now := {}
 	var kept: Array = []
 	for i in nodes.size():
