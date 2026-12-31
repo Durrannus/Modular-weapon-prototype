@@ -108,6 +108,11 @@ const SHARDS := ["shard_2", "shard_3"]
 ## what stops you, foot, shadow, the approved standing stone they are cut from (tools/new_art/make_signstones.py; stand-ins).
 const SIGNSTONES := "highlands/painted/signstones.json"
 const SIGNSTONE := "signstone_"
+## The crafting stations made better, and all of them in the snow (tools/new_art/cut_stations.py; stand-ins): a sheet of their own.
+## In all else, foot, shadow, trodden ground, each is the station it was made from.
+const STATIONS := "highlands/painted/stations2.json"
+const STEP := "_2"
+const TUB := {"solid": [24, 5], "solid_x": 5.0}      # (the better anvil's quenching tub, right of it, stops you too)
 
 
 ## The things that have a painted picture and none of the kit's: to the kit they are what they are most like.
@@ -130,6 +135,34 @@ static func _carve() -> void:
 		if book.has(name) and art[name].has("piece"):
 			art[name].merge({"rect": book[name], "sheet": "signstones"}, true)
 			painted_snow[name].merge({"rect": book[name + Painted.SNOWY], "sheet": "signstones"}, true)
+
+
+static func _better_stations() -> void:
+	for name in Art.json(STATIONS):
+		var plain := str(name).trim_suffix(STEP)
+		if str(name).ends_with(STEP) and things.has(plain):
+			things[name] = (things[plain] as Dictionary).duplicate(true)
+			if plain == "anvil":
+				things[name].merge(TUB, true)
+
+
+## The better stations' own pictures, and every station's snowy one.
+static func _stations() -> void:
+	var sheet: Image = Art.image("res://art/highlands/painted/stations2.png")
+	if sheet == null:
+		return
+	sheets["stations2"] = _rgba(sheet)
+	var book: Dictionary = Art.json(STATIONS)
+	for name in book:
+		var its := str(name).trim_suffix(Painted.SNOWY)
+		if not art.has(its) or not art[its].has("piece"):
+			continue
+		var foot: Array = book[name]["foot"]
+		var pic := {"rect": book[name]["rect"], "foot": foot, "foot_at": foot, "foot_w": 1, "sheet": "stations2", "piece": art[its]["piece"]}
+		if str(name).ends_with(Painted.SNOWY):
+			painted_snow[its] = pic
+		else:
+			art[its] = pic
 
 
 static func load_kit() -> void:
@@ -179,6 +212,7 @@ static func load_kit() -> void:
 			info["shadow_sheet"] = "stations"
 			info["marks_sheet"] = "stations_marks"
 			things[name] = info
+		_better_stations()
 	# What a gathered heather bush or flower leaves in the ground (version 84: the Art builder's gatherables-v1, drawn
 	# into the ground like the plants; one sheet for the moor and the snow, whose heather is the same picture).
 	var cut_art: Image = Art.image(KIT + "gathered.png")
@@ -267,6 +301,7 @@ static func load_kit() -> void:
 				# 4 December ones did)
 				things[name]["solid"] = [roundi(float(p["rect"][2]) * 0.25), int(things[name]["solid"][1])]
 		_carve()
+		_stations()
 		# The Hound Den's mouth (version 142; Darren, 22 December: "hound cave entrance old art"): the art thread's narrow
 		# mouth, half buried in its own drift. Only the snow kit has a "den" and it always stands in the snow, so its
 		# painted picture goes straight into that kit's: what stops you is as wide as the drift under the arch.
@@ -302,6 +337,8 @@ static func load_kit() -> void:
 static func _piece_for(name: String) -> String:
 	if name.ends_with("~"):
 		return ""
+	if name.ends_with(STEP) and Art.json(STATIONS).has(name):
+		return name.trim_suffix(STEP)
 	# Version 129 (the art thread's batch 2): two pines, the rowan, the stump, bracken, gorse (and juniper: Claude's
 	# choice, there is no juniper picture), reeds, cotton grass and the cave mouth.
 	var n := int(name.get_slice("_", name.get_slice_count("_") - 1)) if name.contains("_") else 0

@@ -987,7 +987,7 @@ func _delve() -> void:
 			await _mine(LandMap.TIN if (rounds + me) % 2 == 0 else LandMap.COPPER, "ore")
 		await _go(g.map.spawn * TILE + Vector2(me * 60.0 - 200.0 - 40.0 * (rounds % 3), 90.0))
 		var why := ["?"]
-		Net.act(g.stations, "make", me, ["field_anvil"], func(w): why[0] = str(w))
+		Net.act(g.stations, "make", me, ["field_anvil", -1], func(w): why[0] = str(w))
 		for k in 60:
 			await _step()
 			if why[0] != "?":

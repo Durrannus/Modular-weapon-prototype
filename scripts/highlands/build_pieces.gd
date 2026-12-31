@@ -50,7 +50,7 @@ const PIECES := {
 	"anvil": {"kind": "station"},
 	"goat_rug": {"kind": "thing", "size": [2, 1], "pic": "goat_rug", "foot": [40, 47], "at": [38, 53], "flat": true, "under": true},   # (Pip's: helpers.gd)
 	# Potions (brews.gd): the stand opens its own screen, the well fills bottles.
-	"brewing_stand": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand", "foot": [20, 34], "at": [25, 64], "solid": [44, 16], "block": true},
+	"brewing_stand": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand", "snowy": "brewing_stand_snow", "foot": [20, 34], "at": [25, 64], "solid": [44, 16], "block": true},
 	"well": {"kind": "thing", "size": [2, 1], "pic": "well", "foot": [40, 37], "at": [34, 71], "solid": [58, 26], "block": true},
 	# The Delver's Field Anvil (delver.gd): it comes with the perk, so it is no item and gives none back ("gift").
 	"field_anvil": {"kind": "thing", "size": [1, 1], "pic": "field_anvil", "foot": [20, 33], "at": [15, 31], "solid": [30, 12], "block": true, "gift": true},
@@ -58,10 +58,15 @@ const PIECES := {
 	"stone": {"kind": "rock"},
 	# A torch stuck in open ground (version 173, build_lights.gd): in the bag it is the wall torch.
 	"ground_torch": {"kind": "thing", "size": [1, 1], "pic": "ground_torch_0", "foot": [20, 30], "at": [4, 35], "shade": 5, "light": 46.0, "item": "wall_torch"},
+	# The crafting stations made better where they stand (station_steps.gd): pieces of their own, never made in the hand.
+	"workbench_2": {"kind": "station"},
+	"smelter_2": {"kind": "station"},
+	"anvil_2": {"kind": "station"},
+	"brewing_stand_2": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand_2", "snowy": "brewing_stand_2_snow", "foot": [20, 34], "at": [25, 78], "solid": [44, 16], "block": true},
 }
 ## The same ids, in the order the workbench lists them (then the stations, and the goat-hide rug for Pip).
 const ITEMS := ["wall_wood", "wall_stone", "floor_plank", "floor_stone", "door_wood", "wall_torch", "tin_lantern", "table", "chair", "bed", "bedroll",
-	"workbench", "smelter", "anvil", "goat_rug", "brewing_stand", "well"]
+	"workbench", "smelter", "anvil", "goat_rug", "brewing_stand", "well", "workbench_2", "smelter_2", "anvil_2", "brewing_stand_2"]
 
 
 static func has(id: String) -> bool:

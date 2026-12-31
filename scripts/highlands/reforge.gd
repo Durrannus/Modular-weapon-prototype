@@ -303,7 +303,7 @@ func text_of(key: String) -> String:
 
 
 ## The smith remakes it: the bars and the Memory are gone, and so is the old part, everywhere it was. "" or why not.
-func make(i: int, key: String) -> String:
+func make(i: int, key: String, _place := -1) -> String:
 	var why := why_not(i, key)
 	if why != "":
 		return why

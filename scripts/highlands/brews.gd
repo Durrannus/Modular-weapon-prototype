@@ -32,6 +32,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Steps := preload("res://scripts/highlands/station_steps.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Traces := preload("res://scripts/highlands/traces.gd")      # (what the plants mixed in a potion do besides)
 
@@ -263,14 +264,14 @@ func _use_for(i: int) -> Dictionary:
 	if game.homes != null:
 		for k in game.homes.things:
 			var id := str(game.homes.things[k]["id"])
-			if id != "brewing_stand" and (id != "well" or empties <= 0):
+			if Steps.kind_of(id) != "brew" and (id != "well" or empties <= 0):
 				continue
 			var info: Dictionary = Pieces.PIECES[id]
 			var at := Vector2(game.homes.tile_at(k)) * TILE + Vector2(float(info["foot"][0]), float(info["foot"][1]) - 8.0) * PXU
 			var d := from.distance_to(at)
-			if d < (STAND_REACH if id == "brewing_stand" else FILL_REACH + 12.0) and d < best_d:
+			if d < (STAND_REACH if Steps.kind_of(id) == "brew" else FILL_REACH + 12.0) and d < best_d:
 				best_d = d
-				best = {"what": "stand", "at": at, "words": "Use the brewing stand", "lift": 96.0} if id == "brewing_stand" else {"what": "fill", "at": at, "words": _fill_words(empties), "lift": 104.0}
+				best = {"what": "stand", "k": int(k), "at": at, "words": "Use the brewing stand", "lift": 96.0} if Steps.kind_of(id) == "brew" else {"what": "fill", "at": at, "words": _fill_words(empties), "lift": 104.0}
 	if best.is_empty() and empties > 0:
 		var water := water_near(from)
 		if water != Vector2.INF:
@@ -299,7 +300,7 @@ func use(i: int) -> void:
 	if i >= uses.size() or uses[i].is_empty():
 		return
 	if str(uses[i]["what"]) == "stand":
-		game.stations.open(i, "brew")
+		game.stations.open(i, "brew", int(uses[i]["k"]))
 	else:
 		fill(i)
 

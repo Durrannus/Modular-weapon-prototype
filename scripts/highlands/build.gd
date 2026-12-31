@@ -35,6 +35,8 @@ extends Node2D
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
+const Snow := preload("res://scripts/highlands/snow.gd")
+const Steps := preload("res://scripts/highlands/station_steps.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rocks := preload("res://scripts/highlands/build_rocks.gd")
@@ -972,6 +974,8 @@ func _stand_thing(k: int) -> void:
 	var foot := Vector2(t) * TILE + Vector2(float(info["foot"][0]), float(info["foot"][1])) * PXU
 	var at := Vector2(float(info["at"][0]), float(info["at"][1]))
 	var name := str(info["back"]) if int(rec["v"]) == 1 and info.has("back") else str(info["pic"])
+	if info.has("snowy") and Snow.snowy_px(map, foot / MAPU):
+		name = str(info["snowy"])
 	if bool(info.get("flat", false)):
 		rec["node"] = _sprite(name, foot, -at, flat)
 		if bool(info.get("under", false)):
@@ -1017,11 +1021,11 @@ func _stand_top(k: int) -> void:
 ## and stands its picture), and stations.gd knows it as one of its spots.
 func _stand_station(k: int) -> void:
 	var t := tile_at(k)
-	var kind := str(benches[k]["kind"])
-	var thing := {"n": kind, "x": t.x * LandMap.TILE_PX + 8, "y": t.y * LandMap.TILE_PX + 13, "f": false}
+	var id := str(benches[k]["kind"])
+	var thing := {"n": id, "x": t.x * LandMap.TILE_PX + 8, "y": t.y * LandMap.TILE_PX + 13, "f": false}
 	map.stamp_thing(thing)
 	var foot := Vector2(float(thing["x"]), float(thing["y"]))
-	var spot := {"kind": kind, "tile": t, "foot": foot, "thing": thing, "built": true}
+	var spot := {"kind": Steps.kind_of(id), "step": Steps.step_of(id), "tile": t, "foot": foot, "thing": thing, "built": true}
 	benches[k]["thing"] = thing
 	benches[k]["spot"] = spot
 	_station_changed(t, foot)
@@ -1034,6 +1038,18 @@ func _station_changed(t: Vector2i, foot: Vector2) -> void:
 	var nav = _nav()
 	if nav != null:
 		nav.things_changed(foot)
+
+
+## The thing on tile k (a brewing stand) becomes a better one, `id`, where it stands.
+func better(k: int, id: String) -> void:
+	if not things.has(k) or not Pieces.has(id):
+		return
+	var rec: Dictionary = things[k]
+	_free_nodes([rec["node"]] + (rec["shapes"] as Array))
+	rec["id"] = id
+	rec["shapes"] = []
+	_stand_thing(k)
+	Settle.down(rec["node"], [(rec["node"] as Node2D).position], tools)
 
 
 # --- The floor shown at once -------------------------------------------------------
@@ -1554,7 +1570,7 @@ func _use_for(i: int, held: String) -> Dictionary:
 		var at := foot * MAPU - Vector2(0, 6)
 		if from.distance_to(at) < 56.0 and (best.is_empty() or from.distance_to(at) < best_d):
 			best_d = from.distance_to(at)
-			best = {"what": "station", "k": k, "at": at, "words": "Use the " + str(benches[k]["kind"]), "lift": 64.0}
+			best = {"what": "station", "k": k, "at": at, "words": "Use the " + str(benches[k]["spot"]["kind"]), "lift": 64.0}
 	if best.is_empty() and held == "tool" and game != null and "stations" in game and game.stations != null:
 		best = {"what": "hand", "k": 0, "at": from + Vector2(0, 54), "words": "Make by hand", "lift": 96.0}
 	return best
@@ -1593,7 +1609,7 @@ func use(i: int) -> void:
 			if why != "":
 				players[i]._word_up(why.to_upper(), INK)
 		"station":
-			game.stations.open(i, str(benches[int(u["k"])]["kind"]))
+			game.stations.open(i, str(benches[int(u["k"])]["spot"]["kind"]), int(u["k"]))
 		"hand":
 			game.stations.open(i, "hand")
 

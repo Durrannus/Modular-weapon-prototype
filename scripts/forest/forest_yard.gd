@@ -46,8 +46,8 @@ var at: Array = []                   # where each of THINGS stands, in tiles (`l
 
 ## The Highlands' stations, but for this: what is worn goes on as it is made.
 class Yard extends "res://scripts/highlands/stations.gd":
-	func make(i: int, key: String) -> String:
-		var why := super(i, key)
+	func make(i: int, key: String, place := -1) -> String:
+		var why := super(i, key, place)
 		if why == "" and Armour.has(key):
 			gear.put_on(i, key)
 		return why
