@@ -36,6 +36,7 @@ const WORDS := {CHARACTERS: "character", WORLDS: "world"}
 const TITLES := {CHARACTERS: "Character", WORLDS: "World"}
 
 static var root := "user://saves"     # the tests keep theirs somewhere else
+static var _anew := {}                 # the world files (their paths) known to be written in the new way: nothing to put aside
 static var trouble := ""              # why the last write failed, in words for the screen ("" if it did not)
 static var only: Array = []           # while an online game runs: the only saves that may be written, [[kind, id]] (scripts/net/online_save.gd)
 
@@ -89,6 +90,8 @@ static func read(kind: String, id: String) -> Dictionary:
 		d["restored"] = true
 	if int(d["format"]) > newest(kind):
 		d["newer"] = true
+	if int(d["format"]) < WORLD_FORMAT:
+		_anew.erase(path(kind, id))       # (an older file put back by hand while the game runs is put aside like any other)
 	return d
 
 
@@ -237,6 +240,8 @@ static func write_text(kind: String, id: String, text: String) -> bool:
 			DirAccess.remove_absolute(file)
 	if DirAccess.rename_absolute(file + ".tmp", file) != OK:
 		return false
+	if kind == WORLDS:
+		_anew[file] = true
 	trouble = ""
 	return true
 
@@ -247,6 +252,8 @@ static func write_text(kind: String, id: String, text: String) -> bool:
 ## could not be copied whole. (What is kept is what would be read: the save, or its backup where the save is damaged.)
 static func _keep_older(id: String) -> bool:
 	var from := path(WORLDS, id)
+	if _anew.has(from):
+		return true                 # (else the whole file would be read once more at every save)
 	var was := _read_file(from, WORLDS, id)
 	if was.is_empty():
 		from += ".bak"

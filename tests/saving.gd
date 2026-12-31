@@ -908,12 +908,13 @@ func _spare_copy() -> void:
 	_check(int(Save.read(W, "world_7")["format"]) == Save.WORLD_FORMAT and Save.trouble == "", "and the world is saved in the new way")
 	_check(Save.write(W, made.call([2])) and Save.write(W, made.call([3])) and _text(spare) == first and DirAccess.get_files_at(spare.get_base_dir()).size() == 1, "saving again leaves the spare alone")
 	_check(Save.ids(W) == ["world_7"], "the spare is not in the list of worlds")
+	# (From here on the list of worlds is read before each write, as the pick screen reads it: that is where the game sees an older file.)
 	# Somebody puts the spare back, plays it with the old game, and comes back.
 	DirAccess.copy_absolute(spare, Save.path(W, "world_7"))
-	_check(Save.write(W, made.call([4])) and DirAccess.get_files_at(spare.get_base_dir()).size() == 1, "the spare put back as it was is not put aside twice")
+	_check(Save.list(W).size() == 1 and Save.write(W, made.call([4])) and DirAccess.get_files_at(spare.get_base_dir()).size() == 1, "the spare put back as it was is not put aside twice")
 	var second := first.replace("[5]", "[5, 6]")
 	_put_file(Save.path(W, "world_7"), second)
-	_check(Save.write(W, made.call([5])) and _text(spare) == first and _text(here + "/older/worlds/world_7_older_2.json") == second, "played on in the older game, it is put aside beside the first, which is not written over")
+	_check(Save.list(W).size() == 1 and Save.write(W, made.call([5])) and _text(spare) == first and _text(here + "/older/worlds/world_7_older_2.json") == second, "played on in the older game, it is put aside beside the first, which is not written over")
 	# Only the backup can be read.
 	_put_file(Save.path(W, "world_8") + ".bak", first.replace("world_7", "world_8"))
 	_spoil(Save.path(W, "world_8"))
@@ -930,7 +931,7 @@ func _spare_copy() -> void:
 	DirAccess.remove_absolute(here + "/older")
 	_put_file(here + "/older", "a file where the folder should be")
 	_put_file(Save.path(W, "world_7"), first)
-	_check(not Save.write(W, made.call([1])) and _text(Save.path(W, "world_7")) == first and Save.trouble.contains("no spare copy") and not FileAccess.file_exists(Save.path(W, "world_7") + ".tmp") and not FileAccess.file_exists(Save.path(W, "world_7") + ".bak"),
+	_check(Save.list(W).size() == 1 and not Save.write(W, made.call([1])) and _text(Save.path(W, "world_7")) == first and Save.trouble.contains("no spare copy") and not FileAccess.file_exists(Save.path(W, "world_7") + ".tmp") and not FileAccess.file_exists(Save.path(W, "world_7") + ".bak"),
 		"if the older file cannot be put aside, nothing is written and the game says so (\"%s\")" % Save.trouble)
 	DirAccess.remove_absolute(here + "/older")
 	_check(Save.write(W, made.call([1])) and Save.trouble == "" and _text(spare) == first, "once it can be, the world is saved")
