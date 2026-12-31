@@ -8,15 +8,16 @@ extends Node2D
 ##
 ## What happens: the thread is handed in (loot.gd `forge_twice`), everybody leaves the forge's screen, the smith says
 ## his line about the crown, and then a soft pillar of warm light rises at the cave's mouth. Light runs out from it over
-## the ground toward the Scrapyard, and far off another pillar stands by the Scrapyard's wall. Sparks near each
-## player drift that way. The pillar at home sinks to a low glow. Both maps show where the far one is. Whoever gets
-## there first sees that no way leads on yet, and all of it fades.
+## the ground toward the forest, and far off another pillar stands beside the middle way in (`by_the_way_in`). Sparks
+## near each player drift that way. The pillar at home sinks to a low glow. Both maps show where the far one is. Once
+## somebody is there all of it fades: the way leads on. (While the forest is not joined, biomes.gd `ON`, it stands by the
+## Scrapyard's wall as it did before, and whoever gets there reads that no way leads on yet.)
 ##
 ## Every light here is one soft picture made in code (`_beam`, `_glow`), drawn in the game's own pixels and pale enough
 ## to see the land through: nothing has an edge. ALL STAND-IN ART.
 ##
 ## Claude's (the Bible does not say): everything about how it looks and how long it lasts; the far light standing at
-## the Scrapyard's outer side; the sparks; that it ends there until Hollowoak Forest is built; that an older world whose
+## the way in, or the Scrapyard's outer side without a forest; the sparks; that an older world whose
 ## thread was handed in long ago sees it the next time somebody comes home. The world's save keeps it as "light".
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -60,6 +61,7 @@ var since := 0.0                 # seconds since it fired (this time the world i
 var gone := 0.0                  # seconds since somebody got there
 var clock := 0.0
 var foot := Vector2.INF          # the far light's foot (world units); INF: this land has no Scrapyard
+var to_forest := false            # the forest is there, and the light stands by its way in
 var home := Vector2.ZERO
 var ground: Node2D               # what lies on the land, under everybody
 var _laid := -9.0
@@ -69,7 +71,9 @@ var motes: Array = []            # [where, seconds lived, how it sways]
 
 func setup() -> void:
 	home = (Vector2(map.mouth) + Vector2(0.5, 0.6)) * TILE
-	foot = far_foot(map)
+	var way: Array = game.biomes.main_way() if game != null and game.get("biomes") != null else []
+	to_forest = not way.is_empty()
+	foot = by_the_way_in(map, way) if to_forest else far_foot(map)
 	z_index = 41                 # (over everything that stands on the land and the rock tops, as the Roost's smoke)
 	ground = Node2D.new()
 	ground.z_index = -50         # (-9 with this node's own: on the land, under everybody)
@@ -93,6 +97,23 @@ static func far_foot(land: LandMap) -> Vector2:
 		if land.is_rock(x, y) and land.is_rock(x + side, y) and land.is_rock(x + side * 2, y):
 			return (Vector2(x + side, y) + Vector2(0.5, 0.5)) * TILE
 	return (Vector2(gate.x + side * 9, yard.end.y - 1) + Vector2(0.5, 0.5)) * TILE
+
+
+## Where it stands once the forest is joined to the Highlands (biomes.gd): in the rock beside the middle way in, a few
+## steps past where that way leaves them, so whoever walks to it stands on the way. `way`: its line, the mouth last.
+static func by_the_way_in(land: LandMap, way: Array) -> Vector2:
+	var mouth: Vector2 = way[-1]
+	var on := (way[-2] - mouth as Vector2).normalized()
+	var best := mouth
+	var least := INF
+	for y in range(-9, 10):
+		for x in range(-9, 10):
+			var t := Vector2i(mouth.floor()) + Vector2i(x, y)
+			var off := Vector2(x, y) - on * 4.0
+			if off.length() < least and range(9).all(func(n): return land.is_rock(t.x + n % 3 - 1, t.y + n / 3 - 1)):
+				least = off.length()
+				best = Vector2(t)
+	return (best + Vector2(0.5, 0.5)) * TILE
 
 
 ## Is it there to be followed (the goal, the maps' mark)?
@@ -152,7 +173,8 @@ func fire() -> void:
 func arrive() -> void:
 	followed = true
 	gone = 0.0
-	loot.say(HERE)
+	if not to_forest:
+		loot.say(HERE)
 	if game.has_method("save_now"):
 		game.save_now()
 
@@ -314,12 +336,12 @@ static func _picture(w: int, h: int, much: Callable) -> Texture2D:
 # --- What is saved ----------------------------------------------------------------------
 
 func world_data() -> Dictionary:
-	return {"light": {"fired": fired, "followed": followed}}
+	return {"light": {"fired": fired, "followed": followed, "forest": to_forest}}
 
 
 func set_world_data(d: Dictionary) -> void:
 	var s = d.get("light")
 	fired = s is Dictionary and bool(s.get("fired", false))
-	followed = s is Dictionary and bool(s.get("followed", false))
+	followed = s is Dictionary and s.get("followed") == true and (not to_forest or s.get("forest") == true)   # (it led to the wall before the forest was there: it shines again)
 	since = BLAZE + 12.0 if fired else 0.0       # (it burns low when a world is opened again)
 	gone = FADES if followed else 0.0

@@ -50,12 +50,12 @@ func _run() -> void:
 ## The rule by itself, on a land of rock with a way cut through it.
 func _rule() -> void:
 	var m := LandMap.new()
-	m.kinds.resize(LandMap.SIZE * LandMap.SIZE)
+	m.kinds.resize(LandMap.COUNT)
 	m.kinds.fill(LandMap.ROCK)
 	var cut := func(r: Rect2i) -> void:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
-				m.kinds[y * LandMap.SIZE + x] = LandMap.GRASS
+				m.kinds[LandMap.key(x, y)] = LandMap.GRASS
 	cut.call(Rect2i(100, 100, 6, 6))
 	cut.call(Rect2i(106, 102, 8, 2))
 	cut.call(Rect2i(114, 100, 6, 6))

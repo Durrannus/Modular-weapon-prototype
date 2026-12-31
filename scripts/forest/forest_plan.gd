@@ -3,16 +3,21 @@ extends RefCounted
 ## ways that join them. All of it comes from the seed's own dice. Places are in the forest's own tiles (0, 0 the top left of
 ## ForestMap.AREA); forest_gen.gd turns the plan into land, forest_fill.gd puts something in every corner of it.
 ##
+## Its near side, where the ways in are, is the one toward the Highlands. In the lab, and in a world where it lies above them, that
+## is the bottom; where it lies BELOW them (the way in is at the other end of the land from the Scrapyard: Darren, 31 December
+## 2026) the places' order is turned round, top to bottom, but never the places: every door still looks at whoever plays.
+##
 ## The numbers and the layout are Claude's, from the Bible's forest tab and the sketch map (27 December 2026); that there is
 ## always something round the corner is Darren's rule (28 December).
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const W := 290
 const H := 355
-const STRIP := 26                     # rows of the Highlands' edge along the bottom
+enum { LAB, ABOVE, BELOW }            # where it lies: a land of its own, or in a world above or below the Highlands
+const STRIP := 26                     # rows of the Highlands' edge along its near side
 const APART := 46.0                   # tiles: no two places' middles lie nearer (the Highlands' rule is 40)
 const GLADE_APART := 23.0             # tiles between two glades, at the least
-const SCRAP := Vector2i(45, 20)       # how much of the Scrapyard's back shows in the strip
+const SCRAP := Vector2i(45, 20)       # how much of the Scrapyard's back shows in the strip (in the lab)
 
 ## Every place: its name, half its ground's width and depth, and the door: where the ways come to it, from its middle.
 ## Where it lies is `_layout`'s: no two worlds are laid out alike.
@@ -39,7 +44,9 @@ var dice := RandomNumberGenerator.new()
 var spots := {}                       # a place's id -> {id, name, at, door, half}
 var nodes: Array = []                 # [{at, r, place: its id or "", entry: 0 to 2 or -1}]
 var links := {}                       # Vector2i(a, b), a < b -> {line: PackedVector2Array, main}
-var scrap := Rect2i()                 # the Scrapyard's back wall in the strip
+var lies := LAB
+var side := 0                         # 1: the main way in is at the right end of its near edge, the others next to it; -1: at the left end (highlands/forest_side.gd)
+var scrap := Rect2i()                 # the Scrapyard's back wall in the strip (nothing in a world: it is not there)
 var keep := Rect2i()                  # the ground kept for the Oak's inside
 var scorched := ""
 var mirrored := false                 # the hills on the left instead of the right
@@ -47,7 +54,9 @@ var hills_down := 0.0                 # how far down the map the hills run: 0 sh
 var grown := {}                       # a ground -> how much bigger (or smaller, below 0) it is than its fair share, tiles
 
 
-func _init(seed_value: int) -> void:
+func _init(seed_value: int, lies_ := LAB, side_ := 0) -> void:
+	lies = lies_
+	side = side_
 	dice.seed = seed_value
 	for i in 4000:
 		if _deal_places():
@@ -62,6 +71,15 @@ func _init(seed_value: int) -> void:
 		if _whole():
 			break
 	_mark_main()
+
+
+## How many rows a tile lies in from the near side's last one (which is 0); and the row that lies so far in.
+func inward(y: float) -> float:
+	return y if lies == BELOW else H - 1 - y
+
+
+func row(rows_in: float) -> float:
+	return inward(rows_in)
 
 
 ## WHERE THE GROUNDS AND PLACES LIE differs from world to world (the Overseer: a second world must hold a surprise): the
@@ -101,8 +119,10 @@ func _deal_places() -> bool:
 		var at := Vector2(box[0] + dice.randf_range(-box[2], box[2]), box[1] + dice.randf_range(-box[3], box[3])).round()
 		if mirrored:
 			at.x = W - 1 - at.x
+		if lies == BELOW:
+			at.y = H - 1 - at.y
 		spots[id] = {"id": id, "name": p[0], "at": at, "half": p[1], "door": at + p[2]}
-		var inside := Rect2(9, 9, W - 18, H - STRIP - 14)
+		var inside := Rect2(9, STRIP + 5 if lies == BELOW else 9, W - 18, H - STRIP - 14)
 		if not inside.encloses(ground_of(id)):
 			return false
 	var oak: Vector2 = spots["oak"]["at"]
@@ -126,20 +146,24 @@ func _deal_nodes() -> void:
 	for id: String in spots:
 		if id != "grove":
 			nodes.append({"at": spots[id]["door"], "r": 4.0, "place": id, "entry": -1})
-	var side := -1.0 if dice.randf() < 0.5 else 1.0
+	var hand := -1.0 if dice.randf() < 0.5 else 1.0
 	var mid := roundi(W * 0.5 + dice.randf_range(-14, 14))
-	scrap = Rect2i(mid - SCRAP.x / 2, H - SCRAP.y, SCRAP.x, SCRAP.y)
-	var ins := [dice.randf_range(28, 52), mid + side * (SCRAP.x * 0.5 + 7), dice.randf_range(236, 262)]
+	scrap = Rect2i(mid - SCRAP.x / 2, H - SCRAP.y, SCRAP.x, SCRAP.y) if lies == LAB else Rect2i()
+	var ins := [dice.randf_range(28, 52), mid + hand * (SCRAP.x * 0.5 + 7), dice.randf_range(236, 262)]
+	if side != 0:
+		var from := W - 15.0 if side > 0 else 15.0
+		ins = [from - side * (24.0 + ins[0]), from, from - side * (ins[2] - 124.0)]          # (52 to 76 tiles from it, and 112 to 138)
 	for i in 3:
-		nodes.append({"at": Vector2(ins[i], H - 7).round(), "r": 3.5, "place": "", "entry": i})
+		nodes.append({"at": Vector2(ins[i], row(6)).round(), "r": 3.5, "place": "", "entry": i})
 	for i in 9000:
 		var at := Vector2(dice.randf_range(12, W - 12), dice.randf_range(12, H - 9)).round()
+		at.y = H - 1 - at.y if lies == BELOW else at.y
 		if _room_for(at):
 			nodes.append({"at": at, "r": dice.randf_range(4.0, 7.2), "place": "", "entry": -1})
 
 
 func _room_for(at: Vector2) -> bool:
-	if Rect2(keep).grow(6).has_point(at) or Rect2(scrap).grow(6).has_point(at):
+	if Rect2(keep).grow(6).has_point(at) or lies == LAB and Rect2(scrap).grow(6).has_point(at):
 		return false
 	if at.distance_to(spots["grove"]["at"]) < 33.0:
 		return false
@@ -239,7 +263,7 @@ func _neighbours(a: int, b: int) -> bool:
 
 
 func _free(at: Vector2, a: String, b: String) -> bool:
-	if Rect2(keep).grow(3).has_point(at) or Rect2(scrap).grow(3).has_point(at):
+	if Rect2(keep).grow(3).has_point(at) or lies == LAB and Rect2(scrap).grow(3).has_point(at):
 		return false
 	if at.distance_to(spots["grove"]["at"]) < 29.0:
 		return false
@@ -281,7 +305,7 @@ func _bend(a: int, b: int) -> PackedVector2Array:
 		for i in n + 1:
 			var u := float(i) / n
 			var at := pa + along * u + side * (sin(u * PI) * far + sin(u * TAU) * twist * 1.6)
-			clear = clear and (_free(at, nodes[a]["place"], nodes[b]["place"]) and at.x > 6 and at.x < W - 6 and at.y > 6 and at.y < H - 5)
+			clear = clear and (_free(at, nodes[a]["place"], nodes[b]["place"]) and at.x > 6 and at.x < W - 6 and inward(at.y) > 4 and inward(at.y) < H - 7)
 			out.append(at)
 		if clear:
 			break

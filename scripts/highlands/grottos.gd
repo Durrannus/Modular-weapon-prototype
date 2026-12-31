@@ -105,7 +105,7 @@ static func _clump(c, s, t: Vector2i, rng: RandomNumberGenerator, name: String, 
 		var at := foot + Vector2(y[1] * way + rng.randf_range(-3, 3), y[2] + rng.randf_range(-2, 2))
 		if Vector2i((at / TILE).floor()) in s.room:
 			_thing(c, y[0], at, _mirrored(rng), 0.0, true)
-	c._lay(foot + Vector2(rng.randf_range(10, 22) * -way, rng.randf_range(12, 20)), func(p) -> void: c._put(p, "shards_%d" % (t.x % 2), Vector2.ZERO), FLOOR_Z)
+	c._lay(foot + Vector2(rng.randf_range(10, 22) * -way, rng.randf_range(12, 20)), func(p) -> void: c._put(p, "shards_%d" % posmod(t.x, 2), Vector2.ZERO), FLOOR_Z)
 	_shine(c, s, foot + Vector2(0, -6), "halo", r, 0.9, true)
 
 

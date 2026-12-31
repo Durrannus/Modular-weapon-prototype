@@ -12,7 +12,6 @@ extends RefCounted
 ## What you do at them is forest_finds.gd's. Only the map and plain values here: it runs on the thread that lays a land.
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
-const O := ForestMap.AREA.position
 const KINDS := ["log", "roost", "honey", "ring"]
 const ROOM := {"log": 7.6, "roost": 7.0, "honey": 5.0, "ring": 5.2}       # half a glade's width it opens at least, tiles
 const CORE := {"log": 6.2, "roost": 5.0, "honey": 3.6, "ring": 4.2}       # and how much of that is sure
@@ -94,12 +93,12 @@ func tell() -> void:
 			"roost":
 				gen.stand_piece("owl_tree", at + Vector2(0.5, -1.0), flip)
 				stands = _stand("owl_hoard", at + Vector2(0.5 + (-1.6 if flip else 1.6), 0.9), flip)
-		gen.map.small.append({"kind": kinds[n], "at": Vector2i(at) + O, "stands": stands})
+		gen.map.small.append({"kind": kinds[n], "at": Vector2i(at) + gen.corner, "stands": stands})
 
 
 ## A piece that nobody walks into.
 func _stand(piece: String, at: Vector2, flip: bool) -> Dictionary:
-	gen.map.stood.append({"piece": piece, "at": at + Vector2(O), "flip": flip})
+	gen.map.stood.append({"piece": piece, "at": at + Vector2(gen.corner), "flip": flip})
 	return gen.map.stood[-1]
 
 
@@ -112,7 +111,7 @@ func _log(at: Vector2, flip: bool) -> void:
 	_stand("log_great", foot + Vector2(0, 0.02), flip)              # (over its rim)
 	for x in range(-4, 6):
 		for y in [-1, 0]:
-			gen.map.set_kind(int(at.x) + x + O.x, int(at.y) + y + O.y, ForestMap.PATH)
+			gen.map.set_kind(int(at.x) + x + gen.corner.x, int(at.y) + y + gen.corner.y, ForestMap.PATH)
 	gen._spot("chest", at + Vector2(dice.randi_range(-1, 2), -1), "log")
 
 

@@ -233,6 +233,6 @@ func to_mark() -> Vector2:
 	var from: Vector2 = _foot() / market.TILE
 	var best_at := Vector2.INF
 	for at_: Vector2 in all:
-		if not game.charts.seen(int(at_.x), int(at_.y)) and (best_at == Vector2.INF or at_.distance_to(from) < best_at.distance_to(from)):
+		if not game.charts.seen(floori(at_.x), floori(at_.y)) and (best_at == Vector2.INF or at_.distance_to(from) < best_at.distance_to(from)):
 			best_at = at_
 	return best_at

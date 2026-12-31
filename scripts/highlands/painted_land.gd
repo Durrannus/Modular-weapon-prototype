@@ -578,8 +578,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			for pl in m.plants_in(cx + di, cy + dj):
 				if not str(pl["n"]).begins_with("heath_") or m.is_picked(int(pl["x"]), int(pl["y"])):
 					continue
-				var fx := roundi(float(pl["x"]) * UP) - ox
-				var fy := roundi(float(pl["y"]) * UP) - oy
+				var fx := floori(float(pl["x"]) * UP + 0.5) - ox
+				var fy := floori(float(pl["y"]) * UP + 0.5) - oy
 				var hh := _h(int(pl["x"]), int(pl["y"]), 3)
 				if pieces.has("heather_a"):
 					# the crisp heather bushes (version 129), seated in the ground like the objects
@@ -603,8 +603,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				if m.is_picked(fx, fy) or Snow.snowy_px(m, Vector2(fx, fy)):
 					continue
 				var fn := "flower_" + LandGrow.flower_of(str(cl[2]))      # (each in its own colours: 31 December)
-				var px := roundi(float(fx) * UP) - ox
-				var py := roundi(float(fy) * UP) - oy
+				var px := floori(float(fx) * UP + 0.5) - ox
+				var py := floori(float(fy) * UP + 0.5) - oy
 				_near(out, O, fn, px, py, false, ox, oy, FL)
 				_piece(out, fn, px, py, false)
 				_tufts(out, PX, PX, O, fn, px, py, false, _h(px + ox, py + oy, 5), FL)
@@ -617,8 +617,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	var low: Array = []
 	for t in stood:
 		var name := str(t["n"])
-		var fx := roundi(float(t["x"]) * UP) - ox
-		var fy := roundi(float(t["y"]) * UP) - oy
+		var fx := floori(float(t["x"]) * UP + 0.5) - ox
+		var fy := floori(float(t["y"]) * UP + 0.5) - oy
 		if piece_of.has(name):
 			if painted_in.has(name):
 				low.append(t)
@@ -650,8 +650,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 		if VARIED.has(pn):
 			pn = str(VARIED[pn][_h(int(t["x"]), int(t["y"]), 61) % 3])
 		var pc: Dictionary = pieces[pn]
-		var fx := roundi(float(t["x"]) * UP) - ox
-		var fy := roundi(float(t["y"]) * UP) - oy
+		var fx := floori(float(t["x"]) * UP + 0.5) - ox
+		var fy := floori(float(t["y"]) * UP + 0.5) - oy
 		var flip := bool(t.get("f", false))
 		if not snow.is_empty() and snow_px(m, fx + ox, fy + oy):
 			if not pieces.has(pn + SNOWY):
@@ -1941,7 +1941,7 @@ static func feet_for(img: Image, foot: Vector2i, seed: int, snow := false, m: La
 			_bank(buf, fw, FEET_H, ONE, fx, FEET_UP, seed)
 		else:
 			_tufts(buf, fw, FEET_H, PackedByteArray(), ONE, fx, FEET_UP, false, seed)
-		var bare := m != null and near_way(m, at) and _on_way(m, buf, fw, bot, FEET_M, foot.y, fx, Vector2i(at.round()), false, seed)
+		var bare := m != null and near_way(m, at) and _on_way(m, buf, fw, bot, FEET_M, foot.y, fx, Vector2i((at + Vector2(0.5, 0.5)).floor()), false, seed)
 		if only_way and not bare:
 			ones.erase(ONE)
 			return out
@@ -2201,8 +2201,8 @@ static func _kept_clear(m: LandMap, t: Dictionary, near: Rect2i) -> Rect2i:
 	var pn := str(piece_of.get(str(t["n"]), ""))
 	if pn == "" or painted_in.has(str(t["n"])):
 		return Rect2i()
-	var fx := roundi(float(t["x"]) * UP)
-	var fy := roundi(float(t["y"]) * UP)
+	var fx := floori(float(t["x"]) * UP + 0.5)
+	var fy := floori(float(t["y"]) * UP + 0.5)
 	var sp := _span(pn)
 	if sp.is_empty() or not near.has_point(Vector2i(fx, fy)) or not near_way(m, Vector2(fx, fy)):
 		return Rect2i()

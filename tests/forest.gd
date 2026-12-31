@@ -83,7 +83,7 @@ func _seen(s: int, m: ForestMap) -> void:
 	var cut := Gaps.new(m)
 	gaps = cut.false_gaps()
 	check("%d: no false gap once the roots are cut %s" % [s, gaps.slice(0, 3)], gaps.is_empty())
-	var behind: Array = m.roots.filter(func(r): return r["secret"].x >= 0).map(func(r): return r["secret"])
+	var behind: Array = m.roots.filter(func(r): return r["secret"] != ForestMap.NOWHERE).map(func(r): return r["secret"])
 	hidden = cut.hidden(behind + m.roots.map(func(r): return r["at"]))
 	check("%d: every way behind the roots looks like one %s" % [s, hidden.slice(0, 3)], hidden.is_empty())
 	var from := m.reach(Vector2i(m.spawn))
@@ -177,10 +177,10 @@ func _rules(s: int, m: ForestMap, is_so: Dictionary) -> void:
 
 ## Ancient roots, the four small sites and the trees an axe can fell (30 December).
 func _more(s: int, m: ForestMap, got: Callable) -> void:
-	check("%d: some roots, with glades behind some of them and short ways behind others (%d)" % [s, m.roots.size()], m.roots.size() >= 4 and m.roots.any(func(r): return r["secret"].x >= 0))
+	check("%d: some roots, with glades behind some of them and short ways behind others (%d)" % [s, m.roots.size()], m.roots.size() >= 4 and m.roots.any(func(r): return r["secret"] != ForestMap.NOWHERE))
 	for r in m.roots:
 		check("%d: roots a way wide at %s" % [s, r["at"]], r["tiles"].size() >= 4 and r["tiles"].size() <= 10 and r["tiles"].all(func(t): return not m.walkable(t.x, t.y)))
-		if r["secret"].x >= 0:
+		if r["secret"] != ForestMap.NOWHERE:
 			check("%d: nobody is behind the roots at %s before they are cut" % [s, r["at"]], not range(-2, 3).any(func(d): return got.call(r["secret"] + Vector2i(0, d))))
 	var many := {}
 	for q in m.small:
@@ -366,4 +366,4 @@ func _the_map(g) -> void:
 		await _frames(4)
 		var place: Array = g.map.places.filter(func(q): return q["id"] == pin["id"])
 		var t: Vector2 = g.players[0].global_position / TILE
-		check("a press goes to %s (%s)" % [pin["text"], t], not g.charts.is_open and g.map.walkable(int(t.x), int(t.y)) and (place.is_empty() or t.distance_to(Vector2(place[0]["at"])) < 14.0))
+		check("a press goes to %s (%s)" % [pin["text"], t], not g.charts.is_open and g.map.walkable(floori(t.x), floori(t.y)) and (place.is_empty() or t.distance_to(Vector2(place[0]["at"])) < 14.0))

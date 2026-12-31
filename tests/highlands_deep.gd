@@ -8,6 +8,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Plan := preload("res://scripts/highlands/deep_quarry_plan.gd")
@@ -163,7 +164,7 @@ func _plans() -> void:
 			if v in [int(plan["veil"]), int(plan["hoard"]["veil"])]:
 				continue
 			for i in m.veils[v]["tiles"]:
-				other[Vector2i(int(i) % LandMap.SIZE, int(i) / LandMap.SIZE)] = true
+				other[LandMap.tile(int(i))] = true
 		var ring: Dictionary = plan["ring"]
 		n["clear"] += 1 if not ring.keys().any(func(t): return other.has(t) and (m.is_granite(t.x, t.y) or round_.has(t) or t in plan["way"])) else 0
 		var own: Array = g.chest_plan.filter(func(c): return int(c["id"]) == Plan.CHEST_ID)
@@ -182,7 +183,7 @@ func _plans() -> void:
 		var lit := its.size() == at_wall.size() and its.all(func(l): return int(l["r"]) == LandDark.ROUND_REACH) and LandDark.round_glow(m).w == 0.0 and LandDark.round_dark(m, mid.x, mid.y) == 1.0
 		m.unveil(int(plan["veil"]))
 		for t: Vector2i in plan["plug"]:
-			m.kinds[t.y * LandMap.SIZE + t.x] = LandMap.FLOOR
+			m.kinds[LandMap.key(t.x, t.y)] = LandMap.FLOOR
 		var walk := {front: true}
 		var todo: Array = [front]
 		while not todo.is_empty():
@@ -660,7 +661,7 @@ func _older() -> void:
 			tunnel.append(Vector2i(x, y))
 	tunnel = tunnel.filter(func(t): return not land.fixed(t.x, t.y))        # (a named place's own rock nobody can dig)
 	for t: Vector2i in tunnel:
-		dug.append(t.y * LandMap.SIZE + t.x)
+		dug.append(LandMap.key(t.x, t.y))
 	old["dug"] = dug
 	old["built"] = {"v": 1, "walls": [[mid.x + 4, mid.y, 1]], "floors": [], "covers": [], "doors": [], "torches": [], "things": [["bed", mid.x - 5, mid.y, 0]], "stations": []}
 	old["stores"] = [{"x": mid.x + 1, "y": mid.y, "slots": [["tin_ore", 7]]}]
@@ -712,10 +713,10 @@ func _older() -> void:
 		var a = Highlands.new()
 		a.world_seed = s
 		a.lay_land()
-		var save := {"seed": s, "land": a.world_save.get("land", 0), "dug": []}
+		var save := {"seed": s, "land": a.world_save.get("land", 0), "count": SaveCount.NOW, "dug": []}
 		var m: Vector2i = a.deep_plan["middle"]
 		for x in range(m.x - 12, m.x + 13):
-			save["dug"].append(m.y * LandMap.SIZE + x)
+			save["dug"].append(LandMap.key(x, m.y))
 		a.free()
 		a = Highlands.new()
 		a.world_seed = s

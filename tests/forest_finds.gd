@@ -7,6 +7,7 @@ extends SceneTree
 const Forest := preload("res://scripts/forest/forest.gd")
 const Finds := preload("res://scripts/forest/forest_finds.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
+const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const TILE := 32.0
@@ -100,7 +101,7 @@ func _prompts() -> Array:
 func _roots() -> void:
 	var m = g.map
 	check("nobody is given an iron axe: it is made, or taken from the yard's rack", Finds.LAB_AXE == 0 and tools.make_of(0, "axe") != "iron")
-	var r: Dictionary = m.roots.filter(func(q): return q["secret"].x >= 0)[0]
+	var r: Dictionary = m.roots.filter(func(q): return q["secret"] != ForestMap.NOWHERE)[0]
 	var up: float = signf(float(r["secret"].y - r["at"].y))
 	var shut := func() -> bool: return (r["tiles"] as Array).all(func(t): return not m.walkable(t.x, t.y))
 	await _put(Vector2(r["at"]) + Vector2(0.5, 1.7 if up < 0 else -1.4))

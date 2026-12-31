@@ -188,7 +188,7 @@ func _below(by: int, x: int, y: int) -> bool:
 
 
 func _is(by: int, x: int, y: int) -> bool:
-	var i := y * ForestMap.SIZE + x
+	var i := ForestMap.key(x, y)
 	return g.map.thick[i] == by if by == ForestMap.BRAMBLES else g.map.kinds[i] == by
 
 

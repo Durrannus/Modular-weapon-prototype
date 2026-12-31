@@ -1817,7 +1817,7 @@ func _long_fights(dice: int) -> void:
 		var ticks := 0
 		var t0 := Time.get_ticks_usec()
 		for gr in foes.plan:
-			if str(gr["what"]) in ["creatures", "wildlife", "mites"]:
+			if str(gr["what"]) in ["creatures", "wildlife", "mites", "forest"]:
 				continue                 # (they never fight, or only when their ore is touched: their own suites try them)
 			var elite: bool = (gr["members"] as Array).any(func(mm): return bool(mm[1]))
 			if not elite and int(by_what[str(gr["what"])]) >= 3:

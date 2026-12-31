@@ -105,9 +105,9 @@ func _find(m: LandMap, from: Vector2i, has: Callable) -> Vector2i:
 				if maxi(absi(i), absi(j)) != r:
 					continue
 				var c := from + Vector2i(i, j)
-				if c.x >= 1 and c.y >= 1 and c.x < LandMap.SIZE / CH - 1 and c.y < LandMap.SIZE / CH - 1 and has.call(m, c):
+				if Rect2i(m.region.position / CH, m.region.size / CH).grow(1).has_point(c) and has.call(m, c):
 					return c
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 func _has_kind(kind: int, least: int) -> Callable:
@@ -146,13 +146,13 @@ func _same() -> void:
 	}
 	for what in sorts:
 		var c: Vector2i = sorts[what]
-		_check(c.x >= 0, "there is a chunk with %s" % what)
-		if c.x >= 0:
+		_check(c != LandMap.NOWHERE, "there is a chunk with %s" % what)
+		if c != LandMap.NOWHERE:
 			_check(_pair(m, c), "%s (chunk %s) is painted the same by the helper and by the script, to the byte" % [what, str(c)])
 	# (Only the first form of the land has a yard of its own kind of tile.)
 	var old: LandMap = WorldGen.make(424242, WorldGen.FIRST)
 	var yard := _find(old, _chunk_at(old.spawn), _has_kind(LandMap.YARD, 20))
-	_check(yard.x >= 0 and _pair(old, yard), "the Scrapyard's trodden yard (chunk %s)" % str(yard))
+	_check(yard != LandMap.NOWHERE and _pair(old, yard), "the Scrapyard's trodden yard (chunk %s)" % str(yard))
 	# Dug since: a tile broken in the middle of rock, and one beside water, in the copy a painter is given.
 	var f = m.frozen()
 	var c2: Vector2i = sorts["tin"]
@@ -166,7 +166,7 @@ func _same() -> void:
 		for i in CH * CH:
 			n += 1 if mm.is_granite(c.x * CH + i % CH, c.y * CH + i / CH) else 0
 		return n >= 12)
-	_check(c3.x >= 0 and _pair(f, c3), "and granite (chunk %s)" % str(c3))
+	_check(c3 != LandMap.NOWHERE and _pair(f, c3), "and granite (chunk %s)" % str(c3))
 	f.granite = {}
 	# Base building (build_paint.gd): a tunnel dug near where you start, its walls covered, its floor laid, a wall across it.
 	var solid := func(mm: LandMap, c: Vector2i) -> bool:
@@ -184,12 +184,12 @@ func _same() -> void:
 		for i in [6, 7, 8]:
 			var t := Vector2i(c4.x * CH + i, c4.y * CH + j)
 			if f.is_rock(t.x, t.y):
-				clad[t.y * LandMap.SIZE + t.x] = Pieces.WOOD if j < 7 else Pieces.STONE
+				clad[LandMap.key(t.x, t.y)] = Pieces.WOOD if j < 7 else Pieces.STONE
 			else:
-				laid[t.y * LandMap.SIZE + t.x] = Pieces.STONE if j < 7 else Pieces.WOOD
+				laid[LandMap.key(t.x, t.y)] = Pieces.STONE if j < 7 else Pieces.WOOD
 	f.clad = clad
 	f.laid = laid
-	f.walled = {(c4.y * CH + 6) * LandMap.SIZE + c4.x * CH + 7: Pieces.WOOD}
+	f.walled = {LandMap.key(c4.x * CH + 7, c4.y * CH + 6): Pieces.WOOD}
 	_check(clad.size() >= 10 and laid.size() >= 5, "(a dug room with walls on its rock, floors and a wall in it: %d and %d)" % [clad.size(), laid.size()])
 	for d in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(-1, 0)]:
 		_check(_pair(f, c4 + d), "and with that tunnel built out, by its chunk %s" % str(d))
@@ -250,14 +250,14 @@ func _ore() -> void:
 		for i in m.kinds.size():
 			if m.kinds[i] != row[1]:
 				continue
-			var t := Vector2i(i % LandMap.SIZE, i / LandMap.SIZE)
-			if m.kind(t.x, t.y + 1) != LandMap.GRASS or m.kind(t.x - 1, t.y) != row[1] or m.kind(t.x + 1, t.y) != row[1] or m.kind(t.x - 1, t.y + 1) != LandMap.GRASS or m.kind(t.x + 1, t.y + 1) != LandMap.GRASS or t.y % CH < 2 or Snow.depth(m, t.x, t.y) > -1.0:
+			var t := LandMap.tile(i)
+			if m.kind(t.x, t.y + 1) != LandMap.GRASS or m.kind(t.x - 1, t.y) != row[1] or m.kind(t.x + 1, t.y) != row[1] or m.kind(t.x - 1, t.y + 1) != LandMap.GRASS or m.kind(t.x + 1, t.y + 1) != LandMap.GRASS or posmod(t.y, CH) < 2 or Snow.depth(m, t.x, t.y) > -1.0:
 				continue
-			var c := Vector2i(t.x / CH, t.y / CH)
+			var c := Vector2i(t.x >> 4, t.y >> 4)
 			var img: Image = Painted.paint(m, c.x, c.y, Painter.art, Painter.sheets)["img"]
 			for y in range(8, 32):
 				for x in Painted.T:
-					var px := img.get_pixel((t.x % CH) * Painted.T + x, (t.y % CH) * Painted.T + y)
+					var px := img.get_pixel(posmod(t.x, CH) * Painted.T + x, posmod(t.y, CH) * Painted.T + y)
 					all += 1.0
 					if _grey(px):
 						greys += 1.0

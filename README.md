@@ -1035,6 +1035,124 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
+## Joining the forest to the world, step four, its life: everything in Hollowoak Forest works in your world (the places builder, 31 December)
+
+Until now the forest was a test land with rules of its own: a borrowed iron axe, chests that forgot they were opened, no night. **In your world it is a part of the land like any other.** Your own weapon, tools, pack, Memory and level go in with you, what you find there comes home with you, and what you do there is still done when you open the world again.
+
+**Your tools.** A pickaxe digs the iron and coal, an axe fells the trees, plants are gathered by hand, all with the same swings as in the Highlands. What doesn't fit in your pack falls to the ground. Iron ore, coal and oak wood give a little Memory, as tin, copper and wood do.
+
+**Something at every spot.** The test land had pegs with a strip of cloth where a find or a trap will be one day. In a world no spot is bare: about half hold a crate somebody left, a pile of cut wood or a rack with a hide, and the others a patch of herbs. The same thing never comes twice running. They stand in the open, or with their backs to the trees where a way is narrow, so they never block it.
+
+**Chests** are the Highlands' own: the same chest, the same screen, things you can leave in them. They hold iron ore where the Highlands' hold tin and copper. **Forge Sparks**: three lie in rooms shut in the rock, their light seeping through as in the Highlands, and one or two at the foot of an old tree. **Honey, the great mushroom, owls' hoards and ancient roots** work as they did; how the mushroom makes you feel is shown above the bar, beside a potion's. Ancient roots still need an iron axe, made at your own anvil once Rattlecrown's rings are on the forge.
+
+**Night.** The sun goes down over the forest as it does over the moor, and torches and lanterns light its ground, trees, rock and enemies, softly at the edges. The bear's cave and the hideout are dark by day too: bring a torch. The moor's hunting hounds, bats, rockslides and falling embers stay on the moor.
+
+**Its enemies** (walking stumps, root grabbers, wood elves) live at their spots, come back after a day and a night, see further and hit harder in the dark, and give Memory when they fall, as the Highlands' do. If you fall there, you wake at your cave.
+
+**Building.** Torches and lanterns can be put down in the forest, nothing else yet: "The roots run too deep here."
+
+**Seen and done, not explained** (Darren: "Make all these new systems intuitive"):
+
+- *What you see that makes you try it.* Things you know from the Highlands stand where you walk: a chest, a tree that is thinner than the wood round it, ore glinting in grey rock, a crate by a stump, a Spark's glow.
+- *What you do.* What you do at home: open, chop, dig, gather and fight, with the same buttons and the tools in your hand.
+- *What tells you that it worked, or why not.* It goes into your own pack, and trees fall and rock breaks as at home. What needs a better tool gives a dull click and doesn't move. A full pack leaves what you got lying at your feet.
+
+**Your map** shows each of the forest's places, with its name, once you have seen it.
+
+**Its two people live there** (their own sections below). *The herbalist* stands by her smoking hut on the near side. Talk to her and she asks for her satchel; her ring is drawn on both your maps and the elves' footprints lead on from it. The hideout is on no map until you have found it. She sells the plants and the poison cure afterwards, for the coins you carry. *The woodcutter* knocks from inside a hut that has grown shut: any axe cuts him out, and the noise brings root grabbers. He asks for a room at your base, the same kind as Pip's, and moves in once there is one that isn't Pip's. There he teaches you the Mossweave Boots. In a world he lives in, he is there from the moment you open it.
+
+**The goal on the screen** says what they asked for only while somebody is in the forest. The woodcutter's room is also said at home, within 40 tiles of your cave, after Pip's own room and never during Rattlecrown's fight. Everywhere else the main story's line stays.
+
+**Two players** see and do all of it together, online too.
+
+**New check:** `tests/forest_life.gd`; for two players `tests/online_biomes.sh`.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the crates, wood, hides and herbs at the bare spots, how many and what is in them; what the chests hold; how many Forge Sparks, and that the forest has any; the Memory each enemy and each piece of ore, coal and oak gives; that the moor's hunters and events stay out; that only torches and lanterns can be put down there; the places' names on the map; where the goal line says what the forest's two people want.
+
+## Joining the forest to the world, step four, the land: the ways into Hollowoak Forest (the places builder, 31 December)
+
+Hollowoak Forest now lies beside the Highlands in every world, new or old. You walk in. **All of it is still switched off in the game** (`Biomes.ON`, one line) until the version it goes out in.
+
+**Exactly opposite the market.** Darren, 31 December: *"I want it exact opposite to market"*. Draw a line on the map from the Scrapyard's gate through your cave and on: where it leaves the open land on the other side, the main way into the forest begins. If the Scrapyard is at the top of your map, the forest is at the bottom; if it is at the right, the forest is at the left. In 56 worlds that were counted (40 new ones and 16 of the older, wider kind) all have their forest on that line. In 50 the way begins within 10 tiles of it; in the other six a named place, a boss's ground or something hidden in the rock is right at the line's end, and the way begins beside it (31 tiles off at the most, about one screen).
+
+**A corner of its own.** Darren, the same day: *"the highlands is the central area with the other biomes connected to it in each corner"*. The forest fills the corner on the line's side and stays in its own half of the map, so the other three corners are free for the lands to come. It is never turned on its side: houses, caves and huts still face you, so where the line leaves the Highlands at their left or right, the way soon bends down (or up) into the forest.
+
+**How far it is.** From where a way leaves the Highlands to the forest's own first ground it is 56 tiles in most worlds, 102 in the longest. On a long way there is just as often something round the corner as on a short one.
+
+**Open from the start.** Darren: only the Deep Forge is locked. So nothing goes through Rattlecrown's gates or his room. Two or three ways lead out of the Highlands, the main one on the line and the others on the same side of the land, at least 40 tiles from one another. Every world tried has at least two. They are cut into plain rock only: every tile that was open before is as it was, and no way comes out within 14 tiles of a named place. **Nor near anything you built:** in a world with walls, benches or chests where a way would come out, nothing is opened within 12 tiles of them, even if the forest is left with one way in. Your digging is kept clear of too, unless there would be less than two ways. **Nor through what lies hidden:** a hidden room, a Forge Spark, the mites' ore and a stash in the rock stay shut and hidden beside a way, so nothing is given away. And no boulder of the land's own stands in a way.
+
+**Something round every corner.** Every way bends, and an open place lies about every 16 tiles, first to one side and then to the other. Each holds something, and never the same as the one before: a fight (goblin scouts near the Scrapyard, elsewhere hounds or the moor's creatures), a heath with hares or ptarmigan, ore in the wall, a chest, a tarn, or a cairn or standing stone. No signs and no arrows.
+
+**No border.** The Highlands' own maker cuts the ways, so they are the same ground, and the forest's ground paintings go on where the Highlands' stop. The forest's nearest strip is moor, and its woods come down into that strip in some places and stay back in others. On that strip the forest's paths are as narrow and as worn as the Highlands', and come and go like them, so you can't see where one land's path becomes the other's. A path grows wider or narrower over several tiles and bends as it goes, and along that strip no edge of rock runs straight for long and no bay is square. The coloured pegs of the test forest don't stand in a world: the places they mark are bare until the next batch.
+
+**On the map** the forest has its own colours once somebody has seen it, and is blank paper before that. Its moor, rock and ways keep the Highlands' colours, and at the outer edges its woods thin out raggedly into the hills. While you are in it the map's title says "Hollowoak Forest".
+
+**The whole map stays as big as it is today.** With the forest on it, all of it at once would be half that size and hard to read on a Steam Deck. So it opens on you, at the size the Highlands alone are drawn, and moves: push the cursor against an edge with the left stick, or hold the mouse there. Small arrows at the paper's edges show which way there is more. The arrow keys and the cross hop to the next place as before, and the map comes along. A world without the forest near keeps the map it had.
+
+**You see the forest coming** (Darren, 31 December: "Make all these new systems intuitive"). Nobody has to be told that there is a forest, or where:
+
+- *What you see that makes you go there.* Where a way leaves the Highlands, great oaks stand on the rock over the gap, and brown leaves lie on the ground and drift out of it. Nothing else on the moor has either.
+- *What you do.* You follow the leaves. At first there is an oak now and then; the nearer the forest, the more trees lean over the rock, the more ferns, mushrooms and leaves, and the deeper the shade under them.
+- *What tells you that you are somewhere new.* The same goes on over the forest's own first strip, until its woods close round you; the paths turn dark and soft, and the map has another colour and another name.
+
+All of that is only to look at: the trees stand on top of the rock where nobody walks, nothing stops you, and a crown over somebody goes thin. Dig out the rock under one and it is gone.
+
+**If you are there before it is.** A forest starts to be made when somebody comes within 190 tiles, and takes 34 to 41 seconds in a window on a slow computer with two cores. Walking straight there from the cave takes longer than that, so you find the way open: tried so in four worlds, the shortest way and the longest among them, nobody waited. Whoever gets there first all the same (a slow computer, a waystone) finds the way shut by three rows of fallen boulders, and what lies behind is out of sight. While somebody stands before them they stir: stones jump, dust runs down, it grumbles, so that it reads as a fall that is about to go and not as a wall. When the forest is there they give way with dust and a rumble, a few tiles in front of you. Nobody can be standing where the land comes in, because until then it is rock that can't be dug. Boulders can be broken as ever: whoever breaks through sees a wall of rock behind, and sees that come down instead.
+
+**It stays where it is.** As soon as somebody has been near one of the ways or the forest, the world keeps where it lies, its ways, and the form it was made in, for good. A later version can make other forests for new worlds and still lay this one as it was. A forest from a newer version, in a form this one doesn't know, stays shut and its part of the save is left alone.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that the line runs from the gate through the cave; how far beside it the way may begin where something stands in it (10 tiles, then as near as can be); which end of the forest the main way enters, and that the forest is not turned; 6 tiles of plain rock beside the Highlands and 12 before them; that long ways stay long; two or three ways and where the others come out; what lies along them, how often and how much; the boulders, and that they stir; the oaks, leaves, ferns and shade that come out along the ways; the colours and the title on the map; that the map moves under the cursor, how fast, and its small arrows; how far the ways keep from what you built (12 tiles); that a world keeps its ways from the moment somebody is within 40 tiles of one.
+
+## Joining the forest to the world, step three: a forest laid while you play (the places builder, 31 December)
+
+Making a forest takes about five seconds. That can't happen while everybody stands and waits, and a world shouldn't make a forest nobody goes to. **So the forest is made while you play, out of sight, once somebody comes near it.** You can't walk to it yet: the way through the Scrapyard comes with step four, and until then all of this is switched off in the game.
+
+**How it goes.** Somebody comes within 190 tiles, at least 25 seconds' walk. The computer starts to make the forest beside the game: its land, and every picture it needs. When that is done, it is put into the world a few rows of tiles at a time, in about a second. From then on it is simply there. If somebody falls, travels or walks away meanwhile, it goes on and is finished all the same.
+
+**No hitch.** Filmed in a window at real speed on our machine, which has no graphics card and is slow at drawing: the longest frame while it is made is about as long as the walk's own longest (81 against 98 thousandths of a second in one world, 95 against 88 in the other), and while it is put in they are shorter. To manage that, the making rests twice as long as it works, and waits whenever the Highlands ahead of you are being painted. That stretches it to about 17 seconds. When somebody already stands within 40 tiles of its edge it stops resting.
+
+**The Highlands don't change.** Every tile, tree and way is where it was. The forest lies in a box of its own above them, and that box is plain rock until the forest is in it.
+
+**Saving.** A forest nobody has set foot in isn't in the save, so it can still change with the game. From the first step in it, the world keeps where it lies, how it was made, and what was dug and felled there. Such a world makes its forest behind the loading screen instead, and it comes out the same, tile for tile. Closing the game in the middle takes a second or so at the most. A world saved in the middle opens as if nobody had come near yet.
+
+**Two players online.** Each computer makes its own forest and says when it is ready. When both are, both put it in on the same ticks. Tried with one computer ten seconds slower than the other, with the one who came near falling and the other carried off in the middle: the two games stayed the same. Nobody can join a game that is already going on, so "a friend who joins in the middle" means starting again from the world as it was saved then. That was tried with a world saved half way in, and with one saved after both had walked there. All of them had the same forest.
+
+**New checks:** `tests/biomes.gd`, and `tests/online_biomes.sh` for two players.
+
+**What comes next (step four):** the forest turned and moved to meet the back of each world's Scrapyard, and the way through. Its enemies, finds, plants, torchlight, nights and map colours have to work in the real world too: in the lab they have a world of their own.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): 190 and 40 tiles; that it rests, and how much; that it is finished whatever anybody does; what a world keeps of a forest and from when. (Where it lies: step four.)
+
+## Joining the forest to the world, step two: room on every side (the places builder, 31 December)
+
+A world was exactly as big as the Highlands needs, with its tiles counted from its top left corner. There was no room above the Scrapyard for a forest. **Now the land has room on every side: 1,536 tiles each way instead of 768.** The Highlands lie where they always lay, and the new room is plain rock nobody can reach. So you see no difference, and a tile's x or y can now be below zero.
+
+**Worlds saved before this open as they were.** Tiles are saved as numbers and those numbers changed with the land, so an older world is turned over to the new ones as it opens. A world really saved by every version from 120 to 173 (all but 171) was opened, walked in, dug, saved and opened again, in this version and in the one before the change. Every tile, tree, wall, chest, plan and saved field came out the same.
+
+**An older copy of the game can't open a world once this version has saved it.** It would read the numbers wrongly and cut holes in the wrong places. It says "Saved by a newer version of the game: it cannot be opened here.", and leaves the file alone (tried with the real version 173). Characters are written as before and go both ways.
+
+**So the older file is kept.** Before a world is first saved the new way, its file is put aside as it was, in `saves/older/worlds/` beside the other saves. It is never written over. If it can't be put aside, the world isn't saved and the screen says "Not saved: no spare copy of the older world could be made". To go back to an older version, copy that file into `saves/worlds/`.
+
+**Two players online** both turn an older world over with the same sums, from the same file.
+
+**A new check, `tests/below_zero.gd`.** Nothing in the Highlands lies below zero, so a fault there would only have shown once a forest was laid. The check makes two copies of the game: one with the whole Highlands above zero and one with the whole Highlands below. It lays the same world in both, paints it, plays in it (walking, digging, building, light, enemies, saving) and compares every number and picture. The forest's own checks run below zero too. It found about fifteen real faults, all mended: a cave's side rooms cut elsewhere, a lamp's light and plants half a dot off, wood and stone floors with a seam, ore seams and beacons that came out otherwise. `tests/code_shape.gd` refuses the three commonest ways of making such a fault again.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): how big the land is, and as much room on every side (384 tiles); that an older copy is refused rather than let in; where the spare file lies and that nothing is saved without it; the words when it can't be made.
+
+## Joining the forest to the world, step one: one way to number a tile (the places builder, 31 December)
+
+The forest is still a test world of its own. To stand behind the Scrapyard in a real world, the land has to grow upward and sideways, past where its tiles are counted from today. Every tile has a number, and about eighty scripts worked that number out for themselves. If the way of counting changed, each of them would be wrong at once.
+
+**So this step gives them one pair of sums, and changes nothing you can see.** `LandMap.key(x, y)` gives a tile's number, and `LandMap.tile(k)` gives the tile back. Every script asks them now. The numbers are the same as before, so no world, no save and no picture changes.
+
+**How that was made sure of.** Before the change and after it, the same things were made and compared: fifteen Highlands lands, eight forests, and nine whole worlds opened, painted and saved again. Eight of those nine were saved by the real older versions (120, 130, 141, 146, 160, 167, 172 and 173), with digging, felled trees, opened rooms, slid rock and walls in them. All of it came out the same, to the last tile and the last saved field.
+
+**A new check** (`tests/code_shape.gd`) reads every script and fails if one works out a tile's number by hand again.
+
+**What comes next:** the land gets room on every side and the numbers count from its new corner, with older worlds' numbers read the old way (step two); then a land is laid while the game runs (step three); then the forest goes beside the Highlands (step four).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the order of the four steps, and doing the numbers alone first; the two sums' names; that the check refuses sums by hand.
+
 ## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December, for version 175)
 
 Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting built", "I liked how it felt and looked so let's get going with it, I will change as we go but it's a great start". It is still a test world of its own (Pause > Lab > Hollowoak Forest) and still never saved. Its first enemies are two sections down.
@@ -2581,6 +2699,7 @@ The Bible: *"Recipes show once you have held every ingredient. Exception: the go
 
 The Bible: with the Twice thread mended the forge's light fires *"towards Hollowoak Forest"*, seen *"over the Scrapyard walls"*; the goal is *"Follow the light."*
 
+- **Once the forest is joined to your world the light stands beside its main way in**, on the other side of the land from the Scrapyard, and leads there. Whoever comes near sees the oaks and the leaves, and the light has done its work: nothing is said, and it fades. A world where it was followed to the Scrapyard's wall before sees it once more. What follows here about the wall holds only without the forest.
 - Hand Rattlecrown's rings in and leave the forge: the smith speaks of the crown, then a soft pillar of light rises at the cave's mouth and he says his line about it (recorded and approved long ago, first heard now). Light lies over the ground toward the Scrapyard, faint all the way and stronger at both ends, on open ground only. Sparks near you drift that way. A second pillar stands by the Scrapyard's front wall. After 22 seconds the one at home sinks to a low glow.
 - Both maps mark where it is, as they do the Roost's smoke. Nothing is drawn at the screen's edge.
 - **Hollowoak Forest is not built**, so it ends there: whoever comes near reads that there is no way through yet, and all of it fades over 14 seconds. The world's save remembers.
@@ -5213,6 +5332,16 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 These are Claude's, and Darren can overturn any of them.
 
 **The rival who takes your dropped Memory (31 December).** Darren's: that there is one, and that he never gets stronger. Claude's: every number and name, the minute and a half, the rune of your weapon, the quarter more, that a spoilt rune is only spoilt once, the light and the marks on the map. The whole list is in "Your rival".
+
+**Joining the forest to the world, step four, its life (31 December).** All Claude's: a crate (2 to 4 coins and one small thing), cut wood (3 to 5 oak), a rack (1 or 2 small hides) or herbs at every bare spot; the Highlands' chests there, with iron for their ore; five Forge Sparks or so; Memory: 12 for a walking stump, 9 for a wood elf, 2 for a root grabber, 1 for a piece of iron ore, coal or oak; the moor's hunting hounds, bats, rockslides and embers stay out of the forest; only torches and lanterns can be put down there ("The roots run too deep here"); its places on the map once seen, the elves' hideout only once found; the two people's wishes on the goal line only in the forest, and the woodcutter's room also within 40 tiles of your cave.
+
+**Joining the forest to the world, step four, the land (31 December).** Darren's: exactly opposite the market, and a corner for each biome. Claude's: that the line runs from the Scrapyard's gate through the cave; the way in within 10 tiles of it, or as near as can be where something stands there; that the forest is never turned, and which of its ends the main way enters; how much plain rock lies between the two lands; that long ways (up to 102 tiles) stay as they are; that ways go round hidden rooms, Forge Sparks and stashes; two or three ways in, and where the others come out; the forge's light now standing by the main way, and shining once more in a world where it was followed to the Scrapyard's wall; what lies along them (scouts, hounds, creatures, heaths, ore, chests, tarns, cairns), how often and how much; three rows of boulders that shut them until the forest is there, and stir while somebody waits; oaks on the rock beside the ways, fallen and drifting leaves, ferns, mushrooms and shade, thicker toward the forest (from 85 tiles off), and at least one oak where a way begins; the forest's colours on the map, its ragged edges there and the title "Hollowoak Forest"; the whole map opening on you at the size the Highlands alone have and moving at its edges, with small arrows; ways that keep 12 tiles from what players built, even if only one is left; that a world keeps its ways once somebody was within 40 tiles of one.
+
+**Joining the forest to the world, step three (31 December).** All Claude's: a forest is made once somebody is within 190 tiles of it, and hurries from 40; it rests twice as long as it works; once begun it is finished whatever anybody does; a world keeps nothing of a forest until somebody has set foot in it, and then where it lies, how it was made and what was done to it; where it lies is step four's. It was above the Highlands until step four.
+
+**Joining the forest to the world, step two (31 December).** All Claude's: a land of 1,536 tiles each way, with 384 to spare on every side of the Highlands; that an older copy of the game can't open a world this version has saved; the older file kept in `saves/older/worlds/`, and nothing saved if it can't be put there; the words for that.
+
+**Joining the forest to the world, step one (31 December).** All Claude's: doing it in four steps, the numbers of the tiles first and alone; the names of the two sums; a check that refuses the sum written by hand. Nothing in the game changes.
 
 **The goblins' split (31 December).** Darren's: the two halves, one neutral market in the Scrapyard's Gatehouse across from Hollowoak, the horn sold there and blown at his gate, a gang warming as you beat its rivals and cooling with the days, Pip telling you, kings who are elite fights and no bosses. Claude's: every number, how wary and friendly ones behave, two camps a side that never warm, where the kings live and that another comes after five days, what a clash is and leaves, the market's prices. The whole list is in "The goblins split after Rattlecrown falls".
 

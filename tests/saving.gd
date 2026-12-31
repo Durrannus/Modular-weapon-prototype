@@ -19,6 +19,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Save := preload("res://scripts/save.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const OnlineSave := preload("res://scripts/net/online_save.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -102,6 +103,9 @@ func _run() -> void:
 	await _time_of_day()
 	await _other_ways_to_save()
 	await _old_and_broken()
+	_counted_anew()
+	_spare_copy()
+	await _spare_in_the_game()
 	await _two_players()
 	await _pick_screen()
 	await _pick_look()
@@ -115,7 +119,7 @@ func _run() -> void:
 
 ## Empties one of this test's own save folders and makes it the place saves go.
 func _fresh_folder(path: String) -> void:
-	for sub in ["characters", "worlds", "deleted"]:
+	for sub in ["characters", "worlds", "deleted", "older/worlds", "older"]:
 		var dir := DirAccess.open("%s/%s" % [path, sub])
 		if dir != null:
 			for f in dir.get_files():
@@ -316,7 +320,7 @@ func _files() -> void:
 	var newer := Save.fresh(W)
 	_check(Save.write(W, newer), "(a second world)")
 	var raw: Dictionary = JSON.parse_string(_text(Save.path(W, str(newer["id"]))))
-	raw["format"] = Save.FORMAT + 1
+	raw["format"] = Save.WORLD_FORMAT + 1
 	var f := FileAccess.open(Save.path(W, str(newer["id"])), FileAccess.WRITE)
 	f.store_string(JSON.stringify(raw))
 	f.close()
@@ -484,11 +488,11 @@ func _land() -> void:
 		m.unveil(room)
 		for i in (m.veils[room]["tiles"] as PackedInt32Array):
 			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
-				var t := Vector2i(i % LandMap.SIZE, i / LandMap.SIZE) + d
+				var t := LandMap.tile(i) + d
 				if beyond.x < 0 and m.kind(t.x, t.y) == LandMap.ROCK and t.distance_to(wall) > 4.0:
 					beyond = t
 		m.dig(beyond.x, beyond.y)
-	_check(room >= 0 and m.opened == [room] and m.veil_at(wall.x, wall.y) < 0 and not m.dug.has(wall.y * LandMap.SIZE + wall.x) and m.dug.has(beyond.y * LandMap.SIZE + beyond.x),
+	_check(room >= 0 and m.opened == [room] and m.veil_at(wall.x, wall.y) < 0 and not m.dug.has(LandMap.key(wall.x, wall.y)) and m.dug.has(LandMap.key(beyond.x, beyond.y)),
 		"a hidden room found is remembered as found, and its wall is not a hole dug (it was only ever the veil)")
 	for t: Vector2i in [rock[0], tin[0], copper[0], rock[0] + Vector2i(1, 0)]:
 		m.dig(t.x, t.y)
@@ -526,7 +530,7 @@ func _land() -> void:
 	var grass := Vector2i(int(o.spawn.x), int(o.spawn.y))
 	var kinds := o.kinds.duplicate()
 	var things := str(o.things)
-	odd = o.apply_changes({"dug": [grass.y * LandMap.SIZE + grass.x, -5, 99999999, "x", o.mouth.y * LandMap.SIZE + o.mouth.x], "gone": [12345, "y"],
+	odd = o.apply_changes({"dug": [LandMap.key(grass.x, grass.y), -5, 99999999, "x", LandMap.key(o.mouth.x, o.mouth.y)], "gone": [12345, "y"],
 		"added": [{"n": "giant_relic", "x": 100, "y": 100}, {"n": "pine_stump", "x": -50000, "y": 3}, "z", {"n": "pine_stump"}]})
 	_check(odd == 11 and o.kinds == kinds and str(o.things) == things, "changes that do not fit the land (open ground, the cave's own hill, things that are not there or cannot be put) change nothing (%d passed over)" % odd)
 	_check(o.apply_changes("rubbish") == 0 and o.apply_changes({"dug": "x"}) == 0 and o.kinds == kinds, "and rubbish in place of the changes does nothing")
@@ -561,7 +565,9 @@ func _land_mark(form: int) -> String:
 	var m := WorldGen.make(REF_SEED, form)
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	ctx.update(m.kinds)
+	# (The Highlands' own ground out of the bigger land, row by row: the same bytes as when the land was only that.)
+	for y in LandMap.SIZE:
+		ctx.update(m.kinds.slice(LandMap.key(0, y), LandMap.key(0, y) + LandMap.SIZE))
 	ctx.update(str(m.things).to_utf8_buffer())
 	ctx.update(str([m.region, m.mouth, m.spawn]).to_utf8_buffer())
 	return ctx.finish().hex_encode().left(16)
@@ -844,6 +850,136 @@ func _old_and_broken() -> void:
 	await _leave(g)
 
 
+# --- The bigger land (README, "Joining the forest to the world, step two") --------------------
+
+## The tile and the foot as every game up to version 175 wrote them (the sums as they were, on purpose).
+func _tile_1(t: Vector2i) -> int:
+	return t.y * 768 + t.x
+
+
+func _foot_1(p: Vector2i) -> int:
+	return p.y * 16384 + p.x
+
+
+## A world as an older game wrote it, brought up to date: every number is the same place, and nothing else has changed.
+func _counted_anew() -> void:
+	var tiles: Array = [Vector2i(0, 0), Vector2i(767, 0), Vector2i(0, 767), Vector2i(767, 767), Vector2i(379, 611)]
+	var feet: Array = [Vector2i(0, 0), Vector2i(12287, 5), Vector2i(6060, 9799), Vector2i(12287, 12287)]
+	var t1 := tiles.map(_tile_1)
+	var f1 := feet.map(_foot_1)
+	var old := {"dug": t1.duplicate(), "seen_ore": t1.slice(1), "gone": f1.duplicate(), "filled": [[t1[1], 3, 0.5]], "picked": [[f1[1], 900.5]],
+		"regrow": [[f1[2], 12.0]], "added": [["pine_stump", 4000, 5000, true]], "opened": [2, 5],
+		"den_maze": {"places": {"hall": t1.slice(0, 2)}, "ways": {"a": t1.slice(2)}, "theirs": t1.slice(3), "way": 1}}
+	var was: Dictionary = JSON.parse_string(JSON.stringify(old))         # (as it comes out of a file: every number a float)
+	var now := was.duplicate(true)
+	SaveCount.bring_up(now)
+	var t2 := tiles.map(func(t): return LandMap.key(t.x, t.y))
+	var f2 := feet.map(func(p): return LandMap.plant_key(p.x, p.y))
+	_check(now["dug"] == t2 and now["seen_ore"] == t2.slice(1) and now["gone"] == f2 and now["filled"] == [[t2[1], 3.0, 0.5]] and now["picked"] == [[f2[1], 900.5]] and now["regrow"] == [[f2[2], 12.0]],
+		"an older world's tiles, trees and plants are the same places by the new count")
+	_check(now["den_maze"]["places"] == {"hall": t2.slice(0, 2)} and now["den_maze"]["ways"] == {"a": t2.slice(2)} and now["den_maze"]["theirs"] == t2.slice(3) and now["den_maze"]["way"] == 1.0, "and so are the Hound Den's rooms and ways")
+	_check(t2.map(LandMap.tile) == tiles and f2.map(LandMap.foot_of) == feet, "read back, each is the x and y it was")
+	_check(now["added"] == was["added"] and now["opened"] == was["opened"] and int(now["count"]) == SaveCount.NOW and now.size() == was.size() + 1, "what was written as x and y is left as it was, and the save says how it counts")
+	var twice := now.duplicate(true)
+	SaveCount.bring_up(twice)
+	_check(twice == now, "a world that counts the new way is not counted again")
+	var odd := {"dug": [-1, 768 * 768, "x", null, 5.0], "filled": [[], "no", ["x", 1]], "gone": "none", "picked": {}, "den_maze": [1]}
+	SaveCount.bring_up(odd)
+	_check(odd["dug"] == [-1, -1, "x", null, LandMap.key(5, 0)] and odd["filled"] == [[], "no", ["x", 1]] and odd["gone"] == "none" and odd["den_maze"] == [1], "what is no tile, or no list, does no harm")
+
+
+func _put_file(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+## The older file put aside before the first write that an older game could not read: once, whole, and never written over.
+func _spare_copy() -> void:
+	var here := ROOT + "_older"
+	_fresh_folder(here)
+	var spare := here + "/older/worlds/world_7.json"
+	var first := '{ "format": 1, "kind": "world",   "id": "world_7", "name": "Old", "seed": 77, "dug": [5], "from": "an older game" }'
+	var made := func(dug: Array) -> Dictionary: return {"kind": "world", "id": "world_7", "name": "Old", "seed": 77, "dug": dug, "count": SaveCount.NOW}
+	_put_file(Save.path(W, "world_7"), first)
+	_check(int(Save.read(W, "world_7")["format"]) == 1 and not Save.read(W, "world_7").has("newer") and not FileAccess.file_exists(spare), "an older world can be read, and reading it puts nothing aside")
+	_check(Save.write(W, made.call([1])) and _text(spare) == first, "the first save in the new way puts the older file aside, letter for letter")
+	_check(int(Save.read(W, "world_7")["format"]) == Save.WORLD_FORMAT and Save.trouble == "", "and the world is saved in the new way")
+	_check(Save.write(W, made.call([2])) and Save.write(W, made.call([3])) and _text(spare) == first and DirAccess.get_files_at(spare.get_base_dir()).size() == 1, "saving again leaves the spare alone")
+	_check(Save.ids(W) == ["world_7"], "the spare is not in the list of worlds")
+	# (From here on the list of worlds is read before each write, as the pick screen reads it: that is where the game sees an older file.)
+	# Somebody puts the spare back, plays it with the old game, and comes back.
+	DirAccess.copy_absolute(spare, Save.path(W, "world_7"))
+	_check(Save.list(W).size() == 1 and Save.write(W, made.call([4])) and DirAccess.get_files_at(spare.get_base_dir()).size() == 1, "the spare put back as it was is not put aside twice")
+	var second := first.replace("[5]", "[5, 6]")
+	_put_file(Save.path(W, "world_7"), second)
+	_check(Save.list(W).size() == 1 and Save.write(W, made.call([5])) and _text(spare) == first and _text(here + "/older/worlds/world_7_older_2.json") == second, "played on in the older game, it is put aside beside the first, which is not written over")
+	# Only the backup can be read.
+	_put_file(Save.path(W, "world_8") + ".bak", first.replace("world_7", "world_8"))
+	_spoil(Save.path(W, "world_8"))
+	var eight: Dictionary = made.call([1])
+	eight["id"] = "world_8"
+	_check(Save.write(W, eight) and _text(here + "/older/worlds/world_8.json") == first.replace("world_7", "world_8"), "where only the backup could be read, that is what is put aside")
+	# A new world has nothing to put aside, and a character is written as ever.
+	eight["id"] = "world_9"
+	_check(Save.write(W, eight) and not FileAccess.file_exists(here + "/older/worlds/world_9.json"), "a new world has no spare")
+	_check(Save.write(C, {"kind": "character", "id": "character_1", "name": "One", "count": 2}) and int(Save.read(C, "character_1")["format"]) == 1 and not DirAccess.dir_exists_absolute(here + "/older/characters"), "a character's file is written as it always was")
+	# No spare, no save.
+	_fresh_folder(here)
+	DirAccess.remove_absolute(here + "/older/worlds")
+	DirAccess.remove_absolute(here + "/older")
+	_put_file(here + "/older", "a file where the folder should be")
+	_put_file(Save.path(W, "world_7"), first)
+	_check(Save.list(W).size() == 1 and not Save.write(W, made.call([1])) and _text(Save.path(W, "world_7")) == first and Save.trouble.contains("no spare copy") and not FileAccess.file_exists(Save.path(W, "world_7") + ".tmp") and not FileAccess.file_exists(Save.path(W, "world_7") + ".bak"),
+		"if the older file cannot be put aside, nothing is written and the game says so (\"%s\")" % Save.trouble)
+	DirAccess.remove_absolute(here + "/older")
+	_check(Save.write(W, made.call([1])) and Save.trouble == "" and _text(spare) == first, "once it can be, the world is saved")
+
+
+## The same in the game: a world from an older game played, and one whose spare cannot be made.
+func _spare_in_the_game() -> void:
+	var here := ROOT + "_older"
+	_fresh_folder(here)
+	var world := Save.fresh(W)
+	world["seed"] = 77
+	var g = _game([Save.fresh(C)], world)
+	await _frames(5)
+	var here_dug: Array = []            # (two tiles of rock side by side)
+	for x in range(300, 460):
+		if here_dug.is_empty() and range(x, x + 2).all(func(at): return g.map.is_rock(at, 400) and not g.map.fixed(at, 400)):
+			here_dug = [Vector2i(x, 400), Vector2i(x + 1, 400)]
+	g.save_now(true)
+	await _leave(g)
+	# (The same world as version 175 would have written it.)
+	var w: Dictionary = JSON.parse_string(_text(Save.path(W, "world_1")))
+	for k in ["count", "seen", "seen_box"]:
+		w.erase(k)
+	w["format"] = 1
+	for k in ["dug", "gone", "filled", "picked", "regrow", "seen_ore"]:
+		w[k] = []
+	w["dug"] = here_dug.map(_tile_1)
+	w.erase("den_maze")
+	var before := JSON.stringify(w, "\t")
+	_put_file(Save.path(W, "world_1"), before)
+	DirAccess.remove_absolute(Save.path(W, "world_1") + ".bak")
+	DirAccess.remove_absolute(here + "/older/worlds")
+	DirAccess.remove_absolute(here + "/older")
+	_put_file(here + "/older", "a file where the folder should be")
+	g = _game([Save.read(C, "character_1")], Save.read(W, "world_1"))
+	await _frames(5)
+	_check(here_dug.size() == 2 and here_dug.all(func(t): return g.map.dug.has(LandMap.key(t.x, t.y))) and g.map.dug.size() == 2, "a world saved by an older game opens with what was dug where it was dug")
+	_check(not g.save_now(true) and g.save_failed and g.save_word.contains("no spare copy") and _text(Save.path(W, "world_1")) == before, "without room for a spare the screen says why, and the older file is as it was (\"%s\")" % g.save_word)
+	DirAccess.remove_absolute(here + "/older")
+	_check(g.save_now(true) and not g.save_failed and _text(here + "/older/worlds/world_1.json") == before and int(Save.read(W, "world_1")["format"]) == Save.WORLD_FORMAT, "with room, the older file is put aside and the world saved")
+	await _leave(g)
+	g = _game([Save.read(C, "character_1")], Save.read(W, "world_1"))
+	await _frames(5)
+	_check(here_dug.all(func(t): return g.map.dug.has(LandMap.key(t.x, t.y))) and g.map.dug.size() == 2, "and opened again, the same two tiles are dug")
+	await _leave(g)
+	_fresh_folder(ROOT)
+
+
 func _two_players() -> void:
 	_fresh_folder(ROOT)
 	# Player one came up from the cave with the hammer they built; player two is new.
@@ -1035,7 +1171,7 @@ func _pick_screen() -> void:
 
 	# A save from a newer game cannot be picked.
 	var raw: Dictionary = JSON.parse_string(_text(Save.path(W, "world_1")))
-	raw["format"] = Save.FORMAT + 1
+	raw["format"] = Save.WORLD_FORMAT + 1
 	var f := FileAccess.open(Save.path(W, "world_1"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(raw))
 	f.close()
@@ -1090,7 +1226,7 @@ func _pick_look() -> void:
 	f.store_string(JSON.stringify(raw))
 	f.close()
 	raw = JSON.parse_string(_text(Save.path(W, "world_3")))
-	raw["format"] = Save.FORMAT + 1
+	raw["format"] = Save.WORLD_FORMAT + 1
 	f = FileAccess.open(Save.path(W, "world_3"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(raw))
 	f.close()

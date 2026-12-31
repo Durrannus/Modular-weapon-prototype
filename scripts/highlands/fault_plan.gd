@@ -67,7 +67,7 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 	var crack := {}
 	var dir := (b - a).normalized()
 	var long := a.distance_to(b)
-	var box := Rect2i(Vector2i(a.min(b)) - Vector2i(6, 6), Vector2i((a - b).abs()) + Vector2i(13, 13))
+	var box := Rect2i(Vector2i(a.min(b).floor()) - Vector2i(6, 6), Vector2i((a - b).abs()) + Vector2i(13, 13))
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
 			var t := Vector2i(x, y)
@@ -79,14 +79,14 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 	# The altar ground: below the cavern, where there is nothing but rock (and the crack).
 	var best := INF
 	var arena := Vector2.ZERO
-	var wall := Vector2i(-1, -1)
+	var wall := LandMap.NOWHERE
 	var ground := {}
 	for n in 18 * 27 * 2:
 		# (a smaller one only where the land has no room for the full size)
 		var size := ARENA * (1.0 if n < 18 * 27 else 0.8)
 		var dx := n % 27 - 13
 		var dy := n / 27 % 18 + 9
-		if n == 18 * 27 and wall.x >= 0:
+		if n == 18 * 27 and wall != LandMap.NOWHERE:
 			break
 		var at := Vector2(c.x + dx, c.y + dy) + Vector2(0.5, 0.5)
 		var s := absf(float(dx)) * 0.6 + float(dy)
@@ -96,18 +96,18 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 		if near.is_empty():
 			continue
 		# The door: over the middle of its top edge, with a straight way up to the cavern's ground.
-		var door := Vector2i(-1, -1)
+		var door := LandMap.NOWHERE
 		for off: int in [0, 1, -1, 2, -2, 3, -3]:
 			door = _door(map, near, cave, c.x + dx + off, c.y + dy)
-			if door.x >= 0:
+			if door != LandMap.NOWHERE:
 				break
-		if door.x < 0:
+		if door == LandMap.NOWHERE:
 			continue
 		best = s
 		arena = at
 		wall = door
 		ground = near
-	if wall.x < 0:
+	if wall == LandMap.NOWHERE:
 		return plan
 	# The way up from the door, one tile wide, to the cavern.
 	var room := cave.duplicate()
@@ -151,7 +151,7 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 		var it = folk_plan.get(key, {})
 		if it is Dictionary and it.get("tile") is Vector2i and (open.has(it["tile"]) or room.has(it["tile"])):
 			return plan
-	plan["ok"] = plan["chest"].x >= 0 and (plan["seam"] as Array).size() >= SEAM / 2
+	plan["ok"] = plan["chest"] != LandMap.NOWHERE and (plan["seam"] as Array).size() >= SEAM / 2
 	return plan
 
 
@@ -203,16 +203,16 @@ static func _door(map: LandMap, ground: Dictionary, cave: Dictionary, x: int, y:
 		t += Vector2i(0, -1)
 	var below := t + Vector2i(0, 1)
 	if not ground.has(below) or not ground.has(below + Vector2i(-1, 0)) or not ground.has(below + Vector2i(1, 0)) or ground.has(t + Vector2i(-1, 0)) or ground.has(t + Vector2i(1, 0)):
-		return Vector2i(-1, -1)
+		return LandMap.NOWHERE
 	var up := t
 	for n in 9:
 		if cave.has(up):
 			# (at least two tiles of rock between the door and the cavern)
-			return t if n >= 2 and map.kind(up.x, up.y) != LandMap.WATER else Vector2i(-1, -1)
+			return t if n >= 2 and map.kind(up.x, up.y) != LandMap.WATER else LandMap.NOWHERE
 		if not LandMap.rocky(map.kind(up.x, up.y)) or map.fixed(up.x, up.y) or map.veil_at(up.x, up.y) >= 0:
-			return Vector2i(-1, -1)
+			return LandMap.NOWHERE
 		up += Vector2i(0, -1)
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## The way from the crack to the altar ground, three tiles wide: {tiles, from (the crack's tile it leaves at), entrance
@@ -240,7 +240,7 @@ static func _turn(map: LandMap, crack: Dictionary, ground: Dictionary, room: Dic
 		if float(t.y) + 0.5 > arena.y - 1.5 and _held(ground, t) < 4:
 			steps[t] = 0.0
 			todo.append([0.0, t])
-	var goal := Vector2i(-1, -1)
+	var goal := LandMap.NOWHERE
 	var goal_s := INF
 	while not todo.is_empty():
 		var k := 0
@@ -268,7 +268,7 @@ static func _turn(map: LandMap, crack: Dictionary, ground: Dictionary, room: Dic
 				steps[n] = s
 				from[n] = t
 				todo.append([s, n])
-	if goal.x < 0:
+	if goal == LandMap.NOWHERE:
 		return {}
 	var tiles := {}
 	var line: Array = []
@@ -340,7 +340,7 @@ static func _furnish(map: LandMap, plan: Dictionary, room: Dictionary, cave: Dic
 	plan["seam"] = seam
 	plan["crusts"] = crusts
 	# The chest: at the back, where you can walk to it and round it.
-	var chest := Vector2i(-1, -1)
+	var chest := LandMap.NOWHERE
 	var best := -INF
 	var tiles: Array = dry.keys()
 	tiles.sort()
@@ -657,7 +657,6 @@ static func chests(map: LandMap, plan: Dictionary) -> Array:
 static func stamp(map: LandMap, plan: Dictionary) -> void:
 	if not bool(plan.get("ok", false)):
 		return
-	var S := LandMap.SIZE
 	var room := {}
 	for t in plan["room"]:
 		room[t] = true
@@ -666,22 +665,22 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		for t in plan[key]:
 			bare[t] = true
 	for pair in [[map.things, map._things_by_chunk], [map.plants, map._plants_by_chunk], [map.decals, map._decals_by_chunk], [map.animals, null]]:
-		for it in (pair[0] as Array).filter(func(o): return bare.has(Vector2i(int(o["x"]) / 16, int(o["y"]) / 16))):
+		for it in (pair[0] as Array).filter(func(o): return bare.has(LandMap.tile_at(int(o["x"]), int(o["y"])))):
 			(pair[0] as Array).erase(it)
 			if pair[1] != null:
-				LandMap._take_out(pair[1], map.chunk_key(int(it["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(it["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), it)
+				LandMap._take_out(pair[1], LandMap.chunk_of(int(it["x"]), int(it["y"])), it)
 	for t: Vector2i in (plan["fall"] as Array) + (plan["shut"] as Array):
-		map.kinds[t.y * S + t.x] = LandMap.ROCK
+		map.kinds[LandMap.key(t.x, t.y)] = LandMap.ROCK
 	for t: Vector2i in plan["way"]:
-		map.kinds[t.y * S + t.x] = LandMap.SCREE
+		map.kinds[LandMap.key(t.x, t.y)] = LandMap.SCREE
 	for t: Vector2i in plan["seam"]:
-		map.kinds[t.y * S + t.x] = LandMap.COPPER
+		map.kinds[LandMap.key(t.x, t.y)] = LandMap.COPPER
 	map.add_vein(plan["seam"], LandMap.COPPER)
 	map.keeps.append_array(plan["keeps"])
 	# The cavern, dark under the hill, and its veil.
 	var tiles := PackedInt32Array()
 	for t: Vector2i in plan["room"]:
-		tiles.append(t.y * S + t.x)
+		tiles.append(LandMap.key(t.x, t.y))
 	tiles.sort()
 	var was := PackedByteArray()
 	var v := map.veils.size()

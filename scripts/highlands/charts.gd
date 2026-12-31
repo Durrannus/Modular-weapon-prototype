@@ -41,6 +41,7 @@ extends Node
 
 const Net := preload("res://scripts/net/net.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Herbalist := preload("res://scripts/forest/herbalist.gd")
 const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Hud := preload("res://scripts/ui/hud.gd")
@@ -101,6 +102,7 @@ const PLACE_NAMES := {
 }
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
+const Signs := preload("res://scripts/forest/forest_signs.gd")
 ## The whole map's frame, its paper (version 160), and how tall the slip with a name is.
 const FRAME := Rect2(8, 8, 624, 336)
 const PAPER := Rect2(19, 19, 602, 314)
@@ -129,7 +131,11 @@ uniform float dots = 1.0;
 // The rock is drawn as hills (map_hills.gd): r the light on a slope (half: level), g a ridge's ink.
 uniform sampler2D hills : filter_linear;
 uniform bool hilly = false;
-uniform vec4 whole = vec4(0.0);      // (the lab's switch shows it all: the land's own edges, in tiles, fade then)
+uniform vec4 whole = vec4(0.0);      // (the lab's switch shows it all: the land's own edges, in the picture's tiles, fade then)
+// Another biome's ground (biomes.gd): what colour of its own a tile has there (0: the Highlands' own).
+uniform sampler2D woods : filter_nearest;
+uniform sampler2D woods_colours : filter_nearest;
+uniform vec4 woods_box = vec4(0.0);  // (its corner and size, in the picture's tiles)
 const int FADE = 7;
 const bool rocky[16] = { ROCKY };
 const float GRAIN[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
@@ -158,12 +164,20 @@ void fragment() {
 	if (clear_dark && max(COLOR.r, max(COLOR.g, COLOR.b)) < 70.0 / 255.0) {
 		COLOR.a = 0.0;
 	}
+	int own = 0;
+	if (s && woods_box.z > 0.0) {
+		vec2 at = floor(UV * vec2(textureSize(seen, 0))) - woods_box.xy;
+		if (min(at.x, at.y) >= 0.0 && at.x < woods_box.z && at.y < woods_box.w) {
+			own = int(texelFetch(woods, ivec2(at), 0).r * 255.0 + 0.5);
+			if (own > 0) { COLOR = texelFetch(woods_colours, ivec2(own, 0), 0); }
+		}
+	}
 	if (on_paper) {
 		vec2 size = vec2(textureSize(seen, 0));
 		vec2 dot_at = floor(UV * size * dots);
 		float grain = (GRAIN[(int(dot_at.y) % 4) * 4 + int(dot_at.x) % 4] + 0.5) / 16.0;
 		COLOR.a = s ? min(floor(inland(dot_at, size) * 4.0 + grain) / 4.0, 1.0) : 0.0;
-		if (hilly && s && rocky[k]) {
+		if (hilly && s && rocky[k] && own == 0) {
 			vec2 hill = texture(hills, (dot_at + 0.5) / (size * dots)).rg;
 			bool white = (texture(snow, UV).r - 0.5) * 2.0 > grain;
 			// (Three lights and three shades, a dot wholly one or the other, as everything on the paper is.)
@@ -194,7 +208,7 @@ signal swap_tapped(device: int)
 var _stick_at := {}                # a controller -> the clock when its right stick went down (a tap or a hold yet to be told)
 
 var corner_mat: ShaderMaterial     # the small map's own copy of the map's look (version 135)
-var explored := PackedByteArray()  # SIZE x SIZE: 255 where somebody has seen the land, 0 where nobody has
+var explored := PackedByteArray()  # by LandMap.key: 255 where somebody has seen the land, 0 where nobody has
 var is_open := false
 var clock := 0.0
 var _look := 0.0
@@ -219,38 +233,42 @@ var _push := {}                    # a controller -> where its left stick is pus
 var marks := MapMarks.new()        # the small marks on the whole map (map_marks.gd)
 var hilly := true                  # (not the forest: its colours and its solid ground are other things)
 var hills := MapHills.new()        # and its rock as hills (map_hills.gd)
+var _woods                         # another biome's colours (forest_on_map.gd; null: none is there) ...
+var _woods_map: LandMap            # ... its map, and how much of it had been dug when they were drawn
+var _woods_dug := 0
+var _woods_tex: ImageTexture
 var nav                            # the enemies' way-finding grid (nav.gd): which tiles can be stood on
 
 
 ## Where the snow lies, a tile to a pixel (255 under snow), for the maps to show it.
 static func snow_image(m: LandMap) -> Image:
 	var data := PackedByteArray()
-	data.resize(LandMap.SIZE * LandMap.SIZE)
+	data.resize(LandMap.COUNT)
 	var c := Snow.centre(m)
 	if c != Vector2.INF:
 		var r := int(Snow.REACH + Snow.EDGE * 4.0) + 2
-		for y in range(maxi(int(c.y) - r, 0), mini(int(c.y) + r + 1, LandMap.SIZE)):
-			for x in range(maxi(int(c.x) - r, 0), mini(int(c.x) + r + 1, LandMap.SIZE)):
+		for y in range(maxi(floori(c.y) - r, LandMap.LOW), mini(floori(c.y) + r + 1, LandMap.END)):
+			for x in range(maxi(floori(c.x) - r, LandMap.LOW), mini(floori(c.x) + r + 1, LandMap.END)):
 				var deep := Snow.depth(m, x + 0.5, y + 0.5)
 				if deep > 0.0:
-					data[y * LandMap.SIZE + x] = 128 + int(clampf(deep, 0.0, 1.0) * 127.0)       # (over half: snow. How deep: the hills on the whole map whiten bit by bit)
-	return Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, data)
+					data[LandMap.key(x, y)] = 128 + int(clampf(deep, 0.0, 1.0) * 127.0)       # (over half: snow. How deep: the hills on the whole map whiten bit by bit)
+	return Image.create_from_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, data)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if explored.size() != LandMap.SIZE * LandMap.SIZE:
+	if explored.size() != LandMap.COUNT:
 		explored = PackedByteArray()
-		explored.resize(LandMap.SIZE * LandMap.SIZE)
+		explored.resize(LandMap.COUNT)
 	var pal := Image.create(16, 2, false, Image.FORMAT_RGBA8)
 	pal.fill(Color(PLATE, 0.86))
 	for k in COLOURS:
 		pal.set_pixel(int(k), 0, Color(str(COLOURS[k])))
 		pal.set_pixel(int(k), 1, Color(str(SNOW_COLOURS.get(k, COLOURS[k]))))
 	pal.set_pixel(FOG, 0, Color(PLATE, 0.86))
-	seen_img = Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, explored)
+	seen_img = Image.create_from_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, explored)
 	seen_tex = ImageTexture.create_from_image(seen_img)
-	kinds_img = Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, map.kinds)
+	kinds_img = Image.create_from_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, map.kinds)
 	kinds_tex = ImageTexture.create_from_image(kinds_img)
 	_dug = map.dug.size()
 	_found = map.opened.size()
@@ -342,10 +360,10 @@ func _middle() -> Vector2:
 func reveal(at: Vector2) -> void:
 	var c := at / TILE
 	var wide := REVEAL * sight
-	var x0 := maxi(floori(c.x - wide.x), 0)
-	var x1 := mini(ceili(c.x + wide.x), LandMap.SIZE - 1)
-	var y0 := maxi(floori(c.y - wide.y), 0)
-	var y1 := mini(ceili(c.y + wide.y), LandMap.SIZE - 1)
+	var x0 := maxi(floori(c.x - wide.x), LandMap.LOW)
+	var x1 := mini(ceili(c.x + wide.x), LandMap.END - 1)
+	var y0 := maxi(floori(c.y - wide.y), LandMap.LOW)
+	var y1 := mini(ceili(c.y + wide.y), LandMap.END - 1)
 	for y in range(y0, y1 + 1):
 		var dy := (float(y) + 0.5 - c.y) / wide.y
 		if dy * dy > 1.0:
@@ -353,7 +371,7 @@ func reveal(at: Vector2) -> void:
 		var half := wide.x * sqrt(1.0 - dy * dy)
 		var a := maxi(floori(c.x - half + 0.5), x0)
 		var b := mini(floori(c.x + half - 0.5), x1)
-		var row := y * LandMap.SIZE
+		var row := LandMap.key(0, y)
 		for x in range(a, b + 1):
 			if explored[row + x] == 0:
 				explored[row + x] = 255
@@ -363,16 +381,16 @@ func reveal(at: Vector2) -> void:
 ## Everything within `r` tiles of `at` (world units) comes out of the fog: a waystone was mended there (waystones.gd).
 func clear_round(at: Vector2, r: float) -> void:
 	var c := at / TILE
-	for y in range(maxi(floori(c.y - r), 0), mini(ceili(c.y + r), LandMap.SIZE - 1) + 1):
-		for x in range(maxi(floori(c.x - r), 0), mini(ceili(c.x + r), LandMap.SIZE - 1) + 1):
-			if explored[y * LandMap.SIZE + x] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
-				explored[y * LandMap.SIZE + x] = 255
+	for y in range(maxi(floori(c.y - r), LandMap.LOW), mini(ceili(c.y + r), LandMap.END - 1) + 1):
+		for x in range(maxi(floori(c.x - r), LandMap.LOW), mini(ceili(c.x + r), LandMap.END - 1) + 1):
+			if explored[LandMap.key(x, y)] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
+				explored[LandMap.key(x, y)] = 255
 				_seen_dirty = true
 
 
 ## Has somebody seen tile (x, y)?
 func seen(x: int, y: int) -> bool:
-	return x >= 0 and y >= 0 and x < LandMap.SIZE and y < LandMap.SIZE and explored[y * LandMap.SIZE + x] != 0
+	return LandMap.WHOLE.has_point(Vector2i(x, y)) and explored[LandMap.key(x, y)] != 0
 
 
 ## Is tile (x, y) drawn on the maps? What has been seen, or all of it while the lab's switch is on.
@@ -389,16 +407,57 @@ func seen_count() -> int:
 	return explored.count(255)
 
 
+## Another biome's ground is there now (biomes.gd): `its` says what colours it has (forest_on_map.gd), `own` is its map.
+func land_came(its, own: LandMap) -> void:
+	_dug = -1
+	_woods = its
+	_woods_map = own
+	_woods_dug = 0                     # (what was dug and opened before is coloured at the next look)
+	var img := Image.create_from_data(its.box.size.x, its.box.size.y, false, Image.FORMAT_R8, its.codes)
+	_woods_tex = ImageTexture.create_from_image(img)
+	var colours := ImageTexture.create_from_image(its.colours())
+	for m: ShaderMaterial in [mat, corner_mat]:
+		m.set_shader_parameter("woods", _woods_tex)
+		m.set_shader_parameter("woods_colours", colours)
+		m.set_shader_parameter("woods_box", Vector4(its.box.position.x - LandMap.LOW, its.box.position.y - LandMap.LOW, its.box.size.x, its.box.size.y))
+
+
+## What has been dug there since has the colour of what it is now.
+func _refresh_woods() -> void:
+	if _woods_map == null or _woods_map.dug.size() + _woods_map.opened.size() == _woods_dug:
+		return
+	_woods_dug = _woods_map.dug.size() + _woods_map.opened.size()
+	_dug = -1
+	var tiles: Array = _woods_map.dug.keys()
+	for v in _woods_map.opened:
+		tiles.append_array(_woods_map.veils[int(v)]["tiles"])
+	for i: int in tiles:
+		var at: Vector2i = LandMap.tile(i) - _woods.box.position
+		_woods.codes[at.y * _woods.box.size.x + at.x] = _woods.in_world(_woods_map, i)
+	_woods_tex.update(Image.create_from_data(_woods.box.size.x, _woods.box.size.y, false, Image.FORMAT_R8, _woods.codes))
+
+
+## What every tile is, as the maps draw it.
+func _drawn() -> PackedByteArray:
+	if _woods == null:
+		return map.kinds
+	var out := map.kinds.duplicate()
+	for i: int in _woods.bare:
+		out[i] = LandMap.ROCK
+	return out
+
+
 ## Bring the pictures up to date with what has been seen and dug.
 func _refresh() -> void:
 	if _seen_dirty:
 		_seen_dirty = false
-		seen_img.set_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, explored)
+		seen_img.set_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, explored)
 		seen_tex.update(seen_img)
+	_refresh_woods()
 	if map.dug.size() != _dug or map.opened.size() != _found:
 		_dug = map.dug.size()
 		_found = map.opened.size()
-		kinds_img.set_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, map.kinds)
+		kinds_img.set_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, _drawn())
 		kinds_tex.update(kinds_img)
 
 
@@ -419,6 +478,7 @@ func open() -> bool:
 	_refresh()
 	_push.clear()
 	by_pad = Crafted.on_pad(players, clampi(Net.me(), 0, maxi(players.size() - 1, 0)))
+	_open_on()
 	point = _first_point() if by_pad else screen.get_local_mouse_position()
 	screen.visible = true
 	screen.queue_redraw()
@@ -541,6 +601,8 @@ func _move_point(delta: float) -> void:
 		if (_push[device] as Vector2).length() > push.length():
 			push = _push[device]
 	if push.length() < STICK_DEAD:
+		if not by_pad and clock - _opened_at > 0.4:
+			_shift(_against(point) * MOVE_SPEED * delta)
 		return
 	if not by_pad:
 		by_pad = true
@@ -548,6 +610,11 @@ func _move_point(delta: float) -> void:
 	var on := pointed(pins(), point)
 	var over: bool = not on.is_empty() and not on.has("small")      # (there are too many small ones to be slowed by each)
 	point += push.limit_length(1.0) * POINT_SPEED * (POINT_SLOW if over else 1.0) * delta
+	# (Against the paper's edge the map moves under the cursor instead.)
+	var band := PAPER.grow(-EDGE * 2.0)
+	var past := point - point.clamp(band.position, band.end)
+	if past != Vector2.ZERO:
+		point -= _shift(past.sign() * minf(past.length(), MOVE_SPEED * delta) if absf(past.x * past.y) < 0.01 else past.limit_length(MOVE_SPEED * delta))
 	point = point.clamp(PAPER.position, PAPER.end)
 
 
@@ -570,11 +637,12 @@ func _hop_way(event: InputEvent) -> Vector2:
 ## The cursor hops to the nearest thing that way: what lies straight ahead counts as nearer than what lies aside.
 func hop(way: Vector2) -> void:
 	by_pad = true
-	var on := pointed(pins(), point)
+	var list := pins(true)
+	var on := pointed(list, point)
 	var from: Vector2 = on["at"] if not on.is_empty() else point.clamp(PAPER.position, PAPER.end)
 	var best := {}
 	var least := INF
-	for pin in pins():
+	for pin in list:
 		if pin.has("small"):
 			continue
 		var to: Vector2 = (pin["at"] as Vector2) - from
@@ -587,13 +655,16 @@ func hop(way: Vector2) -> void:
 			best = pin
 	if not best.is_empty():
 		point = best["at"]
+		var band := PAPER.grow(-EDGE * 2.0)
+		point -= _shift(point - point.clamp(band.position, band.end))
 		Sfx.play(self, "click", -18.0, 1.1)
 
 
 ## Everything on the whole map that has a name: [{id, text, at (where it is drawn, dots), reach (how near the cursor
 ## must be), icon (it has one of the places' pictures)}]. Your own cave, each place somebody has found (or all of them
 ## while the lab's switch is on), and the smaller marks (those of map_marks.gd have "small": true, and come last).
-func pins() -> Array:
+## `beyond`: also those the paper does not hold now.
+func pins(beyond := false) -> Array:
 	var l := layout()
 	var dest: Rect2 = l[0]
 	var src: Rect2 = l[1]
@@ -601,7 +672,7 @@ func pins() -> Array:
 	var out: Array = []
 	var add := func(id: String, text: String, tile: Vector2, reach := 5.0, icon := false, aside := Vector2.ZERO) -> void:
 		var at: Vector2 = dest.position + (tile - src.position) * scale + aside
-		if dest.has_point(at):
+		if beyond or dest.has_point(at):
 			out.append({"id": id, "text": text, "at": at.round(), "reach": reach, "icon": icon})
 	add.call("cave", "Your cave", Vector2(map.mouth) + Vector2(0.5, 0.0), 8.0, true)
 	var smoke := smoke_tile()
@@ -609,18 +680,23 @@ func pins() -> Array:
 		if not map.sites.has(name):
 			continue
 		var at: Vector2 = map.sites[name]["at"]
-		if shows(int(at.x), int(at.y)):
+		if shows(floori(at.x), floori(at.y)):
 			# (While Pip is caged the Roost's icon stands under its smoke, which goes up from it.)
 			var burns: bool = name == "roost" and smoke != Vector2.INF
 			add.call(name, str(PLACE_NAMES[name]), smoke if burns else at, 8.0, true, Vector2(0, 8) if burns else Vector2.ZERO)
 	var deep: Dictionary = game.deep_plan if game != null and "deep_plan" in game else {}
 	if deep.get("ok", false) and shows(deep["front"].x, deep["front"].y):
 		add.call("deep", "Deep Quarry", Vector2(deep["front"]) + Vector2(0.5, 0.5), 8.0, true)
+	for p in _woods_map.places if _woods_map != null else []:       # (Hollowoak Forest's, by the same rule)
+		if shows(floori(p["at"].x), floori(p["at"].y)) and game.biomes.has_found(p["id"]):
+			add.call(p["id"], p["name"], Vector2(p["at"]), 8.0, true)
+	for m in _asked_for():
+		add.call(m["id"], m["text"], m["at"], m["r"] * scale)
 	var ways = game.waystones if game != null and "waystones" in game else null
 	if ways != null:
 		for m in ways.marks(true):
 			add.call("waystone", "Waystone" if m[1] else "Broken waystone", m[0])
-	_set_apart(out, dest)
+	_set_apart(out, dest if not beyond else dest.grow(5000.0))
 	if smoke != Vector2.INF and not out.any(func(o): return o["id"] == "roost"):
 		add.call("smoke", "Smoke", smoke, 7.0, false, Vector2(0, -5))
 	if light_tile() != Vector2.INF:
@@ -690,6 +766,9 @@ func _draw_icon(ci: CanvasItem, id: String, c: Vector2) -> void:
 	var cell := float(book.get("cell", 16))
 	var k: int = (book.get("order", []) as Array).find(id)
 	var tex: Texture2D = Art.texture(ICONS) if k >= 0 else null
+	if k < 0 and _woods_map != null:
+		k = (Art.json("forest/signs.json").get("order", []) as Array).find(Signs.SIGNS.get(id, id))
+		tex = Art.texture("forest/icons.png") if k >= 0 else null
 	if tex != null:
 		ci.draw_texture_rect_region(tex, Rect2(c - Vector2(cell, cell) * 0.5, Vector2(cell, cell)), Rect2(cell * float(k), 0.0, cell, cell))
 	else:
@@ -721,7 +800,7 @@ func tile_at(at: Vector2) -> Vector2i:
 	var l := layout()
 	var dest: Rect2 = l[0]
 	if not dest.has_point(at):
-		return Vector2i(-1, -1)
+		return LandMap.NOWHERE
 	var t: Vector2 = (l[1] as Rect2).position + (at - dest.position) / float(l[2])
 	return Vector2i(t.floor())
 
@@ -729,17 +808,17 @@ func tile_at(at: Vector2) -> Vector2i:
 ## Where the squad would land for a click on `tile`: itself if it can be stood on, else the nearest tile that can
 ## within GO_NEAR, else (-1, -1).
 func landing(tile: Vector2i) -> Vector2i:
-	if tile.x < 0 or not map.region.has_point(tile):
-		return Vector2i(-1, -1)
+	if tile == LandMap.NOWHERE or not map.all_ground().has_point(tile):
+		return LandMap.NOWHERE
 	if nav != null:
 		var free: Vector2i = nav.nearest_free(tile, GO_NEAR)
-		return free if free.x >= 0 and map.walkable(free.x, free.y) else Vector2i(-1, -1)
+		return free if free != LandMap.NOWHERE and map.walkable(free.x, free.y) else LandMap.NOWHERE
 	for r in GO_NEAR + 1:
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				if maxi(absi(dx), absi(dy)) == r and map.walkable(tile.x + dx, tile.y + dy):
 					return tile + Vector2i(dx, dy)
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## The lab's click at a point of the screen: the squad goes there (and the map closes), or the map says why not.
@@ -747,7 +826,7 @@ func click(at: Vector2) -> bool:
 	if not is_open or not lab_on():
 		return false
 	var to := landing(tile_at(at))
-	if to.x < 0:
+	if to == LandMap.NOWHERE:
 		note = "Can't go there"
 		note_until = clock + NOTE_TIME
 		Sfx.play(self, "click", -8.0, 0.6)
@@ -794,7 +873,30 @@ func _free_beside(tile: Vector2i, taken: Array) -> Vector2i:
 # --- What is saved (with the world) ---------------------------------------------------------
 
 func world_data() -> Dictionary:
-	return {"seen": Marshalls.raw_to_base64(explored.compress(FileAccess.COMPRESSION_DEFLATE)), "camps": marks.data()}
+	var box := _seen_box()
+	var rows := PackedByteArray()
+	for y in range(box.position.y, box.end.y):
+		var from := LandMap.key(box.position.x, y)
+		rows.append_array(explored.slice(from, from + box.size.x))
+	return {"seen": Marshalls.raw_to_base64(rows.compress(FileAccess.COMPRESSION_DEFLATE)), "camps": marks.data(),
+		"seen_box": [box.position.x, box.position.y, box.size.x, box.size.y]}
+
+
+## The box of tiles that holds all that has been seen (one tile, unseen, where nothing has).
+func _seen_box() -> Rect2i:
+	var x0 := LandMap.ROW
+	var x1 := 0
+	var y0 := LandMap.ROW
+	var y1 := 0
+	for y in LandMap.ROW:
+		var row := explored.slice(y * LandMap.ROW, (y + 1) * LandMap.ROW)
+		var first := row.find(255)
+		if first >= 0:
+			x0 = mini(x0, first)
+			x1 = maxi(x1, row.rfind(255) + 1)
+			y0 = mini(y0, y)
+			y1 = y + 1
+	return Rect2i(x0 + LandMap.LOW, y0 + LandMap.LOW, x1 - x0, y1 - y0) if x1 > x0 else Rect2i(map.mouth, Vector2i.ONE)
 
 
 ## The camps crossed out, for the two computers of an online game to compare.
@@ -807,15 +909,34 @@ func set_world_data(d: Dictionary) -> void:
 	marks.set_data(d.get("camps"))
 	if not d.get("seen") is String:
 		return
+	# (Before the land grew past the Highlands all of it was saved, 768 tiles by 768 from tile (0, 0).)
+	var b = d.get("seen_box", [0, 0, LandMap.SIZE, LandMap.SIZE])
+	if not b is Array or b.size() != 4:
+		return
+	var box := Rect2i(int(b[0]), int(b[1]), int(b[2]), int(b[3]))
 	var text := str(d["seen"])
-	if text.length() % 4 != 0 or not RegEx.create_from_string("^[A-Za-z0-9+/]*={0,2}$").search(text):
+	if box.size.x < 1 or box.size.y < 1 or not LandMap.WHOLE.encloses(box) or text.length() % 4 != 0 or not RegEx.create_from_string("^[A-Za-z0-9+/]*={0,2}$").search(text):
 		return
 	var raw := Marshalls.base64_to_raw(text)
 	if raw.is_empty():
 		return
-	var back := raw.decompress(LandMap.SIZE * LandMap.SIZE, FileAccess.COMPRESSION_DEFLATE)
-	if back.size() != LandMap.SIZE * LandMap.SIZE:
+	var rows := raw.decompress(box.size.x * box.size.y, FileAccess.COMPRESSION_DEFLATE)
+	if rows.size() != box.size.x * box.size.y:
 		return
+	var back := PackedByteArray()
+	var before := box.position.x - LandMap.LOW
+	var after := PackedByteArray()
+	after.resize(LandMap.ROW - before - box.size.x)
+	var ahead := PackedByteArray()
+	ahead.resize(before)
+	var above := PackedByteArray()
+	above.resize((box.position.y - LandMap.LOW) * LandMap.ROW)
+	back.append_array(above)
+	for y in box.size.y:
+		back.append_array(ahead)
+		back.append_array(rows.slice(y * box.size.x, (y + 1) * box.size.x))
+		back.append_array(after)
+	back.resize(LandMap.COUNT)
 	explored = back
 	_seen_dirty = true
 	if seen_img != null:
@@ -893,7 +1014,7 @@ func _draw_corner_land() -> void:
 	var r := rect()
 	corner_land.position = r.position
 	corner_land.size = r.size
-	corner_land.draw_texture_rect_region(kinds_tex, Rect2(Vector2.ZERO, r.size), Rect2(corner_from(), Vector2(VIEW, VIEW)))
+	corner_land.draw_texture_rect_region(kinds_tex, Rect2(Vector2.ZERO, r.size), Rect2(corner_from() - Vector2(LandMap.WHOLE.position), Vector2(VIEW, VIEW)))
 
 
 func _draw_corner_marks() -> void:
@@ -948,6 +1069,8 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((m[1] as Vector2) - top_left) * scale
 			if inside.grow(-4.0).has_point(at):
 				marks._put(ci, m[0], m[3], at)
+	for m in _asked_for():
+		Herbalist.draw_mark(ci, m, r, top_left, scale)
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -959,6 +1082,11 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			col = Color(col, 0.5)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), PLATE)
 		ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), col)
+
+
+## What the forest's herbalist has drawn on the maps (biomes.gd).
+func _asked_for() -> Array:
+	return game.biomes.marks() if game != null and "biomes" in game and game.biomes != null else []
 
 
 ## A waystone's mark at `c` (screen pixels): a standing stone, grey while it is broken, its spiral amber once it is lit.
@@ -1058,22 +1186,77 @@ func area() -> Rect2:
 	return Rect2(24.0, 34.0, 592.0, 294.0)
 
 
-## The part of the land the whole map shows (tiles): everything that has been seen, with a little room around it.
+## With another biome on it the whole map is wider than the paper: it stays as big as the Highlands alone are drawn, opens
+## on whoever opened it, and moves when the cursor is pushed against an edge (Claude's: small enough to show all of it at
+## once it was half that size, too small to read on a Steam Deck).
+const EDGE := 16.0                 # dots from the paper's edge where the mouse moves the map ...
+const MOVE_SPEED := 260.0          # ... and dots a second it moves at most
+const MORE_COL := Color("#efe0b8")
+var _view := Vector2.INF           # the tile in the middle of the paper (INF: wherever the players are)
+
+
+func _open_on() -> void:
+	_view = _middle() / TILE
+	var p = players[clampi(Net.me(), 0, players.size() - 1)] if not players.is_empty() else null
+	if is_instance_valid(p):
+		_view = p.global_position / TILE
+
+
+## Moves the map under the paper by `by` dots (only where there is more of it that way). -> how far it went.
+func _shift(by: Vector2) -> Vector2:
+	var was: Array = layout()
+	if not was[3]:
+		return Vector2.ZERO
+	_view = (was[1] as Rect2).get_center() + by / float(was[2])
+	var now: Array = layout()
+	_view = (now[1] as Rect2).get_center()
+	return ((now[1] as Rect2).position - (was[1] as Rect2).position) * float(was[2])
+
+
+## How far past the paper's edge band `at` lies, 0 to 1 each way: the way the mouse moves the map.
+func _against(at: Vector2) -> Vector2:
+	var out := Vector2.ZERO
+	for a in 2:
+		var low := PAPER.position[a] + EDGE - at[a]
+		var high := at[a] - (PAPER.end[a] - EDGE)
+		out[a] = clampf(high / EDGE, 0.0, 1.0) - clampf(low / EDGE, 0.0, 1.0)
+	return out
+
+
+## Small arrows on the paper's edges, where there is more of the land that way.
+func _draw_more(ci: CanvasItem, src: Rect2) -> void:
+	var all_ := shown_tiles()
+	var mid := PAPER.get_center()
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var more := (all_.end - src.end).dot(d) if d.x + d.y > 0.0 else (all_.position - src.position).dot(d)
+		if more < 1.0:
+			continue
+		var at := mid + d * (PAPER.size * 0.5 - Vector2(12, 12)) + (Vector2(0, 8) if d == Vector2.UP else Vector2.ZERO)
+		for ink: Array in [[1.5, PLATE], [0.0, MORE_COL]]:
+			for k in range(-1, 6) if ink[0] > 0.0 else range(0, 5):
+				var line := d.orthogonal().abs() * minf(5.0 - k + ink[0], 6.0)
+				ci.draw_rect(Rect2((at + d * k - line).floor(), line * 2.0 + Vector2.ONE), ink[1])
+
+
+## The part of the land there is to show (tiles): everything that has been seen, with a little room around it.
 func shown_tiles() -> Rect2:
+	return _shown_in(map.all_ground())
+
+
+func _shown_in(region: Rect2i) -> Rect2:
 	if lab_on():
-		return Rect2(map.region).grow(2.0)
-	var lo := Vector2i(LandMap.SIZE, LandMap.SIZE)
-	var hi := Vector2i(-1, -1)
-	var region: Rect2i = map.region
+		return Rect2(region).grow(2.0)
+	var lo := LandMap.WHOLE.end
+	var hi := LandMap.WHOLE.position - Vector2i.ONE
 	for y in range(region.position.y, region.end.y):
-		var row := explored.slice(y * LandMap.SIZE + region.position.x, y * LandMap.SIZE + region.end.x)
+		var row := explored.slice(LandMap.key(region.position.x, y), LandMap.key(region.end.x, y))
 		var first := row.find(255)
 		if first < 0:
 			continue
 		var last := row.rfind(255)
 		lo = Vector2i(mini(lo.x, region.position.x + first), mini(lo.y, y))
 		hi = Vector2i(maxi(hi.x, region.position.x + last), maxi(hi.y, y))
-	if hi.x < 0:
+	if hi.x < lo.x:
 		lo = map.mouth - Vector2i(20, 12)
 		hi = map.mouth + Vector2i(20, 12)
 	var r := Rect2(Vector2(lo), Vector2(hi - lo) + Vector2.ONE).grow(6.0)
@@ -1083,6 +1266,8 @@ func shown_tiles() -> Rect2:
 		r = r.merge(Rect2(smoke - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
 	if light_tile() != Vector2.INF:
 		r = r.merge(Rect2(light_tile() - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
+	for m in _asked_for():
+		r = r.merge(Rect2(m["at"], Vector2.ZERO).grow(m["r"] + 6.0))
 	# Never closer than three screen pixels a tile.
 	var a := area()
 	var least := a.size / 3.0
@@ -1093,17 +1278,34 @@ func shown_tiles() -> Rect2:
 	return r
 
 
-## Where the whole map is drawn: [the rectangle on the screen, the tiles it shows, screen pixels a tile].
+## Screen pixels a tile when `src` is to fit. Whole ones once there is room for two or more; between one and two it
+## fills the space, so the map is not drawn needlessly small.
+func _scale_of(src: Rect2) -> float:
+	var scale := minf(area().size.x / src.size.x, area().size.y / src.size.y)
+	return floorf(scale) if scale >= 2.0 else scale
+
+
+## Where the whole map is drawn: [the rectangle on the screen, the tiles it shows, screen pixels a tile, whether there is more
+## of it than the paper holds].
 func layout() -> Array:
 	var a := area()
 	var src := shown_tiles()
-	# Whole pixels a tile once there is room for two or more; between one and two it fills the space, so the map is
-	# not drawn needlessly small.
-	var scale := minf(a.size.x / src.size.x, a.size.y / src.size.y)
-	if scale >= 2.0:
-		scale = floorf(scale)
+	var scale := _scale_of(src)
+	if _woods_map != null:
+		var own := _scale_of(_shown_in(map.region))
+		if own > scale + 0.01:
+			return _part_of(src.grow_individual(12.0 / own, 30.0 / own, 12.0 / own, 12.0 / own), own)      # (room for a mark at its edge, clear of the name's plate)
 	var size := src.size * scale
-	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale]
+	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale, false]
+
+
+## The part of `src` round `_view` that fills the paper at `scale`.
+func _part_of(src: Rect2, scale: float) -> Array:
+	var size := PAPER.size / scale
+	var from := (_view if _view != Vector2.INF else _middle() / TILE) - size * 0.5
+	for a in 2:
+		from[a] = src.get_center()[a] - size[a] * 0.5 if src.size[a] <= size[a] else clampf(from[a], src.position[a], src.end[a] - size[a])
+	return [PAPER, Rect2((from * scale).round() / scale, size), scale, true]
 
 
 ## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does). The
@@ -1147,10 +1349,11 @@ func _draw_screen() -> void:
 		screen.add_child(land)
 	land.position = dest.position
 	land.size = dest.size
-	land.set_meta("src", src)
+	land.set_meta("src", Rect2(src.position - Vector2(LandMap.WHOLE.position), src.size))      # (the picture begins at the whole land's corner)
 	mat.set_shader_parameter("on_paper", true)
 	mat.set_shader_parameter("dots", scale)
-	mat.set_shader_parameter("whole", Vector4(map.region.position.x, map.region.position.y, map.region.end.x, map.region.end.y))
+	var ground := map.all_ground()
+	mat.set_shader_parameter("whole", Vector4(ground.position.x, ground.position.y, ground.end.x, ground.end.y) - Vector4.ONE * LandMap.LOW)
 	land.queue_redraw()
 	# The marks and the names go over it, on a child drawn after it.
 	var over := screen.get_node_or_null("Over") as Control
@@ -1186,6 +1389,8 @@ func _draw_over() -> void:
 	for pin in list:
 		if pin["id"] in MapMarks.WHOSE:
 			marks.draw(over, pin)
+	if layout()[3]:
+		_draw_more(over, src)
 	# What is pointed at: its name on a small slip.
 	if not on.is_empty():
 		var r := slip_rect(on)
@@ -1205,7 +1410,7 @@ func _draw_over() -> void:
 	# The lab's click: where it would take the squad.
 	if lab_on():
 		var to := landing(tile_at(point))
-		if to.x >= 0:
+		if to != LandMap.NOWHERE:
 			var c := (dest.position + (Vector2(to) + Vector2(0.5, 0.5) - src.position) * scale).round()
 			over.draw_rect(Rect2(c - Vector2(3, 3), Vector2(7, 7)), AMBER, false, 1.0)
 	if by_pad and on.is_empty():         # (on something, the frame round it says so)

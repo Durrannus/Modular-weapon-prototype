@@ -159,7 +159,7 @@ func _thorns_along(at: Vector2, way: Vector2) -> float:
 	while far <= SHOVE_TILES * TILE:
 		var t: Vector2i = nav.tile_of(at + way * far)
 		if not nav.map.walkable(t.x, t.y):
-			var i := t.y * ForestMap.SIZE + t.x
+			var i := ForestMap.key(t.x, t.y)
 			return far if nav.map.thick[i] == ForestMap.BRAMBLES or nav.map.kinds[i] == ForestMap.WATER else -1.0
 		far += 16.0
 	return -1.0

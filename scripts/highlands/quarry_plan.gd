@@ -190,9 +190,9 @@ static func _shrine(map: LandMap, first: Vector2i, dir: Vector2i) -> Dictionary:
 	var front := (Vector2(mouth) + Vector2(side) * 0.5 + Vector2(0.5, 0.5) + Vector2(dir) * 0.5) * 16.0
 	# A lantern beside the rockfall on the cut's side, so the job is seen from across the Quarry (the cut is dark by
 	# day): the open tile next to where the kegs are put, either side. (-1, -1) where neither is open.
-	var by := Vector2i(-1, -1)
+	var by := LandMap.NOWHERE
 	for t: Vector2i in [mouth + side * 2, mouth - side]:
-		if by.x < 0 and map.walkable(t.x, t.y) and map.veil_at(t.x, t.y) < 0:
+		if by == LandMap.NOWHERE and map.walkable(t.x, t.y) and map.veil_at(t.x, t.y) < 0:
 			by = t
 	return {"dir": dir, "way": way, "fall": fall, "room": room, "slab": slab, "stone": stone, "lamp": lamp,
 		"keeps": keeps, "front": front, "mouth": mouth, "by": by}
@@ -254,13 +254,13 @@ static func _hut(map: LandMap, plan: Dictionary, own: Dictionary, avoid: Array) 
 
 ## The open ground that can be walked to from tile c without going more than `far` tiles from it: {tile: true}.
 static func _own_ground(map: LandMap, c: Vector2i, far: int) -> Dictionary:
-	var start := Vector2i(-1, -1)
+	var start := LandMap.NOWHERE
 	for ring in range(0, 4):
 		for j in range(-ring, ring + 1):
 			for i in range(-ring, ring + 1):
-				if start.x < 0 and maxi(absi(i), absi(j)) == ring and map.walkable(c.x + i, c.y + j):
+				if start == LandMap.NOWHERE and maxi(absi(i), absi(j)) == ring and map.walkable(c.x + i, c.y + j):
 					start = c + Vector2i(i, j)
-	if start.x < 0:
+	if start == LandMap.NOWHERE:
 		return {}
 	var seen := {start: true}
 	var stack: Array = [start]
@@ -288,7 +288,7 @@ static func _kegs(map: LandMap, plan: Dictionary, pocket: Dictionary, avoid_: Ar
 	var put := func(middle: Vector2, want: Vector2, reach: float, where: String) -> bool:
 		for need in [9, 6, 4]:
 			var t := LootPlan._stand(map, middle, want, reach, need, avoid)
-			if t.x < 0 or not map.reached(seen, t.x, t.y):
+			if t == LandMap.NOWHERE or not map.reached(seen, t.x, t.y):
 				continue
 			avoid.append(t)
 			out.append({"tile": t, "foot": Vector2(t.x * 16 + 8, t.y * 16 + 12), "where": where})
@@ -337,12 +337,12 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 			for x in range(room.position.x, room.end.x):
 				map.set_kind(x, y, LandMap.FLOOR)
 		_clear_cut(map, plan["cut"])
-		var by: Vector2i = plan.get("by", Vector2i(-1, -1))
+		var by: Vector2i = plan.get("by", LandMap.NOWHERE)
 		for t in map.things:
-			var d := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16) - by
+			var d := LandMap.tile_at(int(t["x"]), int(t["y"])) - by
 			if by.x >= 0 and (d == Vector2i.ZERO or (str(t.get("n", "")) == "lantern" and maxi(absi(d.x), absi(d.y)) <= 3)):
-				by = Vector2i(-1, -1)              # (something stands there, or the land's own lantern lights the place)
-		if by.x >= 0:
+				by = LandMap.NOWHERE              # (something stands there, or the land's own lantern lights the place)
+		if by != LandMap.NOWHERE:
 			map.stamp_thing({"n": "lantern", "x": by.x * 16 + 8, "y": by.y * 16 + 12, "f": false})
 			map.stamp_lamp({"x": by.x * 16 + 8, "y": by.y * 16 + 6, "r": 46})
 		for k in plan["keeps"]:
@@ -356,8 +356,8 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		var tiles := PackedInt32Array()
 		for y in range(room.position.y, room.end.y):
 			for x in range(room.position.x, room.end.x):
-				tiles.append(y * LandMap.SIZE + x)
-		tiles.append(wall.y * LandMap.SIZE + wall.x)
+				tiles.append(LandMap.key(x, y))
+		tiles.append(LandMap.key(wall.x, wall.y))
 		tiles.sort()
 		var was := PackedByteArray()
 		var v := map.veils.size()
@@ -383,11 +383,11 @@ static func shut(map: LandMap, plan: Dictionary) -> void:
 	var tiles := PackedInt32Array()
 	for t: Vector2i in plan["way"]:
 		if not (t in plan["fall"]):
-			tiles.append(t.y * LandMap.SIZE + t.x)
+			tiles.append(LandMap.key(t.x, t.y))
 	var room: Rect2i = plan["room"]
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
-			tiles.append(y * LandMap.SIZE + x)
+			tiles.append(LandMap.key(x, y))
 	tiles.sort()
 	var was := PackedByteArray()
 	var v := map.veils.size()
@@ -432,7 +432,7 @@ static func _clear_cut(map: LandMap, cut: Rect2i) -> void:
 	for t in map.things.duplicate():
 		if str((t as Dictionary).get("n", "")) in ["barrel", "rubble"] and box.has_point(Vector2i(int(t["x"]), int(t["y"]))):
 			map.things.erase(t)
-			LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)
+			LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(t["x"]), int(t["y"])), t)
 
 
 ## Where the Split thread lies on this land, for finds.gd, before it is known whether the land has a Deep Quarry to hold

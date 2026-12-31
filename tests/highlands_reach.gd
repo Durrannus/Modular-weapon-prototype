@@ -7,6 +7,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Landing := preload("res://scripts/highlands/landing.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -187,8 +188,8 @@ func _steps_aside(land: LandMap, kind: Dictionary, new: Dictionary) -> void:
 	_check(again.chests_moved == {id: to + Vector2i(1, 0)} and again.chest_plan.any(func(c): return int(c["id"]) == id and c["tile"] == to + Vector2i(1, 0)), "the save keeps where it went")
 	var walled = _laid({"seed": 424242, "land": WorldGen.GEN, "built": {"walls": [[to.x, to.y, "wood"]]}}.merged(kind, true))
 	_check(walled.chests_moved.has(id) and walled.chests_moved[id] != to, "never onto what somebody built: %s, not %s" % [walled.chests_moved.get(id), to])
-	var slid: Array = [[to.y * LandMap.SIZE + to.x, LandMap.ROCK]]
-	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "filled": slid}.merged(kind, true))
+	var slid: Array = [[LandMap.key(to.x, to.y), LandMap.ROCK]]
+	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "count": SaveCount.NOW, "filled": slid}.merged(kind, true))
 	var away: Vector2i = rocks.chests_moved.get(id, to)
 	_check(rocks.map.filled.has(int(slid[0][0])) and maxi(absi(away.x - to.x), absi(away.y - to.y)) > 1, "nor under or right beside rock that slid there: %s" % away)
 	for g in [fresh, older, again, walled, rocks]:
@@ -205,7 +206,7 @@ func _tree_gone() -> void:
 	var there := Vector2i(428, 310)          # (as far from the tree as the room goes)
 	var veil: Dictionary = plain.map.veils[room]
 	for k in veil["tiles"].size():
-		var t := Vector2i(int(veil["tiles"][k]) % LandMap.SIZE, int(veil["tiles"][k]) / LandMap.SIZE)
+		var t := LandMap.tile(int(veil["tiles"][k]))
 		if not LandMap.rocky(int(veil["kinds"][k])) and Vector2(t).distance_to(spot) > Vector2(there).distance_to(spot):
 			there = t
 	plain.free()

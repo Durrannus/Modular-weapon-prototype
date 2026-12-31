@@ -154,7 +154,7 @@ func _in_reach(at: Vector2, near: Array) -> bool:
 	if homes != null and homes.stands(t):
 		return false
 	var nav = Landing._nav(game) if game != null else null
-	if nav != null and nav.blocked.has(t.y * LandMap.SIZE + t.x):
+	if nav != null and nav.blocked.has(LandMap.key(t.x, t.y)):
 		return false
 	if game != null and "stations" in game and game.stations != null:
 		for spot in game.stations.spots:
@@ -177,7 +177,7 @@ func _hidden(at: Vector2, near: Array) -> bool:
 	if homes != null and homes.stands(t):
 		return true
 	var nav = Landing._nav(game) if game != null else null
-	return nav != null and nav.blocked.has(t.y * LandMap.SIZE + t.x)
+	return nav != null and nav.blocked.has(LandMap.key(t.x, t.y))
 
 
 ## No rock and no wall between the two (a thing that falls in a room stays in the room). A place that is itself in

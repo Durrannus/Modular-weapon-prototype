@@ -190,7 +190,7 @@ func _below(g, kind: int, from := 0) -> Vector2:
 	var n := 0
 	for y in range(1, LandMap.SIZE - 2):
 		for x in range(1, LandMap.SIZE - 1):
-			if m.kinds[y * LandMap.SIZE + x] == kind and m.ore_shows(x, y) and m.walkable(x, y + 1) and m.walkable(x, y + 2) and _calm(g, Vector2i(x, y + 1)):
+			if m.kinds[LandMap.key(x, y)] == kind and m.ore_shows(x, y) and m.walkable(x, y + 1) and m.walkable(x, y + 2) and _calm(g, Vector2i(x, y + 1)):
 				n += 1
 				if n > from:
 					return Vector2(x + 0.5, y + 1.35) * TILE

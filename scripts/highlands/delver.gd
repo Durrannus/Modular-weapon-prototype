@@ -141,7 +141,7 @@ func _sense_chests() -> void:
 # --- Vein Breaker and what an ore teaches ----------------------------------------------------------
 
 static func key(t: Vector2i) -> int:
-	return t.y * LandMap.SIZE + t.x
+	return LandMap.key(t.x, t.y)
 
 
 ## Has a Vein Breaker cracked this tile?
@@ -182,7 +182,7 @@ func mined(i: int, t: Vector2i, kind: int) -> void:
 func crack_marks(clock: float) -> Array:
 	var out: Array = []
 	for k in cracks:
-		var t := Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)
+		var t := LandMap.tile(int(k))
 		if map.ore_shows(t.x, t.y):
 			out.append({"hits": 1.0 - SHARE, "need": 1.0, "at": clock, "target": {"tile": t, "kind": map.kind(t.x, t.y)}})
 	return out
@@ -385,13 +385,13 @@ func _spots(i: int) -> Array:
 	return spots
 
 
-## Where player i would set theirs up: the tile they aim at, else the nearest free one round them. Vector2i(-1, -1):
+## Where player i would set theirs up: the tile they aim at, else the nearest free one round them. LandMap.NOWHERE:
 ## there is no room.
 func room_for(i: int) -> Vector2i:
 	var here := _here(i)
 	var spots := _spots(i)
 	var aim: Vector2i = spots[0]
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := INF
 	for t in spots:
 		var d := Vector2(t - aim).length() + Vector2(t - here).length() * 0.5
@@ -407,7 +407,7 @@ func why_no_anvil(i: int) -> String:
 		return "Only a Delver with Field Anvil can."
 	if game.fight_near(i):
 		return "Not with something after you."
-	return "" if room_for(i).x >= 0 else why_no_room(i)
+	return "" if room_for(i) != LandMap.NOWHERE else why_no_room(i)
 
 
 ## Why none of the tiles round player i will have it (version 162; it was "There is no room for it here." for all). The
@@ -431,7 +431,7 @@ func set_up(i: int) -> String:
 		return no
 	var t := room_for(i)
 	take_up(_name(i))
-	no = game.homes.put(PIECE, t, Vector2i(-1, -1), 0, i)
+	no = game.homes.put(PIECE, t, LandMap.NOWHERE, 0, i)
 	if no == "":
 		anvils[_name(i)] = t
 		if game.stations != null and not Net.away(i):

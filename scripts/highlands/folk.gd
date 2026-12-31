@@ -339,18 +339,18 @@ var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest d
 var _new: Dictionary = Art.json(NEW_BOOK).get("actors", {})   # their book (art/folk/new/folk.json)
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
-var _pip_tile := Vector2i(-1, -1)     # the tile shut to whoever finds a way by the tiles, because he stands there
+var _pip_tile := LandMap.NOWHERE     # the tile shut to whoever finds a way by the tiles, because he stands there
 var pip_entry := {}                # his entry in the game's interactables, once he is at the base
 ## His room (helpers.gd).
 var room_bed := -1                 # the tile number of the bedroll he sleeps on (-1: he camps at the cave mouth)
-var room_tile := Vector2i(-1, -1)  # the tile he stands on in his room
+var room_tile := LandMap.NOWHERE  # the tile he stands on in his room
 var room_ok := false               # his room is finished, as it is now
 var kept_open := false             # his shop was open before there were rooms, or his room went with a land laid out again
 var room_lacks: Array = []         # the list on the screen: [[words, is it done?]], [] while it is not shown
 var _room_seen := -1               # build.gd's `touched` when the rooms were last looked at
 var _rooms: Array = []             # and what was seen then
 var _moving := 0.0                 # seconds of his fading over still to go ...
-var _move_to := Vector2i(-1, -1)   # ... to this tile ((-1, -1): the cave mouth)
+var _move_to := LandMap.NOWHERE   # ... to this tile ((-1, -1): the cave mouth)
 var _list_due := 0.0
 var layer: CanvasLayer
 var panel: Control
@@ -422,7 +422,7 @@ func pip_landing() -> Vector2:
 
 ## Where he lives: in his room, or beside the cave mouth until he has one.
 func pip_home() -> Vector2:
-	return pip_camp() if room_tile.x < 0 else (Vector2(room_tile) + Vector2(0.5, 0.75)) * TILE
+	return pip_camp() if room_tile == LandMap.NOWHERE else (Vector2(room_tile) + Vector2(0.5, 0.75)) * TILE
 
 
 func pip_camp() -> Vector2:
@@ -742,9 +742,9 @@ func _pip_stands(feet: Vector2) -> void:
 	var t := _stands_on(feet)
 	if t == _pip_tile or foes == null or foes.nav == null:
 		return
-	if _pip_tile.x >= 0:
+	if _pip_tile != LandMap.NOWHERE:
 		foes.nav.unblock(_pip_tile)
-	_pip_tile = Vector2i(-1, -1)
+	_pip_tile = LandMap.NOWHERE
 	if foes.nav.is_free(t):
 		_pip_tile = t
 		_block(t)
@@ -1012,7 +1012,7 @@ func _tick_room(delta: float) -> void:
 		if was > MOVE_TIME * 0.5 and _moving <= MOVE_TIME * 0.5:
 			room_tile = _move_to
 			_place_pip()
-			if room_tile.x >= 0:
+			if room_tile != LandMap.NOWHERE:
 				cheer_base = BASE_CHEER
 				Sfx.play(game, "pickup", -8.0, 1.0)
 		if pip_actor != null:
@@ -1036,9 +1036,9 @@ func _look_at_rooms(homes) -> void:
 		var new_room := room_bed < 0
 		room_bed = int(home["bed"])
 		Helpers.lives(homes, NAME, room_bed)
-		if room_tile.x < 0 or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
+		if room_tile == LandMap.NOWHERE or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
 			var to := Helpers.stand(homes, home)
-			_go_to(homes, to if to.x >= 0 else homes.tile_at(room_bed), opening)
+			_go_to(homes, to if to != LandMap.NOWHERE else homes.tile_at(room_bed), opening)
 		if new_room:
 			loot.say("Pip's room is done. He is moving in, and his shop is open.")
 			game.save_now()
@@ -1057,7 +1057,7 @@ func _look_at_rooms(homes) -> void:
 		# His bed is gone: back to the cave mouth.
 		room_bed = -1
 		Helpers.lives(homes, NAME, -1)
-		_go_to(homes, Vector2i(-1, -1), opening)
+		_go_to(homes, LandMap.NOWHERE, opening)
 
 
 func _go_to(homes, tile: Vector2i, now: bool) -> void:
@@ -2024,7 +2024,7 @@ func set_world_data(d) -> void:
 	found = {}
 	cage_hits = 0
 	room_bed = -1
-	room_tile = Vector2i(-1, -1)
+	room_tile = LandMap.NOWHERE
 	room_ok = false
 	kept_open = false
 	_room_seen = -1
@@ -2071,6 +2071,8 @@ func _redraw() -> void:
 ## tracker). The steps between those that the game has and the Bible's list does not are Claude's words, as short.
 ## "": nothing to show (Rattlecrown beaten: what the Bible's later lines send you to is not built).
 func aim() -> String:
+	if _biomes() != null and _biomes().aim_there() != "":
+		return _biomes().aim_there()
 	if pip < 3:
 		if pip == 0 and found.has("roost") or pip == 1 and not freed_said:
 			return "Clear the roost and break Pip's cage."
@@ -2084,6 +2086,8 @@ func aim() -> String:
 	# (His room first; never in the way of a fight with Rattlecrown that is open, or of what he left.)
 	if not shop_open() and (c == null or not (c.gate_open or c.fighting() or str(q.get("id", "")) in ["hoard", "twice"])):
 		return ROOM_AIM
+	if (c == null or not c.fighting() and not str(q.get("id", "")) in ["hoard", "twice"]) and _biomes() != null and _biomes().aim_home() != "":
+		return _biomes().aim_home()
 	if c == null:
 		return "Find a way into the Scrapyard."
 	if q.is_empty():
@@ -2100,6 +2104,11 @@ func aim() -> String:
 		return journal
 	var hint: String = game.levels.hints.aim(q, pieces()) if game != null and "levels" in game and game.levels != null else ""
 	return hint if hint != "" else "Find a way into the Scrapyard."
+
+
+## (What Hollowoak Forest's people ask for: biomes.gd.)
+func _biomes():
+	return game.biomes if game != null and "biomes" in game else null
 
 
 const AIM_ROOM := 118.0            # how wide the aim's words may run before they go onto a second line

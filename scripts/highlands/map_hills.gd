@@ -22,11 +22,7 @@ var _out := [PackedByteArray()]       # where the thread puts the picture (its o
 
 
 func _init() -> void:
-	var blank := PackedByteArray()
-	blank.resize(LandMap.SIZE * LandMap.SIZE * 2)
-	for n in LandMap.SIZE * LandMap.SIZE:
-		blank[n * 2] = 128
-	tex = ImageTexture.create_from_image(Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_RG8, blank))
+	tex = ImageTexture.create_from_image(_level())
 
 
 ## The picture is made afresh if the land has changed since.
@@ -34,7 +30,7 @@ func ask(map: LandMap) -> void:
 	if _job >= 0 or map.kinds == _of:
 		return
 	_of = map.kinds.duplicate()
-	var region := map.region
+	var region := map.all_ground()
 	var kinds := _of
 	var out := _out
 	_job = WorkerThreadPool.add_task(func(): out[0] = work(kinds, region), false, "the hills on the map")
@@ -52,20 +48,24 @@ func settle() -> void:
 		return
 	WorkerThreadPool.wait_for_task_completion(_job)
 	_job = -1
-	tex.update(Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_RG8, _out[0]))
+	tex.update(Image.create_from_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_RG8, _out[0]))
+
+
+## A land without a slope anywhere.
+static func _level() -> Image:
+	var img := Image.create_empty(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_RG8)
+	img.fill(Color8(128, 0, 0))
+	return img
 
 
 ## The picture's bytes, two a tile.
 static func work(kinds: PackedByteArray, region: Rect2i) -> PackedByteArray:
-	var size := LandMap.SIZE
+	var size := LandMap.ROW
 	var high := _heights(kinds, region)
-	var out := PackedByteArray()
-	out.resize(size * size * 2)
-	for n in size * size:
-		out[n * 2] = 128
-	for y in range(maxi(region.position.y, 1), mini(region.end.y, size - 1)):
-		for x in range(maxi(region.position.x, 1), mini(region.end.x, size - 1)):
-			var k := y * size + x
+	var out := _level().get_data()
+	for y in range(maxi(region.position.y, LandMap.LOW + 1), mini(region.end.y, LandMap.END - 1)):
+		for x in range(maxi(region.position.x, LandMap.LOW + 1), mini(region.end.x, LandMap.END - 1)):
+			var k := LandMap.key(x, y)
 			var h := high[k]
 			if h == 0:
 				continue
@@ -81,23 +81,23 @@ static func work(kinds: PackedByteArray, region: Rect2i) -> PackedByteArray:
 
 ## How high each tile of rock stands: its way to the nearest open ground, STEP to a tile, HIGH tiles at most.
 static func _heights(kinds: PackedByteArray, region: Rect2i) -> PackedInt32Array:
-	var size := LandMap.SIZE
+	var size := LandMap.ROW
 	var out := PackedInt32Array()
-	out.resize(size * size)
+	out.resize(LandMap.COUNT)
 	var most := HIGH * STEP
-	var x0 := maxi(region.position.x, 1)
-	var x1 := mini(region.end.x, size - 1)
-	var y0 := maxi(region.position.y, 1)
-	var y1 := mini(region.end.y, size - 1)
+	var x0 := maxi(region.position.x, LandMap.LOW + 1)
+	var x1 := mini(region.end.x, LandMap.END - 1)
+	var y0 := maxi(region.position.y, LandMap.LOW + 1)
+	var y1 := mini(region.end.y, LandMap.END - 1)
 	for y in range(y0 - 1, y1 + 1):      # (the land goes on past its edge: no slope there)
 		for x in [x0 - 1, x1] if y >= y0 and y < y1 else range(x0 - 1, x1 + 1):
-			out[y * size + x] = most
+			out[LandMap.key(x, y)] = most
 	for y in range(y0, y1):
-		for k in range(y * size + x0, y * size + x1):
+		for k in range(LandMap.key(x0, y), LandMap.key(x1, y)):
 			if LandMap.rocky(kinds[k]):
 				out[k] = mini(most, mini(mini(out[k - 1], out[k - size]) + STEP, mini(out[k - size - 1], out[k - size + 1]) + STEP + 1))
 	for y in range(y1 - 1, y0 - 1, -1):
-		for k in range(y * size + x1 - 1, y * size + x0 - 1, -1):
+		for k in range(LandMap.key(x1 - 1, y), LandMap.key(x0 - 1, y), -1):
 			if out[k] > 0:
 				out[k] = mini(out[k], mini(mini(out[k + 1], out[k + size]) + STEP, mini(out[k + size + 1], out[k + size - 1]) + STEP + 1))
 	return out

@@ -294,8 +294,8 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 				lv[(o.y * ART_PX + o.x) * 2] = 255
 				lv[(o.y * ART_PX + o.x) * 2 + 1] = 0 if o.z == 1 else 128
 		for p: Vector2 in plants:
-			var px := int(p.x * UP) - cx * ART_PX
-			var py := int(p.y * UP) - cy * ART_PX
+			var px := floori(p.x * UP) - cx * ART_PX
+			var py := floori(p.y * UP) - cy * ART_PX
 			_halo(lv, px, py, roundi(PLANT_OUT * UP), 85, 255)
 			_halo(lv, px, py, roundi(PLANT_IN * UP), 170, 255)
 		glow = Image.create_from_data(ART_PX, ART_PX, false, Image.FORMAT_RG8, lv)

@@ -9,6 +9,7 @@ const ForestGen := preload("res://scripts/forest/forest_gen.gd")
 const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const Helpers := preload("res://scripts/highlands/helpers.gd")
 const Rooms := preload("res://tests/highlands_rooms.gd")
@@ -386,7 +387,7 @@ func _base() -> void:
 	await _frames(3)
 	his.talk(0)
 	check("a room without its door: he sees it coming on", (await _hear()) == [Woodcutter.LACKS % "rock or joined walls all round and a wooden door"])
-	b.put("door_wood", door, Vector2i(-1, -1), 0, -1, true)
+	b.put("door_wood", door, LandMap.NOWHERE, 0, -1, true)
 	await _frames(100)
 	var pips: int = folk.room_bed
 	check("the first room is Pip's, and the woodcutter leaves it to him", pips >= 0 and his.bed < 0 and b.lived_in == {pips: "Pip"})
@@ -394,11 +395,11 @@ func _base() -> void:
 	var two := Vector2i(-1, -1)
 	var cave: Vector2i = g.map.spawn
 	for off: Vector2i in [Vector2i.ZERO, Vector2i(80, 0), Vector2i(-80, 0), Vector2i(0, 80), Vector2i(0, -80), Vector2i(-120, 60), Vector2i(120, 60)]:
-		if two.x < 0:
+		if two == Vector2i(-1, -1):
 			g.map.spawn = cave + off         # (`_site` looks round there)
 			two = help._site(g, 9, 10, one)
 	g.map.spawn = cave
-	b.put("door_wood", help._walls(g, two), Vector2i(-1, -1), 0, -1, true)
+	b.put("door_wood", help._walls(g, two), LandMap.NOWHERE, 0, -1, true)
 	help._furnish(g, two, [])
 	await _frames(20)
 	check("the second (%s, the first %s) is his" % [two, one], his.bed == Build.key(two + Vector2i(6, 1)) and folk.room_bed == pips and g.loot.said == Woodcutter.ROOM_DONE and his._moving > 0.0)

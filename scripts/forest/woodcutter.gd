@@ -24,6 +24,7 @@ const Art := preload("res://scripts/art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const Helpers := preload("res://scripts/highlands/helpers.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -113,7 +114,7 @@ var sent := 0                        # how many times grabbers have come
 var out := INF                       # seconds since his door opened
 var stands := 0                      # which of STANDS he waits on
 var bed := -1                        # his bed's tile number, once he lives with the players
-var room := Vector2i(-1, -1)         # the tile he stands on there
+var room := LandMap.NOWHERE         # the tile he stands on there
 var room_ok := false
 var greeted := 0
 var speaking := false
@@ -130,7 +131,7 @@ var _blink := BLINKS
 var _seen := -1                      # build.gd's `touched` when the rooms were last looked at
 var _rooms: Array = []
 var _moving := 0.0
-var _to := Vector2i(-1, -1)
+var _to := LandMap.NOWHERE
 
 
 func setup() -> void:
@@ -365,7 +366,7 @@ func _comes_out() -> float:
 
 ## His feet, in tiles.
 func _feet() -> Vector2:
-	if room.x >= 0:
+	if room != LandMap.NOWHERE:
 		return Vector2(room) + Vector2(0.5, 0.75)
 	if not kept.has("free") or out >= _comes_out():
 		return _spot()
@@ -378,7 +379,7 @@ func _feet() -> Vector2:
 func _place() -> void:
 	him.visible = kept.has("free")
 	him.position = _feet() * TILE - Vector2(0, Folk.SORT_BIAS)
-	him.ahead = maxf(roundf(hut["at"].y * TILE) + 1.0 - him.position.y, 0.0) if room.x < 0 else 0.0      # (in his doorway he is before the hut)
+	him.ahead = maxf(roundf(hut["at"].y * TILE) + 1.0 - him.position.y, 0.0) if room == LandMap.NOWHERE else 0.0      # (in his doorway he is before the hut)
 	him.position.y += him.ahead
 	if not _talk.is_empty():
 		_talk["at"] = _feet() * TILE
@@ -553,7 +554,7 @@ func _tick_room(delta: float) -> void:
 		_moving = maxf(_moving - delta, 0.0)
 		if was > MOVE_TIME * 0.5 and _moving <= MOVE_TIME * 0.5:
 			room = _to
-			if room.x >= 0:
+			if room != LandMap.NOWHERE:
 				Sfx.play(game, "pickup", -8.0, 1.0)
 	elif int(homes.touched) != _seen:
 		_look_at_rooms()
@@ -570,15 +571,15 @@ func _look_at_rooms() -> void:
 		var first := bed < 0
 		bed = int(home["bed"])
 		Helpers.lives(homes, NAME, bed)
-		if room.x < 0 or not (home["tiles"] as Dictionary).has(homes.key(room)) or homes.stands(room):
+		if room == LandMap.NOWHERE or not (home["tiles"] as Dictionary).has(homes.key(room)) or homes.stands(room):
 			var to := Helpers.stand(homes, home)
-			_go_to(to if to.x >= 0 else homes.tile_at(bed), opening)
+			_go_to(to if to != LandMap.NOWHERE else homes.tile_at(bed), opening)
 		if first:
 			_moves_in()
 	elif bed >= 0 and str((homes.things.get(bed, {}) as Dictionary).get("id", "")) != "bedroll":
 		bed = -1                             # (his bed is gone: back to his hut)
 		Helpers.lives(homes, NAME, -1)
-		_go_to(Vector2i(-1, -1), opening)
+		_go_to(LandMap.NOWHERE, opening)
 
 
 ## HE HAS HIS ROOM: whatever is to come of that hangs here (on both computers, on the same tick; once for each time he gets one).

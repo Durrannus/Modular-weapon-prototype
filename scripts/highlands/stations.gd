@@ -263,9 +263,9 @@ static func stamp(m: LandMap, keep_clear: Array = [], rule := RULE) -> Array:
 		if not Painter.things.has(kind):
 			continue
 		var tile := _place_for(m, kind, keep_clear, taken)
-		if tile.x < 0 and rule >= 2:
+		if tile == LandMap.NOWHERE and rule >= 2:
 			tile = _place_far(m, kind, keep_clear, taken)
-		if tile.x < 0:
+		if tile == LandMap.NOWHERE:
 			continue
 		taken.append(tile)
 		var t := {"n": kind, "x": tile.x * LandMap.TILE_PX + 8, "y": tile.y * LandMap.TILE_PX + 13, "f": false}
@@ -280,7 +280,7 @@ static func stamp(m: LandMap, keep_clear: Array = [], rule := RULE) -> Array:
 ## there is none within eight tiles.
 static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array) -> Vector2i:
 	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := INF
 	for dy in range(-NEAR, NEAR + 1):
 		for dx in range(-NEAR, NEAR + 1):
@@ -296,7 +296,7 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 ## The same further out, for one that found nothing: the nearest place that can be walked to from where the squad comes out.
 static func _place_far(m: LandMap, kind: String, keep_clear: Array, taken: Array) -> Vector2i:
 	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := INF
 	for t: Vector2i in _on_foot(m, FAR + 6):
 		var d := Vector2(t - want).length()

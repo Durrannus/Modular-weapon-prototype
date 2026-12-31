@@ -11,6 +11,7 @@ static var UNDER_DARK := 1.0          # how dark it gets there: 1 is as dark as 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Cover := preload("res://scripts/forest/forest_cover.gd")
 const Art := preload("res://scripts/art.gd")
+const Breath := preload("res://scripts/breath.gd")
 
 const TILE := 32.0
 const CHUNK := ForestMap.CHUNK
@@ -39,7 +40,8 @@ var _in_rock := PackedFloat32Array()   # the same for rock alone: how far each t
 var _tall := PackedByteArray()         # may a tall tree stand on the tile: 0 not asked yet, 1 no, 2 yes
 var _shade := PackedFloat32Array()     # 0 to 1, how deep the shade on each tile is
 var _under := {}                       # dug tile -> how many tiles it is in from the open
-var _shadows := {}                     # how wide a thing is -> its shadow on the ground
+var _shadows := {}                     # how wide a thing is (below zero: an old tree) -> its shadow on the ground ...
+var _shadow_pics := {}                 # ... and that shadow as it was drawn
 var _crowns: Image
 var _cover: Cover
 var _one := Mutex.new()
@@ -75,8 +77,9 @@ func _make_fields() -> void:
 		bytes.resize(w * h * 4)
 	var i := 0
 	for y in range(map.region.position.y, map.region.end.y):
+		Breath.take()
 		for x in range(map.region.position.x, map.region.end.x):
-			var j := y * ForestMap.SIZE + x
+			var j := ForestMap.key(x, y)
 			var k := map.kinds[j]
 			match map.grounds[j]:
 				ForestMap.OLD_WOODS: a[i * 4] = 255
@@ -98,6 +101,7 @@ func _make_fields() -> void:
 	var soft := _soft(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, b), 2)
 	# (The shade and the depth into rock are soft as they are.)
 	for y in h:
+		Breath.take()
 		for x in w:
 			var p := soft.get_pixel(x, y)
 			p.b = _shade[y * w + x]
@@ -121,12 +125,16 @@ func dug(tiles: Array) -> Array:
 			for x in range(-REACHES, REACHES + 1):
 				var o := t + Vector2i(x, y)
 				if map.region.has_point(o):
-					_in_rock[_at(o.x, o.y)] = minf(_in_rock[_at(o.x, o.y)], maxi(absi(x), absi(y)) + 0.4 * mini(absi(x), absi(y)))
+					var far := maxi(absi(x), absi(y)) + 0.4 * mini(absi(x), absi(y))
+					_in_rock[_at(o.x, o.y)] = minf(_in_rock[_at(o.x, o.y)], far)
+					_deep[_at(o.x, o.y)] = minf(_deep[_at(o.x, o.y)], far)
 					seen[o] = true
 	_let_light_in(tiles.duplicate(), seen)
 	for o: Vector2i in seen:
 		if map.is_rock(o.x, o.y):
 			_shade[_at(o.x, o.y)] = _beside(o)
+		elif not _under.has(o):
+			_shade[_at(o.x, o.y)] = _wooded(o)
 	for o: Vector2i in seen:
 		var p: Color = fields["soft_b"].get_pixelv(o - at)
 		p.b = _shade[_at(o.x, o.y)]
@@ -201,8 +209,9 @@ func _depths(rock_only: bool) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(w * h)
 	for y in h:
+		Breath.take()
 		for x in w:
-			var j := (y + map.region.position.y) * ForestMap.SIZE + x + map.region.position.x
+			var j := ForestMap.key(x + map.region.position.x, y + map.region.position.y)
 			var shut: bool = ForestMap.rocky(map.kinds[j]) or not rock_only and map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES, ForestMap.BURNT]
 			var v := MOST_DEEP if shut else 0.0
 			if shut and x > 0:
@@ -211,6 +220,7 @@ func _depths(rock_only: bool) -> PackedFloat32Array:
 				v = minf(v, minf(out[(y - 1) * w + x] + 1.0, out[(y - 1) * w + mini(x + 1, w - 1)] + 1.4))
 			out[y * w + x] = v
 	for y in range(h - 1, -1, -1):
+		Breath.take()
 		for x in range(w - 1, -1, -1):
 			var v := out[y * w + x]
 			if x < w - 1:
@@ -226,16 +236,36 @@ func _shades() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(_deep.size())
 	for i in out.size():
-		var j := (i / w + map.region.position.y) * ForestMap.SIZE + i % w + map.region.position.x
-		out[i] = clampf(WOOD_DARK * (0.4 + 0.6 * _deep[i] / MOST_DEEP), 0.0, 1.0) if map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES] else 0.0
+		if i & 511 == 0:
+			Breath.take()
+		out[i] = _in_the_wood(i)
 	for s in map.shades:
 		var r: float = s["r"]
 		var mid := Vector2(s["at"]) - Vector2(map.region.position)
 		for y in range(maxi(int(mid.y - r), 0), mini(int(mid.y + r) + 1, map.region.size.y)):
 			for x in range(maxi(int(mid.x - r), 0), mini(int(mid.x + r) + 1, w)):
-				var f := smoothstep(0.0, 1.0, (r - Vector2(x, y).distance_to(mid)) / SHADE_EDGE)
 				if _in_rock[y * w + x] <= 0.0:
-					out[y * w + x] = maxf(out[y * w + x], f)
+					out[y * w + x] = maxf(out[y * w + x], _deep_shade(s, Vector2(x, y)))
+	return out
+
+
+## How dark close wood is, the deeper the darker (0 where there is none). `i`: which tile, in this forest's own count.
+func _in_the_wood(i: int) -> float:
+	var w := map.region.size.x
+	var j := ForestMap.key(i % w + map.region.position.x, i / w + map.region.position.y)
+	return clampf(WOOD_DARK * (0.4 + 0.6 * _deep[i] / MOST_DEEP), 0.0, 1.0) if map.thick[j] in [ForestMap.TREES, ForestMap.BRAMBLES] else 0.0
+
+
+## How dark patch `s` of deep shade makes tile `at` (from the forest's corner).
+func _deep_shade(s: Dictionary, at: Vector2) -> float:
+	return smoothstep(0.0, 1.0, (float(s["r"]) - at.distance_to(Vector2(s["at"]) - Vector2(map.region.position))) / SHADE_EDGE)
+
+
+## The shade of one tile that is no rock and was never dug, as `_shades` has it for them all.
+func _wooded(o: Vector2i) -> float:
+	var out := _in_the_wood(_at(o.x, o.y))
+	for s in map.shades:
+		out = maxf(out, _deep_shade(s, Vector2(o - map.region.position)))
 	return out
 
 
@@ -269,7 +299,7 @@ func _first(x: int, y: int, rx: int, ry: int, salt: int) -> bool:
 
 
 func _thick(x: int, y: int) -> int:
-	return map.thick[y * ForestMap.SIZE + x] if map.region.has_point(Vector2i(x, y)) else ForestMap.TREES
+	return map.thick[ForestMap.key(x, y)] if map.region.has_point(Vector2i(x, y)) else ForestMap.TREES
 
 
 ## Everything that grows in a chunk: [{name, at (world units, its foot), flip}]. (Asked from a thread too, one at a time.)
@@ -384,7 +414,7 @@ func _small(x: int, y: int) -> String:
 		return ""
 	var g := map.ground(x, y)
 	var often: float = {ForestMap.FERNS: 0.55, ForestMap.OLD_WOODS: 0.22, ForestMap.EDGE: 0.16, ForestMap.BOG: 0.2}.get(g, 0.05)
-	if chance(x, y, 8) > often or not _first(x, y, 1, 1, 3) or map.burn[y * ForestMap.SIZE + x] > 90:
+	if chance(x, y, 8) > often or not _first(x, y, 1, 1, 3) or map.burn[ForestMap.key(x, y)] > 90:
 		return ""
 	return _one_of(["fern_b", "fern_a", "fern_b"] if g == ForestMap.FERNS else ["mush_a", "fern_b", "mush_b", "fern_b"], x, y)
 
@@ -397,7 +427,7 @@ func _one_of(names: Array, x: int, y: int) -> String:
 
 func _soil_under(at: Vector2) -> String:
 	var t := Vector2i((at / TILE).floor())
-	var j := t.y * ForestMap.SIZE + t.x
+	var j := ForestMap.key(t.x, t.y)
 	if map.burn[j] > 150:
 		return "scorched"
 	return SOIL.get(map.grounds[j], "moss")
@@ -462,11 +492,20 @@ func hides(tree: Node2D, part: String, where: Vector2) -> bool:
 	return _crowns.get_pixel(int(l[0]) + at.x, int(l[1]) + at.y).a > 0.5
 
 
-## Every shadow there is, before anybody walks: a wide one takes longer to draw than a frame.
-func make_shadows() -> void:
+## Every shadow there is, before anybody walks: a wide one takes longer to draw than a frame. (forest_ready.gd: on a thread.)
+func draw_shadows() -> void:
 	for name: String in book:
 		if not book[name].get("flat", false):
-			_shadow(name)
+			draw_shadow(book[name]["rect"][2], name == "ancient")
+
+
+## Makes one of them that is drawn into something to show; false once there is none left.
+func show_shadow() -> bool:
+	for key: float in _shadow_pics:
+		if not _shadows.has(key):
+			shadow_of(absf(key), key < 0.0)
+			return true
+	return false
 
 
 func _shadow(name: String) -> Texture2D:
@@ -474,19 +513,37 @@ func _shadow(name: String) -> Texture2D:
 
 
 ## The shadow a thing `wide` pixels across lies in: an oval round its foot, dark in the middle, its outer part going out in
-## six dithered steps.
+## six dithered steps. (An `old` tree's is broader.)
 func shadow_of(wide: float, old := false) -> Texture2D:
 	var key := -wide if old else wide
-	if _shadows.has(key):
-		return _shadows[key]
+	if not _shadows.has(key):
+		_shadows[key] = ImageTexture.create_from_image(draw_shadow(wide, old))
+	return _shadows[key]
+
+
+func draw_shadow(wide: float, old := false) -> Image:
+	var key := -wide if old else wide
+	if _shadow_pics.has(key):
+		return _shadow_pics[key]
 	var half := Vector2(maxf(wide * (0.56 if old else 0.5), 6.0), maxf(wide * (0.27 if old else 0.2), 3.0)).ceil()
 	var img := Image.create(int(half.x) * 2, int(half.y) * 2, false, Image.FORMAT_RGBA8)
 	var dark := 0.48 if old else 0.40
 	for y in img.get_height():
+		Breath.take()
 		for x in img.get_width():
 			var d := ((Vector2(x, y) + Vector2(0.5, 0.5) - half) / half).length()
 			var v := clampf((1.0 - d) / 0.6, 0.0, 1.0) * 6.0
 			var step := floorf(v + float((x * 5 + y * 3 + (x ^ y) * 2) % 8) / 8.0) / 6.0
 			img.set_pixel(x, y, Color(0.02, 0.03, 0.02, dark * clampf(step, 0.0, 1.0)))
-	_shadows[key] = ImageTexture.create_from_image(img)
-	return _shadows[key]
+	_shadow_pics[key] = img
+	return img
+
+
+## The trees' sheet, read already.
+func sheet() -> Image:
+	return _crowns
+
+
+## (The two hold each other: let go, or neither is ever freed.)
+func let_go() -> void:
+	_cover = null

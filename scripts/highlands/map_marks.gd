@@ -159,14 +159,14 @@ static func tarns(m: LandMap) -> Array:
 		if not seen.has(from):
 			var water := _water(m, from, seen)
 			if water.size() >= TARN_LEAST:
-				out.append(water.reduce(func(sum, k): return sum + Vector2(k % LandMap.SIZE, k / LandMap.SIZE), Vector2.ZERO) / float(water.size()) + Vector2(0.5, 0.5))
+				out.append(water.reduce(func(sum, k): return sum + Vector2(LandMap.tile(k)), Vector2.ZERO) / float(water.size()) + Vector2(0.5, 0.5))
 		from = m.kinds.find(LandMap.WATER, from + 1)
 	return out
 
 
 ## Every tile of the water that tile `from` is part of (`seen`: those already counted).
 static func _water(m: LandMap, from: int, seen: Dictionary) -> Array:
-	var size := LandMap.SIZE
+	var size := LandMap.ROW
 	var all := [from]
 	seen[from] = true
 	var next := 0
@@ -189,7 +189,7 @@ func tick() -> void:
 	if foes == null or foes.fallen.is_empty():
 		return
 	for c in _camps:
-		var home := Vector2i(c[1])
+		var home := Vector2i(Vector2(c[1]).floor())
 		if cleared.has(home):
 			continue
 		for i in c[0]:
@@ -222,7 +222,7 @@ func known() -> Array:
 		_make()
 	var out: Array = _still.duplicate()
 	for c in _camps:
-		out.append(["cleared" if cleared.has(Vector2i(c[1])) else c[2], c[1]])
+		out.append(["cleared" if cleared.has(Vector2i(Vector2(c[1]).floor())) else c[2], c[1]])
 	var stashes = game.stashes if game != null and "stashes" in game else null
 	if stashes != null:
 		for k in stashes.plan.size():

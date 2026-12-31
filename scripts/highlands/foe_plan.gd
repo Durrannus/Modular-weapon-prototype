@@ -228,7 +228,7 @@ static func _wildlife(map: LandMap, out: Array, cave: Vector2, yard: Vector2, sn
 				var turn := float(rolls[3]) * TAU + float(k) * PI * 0.5
 				var h := at + Vector2(cos(turn) * rx, sin(turn) * ry) * 0.4
 				h = Vector2(floorf(h.x) + 0.5, floorf(h.y) + 0.5)
-				if map.walkable(int(h.x), int(h.y)) and map.kind(int(h.x), int(h.y)) != LandMap.WATER:
+				if map.walkable(floori(h.x), floori(h.y)) and map.kind(floori(h.x), floori(h.y)) != LandMap.WATER:
 					home = h
 					break
 			var n := 2 if float(rolls[0]) < float(HARE_SHARE) * 0.4 and rx >= 4.3 else 1
@@ -275,7 +275,7 @@ static func _heather_in(map: LandMap, p: Dictionary, roll: float) -> Vector2:
 					continue
 				var t := Vector2(floorf(float(pl["x"]) / LandMap.TILE_PX) + 0.5, floorf(float(pl["y"]) / LandMap.TILE_PX) + 0.5)
 				var q := (t - at) / Vector2(maxf(rx, 1.0), maxf(ry, 1.0))
-				if q.length() <= 0.9 and map.walkable(int(t.x), int(t.y)):
+				if q.length() <= 0.9 and map.walkable(floori(t.x), floori(t.y)):
 					found.append(t)
 	if found.is_empty():
 		return Vector2.INF

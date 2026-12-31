@@ -9,9 +9,8 @@ extends RefCounted
 ## Only the map and plain values, on the thread that lays a land (forest_gen.gd asks).
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const Breath := preload("res://scripts/breath.gd")
 const Plan := preload("res://scripts/forest/forest_plan.gd")
-const O := ForestMap.AREA.position
-const SIZE := ForestMap.SIZE
 const W := Plan.W
 const H := Plan.H
 
@@ -53,8 +52,9 @@ func open() -> void:
 ## Is all the ground within `r` tiles close wood, nothing open near it and nothing but trees and thorns to grow there? What
 ## the glades `own` (nodes) open themselves does not count.
 func _wood(at: Vector2, r: float, own: Array = []) -> bool:
-	if at.x < r + 5 or at.y < r + 5 or at.x > W - r - 6 or at.y > H - Plan.STRIP - r - 8:
+	if at.x < r + 5 or at.x > W - r - 6 or plan.inward(at.y) > H - r - 6 or plan.inward(at.y) < Plan.STRIP + r + 7:
 		return false
+	Breath.take()
 	for y in range(floori(at.y - r), ceili(at.y + r) + 1):
 		for x in range(floori(at.x - r), ceili(at.x + r) + 1):
 			var t := Vector2(x, y)
@@ -213,7 +213,7 @@ func pinch() -> void:
 ## The roots themselves: the way is shut, two tiles deep. (After the pockets nobody can get to have been filled in.)
 func shut() -> void:
 	for f in found:
-		var at := Vector2i(f["at"]) + O
+		var at: Vector2i = Vector2i(f["at"]) + gen.corner
 		var tiles: Array = []
 		for y in [at.y - 1, at.y]:
 			for side: int in [1, -1]:
@@ -225,10 +225,10 @@ func shut() -> void:
 		if tiles.is_empty() or xs.max() - xs.min() >= WIDEST:
 			continue
 		for t: Vector2i in tiles:
-			gen.map.thick[t.y * SIZE + t.x] = ForestMap.ROOTS
+			gen.map.thick[ForestMap.key(t.x, t.y)] = ForestMap.ROOTS
 		var piece := {"piece": ["roots_a", "roots_b"][dice.randi() % 2], "at": Vector2((xs.min() + xs.max() + 1) * 0.5, at.y + 0.9), "flip": dice.randf() < 0.5}
 		gen.map.stood.append(piece)
-		gen.map.roots.append({"at": at, "tiles": tiles, "stands": piece, "cut": false, "secret": Vector2i(f["secret"]) + O if f["secret"] != null else Vector2i(-1, -1), "holds": ""})
+		gen.map.roots.append({"at": at, "tiles": tiles, "stands": piece, "cut": false, "secret": Vector2i(f["secret"]) + gen.corner if f["secret"] != null else ForestMap.NOWHERE, "holds": ""})
 
 
 ## What the secret glades hold, and the word of all of it for the maps.
@@ -236,11 +236,11 @@ func tell() -> void:
 	var k := 0
 	for r in gen.map.roots:
 		gen.map.spots.append({"kind": "roots", "at": r["at"], "where": "roots", "what": ""})
-		if r["secret"].x < 0:
+		if r["secret"] == ForestMap.NOWHERE:
 			continue
 		r["holds"] = HOLDS[k % HOLDS.size()]
 		k += 1
-		var at := Vector2(r["secret"] - O)
+		var at: Vector2 = Vector2(r["secret"] - gen.corner)
 		var side := 1.0 if dice.randf() < 0.5 else -1.0
 		match str(r["holds"]):
 			"hideaway":                            # somebody lived here once (their tent stands off the way in)
@@ -249,7 +249,7 @@ func tell() -> void:
 				gen._spot("chest", at + Vector2(1.6 * side, 0), "secret")
 			"pool":                                # water nobody drinks from, and what was dropped in it
 				for t: Vector2 in [Vector2(-1, -1), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(1, -1)]:
-					gen.map.set_kind(int(at.x + t.x) + O.x, int(at.y + t.y) + O.y, ForestMap.WATER)
+					gen.map.set_kind(int(at.x + t.x) + gen.corner.x, int(at.y + t.y) + gen.corner.y, ForestMap.WATER)
 				gen._spot("chest", at + Vector2(2.4 * side, 1.4).round(), "secret")
 			_:
 				gen._spot("chest", at + Vector2(0, -1), "secret")

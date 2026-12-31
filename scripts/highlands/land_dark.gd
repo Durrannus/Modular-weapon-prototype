@@ -41,7 +41,7 @@ static func put_out(map: LandMap, fault: Dictionary, deep: Dictionary, crown: Di
 	if bool(deep.get("ok", false)):
 		map.round_at = deep["middle"]
 	var keeps := func(l: Dictionary) -> bool:
-		var t := Vector2i(int(l["x"]) / LandMap.TILE_PX, int(l["y"]) / LandMap.TILE_PX)
+		var t := LandMap.tile_at(int(l["x"]), int(l["y"]))
 		return stay.has(_key(l)) or yard.grow(8).has_point(t) or round_.has(t)
 	for l in map.lamps.filter(func(l): return not keeps.call(l)):
 		map.lamps.erase(l)
@@ -51,7 +51,7 @@ static func put_out(map: LandMap, fault: Dictionary, deep: Dictionary, crown: Di
 		map.things.erase(th)
 		LandMap._take_out(map._things_by_chunk, _chunk(th), th)
 	for l in map.lamps + (map.veils[int(deep["veil"])]["lamps"] if deep.has("veil") else []):
-		if round_.has(Vector2i(int(l["x"]) / LandMap.TILE_PX, int(l["y"]) / LandMap.TILE_PX)):
+		if round_.has(LandMap.tile_at(int(l["x"]), int(l["y"]))):
 			l["r"] = ROUND_REACH
 	for veil: Dictionary in map.veils:
 		veil["lamps"] = (veil["lamps"] as Array).filter(keeps)
@@ -63,7 +63,7 @@ static func put_out(map: LandMap, fault: Dictionary, deep: Dictionary, crown: Di
 ## to it. (LandLight.make, on the painting threads.)
 static func round_dark(m: LandMap, x: int, y: int) -> float:
 	var at: Vector2i = m.round_at
-	if at.x < 0 or absi(x - at.x) > 14 or absi(y - at.y) > 14 or m.veil_of.has(at.y * LandMap.SIZE + at.x):
+	if at == LandMap.NOWHERE or absi(x - at.x) > 14 or absi(y - at.y) > 14 or m.veil_of.has(LandMap.key(at.x, at.y)):
 		return 1.0
 	var share := 1.0 - smoothstep(ROUND + ROUND_OUT.x, ROUND + ROUND_OUT.y, Vector2(x - at.x, y - at.y).length())
 	return 1.0 - share * clampf((ROUND_LIGHT - 0.1) / 0.9, 0.0, 1.0)
@@ -73,14 +73,14 @@ static func round_dark(m: LandMap, x: int, y: int) -> float:
 ## while it is shut). No light of its own: the far ends of nine pools, which add up. (Drawn by highlands_light.gdshader.)
 static func round_glow(m: LandMap) -> Vector4:
 	var at: Vector2i = m.round_at
-	if at.x < 0 or m.veil_of.has(at.y * LandMap.SIZE + at.x):
+	if at == LandMap.NOWHERE or m.veil_of.has(LandMap.key(at.x, at.y)):
 		return Vector4.ZERO
 	return Vector4(at.x * 16.0 + 8.0, at.y * 16.0 + 8.0, (ROUND + 1.6) * 16.0, ROUND_GLOW)
 
 
 ## The lab changed how much light the round has: the land round it is lit afresh.
 static func changed(land) -> void:
-	if _shown == Vector2(ROUND_LIGHT, ROUND_GLOW) or land == null or land.map == null or land.map.round_at.x < 0:
+	if _shown == Vector2(ROUND_LIGHT, ROUND_GLOW) or land == null or land.map == null or land.map.round_at == LandMap.NOWHERE:
 		return
 	_shown = Vector2(ROUND_LIGHT, ROUND_GLOW)
 	for y in range(-16, 17, 8):
@@ -89,11 +89,11 @@ static func changed(land) -> void:
 
 
 static func _key(l: Dictionary) -> int:
-	return int(l["y"]) * 16384 + int(l["x"])
+	return LandMap.thing_key(l)
 
 
 static func _chunk(l: Dictionary) -> int:
-	return LandMap.chunk_key(int(l["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(l["y"]) / (LandMap.CHUNK * LandMap.TILE_PX))
+	return LandMap.chunk_of(int(l["x"]), int(l["y"]))
 
 
 ## The Hound Den's lights that still burn, of those its plan has (den_rooms.gd `_make_light`): [{x, y, r, place}].

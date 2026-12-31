@@ -11,12 +11,13 @@ extends RefCounted
 ## ALL OF ITS PICTURES ARE STAND-INS (Darren, 22 December 2026: "All art we make here are standins unless I say
 ## otherwise"), from the art threads' hand-offs, copied by tools/new_art/cut_build.py into art/build/.
 
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+
 const T := 40                     # a tile, in the pictures' pixels
 const FH := 56                    # a wall's face
 const TH := 12                    # a wall's thickness (Darren, 22 December: "Walls are good and yes I want it like this")
 const BX0 := 14                   # an upright wall's columns in its tile: BX0 to BX1 - 1
 const BX1 := 26
-const SIZE := 768                 # LandMap.SIZE (a tile's number is y * SIZE + x)
 
 # What a tile's entry in `walled` says (LandMap.walled: tile number -> one of these).
 const WOOD := 1                   # a wooden wall
@@ -81,10 +82,6 @@ static func floor_item(mat: int) -> String:
 	return "floor_stone" if mat == STONE else "floor_plank"
 
 
-static func key(x: int, y: int) -> int:
-	return y * SIZE + x
-
-
 ## What a tile of `walled` holds besides its piece (added to the numbers above):
 const TURN_AC := 8                # turned by hand: left to right
 const TURN_UP := 16               # turned by hand: up and down the screen
@@ -100,12 +97,12 @@ const BACK := {N: S, E: W, S: N, W: E}
 
 
 static func code(walled: Dictionary, x: int, y: int) -> int:
-	return int(walled.get(y * SIZE + x, 0))
+	return int(walled.get(LandMap.key(x, y), 0))
 
 
 ## The piece itself: 0 nothing, WOOD, STONE, DOOR or SIDE_DOOR.
 static func piece(walled: Dictionary, x: int, y: int) -> int:
-	return int(walled.get(y * SIZE + x, 0)) & 7
+	return int(walled.get(LandMap.key(x, y), 0)) & 7
 
 
 ## The sides a piece was turned to by hand (a door always has its own two; 0: it joins whatever stands beside it).

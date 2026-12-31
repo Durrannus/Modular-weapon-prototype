@@ -54,7 +54,6 @@ const TILE := 32.0                # world units a tile
 const PXU := Art.NEW_PX           # world units to one pixel of the pieces' pictures (40 to a tile)
 const MAPU := Art.PIXEL           # world units to one of the map's own pixels (16 to a tile)
 const SORT_BIAS := 14.0           # as the land's things: sorted by their feet, players by their middle
-const SIZE := LandMap.SIZE
 const GIVE := 4.0                 # a solid tile stands back this far from open ground (as the land's rock)
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]      # a torch's side: north, east, south, west
 const ROOM_MOST := 600            # a room is at most this many tiles (more is "outside")
@@ -188,11 +187,11 @@ static func tile_of(at: Vector2) -> Vector2i:
 
 
 static func key(t: Vector2i) -> int:
-	return t.y * SIZE + t.x
+	return LandMap.key(t.x, t.y)
 
 
 static func tile_at(k: int) -> Vector2i:
-	return Vector2i(k % SIZE, k / SIZE)
+	return LandMap.tile(k)
 
 
 ## Open ground somebody could stand on (no rock, no water).
@@ -277,6 +276,8 @@ func _somebody_in(t: Vector2i) -> bool:
 func _zone(t: Vector2i, light := false) -> String:
 	if absi(t.x - map.mouth.x) <= 1 and t.y >= map.mouth.y and t.y - map.mouth.y <= 2:
 		return "Not by the door"
+	if not light and map.own_map(t.x, t.y) != null:
+		return "The roots run too deep here"     # (Hollowoak Forest: torches and lanterns only, for now)
 	# (Before the ground kept by places: the Scrapyard's is kept too, so inside it only said "Not here" until 162.)
 	var plan: Dictionary = game.crown_plan if game != null and "crown_plan" in game else {}
 	if plan.get("yard") is Rect2i and (plan["yard"] as Rect2i).grow(2).has_point(t):
@@ -332,9 +333,9 @@ func _of_places(t: Vector2i, light := false) -> bool:
 func _stands_on(t: Vector2i) -> bool:
 	var px := float(LandMap.TILE_PX)
 	var tile := Rect2(Vector2(t) * px, Vector2(px, px))
-	var c := Vector2i(t.x / LandMap.CHUNK, t.y / LandMap.CHUNK)
-	for dy in range(-1 if t.y % LandMap.CHUNK == 0 else 0, 2 if t.y % LandMap.CHUNK == LandMap.CHUNK - 1 else 1):
-		for dx in range(-1 if t.x % LandMap.CHUNK == 0 else 0, 2 if t.x % LandMap.CHUNK == LandMap.CHUNK - 1 else 1):
+	var c := Vector2i(t.x >> 4, t.y >> 4)
+	for dy in range(-1 if (t.y & 15) == 0 else 0, 2 if (t.y & 15) == LandMap.CHUNK - 1 else 1):
+		for dx in range(-1 if (t.x & 15) == 0 else 0, 2 if (t.x & 15) == LandMap.CHUNK - 1 else 1):
 			for th in map.things_in(c.x + dx, c.y + dy):
 				var info: Dictionary = Painter.things.get(str(th["n"]), {})
 				if not info.has("solid"):
@@ -442,7 +443,7 @@ func _thing_tiles(id: String, t: Vector2i) -> Array:
 
 
 ## Why piece `id` cannot be built on `tile` ("" if it can). `from`: the tile it is built from (a torch's side).
-func why_not(id: String, tile: Vector2i, from := Vector2i(-1, -1)) -> String:
+func why_not(id: String, tile: Vector2i, from := LandMap.NOWHERE) -> String:
 	if not Pieces.has(id) or map == null:
 		return "That cannot be built"
 	if not map.inside(tile.x, tile.y):
@@ -477,11 +478,11 @@ func why_not(id: String, tile: Vector2i, from := Vector2i(-1, -1)) -> String:
 		"torch":
 			if not torch_host(tile):
 				return "Needs a wall or rock"
-			if from.x < 0:
+			if from == LandMap.NOWHERE:
 				from = tile + Vector2i(0, 1)
 			return "" if torch_side(tile, from) >= 0 else "No open side"
 		"thing":
-			if bool(info.get("small", false)) and _top_of(tile).x >= 0.0:
+			if bool(info.get("small", false)) and _top_of(tile) != Vector2.INF:
 				return "Something is on it" if tops.has(k) else ""
 			for t in _thing_tiles(id, tile):
 				var why := _free(t, bool(info.get("block", false)))
@@ -579,7 +580,7 @@ static func _far(tile: Vector2i, here: Vector2i) -> bool:
 ## Builds piece `id` on `tile`. `from`: the tile it is built from; `v`: which of its pictures (a chair's back), or how a
 ## wall is turned (`turns`);
 ## `by`: who gets back what it replaces (-1: nobody). "" if built.
-func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1, quiet := false) -> String:
+func put(id: String, tile: Vector2i, from := LandMap.NOWHERE, v := 0, by := -1, quiet := false) -> String:
 	var why := why_not(id, tile, from)
 	if why != "":
 		return why
@@ -612,7 +613,7 @@ func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1,
 			map.walled = _with(map.walled, k, way)
 			_stand_door(k)
 		"torch":
-			if from.x < 0:
+			if from == LandMap.NOWHERE:
 				from = tile + Vector2i(0, 1)
 			var tk := k * 4 + torch_side(tile, from)
 			torches[tk] = {"node": null}
@@ -994,12 +995,12 @@ func _stand_thing(k: int) -> void:
 func _top_of(t: Vector2i) -> Vector2:
 	var k := key(t)
 	if not taken.has(k):
-		return Vector2(-1, -1)
+		return Vector2.INF
 	var first := tile_at(int(taken[k]))
 	var holds: Array = Pieces.PIECES[str(things[int(taken[k])]["id"])].get("holds", [])
 	var n := t.x - first.x
 	if t.y != first.y or n >= holds.size():
-		return Vector2(-1, -1)
+		return Vector2.INF
 	return Vector2(first) * TILE + Vector2(float(holds[n][0]), float(holds[n][1])) * PXU
 
 
@@ -1174,7 +1175,7 @@ func take_down(t: Dictionary, by := -1) -> bool:
 			var rec: Dictionary = benches[k]
 			var thing: Dictionary = rec["thing"]
 			map.things.erase(thing)
-			LandMap._take_out(map._things_by_chunk, LandMap.chunk_key(int(thing["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(thing["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), thing)
+			LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(thing["x"]), int(thing["y"])), thing)
 			if game != null and "stations" in game and game.stations != null:
 				game.stations.spots.erase(rec["spot"])
 			benches.erase(k)
@@ -1469,7 +1470,7 @@ func tick(delta: float) -> void:
 	while aims.size() < players.size():
 		aims.append({})
 		uses.append({})
-		last_put.append(Vector2i(-1, -1))
+		last_put.append(LandMap.NOWHERE)
 		rested.append(0.0)
 	while turns.size() < players.size():
 		turns.append(0)
@@ -1510,10 +1511,10 @@ func tick(delta: float) -> void:
 			# The button held down goes on building along the way you move your aim (walls and floors).
 			var inp = p.input
 			if inp != null and inp.attack_held and not inp.attack_pressed and not p.need_release and not p.frozen and why == "" \
-					and tile != last_put[i] and last_put[i].x >= 0 and Pieces.kind_of(held) in ["wall", "floor", "rock"]:
+					and tile != last_put[i] and last_put[i] != LandMap.NOWHERE and Pieces.kind_of(held) in ["wall", "floor", "rock"]:
 				tools.use(i)
 			if inp != null and not inp.attack_held:
-				last_put[i] = Vector2i(-1, -1)
+				last_put[i] = LandMap.NOWHERE
 		elif _chest_in_hand(i):
 			var on: Vector2i = game.loot.store_tile(i)
 			aims[i] = {"tile": on, "why": game.loot.no_store(on), "id": "chest"}
@@ -1606,17 +1607,17 @@ func lights() -> Array:
 	var out: Array = []
 	for tk in torches:
 		var at := torch_light(int(tk))
-		out.append({"x": roundi(at.x), "y": roundi(at.y), "r": roundi(TORCH_REACH)})
+		out.append({"x": floori(at.x + 0.5), "y": floori(at.y + 0.5), "r": roundi(TORCH_REACH)})
 	for k in things:
 		var info: Dictionary = Pieces.PIECES[str(things[k]["id"])]
 		if info.has("light"):
 			var t := tile_at(k)
 			var at := Vector2(t) * 16.0 + Vector2(float(info["foot"][0]), float(info["foot"][1]) - 8.0) * 0.4
-			out.append({"x": roundi(at.x), "y": roundi(at.y), "r": roundi(LANTERN_REACH)})
+			out.append({"x": floori(at.x + 0.5), "y": floori(at.y + 0.5), "r": roundi(LANTERN_REACH)})
 	for k in tops:
 		if Pieces.PIECES[str(tops[k]["id"])].has("light"):
 			var at := Vector2(tile_at(k)) * 16.0 + Vector2(8.0, 9.0)
-			out.append({"x": roundi(at.x), "y": roundi(at.y), "r": roundi(LANTERN_REACH)})
+			out.append({"x": floori(at.x + 0.5), "y": floori(at.y + 0.5), "r": roundi(LANTERN_REACH)})
 	return out
 
 
@@ -1636,7 +1637,7 @@ func _relight() -> void:
 		else:
 			map.lamps.erase(l)
 			_gone = _gone.slice(-GONE_KEPT) + [l]
-			LandMap._take_out(map._lamps_by_chunk, LandMap.chunk_key(int(l["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(l["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), l)
+			LandMap._take_out(map._lamps_by_chunk, LandMap.chunk_of(int(l["x"]), int(l["y"])), l)
 			_lamp_shown(l, false)
 	for w in want:
 		var have := false
@@ -1662,7 +1663,7 @@ func _lamp_shown(l: Dictionary, on: bool) -> void:
 	var r := float(l["r"])
 	for key in land.chunks:
 		_lamp_in(land.chunks[key], at, r, on)
-	var t := Vector2i(int(at.x) / LandMap.TILE_PX, int(at.y) / LandMap.TILE_PX)
+	var t := LandMap.tile_at(floori(at.x), floori(at.y))
 	for d in [Vector2i(0, 0), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(3, 3)]:
 		if map.inside(t.x + d.x, t.y + d.y):
 			land.changed(t + d)
@@ -1825,7 +1826,7 @@ func _light_walls() -> void:
 		view = (land.rig.view_rect() as Rect2).grow(160.0)
 	var seen := {}
 	var corner := func(x: int, y: int) -> Color:
-		var ck := y * SIZE + x
+		var ck := LandMap.key(x, y)
 		if not seen.has(ck):
 			seen[ck] = land.light_at(Vector2(float(x), float(y)) * TILE) if LandLight.on else Color.WHITE
 		return seen[ck]
@@ -1931,7 +1932,7 @@ func _draw_thing_as_if(ci: CanvasItem, i: int, id: String, tile: Vector2i, ok: b
 	if pic == null:
 		return false
 	var foot := Vector2(tile) * TILE + Vector2(float(info["foot"][0]), float(info["foot"][1])) * PXU
-	if bool(info.get("small", false)) and _top_of(tile).x >= 0.0:
+	if bool(info.get("small", false)) and _top_of(tile) != Vector2.INF:
 		foot = _top_of(tile)
 	ci.draw_texture_rect(pic, Rect2(foot - Vector2(float(info["at"][0]), float(info["at"][1])) * PXU, pic.get_size() * PXU), false, Color(1, 1, 1, 0.72) if ok else Color(1.0, 0.5, 0.45, 0.6))
 	return true
@@ -1956,21 +1957,21 @@ func net_state() -> Array:
 func data() -> Dictionary:
 	var out := {"v": 2, "walls": [], "floors": [], "covers": [], "doors": [], "torches": [], "things": [], "stations": [], "tops": []}
 	for k in walls:
-		out["walls"].append([k % SIZE, k / SIZE, int(walls[k]["mat"]), int(walls[k]["turn"])])
+		out["walls"].append([tile_at(k).x, tile_at(k).y, int(walls[k]["mat"]), int(walls[k]["turn"])])
 	for k in map.laid:
-		out["floors"].append([int(k) % SIZE, int(k) / SIZE, int(map.laid[k])])
+		out["floors"].append([tile_at(int(k)).x, tile_at(int(k)).y, int(map.laid[k])])
 	for k in clads:
-		out["covers"].append([k % SIZE, k / SIZE, int(clads[k]["mat"]), int(clads[k]["turn"])])
+		out["covers"].append([tile_at(k).x, tile_at(k).y, int(clads[k]["mat"]), int(clads[k]["turn"])])
 	for k in doors:
-		out["doors"].append([k % SIZE, k / SIZE, 1 if bool(doors[k]["open"]) else 0, 1 if bool(doors[k]["side"]) else 0])
+		out["doors"].append([tile_at(k).x, tile_at(k).y, 1 if bool(doors[k]["open"]) else 0, 1 if bool(doors[k]["side"]) else 0])
 	for tk in torches:
-		out["torches"].append([(int(tk) / 4) % SIZE, (int(tk) / 4) / SIZE, int(tk) % 4])
+		out["torches"].append([tile_at(int(tk) / 4).x, tile_at(int(tk) / 4).y, int(tk) % 4])
 	for k in things:
-		out["things"].append([str(things[k]["id"]), k % SIZE, k / SIZE, int(things[k]["v"])])
+		out["things"].append([str(things[k]["id"]), tile_at(k).x, tile_at(k).y, int(things[k]["v"])])
 	for k in tops:
-		out["tops"].append([str(tops[k]["id"]), k % SIZE, k / SIZE])
+		out["tops"].append([str(tops[k]["id"]), tile_at(k).x, tile_at(k).y])
 	for k in benches:
-		out["stations"].append([str(benches[k]["kind"]), k % SIZE, k / SIZE])
+		out["stations"].append([str(benches[k]["kind"]), tile_at(k).x, tile_at(k).y])
 	return out
 
 
@@ -1992,24 +1993,24 @@ func set_data(d) -> void:
 	var laid := {}
 	for r in d.get("floors", []):
 		if _row(r, 3) and _still(Vector2i(int(r[0]), int(r[1])), false) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
-			laid[int(r[1]) * SIZE + int(r[0])] = int(r[2])
+			laid[LandMap.key(int(r[0]), int(r[1]))] = int(r[2])
 		else:
 			_lose(Pieces.floor_item(int(r[2])) if _row(r, 3) else "")
 	for r in d.get("covers", []):
 		if _row(r, 3) and map.inside(int(r[0]), int(r[1])) and map.is_rock(int(r[0]), int(r[1])) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
-			clads[int(r[1]) * SIZE + int(r[0])] = {"mat": int(r[2]), "turn": _turn_in(r), "node": null}
+			clads[LandMap.key(int(r[0]), int(r[1]))] = {"mat": int(r[2]), "turn": _turn_in(r), "node": null}
 		else:
 			_lose(Pieces.wall_item(int(r[2])) if _row(r, 3) else "")
 	map.laid = laid
 	for r in d.get("walls", []):
 		if _row(r, 3) and _still(Vector2i(int(r[0]), int(r[1]))) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
-			var k := int(r[1]) * SIZE + int(r[0])
+			var k := LandMap.key(int(r[0]), int(r[1]))
 			walls[k] = {"mat": int(r[2]), "turn": _turn_in(r), "node": null, "shape": null}
 		else:
 			_lose(Pieces.wall_item(int(r[2])) if _row(r, 3) else "")
 	for r in d.get("doors", []):
-		if _row(r, 4) and _still(Vector2i(int(r[0]), int(r[1]))) and not walls.has(int(r[1]) * SIZE + int(r[0])):
-			var k := int(r[1]) * SIZE + int(r[0])
+		if _row(r, 4) and _still(Vector2i(int(r[0]), int(r[1]))) and not walls.has(LandMap.key(int(r[0]), int(r[1]))):
+			var k := LandMap.key(int(r[0]), int(r[1]))
 			doors[k] = {"open": int(r[2]) == 1, "side": int(r[3]) == 1, "node": null, "leaf": null, "edge": null, "shape": null}
 		else:
 			_lose("door_wood")
@@ -2024,7 +2025,7 @@ func set_data(d) -> void:
 		_stand_door(k)
 	for r in d.get("torches", []):
 		if _row(r, 3) and torch_host(Vector2i(int(r[0]), int(r[1]))) and int(r[2]) >= 0 and int(r[2]) < 4:
-			var tk := (int(r[1]) * SIZE + int(r[0])) * 4 + int(r[2])
+			var tk := LandMap.key(int(r[0]), int(r[1])) * 4 + int(r[2])
 			torches[tk] = {"node": null}
 			_stand_torch(tk)
 		else:
@@ -2046,7 +2047,7 @@ func set_data(d) -> void:
 	_tops_in(d.get("tops", []))
 	for r in d.get("stations", []):
 		if _row(r, 3) and Pieces.kind_of(str(r[0])) == "station" and _still(Vector2i(int(r[1]), int(r[2]))):
-			var k := int(r[2]) * SIZE + int(r[1])
+			var k := LandMap.key(int(r[1]), int(r[2]))
 			benches[k] = {"kind": str(r[0]), "thing": {}, "spot": {}}
 			_stand_station(k)
 		else:
@@ -2066,8 +2067,8 @@ func set_data(d) -> void:
 ## What stands on the tables, out of a save.
 func _tops_in(rows: Array) -> void:
 	for r in rows:
-		var at := Vector2i(int(r[1]), int(r[2])) if _row(r, 3) else Vector2i(-1, -1)
-		if at.x >= 0 and Pieces.has(str(r[0])) and bool(Pieces.PIECES[str(r[0])].get("small", false)) and _top_of(at).x >= 0.0 and not tops.has(key(at)):
+		var at := Vector2i(int(r[1]), int(r[2])) if _row(r, 3) else LandMap.NOWHERE
+		if at != LandMap.NOWHERE and Pieces.has(str(r[0])) and bool(Pieces.PIECES[str(r[0])].get("small", false)) and _top_of(at) != Vector2.INF and not tops.has(key(at)):
 			tops[key(at)] = {"id": str(r[0]), "node": null}
 			_stand_top(key(at))
 		else:

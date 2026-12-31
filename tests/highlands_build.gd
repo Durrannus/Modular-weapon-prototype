@@ -34,7 +34,6 @@ const BuildArt := preload("res://scripts/highlands/build_art.gd")
 const Save := preload("res://scripts/save.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
-const SIZE := LandMap.SIZE
 const ROOT := "user://test_build_saves"
 
 var fails := 0
@@ -99,7 +98,7 @@ func _table() -> void:
 	# The painter's own numbers, which build_paint.gd keeps a copy of.
 	_check(BuildPaint.T == Painted.T and BuildPaint.CH == Painted.CH and BuildPaint.PX == Painted.PX and BuildPaint.PL == Painted.PL and BuildPaint.PB == Painted.PB
 			and BuildPaint.RW == Painted.RW and BuildPaint.RH == Painted.RH, "build_paint.gd's sizes are painted_land.gd's")
-	_check(Pieces.T == Painted.T and Pieces.SIZE == LandMap.SIZE and Pieces.TH == 12 and Pieces.BX1 - Pieces.BX0 == Pieces.TH, "a wall is a 12 pixel bar of its 40 pixel tile, either way it runs")
+	_check(Pieces.T == Painted.T and Pieces.TH == 12 and Pieces.BX1 - Pieces.BX0 == Pieces.TH, "a wall is a 12 pixel bar of its 40 pixel tile, either way it runs")
 	BuildPaint.load_art()
 	for name in ["plank_floor", "stone_floor"]:
 		_check(BuildPaint.tex.has(name) and int(BuildPaint.tex[name][1]) > 0, "the painter has %s" % name)
@@ -110,7 +109,7 @@ func _table() -> void:
 # --- The thin wall ---------------------------------------------------------------------------
 
 func _thin_walls() -> void:
-	var k := func(x: int, y: int) -> int: return y * SIZE + x
+	var k := func(x: int, y: int) -> int: return LandMap.key(x, y)
 	# One wall alone: a bar across the bottom of its tile; turned, one down its middle.
 	var one := {k.call(10, 10): Pieces.WOOD}
 	_check(Pieces.shape(one, 10, 10) == [28, 28, 28], "a wall alone runs from side to side, on the bottom 12 rows of its tile")
@@ -171,10 +170,10 @@ func _every_way() -> void:
 	var none := 0
 	for mats: Array in [[Pieces.WOOD, Pieces.WOOD], [Pieces.STONE, Pieces.STONE], [Pieces.WOOD, Pieces.STONE], [Pieces.WOOD, Pieces.DOOR]]:
 		for n in 256:
-			var w := {at.y * SIZE + at.x: mats[0]}
+			var w := {LandMap.key(at.x, at.y): mats[0]}
 			for b in 8:
 				if n & (1 << b):
-					w[(at.y + round_[b].y) * SIZE + at.x + round_[b].x] = mats[1] if b % 2 == 1 or mats[1] != Pieces.DOOR else mats[0]
+					w[LandMap.key(at.x + round_[b].x, at.y + round_[b].y)] = mats[1] if b % 2 == 1 or mats[1] != Pieces.DOOR else mats[0]
 			for b in [1, 3, 5, 7]:
 				if n & (1 << b) and not _touch(w, at, at + round_[b]):
 					apart += 1
@@ -197,7 +196,7 @@ func _every_way() -> void:
 		for two in [0, Pieces.TURN_AC, Pieces.TURN_UP]:
 			for way: int in Pieces.WAYS:
 				var o := at + Vector2i(int(Pieces.WAYS[way][0]), int(Pieces.WAYS[way][1]))
-				var w := {at.y * SIZE + at.x: Pieces.WOOD | one, o.y * SIZE + o.x: Pieces.STONE | two}
+				var w := {LandMap.key(at.x, at.y): Pieces.WOOD | one, LandMap.key(o.x, o.y): Pieces.STONE | two}
 				if Pieces.joins(Pieces.WOOD | one, Pieces.STONE | two, way) != _touch(w, at, o):
 					if _touch(w, at, o):
 						close += 1
@@ -256,7 +255,7 @@ func _painter() -> void:
 	var again: Dictionary = Painted.paint(m.frozen(), c.x, c.y, Painter.art, Painter.sheets, null)
 	_check(_hash(before) == _hash(again), "(a chunk paints the same twice)")
 	# A plank floor: its tile's pixels are the planks' own.
-	m.laid = {site.y * SIZE + site.x: Pieces.WOOD, site.y * SIZE + site.x + 1: Pieces.STONE}
+	m.laid = {LandMap.key(site.x, site.y): Pieces.WOOD, LandMap.key(site.x + 1, site.y): Pieces.STONE}
 	var after: Dictionary = Painted.paint(m.frozen(), c.x, c.y, Painter.art, Painter.sheets, null)
 	var a: PackedByteArray = (after["img"] as Image).get_data()
 	var bfr: PackedByteArray = (before["img"] as Image).get_data()
@@ -284,8 +283,8 @@ func _painter() -> void:
 	# A wall on a rock face: the painter only squares the rock under it (the wall itself is a picture of its own).
 	var rc := Vector2i(rock.x / 16, rock.y / 16)
 	var bare: Dictionary = Painted.paint(m.frozen(), rc.x, rc.y, Painter.art, Painter.sheets, null)
-	m.clad = {rock.y * SIZE + rock.x: Pieces.WOOD}
-	m.walled = {rock.y * SIZE + rock.x: Pieces.WOOD | Pieces.ON_ROCK}
+	m.clad = {LandMap.key(rock.x, rock.y): Pieces.WOOD}
+	m.walled = {LandMap.key(rock.x, rock.y): Pieces.WOOD | Pieces.ON_ROCK}
 	var clad: Dictionary = Painted.paint(m.frozen(), rc.x, rc.y, Painter.art, Painter.sheets, null)
 	_check(BuildPaint.squares(m, rc.x * 16, rc.y * 16).size() >= 10, "under a wall on rock the rock is square")
 	_check(m.is_rock(rock.x, rock.y) and (bare["floor"] as PackedByteArray).size() == (clad["floor"] as PackedByteArray).size(), "and still rock")
@@ -729,9 +728,9 @@ func _walls_round(g, s: Vector2i, inside: int, door := true) -> void:
 	for i in n:
 		for t in [s + Vector2i(i, 0), s + Vector2i(i, n - 1), s + Vector2i(0, i), s + Vector2i(n - 1, i)]:
 			if not b.walls.has(Build.key(t)) and not (door and t == s + Vector2i(n / 2, n - 1)):
-				b.put("wall_wood", t, Vector2i(-1, -1), 0, -1, true)
+				b.put("wall_wood", t, LandMap.NOWHERE, 0, -1, true)
 	if door:
-		b.put("door_wood", s + Vector2i(n / 2, n - 1), Vector2i(-1, -1), 0, -1, true)
+		b.put("door_wood", s + Vector2i(n / 2, n - 1), LandMap.NOWHERE, 0, -1, true)
 
 
 func _room() -> void:
@@ -1066,7 +1065,7 @@ func _rock_in_front() -> void:
 	var c := (s + Vector2i(3, 3)) / 16
 	var bare: Dictionary = Painted.paint(g.map.frozen(), c.x, c.y, Painter.art, Painter.sheets, null)
 	for x in range(1, 7):
-		b.put("wall_stone" if x < 4 else "wall_wood", s + Vector2i(x, 3), Vector2i(-1, -1), 0, -1, true)
+		b.put("wall_stone" if x < 4 else "wall_wood", s + Vector2i(x, 3), LandMap.NOWHERE, 0, -1, true)
 	await _frames(20)
 	_check(b.fronts.is_empty() and Front.boxes(g.map.frozen(), c.x * 16, c.y * 16, 16, 0, 0).is_empty(), "a wall on open ground has nothing in front of it")
 	var saved := JSON.stringify(b.data())
@@ -1155,7 +1154,7 @@ func _raw_stone() -> void:
 	var t := me + Vector2i(1, 0)
 	_check(_build(g, "stone", t) and g.map.kind(t.x, t.y) == LandMap.ROCK and bag.count("stone") == 39, "a stone becomes a tile of rock beside you, and one is used up")
 	_check(not g.foes.nav.is_free(t) and g.map.changes().get("filled", []).size() > 0, "it stops everybody, and is saved with the land")
-	_check(not b.fit("stone", me + Vector2i(1, 0), me) == Vector2i(-1, -1) and b.why_not("stone", t) != "", "not twice on one tile")
+	_check(not b.fit("stone", me + Vector2i(1, 0), me) == LandMap.NOWHERE and b.why_not("stone", t) != "", "not twice on one tile")
 	g.tools.hold_tool(0, "pickaxe")
 	g.tools._break(0, {"tile": t, "kind": LandMap.ROCK, "fixed": false}, ["stone", 1])
 	_check(g.map.walkable(t.x, t.y) and bag.count("stone") == 40, "mined again, it gives its stone back")
@@ -1392,20 +1391,20 @@ func _older_world() -> void:
 	await _frames(6)
 	b = g.homes
 	var was: PackedByteArray = g.map.kinds.duplicate()
-	_check(b.lost == 0 and rows["covers"].all(func(r): return b.clads.has(int(r[1]) * SIZE + int(r[0])) and int(b.clads[int(r[1]) * SIZE + int(r[0])]["mat"]) == int(r[2])),
+	_check(b.lost == 0 and rows["covers"].all(func(r): return b.clads.has(LandMap.key(int(r[0]), int(r[1]))) and int(b.clads[LandMap.key(int(r[0]), int(r[1]))]["mat"]) == int(r[2])),
 		"version 170's world opens: all %d coverings are walls of their own stuff, nothing lost (%s)" % [rows["covers"].size(), told])
-	_check(b.clads.keys().all(func(k): return g.map.is_rock(k % SIZE, k / SIZE) and not g.map.fixed(k % SIZE, k / SIZE)), "and every one stands on rock, that is still rock")
+	_check(b.clads.keys().all(func(k): return g.map.is_rock(LandMap.tile(k).x, LandMap.tile(k).y) and not g.map.fixed(LandMap.tile(k).x, LandMap.tile(k).y)), "and every one stands on rock, that is still rock")
 	_check(bool(b.room_at(house + Vector2i(4, 4))["ok"]) and b.walls.has(Build.key(house)), "a house without its corners has been given them, and is a finished room still")
 	_check(bool(b.room_at(by_tree + Vector2i(4, 4))["ok"]) and not b.walls.has(Build.key(tree[1])), "one with a tree on its corner is a finished room still, the tree left as it is")
 	_check(b.clear(b.tile_of(g.player.global_position)), "nobody stands in a wall")
 	# A place hidden in the rock opens: the walls on what is open ground now come down as items.
 	var veils := {}
 	for k in b.clads:
-		if g.map.veil_at(k % SIZE, k / SIZE) >= 0:
-			veils[g.map.veil_at(k % SIZE, k / SIZE)] = true
+		if g.map.veil_at(LandMap.tile(k).x, LandMap.tile(k).y) >= 0:
+			veils[g.map.veil_at(LandMap.tile(k).x, LandMap.tile(k).y)] = true
 	for v in veils:
 		g.find_room(v)
-	_check(b.clads.keys().all(func(k): return g.map.is_rock(k % SIZE, k / SIZE)), "a hidden place opens (%d did): no wall is left standing in its way in" % veils.size())
+	_check(b.clads.keys().all(func(k): return g.map.is_rock(LandMap.tile(k).x, LandMap.tile(k).y)), "a hidden place opens (%d did): no wall is left standing in its way in" % veils.size())
 	was = g.map.kinds.duplicate()
 	for k in b.clads.keys().slice(0, 400):
 		b.take_down({"what": "cover", "k": k, "tile": b.tile_at(k)}, -1)
@@ -1469,7 +1468,7 @@ func _saved() -> void:
 			b.put("floor_stone" if (dx + dy) % 5 == 0 else "floor_plank", s + Vector2i(dx, dy))
 	b.put("tin_lantern", s + Vector2i(1, 1))
 	b.put("table", s + Vector2i(3, 2))
-	b.put("chair", s + Vector2i(5, 2), Vector2i(-1, -1), 1)
+	b.put("chair", s + Vector2i(5, 2), LandMap.NOWHERE, 1)
 	b.put("bed", s + Vector2i(6, 1))
 	b.put("bedroll", s + Vector2i(1, 4))
 	b.use_door(Build.key(s + Vector2i(4, 7)), -1)

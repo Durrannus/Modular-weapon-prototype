@@ -23,7 +23,6 @@ const TORCH := "wall_torch"          # ... this
 const LANTERN := "tin_lantern"
 const WOOD := "wood"
 const MAKES := 3                     # torches from one piece of wood, by hand or at the workbench
-const SIZE := LandMap.SIZE
 const TILE := 32.0
 const PXU := Art.NEW_PX
 const NEAR := 6.0                    # a tool finds a light from this far in front of whoever holds it ...
@@ -78,7 +77,7 @@ static func _in_use(homes, t: Vector2i) -> bool:
 
 ## What the ground is under a light's foot: "grass", "earth", "snow", "dug" (a dug floor or a cave's) or "floor".
 static func ground(map: LandMap, t: Vector2i) -> String:
-	if map.laid.has(t.y * SIZE + t.x):
+	if map.laid.has(LandMap.key(t.x, t.y)):
 		return "floor"
 	var kind := map.kind(t.x, t.y)
 	if kind == LandMap.FLOOR:

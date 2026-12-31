@@ -8,8 +8,7 @@ extends RefCounted
 
 const Plan := preload("res://scripts/forest/forest_plan.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
-const O := ForestMap.AREA.position
-const SIZE := ForestMap.SIZE
+const Breath := preload("res://scripts/breath.gd")
 
 const COAL_SHARE := 0.38               # of the hills' rock, the part nearest the bear's cave: coal lies there, iron in the rest
 const WANDER := 9.0                    # tiles by which the line between them wanders
@@ -27,9 +26,10 @@ static func lay(gen) -> void:
 	var rock: Array = []               # [[how far from the bear, tile]]
 	var room: Array = []
 	var bear: Vector2 = gen.plan.spots["bear"]["at"]
-	for y in range(4, Plan.H - Plan.STRIP - 6):
+	for y in range(Plan.STRIP + 6 if gen.map.below else 4, Plan.H - (4 if gen.map.below else Plan.STRIP + 6)):
+		Breath.take()
 		for x in range(4, Plan.W - 4):
-			var i: int = (y + O.y) * SIZE + x + O.x
+			var i: int = ForestMap.key(x + gen.corner.x, y + gen.corner.y)
 			if gen.map.grounds[i] != ForestMap.HILLS or gen.map.kinds[i] != ForestMap.ROCK:
 				continue
 			var d := deep[y * Plan.W + x]
@@ -41,8 +41,8 @@ static func lay(gen) -> void:
 	for n in rock.size():
 		var t: Vector2i = rock[n][1]
 		var coal := n < rock.size() * COAL_SHARE
-		if not gen.map.fixed(t.x + O.x, t.y + O.y) and gen.noise(t.x, t.y, 7.0 if coal else 6.0, 12 if coal else 11) > (COAL if coal else IRON):
-			gen.map.ores[(t.y + O.y) * SIZE + t.x + O.x] = 2 if coal else 1
+		if not gen.map.fixed(t.x + gen.corner.x, t.y + gen.corner.y) and gen.noise(t.x, t.y, 7.0 if coal else 6.0, 12 if coal else 11) > (COAL if coal else IRON):
+			gen.map.ores[ForestMap.key(t.x + gen.corner.x, t.y + gen.corner.y)] = 2 if coal else 1
 	_pockets(gen, room)
 
 
@@ -52,9 +52,9 @@ static func _keep(gen) -> void:
 		var s: Dictionary = gen.plan.spots[id]
 		if s.has("half"):
 			var half: Vector2 = s["half"] + Vector2(ROUND_PLACE, ROUND_PLACE)
-			gen.map.keeps.append(Rect2i(Vector2i((Vector2(s["at"]) - half).floor()) + O, Vector2i((half * 2.0).ceil()) + Vector2i.ONE))
+			gen.map.keeps.append(Rect2i(Vector2i((Vector2(s["at"]) - half).floor()) + gen.corner, Vector2i((half * 2.0).ceil()) + Vector2i.ONE))
 	for r in gen.map.roots:
-		if r["secret"].x >= 0:
+		if r["secret"] != ForestMap.NOWHERE:
 			gen.map.keeps.append(Rect2i(r["secret"], Vector2i.ONE).grow(ROUND_SECRET))
 
 
@@ -74,7 +74,7 @@ static func _pocket(gen, at: Vector2) -> void:
 	var kinds := PackedByteArray()
 	for y in range(-1, 2):
 		for x in range(-1, 2):
-			var i: int = (int(at.y) + y + O.y) * SIZE + int(at.x) + x + O.x
+			var i: int = ForestMap.key(int(at.x) + x + gen.corner.x, int(at.y) + y + gen.corner.y)
 			tiles.append(i)
 			kinds.append(ForestMap.FLOOR)
 			gen.map.ores[i] = 0
@@ -87,7 +87,7 @@ static func _pocket(gen, at: Vector2) -> void:
 static func _all_rock(gen, at: Vector2) -> bool:
 	for y in range(-2, 3):
 		for x in range(-2, 3):
-			var t := Vector2i(at) + Vector2i(x, y) + O
+			var t: Vector2i = Vector2i(at) + Vector2i(x, y) + gen.corner
 			if not gen.map.is_rock(t.x, t.y) or gen.map.fixed(t.x, t.y) or gen.map.veil_at(t.x, t.y) >= 0:
 				return false
 	return true
@@ -100,14 +100,17 @@ static func _depth(gen) -> PackedInt32Array:
 	out.fill(-1)
 	var line := PackedInt32Array()
 	for y in Plan.H:
+		Breath.take()
 		for x in Plan.W:
-			if gen.map.walkable(x + O.x, y + O.y):
+			if gen.map.walkable(x + gen.corner.x, y + gen.corner.y):
 				out[y * Plan.W + x] = 0
 				line.append(y * Plan.W + x)
 	var n := 0
 	while n < line.size():
 		var at := line[n]
 		n += 1
+		if n & 255 == 0:
+			Breath.take()
 		for j: int in gen._round(at):
 			if out[j] < 0:
 				out[j] = out[at] + 1

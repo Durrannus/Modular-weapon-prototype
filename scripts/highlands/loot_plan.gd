@@ -153,8 +153,8 @@ static func make(map: LandMap, groups: Array) -> Array:
 		var want := at
 		if d > 0.5:
 			want = at + (at - cave) / d * minf(float(p["rx"]), float(p["ry"])) * 0.55
-		var tile: Vector2i = p.get("chest", Vector2i(-1, -1)) if kind == "hidden" else _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])))
-		if tile.x < 0:
+		var tile: Vector2i = p.get("chest", LandMap.NOWHERE) if kind == "hidden" else _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])))
+		if tile == LandMap.NOWHERE:
 			continue
 		var c := {"id": i, "pocket": i, "kind": kind, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
 		c.merge(_holds(map.seed_value, i, kind, d >= FoePlan.NEAR, int(p.get("ring", 1)), d >= map.copper_from, str(p.get("site", ""))))
@@ -202,7 +202,7 @@ static func _fill_gaps(map: LandMap, groups: Array, out: Array) -> void:
 		left.erase(best)
 		var want := at + (at - cave).normalized() * minf(float(p["rx"]), float(p["ry"])) * 0.55
 		var tile := _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])))
-		if tile.x < 0:
+		if tile == LandMap.NOWHERE:
 			continue
 		var c := {"id": best, "pocket": best, "kind": "plain", "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
 		var d := at.distance_to(cave)
@@ -312,14 +312,14 @@ static func _stand(map: LandMap, middle: Vector2, want: Vector2, r: float, need 
 	var far := clampi(ceili(r) + 2, 4, 12)
 	var c := Vector2i(floori(middle.x), floori(middle.y))
 	# The place's own ground: what can be walked to from its middle without leaving it.
-	var start := Vector2i(-1, -1)
+	var start := LandMap.NOWHERE
 	for ring in range(0, 4):
 		for j in range(-ring, ring + 1):
 			for i in range(-ring, ring + 1):
-				if start.x < 0 and maxi(absi(i), absi(j)) == ring and map.walkable(c.x + i, c.y + j):
+				if start == LandMap.NOWHERE and maxi(absi(i), absi(j)) == ring and map.walkable(c.x + i, c.y + j):
 					start = c + Vector2i(i, j)
-	if start.x < 0:
-		return Vector2i(-1, -1)
+	if start == LandMap.NOWHERE:
+		return LandMap.NOWHERE
 	var seen := {start: true}
 	var stack: Array = [start]
 	while not stack.is_empty():
@@ -339,7 +339,7 @@ static func _stand(map: LandMap, middle: Vector2, want: Vector2, r: float, need 
 		for cx in range(c0.x, c1.x + 1):
 			things.append_array(map.things_in(cx, cy))
 			plants.append_array(map.plants_in(cx, cy))
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := INF
 	var tiles: Array = seen.keys()
 	tiles.sort()      # (a dictionary keeps the order things went in, which is already the same every time; this says so)

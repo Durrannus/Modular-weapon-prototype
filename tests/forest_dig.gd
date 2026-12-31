@@ -12,7 +12,6 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Art := preload("res://scripts/art.gd")
-const SIZE := ForestMap.SIZE
 const TILE := 32.0
 
 var failed := 0
@@ -75,7 +74,7 @@ func _land(s: int, m: ForestMap) -> void:
 	var wrong := 0
 	for y in range(m.region.position.y, m.region.end.y):
 		for x in range(m.region.position.x, m.region.end.x):
-			var o: int = m.ores[y * SIZE + x]
+			var o: int = m.ores[ForestMap.key(x, y)]
 			if o == 0:
 				continue
 			n[o] += 1
@@ -116,7 +115,7 @@ func _no_way_round(s: int, m: ForestMap) -> void:
 			if at + d >= 0 and at + d < open.size() and open[at + d] == 1:
 				open[at + d] = 2
 				line.append(at + d)
-	var round := m.roots.filter(func(r): return r["secret"].x >= 0 and open[(r["secret"].y - m.region.position.y) * w + r["secret"].x - m.region.position.x] == 2)
+	var round := m.roots.filter(func(r): return r["secret"] != ForestMap.NOWHERE and open[(r["secret"].y - m.region.position.y) * w + r["secret"].x - m.region.position.x] == 2)
 	check("%d: nobody digs their way round ancient roots (%s)" % [s, round.map(func(r): return r["secret"])], round.is_empty())
 
 

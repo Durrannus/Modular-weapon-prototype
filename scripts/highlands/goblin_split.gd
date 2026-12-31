@@ -170,7 +170,9 @@ static func _pairs(tiles: Array) -> Array:
 func _built() -> Dictionary:
 	var out := {}
 	var add := func(x: int, y: int): out[Vector2i(x >> 3, y >> 3)] = true
-	var by_key := func(k: int): add.call(k % LandMap.SIZE, k / LandMap.SIZE)
+	var by_key := func(k: int):
+		var t := LandMap.tile(k)
+		add.call(t.x, t.y)
 	var homes = game.homes
 	if homes != null:
 		for built: Dictionary in [homes.walls, homes.clads, homes.doors, homes.things, homes.benches, homes.tops]:
@@ -184,7 +186,7 @@ func _built() -> Dictionary:
 		if c.get("tile") is Vector2i:
 			add.call(c["tile"].x, c["tile"].y)
 	for d in game.loot.drops.data():
-		add.call(int(d["x"] / TILE), int(d["y"] / TILE))
+		add.call(floori(d["x"] / TILE), floori(d["y"] / TILE))
 	for t in game._stood_on() + (game.farm.beds.keys() if game.farm != null else []):      # (and what somebody has dug and planted)
 		add.call(t.x, t.y)
 	return out

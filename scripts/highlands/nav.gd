@@ -37,13 +37,14 @@ var label := PackedInt32Array()  # for every tile of the region: the stretch of 
 var parent := PackedInt32Array() # stretches that have grown together: each points at an older one it is joined to, or at itself
 var labels_ok := false           # false: not worked out yet, or no longer to be trusted (they are worked out again when next asked for)
 var labelled_ms := 0.0
+var looks = null                 # another biome's (forest_looks.gd): how deep the shade is where its own creatures stand (a look only)
 const LOOK := 6000               # when ground is shut, how many tiles are looked over to see whether a stretch came apart
 
 
 func setup(map_: LandMap) -> void:
 	var t0 := Time.get_ticks_usec()
 	map = map_
-	region = map.region.grow(2).intersection(Rect2i(0, 0, LandMap.SIZE, LandMap.SIZE))
+	region = map.all_ground().grow(2).intersection(LandMap.WHOLE)
 	grid.region = region
 	grid.cell_size = Vector2(TILE, TILE)
 	grid.offset = Vector2(TILE, TILE) * 0.5
@@ -55,7 +56,7 @@ func setup(map_: LandMap) -> void:
 	var kinds := _kinds()
 	for y in range(region.position.y, region.end.y):
 		var x := region.position.x
-		var row := y * LandMap.SIZE
+		var row := LandMap.key(0, y)
 		while x < region.end.x:
 			var k := kinds[row + x]
 			if k != LandMap.ROCK and k != LandMap.TIN and k != LandMap.COPPER and k != LandMap.WATER:
@@ -73,9 +74,83 @@ func setup(map_: LandMap) -> void:
 	made_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 
-## What every tile is, as far as walking goes (the forest's shut ground counts as rock: forest/foes/forest_nav.gd).
+## What every tile is, as far as walking goes: what is shut by what stands close on it (another biome's trees) counts as
+## rock.
 func _kinds() -> PackedByteArray:
-	return map.kinds
+	if map.lands.is_empty():
+		return map.kinds
+	var out := map.kinds.duplicate()
+	var thick := map.thick
+	for l: Dictionary in map.lands:
+		var box: Rect2i = l["box"]
+		for y in range(box.position.y, box.end.y):
+			var row := LandMap.key(0, y)
+			for i in range(row + box.position.x, row + box.end.x):
+				if thick[i] != 0:
+					out[i] = LandMap.ROCK
+	return out
+
+
+## A row of another biome's ground, all of it rock until now, has been laid on the land (biomes.gd, a few in a tick): its
+## open tiles are free from now on, and each belongs to the stretch of free ground beside or above it. It says nothing of
+## a way's having changed (`stamp`): nobody can have been going there. Far cheaper than `tile_changed` for each.
+func row_laid(y: int, x0: int, x1: int) -> void:
+	var kinds := map.kinds
+	var thick := map.thick
+	var row := LandMap.key(0, y)
+	var up := _at(Vector2i(0, y - 1))
+	var here := _at(Vector2i(0, y))
+	var from := x1                       # (where the open ground it is in began; x1: it is in none. A tile may lie below zero)
+	var left := 0
+	for x in range(x0, x1 + 1):
+		var k := kinds[row + x]
+		if x == x1 or thick[row + x] != 0 or k >= LandMap.WATER and k <= LandMap.COPPER:
+			if from < x1:
+				grid.fill_solid_region(Rect2i(from, y, x - from, 1), false)
+			from = x1
+			left = 0
+			continue
+		if from == x1:
+			from = x
+		if not labels_ok:
+			continue
+		var over := label[up + x]
+		if left == 0:
+			left = over
+			if left == 0:
+				left = parent.size()
+				parent.append(left)
+		elif over != 0 and over != left:
+			var a := _find(left)
+			var b := _find(over)
+			if a != b:
+				parent[maxi(a, b)] = mini(a, b)
+		label[here + x] = left
+
+
+## Its last row lies against ground that was there before: from now on the ways hang together with those.
+func last_row_laid(y: int, x0: int, x1: int) -> void:
+	if not labels_ok:
+		return
+	for x in range(x0, x1):
+		var one := label[_at(Vector2i(x, y))]
+		var under := label[_at(Vector2i(x, y + 1))]
+		if one != 0 and under != 0:
+			var a := _find(one)
+			var b := _find(under)
+			if a != b:
+				parent[maxi(a, b)] = mini(a, b)
+
+
+## And what stands on it (once every row is laid): each broad thing fills its tile. (Not told to the stretches, as in
+## `labels`: a boulder or a tree never closes a way.)
+func things_laid(list: Array) -> void:
+	for t: Dictionary in list:
+		var at := _tile_of_thing(t)
+		if _broad(t) and region.has_point(at):
+			var key := LandMap.key(at.x, at.y)
+			covered[key] = int(covered.get(key, 0)) + 1
+			grid.set_point_solid(at, true)
 
 
 static func _broad(t: Dictionary) -> bool:
@@ -93,7 +168,7 @@ func _cover(t: Dictionary, by: int) -> void:
 	var at := _tile_of_thing(t)
 	if not region.has_point(at):
 		return
-	var key := at.y * LandMap.SIZE + at.x
+	var key := LandMap.key(at.x, at.y)
 	covered[key] = int(covered.get(key, 0)) + by
 	if int(covered[key]) <= 0:
 		covered.erase(key)
@@ -110,7 +185,7 @@ func stood(t: Dictionary) -> void:
 func block(tile: Vector2i) -> void:
 	if not region.has_point(tile):
 		return
-	blocked[tile.y * LandMap.SIZE + tile.x] = true
+	blocked[LandMap.key(tile.x, tile.y)] = true
 	_shut(tile, true)
 	stamp += 1
 
@@ -119,7 +194,7 @@ func block(tile: Vector2i) -> void:
 func unblock(tile: Vector2i) -> void:
 	if not region.has_point(tile):
 		return
-	var key := tile.y * LandMap.SIZE + tile.x
+	var key := LandMap.key(tile.x, tile.y)
 	blocked.erase(key)
 	_shut(tile, covered.has(key) or not map.walkable(tile.x, tile.y))
 	stamp += 1
@@ -129,7 +204,7 @@ func unblock(tile: Vector2i) -> void:
 func tile_changed(tile: Vector2i) -> void:
 	if not region.has_point(tile):
 		return
-	var key := tile.y * LandMap.SIZE + tile.x
+	var key := LandMap.key(tile.x, tile.y)
 	_shut(tile, covered.has(key) or blocked.has(key) or not map.walkable(tile.x, tile.y))
 	stamp += 1
 
@@ -141,7 +216,7 @@ func things_changed(foot_px: Vector2) -> void:
 		for i in range(-2, 3):
 			var at := c + Vector2i(i, j)
 			if region.has_point(at):
-				covered.erase(at.y * LandMap.SIZE + at.x)
+				covered.erase(LandMap.key(at.x, at.y))
 	var cx := floori(float(c.x) / LandMap.CHUNK)
 	var cy := floori(float(c.y) / LandMap.CHUNK)
 	for dj in range(-1, 2):
@@ -149,13 +224,13 @@ func things_changed(foot_px: Vector2) -> void:
 			for t in map.things_in(cx + di, cy + dj):
 				var at := _tile_of_thing(t)
 				if _broad(t) and absi(at.x - c.x) <= 2 and absi(at.y - c.y) <= 2 and region.has_point(at):
-					var key := at.y * LandMap.SIZE + at.x
+					var key := LandMap.key(at.x, at.y)
 					covered[key] = int(covered.get(key, 0)) + 1
 	for j in range(-2, 3):
 		for i in range(-2, 3):
 			var at := c + Vector2i(i, j)
 			if region.has_point(at):
-				var key := at.y * LandMap.SIZE + at.x
+				var key := LandMap.key(at.x, at.y)
 				_shut(at, covered.has(key) or blocked.has(key) or not map.walkable(at.x, at.y))
 	stamp += 1
 
@@ -202,7 +277,7 @@ func labels() -> void:
 	for key: int in blocked:
 		kinds[key] = LandMap.ROCK
 	for y in h:
-		var row_k := (y + region.position.y) * LandMap.SIZE + region.position.x
+		var row_k := LandMap.key(region.position.x, y + region.position.y)
 		var row_l := y * w
 		var left := 0
 		for x in w:
@@ -326,7 +401,7 @@ func nearest_free(tile: Vector2i, far := 4) -> Vector2i:
 	if is_free(tile):
 		return tile
 	for r in range(1, far + 1):
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var best_d := INF
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
@@ -338,9 +413,9 @@ func nearest_free(tile: Vector2i, far := 4) -> Vector2i:
 					if d < best_d:
 						best_d = d
 						best = at
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			return best
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## The way from one place to another, as the middles of the tiles to walk through (world units), the first being
@@ -349,12 +424,12 @@ func nearest_free(tile: Vector2i, far := 4) -> Vector2i:
 func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var a := nearest_free(tile_of(from))
 	var b := nearest_free(tile_of(to))
-	if a.x < 0 or b.x < 0:
+	if a == LandMap.NOWHERE or b == LandMap.NOWHERE:
 		return PackedVector2Array()
 	if not joined(a, b):
 		# No way there: the way goes to the nearest tile round it that can be got to, if one is near.
 		b = _nearest_joined(a, b, 10)
-		if b.x < 0:
+		if b == LandMap.NOWHERE:
 			return PackedVector2Array()
 	return grid.get_point_path(a, b, true)
 
@@ -362,7 +437,7 @@ func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 ## The free tile nearest to `to`, within `far` tiles of it, that can be walked to from `from`. (-1, -1) if none.
 func _nearest_joined(from: Vector2i, to: Vector2i, far: int) -> Vector2i:
 	for r in range(1, far + 1):
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var best_d := INF
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
@@ -372,16 +447,16 @@ func _nearest_joined(from: Vector2i, to: Vector2i, far: int) -> Vector2i:
 				if is_free(at) and float(i * i + j * j) < best_d and joined(from, at):
 					best_d = float(i * i + j * j)
 					best = at
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			return best
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## How many tiles the way from one place to another is (-1 if there is none).
 func steps(from: Vector2, to: Vector2) -> int:
 	var a := nearest_free(tile_of(from))
 	var b := nearest_free(tile_of(to))
-	if a.x < 0 or b.x < 0 or not joined(a, b):
+	if a == LandMap.NOWHERE or b == LandMap.NOWHERE or not joined(a, b):
 		return -1
 	var p := grid.get_id_path(a, b, false)
 	return p.size() - 1 if not p.is_empty() else -1
@@ -399,12 +474,12 @@ func clear(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
-## Can one place be seen from the other? Rock hides; water, boulders and bushes do not.
+## Can one place be seen from the other? Rock and close trees hide; water, boulders and bushes do not.
 func sees(from: Vector2, to: Vector2) -> bool:
 	var d := to - from
 	var n := maxi(ceili(d.length() / 14.0), 1)
 	for i in range(1, n):
 		var at := tile_of(from + d * (float(i) / float(n)))
-		if map.is_rock(at.x, at.y):
+		if map.is_rock(at.x, at.y) or not map.thick.is_empty() and map.thick[LandMap.key(at.x, at.y)] != 0:
 			return false
 	return true

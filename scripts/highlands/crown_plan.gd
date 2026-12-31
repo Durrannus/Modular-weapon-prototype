@@ -137,7 +137,7 @@ static func stamp(map: LandMap, plan: Dictionary) -> int:
 	# The painted fires, for the light on whoever stands near them (the picture itself is never dimmed).
 	for l in b.get("lamps", []):
 		var at := map_px(plan, Vector2(float(l[0]), float(l[1])))
-		map.stamp_lamp({"x": int(at.x), "y": int(at.y), "r": int(float(l[2]) * 16.0 / PX_TILE)})
+		map.stamp_lamp({"x": floori(at.x), "y": floori(at.y), "r": int(float(l[2]) * 16.0 / PX_TILE)})
 	for k in plan["keeps"]:
 		if not map.keeps.has(k):
 			map.keeps.append(k)

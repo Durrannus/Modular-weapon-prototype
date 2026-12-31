@@ -180,7 +180,7 @@ func _into(p, map) -> int:
 			var gap := at.clamp(Vector2(x, y) * TILE, Vector2(x + 1, y + 1) * TILE) - at
 			if not map.inside(x, y) or gap.length() > r + TOUCH or gap.dot(_way) < gap.length() * 0.3:
 				continue
-			var i := y * ForestMap.SIZE + x
+			var i := ForestMap.key(x, y)
 			if map.thick[i] == ForestMap.BRAMBLES:
 				return ForestMap.BRAMBLES
 			if map.kinds[i] == ForestMap.WATER:

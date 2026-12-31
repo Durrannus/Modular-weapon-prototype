@@ -93,7 +93,7 @@ class Walk:
 	func inarea(x: int, y: int) -> bool:
 		for dy in [-3, 0, 3]:
 			for dx in [-3, 0, 3]:
-				if cells.has(Vector2i((x + dx) / 16, (y + dy) / 16)):
+				if cells.has(Vector2i((x + dx) >> 4, (y + dy) >> 4)):
 					return true
 		return false
 
@@ -206,7 +206,7 @@ static func paths(cells: Array, kind: int, seed_value: int) -> Dictionary:
 	var w := Walk.new()
 	w.kind = kind
 	var lo := 1 << 30
-	var hi := -1
+	var hi := -(1 << 30)
 	for c: Vector2i in cells:
 		w.cells[c] = true
 		lo = mini(lo, c.x)
@@ -227,7 +227,7 @@ static func paths(cells: Array, kind: int, seed_value: int) -> Dictionary:
 				top = mini(top, c.y * T - 3)
 		var off := w.rng.between(0, 5)
 		if top < (1 << 30):
-			w.walk(x, top + off, sg, 400, true, i + 1, (i + first.x) % 3)
+			w.walk(x, top + off, sg, 400, true, i + 1, posmod(i + first.x, 3))
 	var out: Dictionary = w.metal.duplicate()
 	for p: Vector2i in w.cracks:
 		if not w.metal.has(p):

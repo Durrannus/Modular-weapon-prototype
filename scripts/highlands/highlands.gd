@@ -46,6 +46,7 @@ extends "res://scripts/game_base.gd"
 ## To see one map again without saving anything, give its number:
 ##   godot --path . -- highlands seed=123456
 
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -129,6 +130,7 @@ const LandDark := preload("res://scripts/highlands/land_dark.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
 const Tunes := preload("res://scripts/highlands/tunes.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
@@ -207,6 +209,7 @@ var long_walks                  # how far it is to the nearest thing worth remem
 var stash_plan: Array = []      # where they lie (StashPlan.make)
 var beacon_plan: Array = []     # the keepers' beacons (BeaconsPlan.make) ...
 var crack_plan: Array = []      # ... and the cracks in the rock with a grotto behind each (CracksPlan.make)
+var way_groups: Array = []      # ... those of them that live along the ways to the other biomes (biomes.gd)
 var foe_groups: Array = []      # who lives where on the land as it was made (foe_plan.gd)
 var chests_moved := {}          # the chests that stepped out from behind something (chests_aside.gd): number -> tile
 var dowsing                     # the Dowsing Rod's glints (dowsing.gd)
@@ -231,6 +234,9 @@ var was_busy := {}               # the players whose controls a card or a line o
 var welcome := true             # show the arrival card (tests switch it off)
 var music                       # the music player (scripts/music.gd)
 var room                        # the forge room under the door by the cave (forge_room.gd)
+var biome_plan: Array = []       # the world's other biomes, as the land was laid out (biomes.gd)
+var given_up: Array = []         # something in it: this world is not opened after all (opening.gd)
+var biomes                       # ... and what becomes of them while it is played
 var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
@@ -291,6 +297,8 @@ func begin() -> void:
 	if not Net.online():
 		Sim.shuffle()
 	if not world_save.is_empty():
+		SaveCount.bring_up(world_save)      # (an older save counts its tiles another way)
+	if not world_save.is_empty():
 		world_seed = int(world_save.get("seed", 0))
 		new_world = bool(world_save.get("unsaved", false)) or world_seed <= 0
 	else:
@@ -345,6 +353,9 @@ func lay_land() -> void:
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's.
 	crown_plan = CrownPlan.make(map)
 	CrownPlan.stamp(map, crown_plan)
+	var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
+	biome_plan = Biomes.plan(map, world_save if fits else {})     # (the other biomes: one that somebody has been in is laid beside all this)
+	Biomes.begin(biome_plan, world_seed, given_up)
 	if crown_plan.get("ok", false):
 		chest_plan.append_array(crown_plan["chests"])
 	QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
@@ -382,7 +393,6 @@ func lay_land() -> void:
 		station_spots = Stations.stamp(map, keep, station_rule)
 	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging.
 	var spoken: Array = chest_tiles.duplicate()          # (every tile that is somebody's, for whoever comes after)
-	var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
 	Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
 	DeepPlan.harden(map, deep_plan, FaultPlan.ways(fault_plan))          # (all round the Deep Quarry, and its sealed shaft)
 	# (The waystones stand clear of all that. Nothing on the land changes for them.)
@@ -397,7 +407,7 @@ func lay_land() -> void:
 	if deep_plan.get("ok", false):
 		spoken.append(deep_plan["front"])          # (before the sealed shaft)
 	if quarry_plan.get("camp") is Vector2:
-		spoken.append(Vector2i(quarry_plan["camp"]))
+		spoken.append(Vector2i(quarry_plan["camp"].floor()))
 	spoken.append_array(quarry_plan.get("fall", []))
 	for c in den_plan.get("caches", []):
 		spoken.append(c["tile"] if c is Dictionary else c)
@@ -426,6 +436,7 @@ func lay_land() -> void:
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
 	_clear_sight(fits)
+	var on_the_ways := _open_ways(fits, groups)     # (last of all that is cut into the land)
 	_do_again()
 	posts = LandDark.put_out(map, fault_plan, deep_plan, crown_plan)     # (dark under the hill: whatever else is on the land by now)
 	SitesPlan.trample(map, sites_plan)
@@ -435,7 +446,19 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had, Uniques.far_out(map))
 	Uniques.place(chest_plan, uniques)
 	chest_plan.append_array(QuarryPlan.chests(map, quarry_plan))     # (no unique lies in it: it is dealt nothing)
+	chest_plan.append_array(on_the_ways["chests"])                   # (nor in these)
+	Biomes.finish(biome_plan, map)
 	_laid = map.mark()
+
+
+## The ways to the other biomes, cut into the land after everything else on it (biomes.gd): {groups, chests} of what lies along them.
+func _open_ways(fits: bool, groups: Array) -> Dictionary:
+	var out := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {}, _den_clear(fits))
+	way_groups = out["groups"]
+	groups.append_array(way_groups)
+	strip_scenery_hares(map)                # (what lives on the land is no scenery along the ways either)
+	herd_plan.append_array(Herd.take(map))
+	return out
 
 
 ## The last of the land as it is opened: what is hidden until somebody opens it, and then a save's own changes.
@@ -519,7 +542,7 @@ func _fill_out(fits: bool) -> void:
 func _worth_the_walk() -> Array:
 	var out: Array = [map.spawn]
 	for name in map.sites:
-		out.append(Vector2i(map.sites[name]["at"]))
+		out.append(Vector2i(map.sites[name]["at"].floor()))
 	for s in waystone_plan + stash_plan + (sites_plan.get("sites", []) as Array) + (sites_plan.get("streams", []) as Array):
 		out.append(s["tile"])
 	return out
@@ -596,7 +619,7 @@ func _built_on(fits: bool) -> Dictionary:
 			if v is Array and v.size() == 2 and (v[0] is int or v[0] is float):
 				for y in range(-1, 2):
 					for x in range(-1, 2):
-						out[Vector2i(int(v[0]) % LandMap.SIZE + x, int(v[0]) / LandMap.SIZE + y)] = true
+						out[LandMap.tile(int(v[0])) + Vector2i(x, y)] = true
 	return out
 
 
@@ -738,6 +761,21 @@ func _add_rival() -> void:
 	rival.setup(world_save.get("rival"))
 
 
+func _add_biomes() -> void:
+	biomes = Biomes.new()
+	biomes.name = "Biomes"
+	add_child(biomes)
+	biomes.setup(self, biome_plan)
+
+
+## What asks everything else for its place: the goblins' split, whoever takes your Memory, then the forest's edges and life (a forest opened with the world).
+func _add_last() -> void:
+	_add_split()
+	_add_rival()
+	biomes.edges()
+	biomes.enliven()
+
+
 ## The goblins after Rattlecrown (goblin_split.gd): last of all, for it asks everything else whose ground is whose.
 func _add_split() -> void:
 	if crown == null or not crown.ok():
@@ -853,6 +891,9 @@ func _ready() -> void:
 		# The Crane Yard's scrap piles, for its slingers to throw from behind: [their middle (world units), half wide].
 		for c in crown_plan["cover"]:
 			foes.cover_extra.append([((c[0] as Vector2) - Vector2(0, 6)) * Art.PIXEL, float(c[1]) * Art.PIXEL])
+	for g: Dictionary in way_groups:
+		g["id"] = foes.plan.size()
+		foes.plan.append(g)
 	loot = Loot.new()
 	loot.game = self
 	loot.map = map
@@ -1000,6 +1041,7 @@ func _ready() -> void:
 		folk.chart = charts
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
 	rig.snap()
+	_add_biomes()
 	# The first view's pictures were painted from the land as `lay_land` left it. If anything since has changed what a
 	# painter reads (nothing does today), they are thrown away and the view paints its own, as it always did.
 	if not land.ready_made.is_empty() and map.mark() != _laid:
@@ -1209,8 +1251,7 @@ func _ready() -> void:
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	_who_has_what()
 	_add_open_things()
-	_add_split()
-	_add_rival()
+	_add_last()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_after_screen)
@@ -1340,6 +1381,8 @@ func dug_at(tile: Vector2i) -> void:
 		sparks.dug(tile)
 	if cracks != null:
 		cracks.dug(tile)
+	if biomes != null:
+		biomes.dug(tile)
 	var v := map.veil_at(tile.x, tile.y)
 	if v >= 0:
 		find_room(v)
@@ -1359,9 +1402,9 @@ func find_room(v: int) -> bool:
 		for t in veil["things"]:
 			foes.nav.stood(t)
 		for i in tiles:
-			foes.nav.tile_changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+			foes.nav.tile_changed(LandMap.tile(i))
 	if homes != null:
-		homes.opened(Array(tiles).map(func(i): return Vector2i(i % LandMap.SIZE, i / LandMap.SIZE)))
+		homes.opened(Array(tiles).map(func(i): return LandMap.tile(i)))
 	var chests: int = loot.uncover() if loot != null else 0
 	if loot != null:
 		loot.say(ROOM_FOUND if bool(veil["hidden"]) or chests > 0 else HOLLOW_FOUND)
@@ -1523,6 +1566,7 @@ func _character_now(i: int) -> Dictionary:
 ## things stand with Pip, the quests and the waystone.
 func _world_now() -> Dictionary:
 	world_save["seed"] = world_seed
+	world_save["count"] = SaveCount.NOW
 	world_save["land"] = WorldGen.GEN
 	world_save["form"] = map.form
 	world_save["lay"] = map_lay
@@ -1591,6 +1635,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(rival.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
+	if biomes != null:
+		world_save.merge(biomes.world_data(), true)
 	world_save["game"] = Version.NUMBER
 	return world_save
 
@@ -1629,7 +1675,7 @@ func save_now(leaving := false, tell := true) -> bool:
 		return keeper.save(leaving, tell) if keeper != null else true
 	var now := Time.get_unix_time_from_system()
 	var wrote := false
-	var failed := false
+	var failed := ""
 	for pair in _saves_now():
 		var d: Dictionary = pair[1]
 		var id := str(d.get("id", ""))
@@ -1644,17 +1690,17 @@ func save_now(leaving := false, tell := true) -> bool:
 			saves_written += 1
 			wrote = true
 		else:
-			failed = true
+			failed = Save.trouble
 	save_clock = 0.0
-	if failed:
-		save_word = "Could not save: the disk may be full"
+	if failed != "":
+		save_word = failed
 		save_failed = true
 		save_note = 6.0
 	elif wrote and tell:
 		save_word = "Saved"
 		save_failed = false
 		save_note = SAVE_NOTE
-	return not failed
+	return failed == ""
 
 
 ## The clock: how long each save has been played, and the autosave.
@@ -1776,18 +1822,15 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
 ## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
-		or (errands != null and errands.smith.screen.is_open) or (split != null and split.stall.is_open) \
+	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) \
+		or _own_screens().any(func(s): return s != null and s.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
 ## Is one of the Highlands' own screens open on this computer (scripts/net/net.gd `screen_up` asks)? Online its player stands
 ## still then (scripts/net/session.gd).
 func screen_open() -> bool:
-	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
-		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open) or (split != null and split.stall.is_open)
+	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or _own_screens().any(func(s): return s != null and s.is_open)
 
 
 ## The game goes on behind an open chest, and online behind every screen. Whoever is hurt, or taken hold of, with one of
@@ -1813,8 +1856,7 @@ func _shut_screens(i: int) -> void:
 		return                       # (the others stop the game: nothing can have happened behind them)
 	if charts != null and charts.is_open:
 		charts.close()
-	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
+	for s in _own_screens():
 		if s != null and s.is_open:
 			s.close()
 
@@ -1838,10 +1880,16 @@ func in_the_dark() -> bool:
 const DARK_FROM := 0.3
 
 
-## Is one of the menus made of its own station open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
+## The menus made of their own station: a station's, the smith's, Pip's and the herbalist's shops, the forge's own, the waystones'.
+func _own_screens() -> Array:
+	var hers = biomes.herbalist() if biomes != null else null
+	return [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null, stations.screen if stations != null else null,
+		errands.smith.screen if errands != null else null, hers.shop if hers != null else null, split.stall if split != null else null]
+
+
+## Is one of them open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
 func crafted_open() -> bool:
-	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
+	for s in _own_screens():
 		if s != null and s.is_open:
 			return true
 	return charts != null and charts.is_open
@@ -2097,6 +2145,7 @@ func _physics_process(delta: float) -> void:
 	if sites != null:
 		sites.tick(delta)
 	_tick_fillers(delta)
+	biomes.tick(delta)
 	if errands != null:
 		errands.tick(delta)
 	if waystones != null:
@@ -2256,8 +2305,26 @@ func net_system(name: String) -> Object:
 		"split": return split
 		"hall": return hall
 		"waystones": return waystones
+		"biomes": return biomes
+		"herbalist": return biomes.herbalist() if biomes != null else null
 		"trees_wait": return levels.trees_wait if levels != null else null
 	return null
+
+
+## How many of Hollowoak Forest's named places somebody has seen.
+func forest_places() -> int:
+	return biomes.places_seen() if biomes != null and charts != null else 0
+
+
+## Where the middle way into it leaves the Highlands, tiles (Vector2.INF: this world has no forest).
+func forest_mouth() -> Vector2:
+	var all_ := forest_ways()
+	return Vector2.INF if all_.is_empty() else all_[0]
+
+
+## And where each of its ways does (Vector2 tiles, the middle one first; []: this world has no forest).
+func forest_ways() -> Array:
+	return biomes.mouths() if biomes != null else []
 
 
 ## What both computers must agree on. Every system that has a `net_state()` of its own (plain numbers, words and lists of

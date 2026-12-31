@@ -68,7 +68,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 	# ruin goes (a pine, a boulder) comes off too, but the ruin would sooner go where there is nothing.
 	var things: Array = []
 	for t in map.things:
-		var tile := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
+		var tile := LandMap.tile_at(int(t["x"]), int(t["y"]))
 		if maxi(absi(tile.x - c.x), absi(tile.y - c.y)) > far + 3:
 			continue
 		var name := str(t["n"])
@@ -108,9 +108,9 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 		for piece in [["fire", Vector2(0.0, 2.2)], ["cart", Vector2(4.2, 1.0)], ["banner", Vector2(-3.4, 1.0)], ["barrel", Vector2(3.0, 3.0)], ["pot", Vector2(-2.2, 2.8)]]:
 			var box := CART_BOX if str(piece[0]) == "cart" else BARREL_BOX if str(piece[0]) == "barrel" else Rect2()
 			var t := _near_free(map, own, door + (piece[1] as Vector2), busy, 9 if str(piece[0]) == "cart" else 7, 5.0, box, solids)
-			if t.x < 0 and str(piece[0]) == "cart":
+			if t == LandMap.NOWHERE and str(piece[0]) == "cart":
 				t = _near_free(map, own, door + (piece[1] as Vector2), busy, 9, 12.0, box, solids)      # (a caravan has its cart: further off, then)
-			if t.x >= 0:
+			if t != LandMap.NOWHERE:
 				if box.has_area():
 					solids.append(Rect2(Vector2(t) * 16.0 + box.position, box.size))
 				(plan["camp"] as Dictionary)[str(piece[0])] = t
@@ -299,13 +299,13 @@ static func _plain(map: LandMap, room: Rect2i, wall: Vector2i) -> bool:
 
 ## The open ground that can be walked to from tile c without going more than `far` tiles from it: {tile: true}.
 static func own_ground(map: LandMap, c: Vector2i, far: int) -> Dictionary:
-	var start := Vector2i(-1, -1)
+	var start := LandMap.NOWHERE
 	for ring in range(0, 4):
 		for j in range(-ring, ring + 1):
 			for i in range(-ring, ring + 1):
-				if start.x < 0 and maxi(absi(i), absi(j)) == ring and map.walkable(c.x + i, c.y + j):
+				if start == LandMap.NOWHERE and maxi(absi(i), absi(j)) == ring and map.walkable(c.x + i, c.y + j):
 					start = c + Vector2i(i, j)
-	if start.x < 0:
+	if start == LandMap.NOWHERE:
 		return {}
 	var seen := {start: true}
 	var stack: Array = [start]
@@ -324,7 +324,7 @@ static func own_ground(map: LandMap, c: Vector2i, far: int) -> Dictionary:
 ## With a `box` (what stops you of the piece, from its tile's corner) never where it would shut a way (version 151's
 ## cart did in 2 lands of 26: the Watchpost's one way in lay between it and the rock).
 static func _near_free(map: LandMap, own: Dictionary, want: Vector2, busy: Array, need: int, far: float, box := Rect2(), solids: Array = []) -> Vector2i:
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := far
 	var tiles: Array = own.keys()
 	tiles.sort()
@@ -400,7 +400,7 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	if bool(plan["ok"]):
 		for t in plan["clear"]:
 			map.things.erase(t)
-			LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)
+			LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(t["x"]), int(t["y"])), t)
 		_clear_plants(map, plan["ruin"])
 	for k in plan["keeps"]:
 		if not map.keeps.has(k):
@@ -414,8 +414,8 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	var tiles := PackedInt32Array()
 	for y in range(room.position.y, room.end.y):
 		for x in range(room.position.x, room.end.x):
-			tiles.append(y * LandMap.SIZE + x)
-	tiles.append(wall.y * LandMap.SIZE + wall.x)
+			tiles.append(LandMap.key(x, y))
+	tiles.append(LandMap.key(wall.x, wall.y))
 	tiles.sort()
 	var was := PackedByteArray()
 	var v := map.veils.size()
@@ -436,7 +436,7 @@ static func _clear_plants(map: LandMap, r: Rect2i) -> void:
 	for pl in map.plants.duplicate():
 		if box.has_point(Vector2i(int(pl["x"]), int(pl["y"]))):
 			map.plants.erase(pl)
-			LandMap._take_out(map._plants_by_chunk, map.chunk_key(int(pl["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(pl["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), pl)
+			LandMap._take_out(map._plants_by_chunk, LandMap.chunk_of(int(pl["x"]), int(pl["y"])), pl)
 
 
 ## Where the Wider thread lies on this land, for finds.gd: {"wider": its tile} in the cellar, or {} (as before).

@@ -231,7 +231,7 @@ func _out_of_rock(delta: float) -> void:
 	if nav.map.walkable(tile.x, tile.y):
 		return
 	var to: Vector2i = nav.nearest_free(tile, 8)
-	if to.x >= 0:
+	if to != nav.map.NOWHERE:
 		global_position = nav.middle_of(to)
 		knock = Vector2.ZERO
 		reset_physics_interpolation()

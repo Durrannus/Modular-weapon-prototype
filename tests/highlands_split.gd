@@ -152,7 +152,7 @@ func _begins() -> void:
 	# Somebody has built where a king's camp would be.
 	var kings: Array = Deal.deal(g.map, g.foes.plan, func(_a, _r): return true)["camps"].filter(func(c): return c["king"])
 	var at: Vector2i = Vector2i(g.map.pockets[kings[0]["pocket"]]["at"])
-	g.map.laid[at.y * LandMap.SIZE + at.x] = "floor_plank"
+	g.map.laid[LandMap.key(at.x, at.y)] = "floor_plank"
 	# ... and has a bed where the other's would be.
 	var bed: Vector2i = Vector2i(g.map.pockets[kings[1]["pocket"]]["at"])
 	g.farm._put(bed, {"p": "", "g": 0.0, "at": 0.0, "wet": 0.0, "v": 0, "up": 0, "left": "", "touch": ""})

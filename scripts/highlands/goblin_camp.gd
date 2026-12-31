@@ -33,7 +33,7 @@ static func rags_for(home: Vector2i, r: float, free: Callable) -> Array:
 	var far := clampi(int(r) + 1, 4, 9)
 	var out: Array = []
 	for want in [Vector2i(-far + 1, -2), Vector2i(far - 1, -1), Vector2i(far - 2, 3)]:
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var least := INF
 		for y in range(home.y - far, home.y + far + 1):
 			for x in range(home.x - far, home.x + far + 1):
@@ -43,7 +43,7 @@ static func rags_for(home: Vector2i, r: float, free: Callable) -> Array:
 					continue
 				least = d
 				best = t
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			out.append(best)
 	return out
 

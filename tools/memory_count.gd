@@ -58,7 +58,7 @@ static func world(seed_value: int) -> Dictionary:
 				stops.append(Vector2i(g["home"]))
 	var here := Vector2i(map.spawn)
 	var near := PackedByteArray()
-	near.resize(size * size)
+	near.resize(LandMap.COUNT)
 	while true:
 		var next := gate
 		if not stops.is_empty():
@@ -88,7 +88,7 @@ static func world(seed_value: int) -> Dictionary:
 			by[r][1] += m
 	for y in size:
 		for x in size:
-			var k := map.kinds[y * size + x]
+			var k := map.kinds[LandMap.key(x, y)]
 			if k == LandMap.TIN or k == LandMap.COPPER:
 				var t := Vector2(x, y)
 				var r := _ring(t, centre, map.rings)
@@ -122,13 +122,13 @@ static func world(seed_value: int) -> Dictionary:
 static func _by(near: PackedByteArray, t: Vector2) -> bool:
 	var x := clampi(int(t.x), 0, size - 1)
 	var y := clampi(int(t.y), 0, size - 1)
-	return near[y * size + x] == 1
+	return near[LandMap.key(x, y)] == 1
 
 
 ## Marks every tile within NEAR tiles of the shortest walk from `from` to `to` (rock may be dug, so the walk goes through
 ## open ground where it can and through rock at a cost of 4 a tile where it must).
 static func _near_walk(map: LandMap, from: Vector2i, to: Vector2i, near: PackedByteArray) -> void:
-	var n := size * size
+	var n := LandMap.COUNT
 	var best := PackedInt32Array()
 	best.resize(n)
 	best.fill(1 << 30)
@@ -139,8 +139,8 @@ static func _near_walk(map: LandMap, from: Vector2i, to: Vector2i, near: PackedB
 	var buckets: Array = []
 	for i in 8:
 		buckets.append([])
-	var start := from.y * size + from.x
-	var goal := to.y * size + to.x
+	var start := LandMap.key(from.x, from.y)
+	var goal := LandMap.key(to.x, to.y)
 	best[start] = 0
 	(buckets[0] as Array).append(start)
 	var cost := 0
@@ -155,18 +155,19 @@ static func _near_walk(map: LandMap, from: Vector2i, to: Vector2i, near: PackedB
 			if i == goal:
 				left = 0
 				break
-			var x := i % size
-			var y := i / size
+			var at_t := LandMap.tile(i)
+			var x := at_t.x
+			var y := at_t.y
 			for d in 4:
 				var nx: int = x + DX[d]
 				var ny: int = y + DY[d]
 				if nx < 0 or ny < 0 or nx >= size or ny >= size:
 					continue
-				var k := map.kinds[ny * size + nx]
+				var k := map.kinds[LandMap.key(nx, ny)]
 				if k == LandMap.WATER:
 					continue
 				var step := 4 if LandMap.rocky(k) else 1
-				var j := ny * size + nx
+				var j := LandMap.key(nx, ny)
 				if cost + step < best[j]:
 					best[j] = cost + step
 					back[j] = i
@@ -178,15 +179,16 @@ static func _near_walk(map: LandMap, from: Vector2i, to: Vector2i, near: PackedB
 	var steps := 0
 	while at != -1:
 		if steps % 4 == 0:
-			var x := at % size
-			var y := at / size
+			var at_t := LandMap.tile(at)
+			var x := at_t.x
+			var y := at_t.y
 			for dy in range(-r, r + 1):
 				for dx in range(-r, r + 1):
 					if dx * dx + dy * dy <= r * r:
 						var nx := x + dx
 						var ny := y + dy
 						if nx >= 0 and ny >= 0 and nx < size and ny < size:
-							near[ny * size + nx] = 1
+							near[LandMap.key(nx, ny)] = 1
 		at = back[at]
 		steps += 1
 

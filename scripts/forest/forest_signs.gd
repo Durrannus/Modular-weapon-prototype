@@ -49,10 +49,10 @@ static func _stand(gen, n: Dictionary, line: PackedVector2Array, what: String) -
 	for side in [2.0, -2.0, 3.0, -3.0]:
 		for back in [0.0, 1.0, -1.0, 2.0]:
 			var at: Vector2 = (out[k] + way.orthogonal() * side - way * back).round()
-			var t := Vector2i(at) + ForestMap.AREA.position
+			var t: Vector2i = Vector2i(at) + gen.corner
 			if gen.map.walkable(t.x, t.y) and gen.map.kind(t.x, t.y) != ForestMap.PATH and _clear_of(gen, at, n):
 				gen._spot("stone", at, "glade", what)
-				gen.map.thick[t.y * ForestMap.SIZE + t.x] = ForestMap.TRUNK
+				gen.map.thick[ForestMap.key(t.x, t.y)] = ForestMap.TRUNK
 				return
 
 
@@ -65,7 +65,7 @@ static func _turned(line: PackedVector2Array) -> PackedVector2Array:
 ## Not on any way's middle, and not against another stone.
 static func _clear_of(gen, at: Vector2, n: Dictionary) -> bool:
 	for s in gen.map.spots:
-		if s["kind"] == "stone" and Vector2(s["at"] - ForestMap.AREA.position).distance_to(at) < 3.0:
+		if s["kind"] == "stone" and Vector2(s["at"] - gen.corner).distance_to(at) < 3.0:
 			return false
 	for to: int in n["links"]:
 		var i: int = gen.plan.nodes.find(n)

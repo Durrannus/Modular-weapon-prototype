@@ -197,12 +197,15 @@ const COPPER := LandMap.COPPER
 const FLOOR := LandMap.FLOOR
 const SCREE := LandMap.SCREE
 
-const S := LandMap.SIZE
+const S := LandMap.SIZE        # the Highlands' own ground: x and y from 0 up to S - 1 ...
+const DOWN := LandMap.ROW      # ... and what a step one row down adds to a tile's number
 
 var m: LandMap
 var K := PackedByteArray()     # the map's own tiles (m.kinds: the same array, not a copy), for the loops that read millions of them
 var lock_lo := 0               # the first and last tile, each way, that is not the map's rim
 var lock_hi := 0
+var first := 0                 # the ground it may look at: `first` up to `past` - 1, each way (forest_ways.gd goes beyond the Highlands' own)
+var past := S
 var laid := {}                 # every tile that was ever made footpath or yard track (tile index -> true)
 var opened := PackedInt32Array()   # every tile that was ever opened (tile index), as it happened; in reading order once _tidy is done
 var rng := RandomNumberGenerator.new()
@@ -468,7 +471,7 @@ func _open(x: int, y: int, k := GRASS) -> void:
 		return
 	if x >= yl_x0 and x < yl_x1 and y >= yl_y0 and y < yl_y1:
 		return
-	var i := y * S + x
+	var i := LandMap.key(x, y)
 	var was := K[i]
 	if was == ROCK or was == TIN or was == COPPER:
 		K[i] = k
@@ -485,7 +488,7 @@ func _blob(c: Vector2, rx: float, ry: float, wob: float, k := GRASS) -> void:
 		if y < lock_lo or y > lock_hi:
 			continue
 		var dy := (float(y) + 0.5 - c.y) / ry
-		var row := y * S
+		var row := LandMap.key(0, y)
 		var fresh := true
 		for x in range(floori(c.x - rx - 2.0), ceili(c.x + rx + 2.0) + 1):
 			var dx := (float(x) + 0.5 - c.x) / rx
@@ -565,7 +568,7 @@ func _corridor_tile(at: Vector2i, width: int, k: int) -> void:
 		var y := at.y + lo + j
 		if y < lock_lo or y > lock_hi:
 			continue
-		var row := y * S
+		var row := LandMap.key(0, y)
 		for i in width:
 			if width >= 4 and (float(i) - c) * (float(i) - c) + (float(j) - c) * (float(j) - c) > r2:
 				continue
@@ -585,7 +588,7 @@ func _lay(middle: Array, k: int) -> void:
 	for at in middle:
 		if m.kind(at.x, at.y) == GRASS:
 			m.set_kind(at.x, at.y, k)
-			laid[at.y * S + at.x] = true
+			laid[LandMap.key(at.x, at.y)] = true
 
 
 # --- The base ------------------------------------------------------------------------
@@ -645,7 +648,7 @@ func _base() -> void:
 			for x in range(MID - 1, MID + 2):
 				if m.kind(x, MID + 1) == GRASS:
 					m.set_kind(x, MID + 1, YARD)
-					laid[(MID + 1) * S + x] = true
+					laid[LandMap.key(x, MID + 1)] = true
 		else:
 			_lay(middle, PATH)
 
@@ -680,17 +683,17 @@ func _site_ground() -> void:
 	var cut: Rect2i
 	if absf(away.x) > absf(away.y):
 		var sx := 1 if away.x > 0.0 else -1
-		var x0 := int(at.x) + sx * int(float(q["rx"]) + 2.0)
-		cut = Rect2i(mini(x0, x0 + sx * 6), int(at.y) - 2, 7, 4)
-		for x in range(mini(int(at.x), x0), maxi(int(at.x), x0) + 1):
-			for y in [int(at.y) - 1, int(at.y)]:
+		var x0 := floori(at.x) + sx * int(float(q["rx"]) + 2.0)
+		cut = Rect2i(mini(x0, x0 + sx * 6), floori(at.y) - 2, 7, 4)
+		for x in range(mini(floori(at.x), x0), maxi(floori(at.x), x0) + 1):
+			for y in [floori(at.y) - 1, floori(at.y)]:
 				_open(x, y, FLOOR)
 	else:
 		var sy := 1 if away.y > 0.0 else -1
-		var y0 := int(at.y) + sy * int(float(q["ry"]) + 2.0)
-		cut = Rect2i(int(at.x) - 3, mini(y0, y0 + sy * 4), 7, 5)
-		for y in range(mini(int(at.y), y0), maxi(int(at.y), y0) + 1):
-			for x in [int(at.x) - 1, int(at.x)]:
+		var y0 := floori(at.y) + sy * int(float(q["ry"]) + 2.0)
+		cut = Rect2i(floori(at.x) - 3, mini(y0, y0 + sy * 4), 7, 5)
+		for y in range(mini(floori(at.y), y0), maxi(floori(at.y), y0) + 1):
+			for x in [floori(at.x) - 1, floori(at.x)]:
 				_open(x, y, FLOOR)
 	for y in range(cut.position.y, cut.end.y):
 		for x in range(cut.position.x, cut.end.x):
@@ -1146,7 +1149,7 @@ func _signs() -> void:
 		return
 	var stood := {}
 	for t in m.things:
-		stood[Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)] = true
+		stood[LandMap.tile_at(int(t["x"]), int(t["y"]))] = true
 	var legs := {}                   # a way (a gap out of the clearing: -1 - its place) -> {tiles: from the cave out, names: the places down it}
 	var out_of := {}                 # an open place (-1 the clearing) -> [the ways its main ways leave by]
 	var came_by := {}                # and the way by which they come to it
@@ -1234,11 +1237,11 @@ func _from_ways(at: Vector2i, ways: Array) -> float:
 ## The stones that name all of `names`, beside the way from its n-th tile on, each beside the one before where there is room.
 func _stand_stones(tiles: Array, n: int, names: Array, others: Array, stood: Dictionary) -> bool:
 	var all := true
-	var last := Vector2i(-1, -1)
+	var last := LandMap.NOWHERE
 	for k in range(0, names.size(), ON_A_STONE):
 		var on: Array = names.slice(k, k + ON_A_STONE)
 		var spot := _stone_spot(tiles, n, others, stood, last)
-		if spot.x < 0:
+		if spot == LandMap.NOWHERE:
 			all = false
 			continue
 		var to := {}
@@ -1266,7 +1269,7 @@ func _on_from(way: Array, spot: Vector2i) -> Vector2i:
 ## not on a named place's ground; or (-1, -1). Rather on the far side of the way than on the near one, where a stone hides
 ## who walks there; and beside `sister` if there is one.
 func _stone_spot(tiles: Array, n: int, others: Array, stood: Dictionary, sister: Vector2i) -> Vector2i:
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var least := INF
 	for k in range(n, mini(n + 9, tiles.size())):
 		for y in range(-3, 4):
@@ -1276,12 +1279,12 @@ func _stone_spot(tiles: Array, n: int, others: Array, stood: Dictionary, sister:
 				if far < 1.9 or far > 3.7 or not _by_trail(o) or stood.has(o + Vector2i.LEFT) or stood.has(o) or stood.has(o + Vector2i.RIGHT) or stood.has(o + Vector2i.UP) or stood.has(o + Vector2i.DOWN):
 					continue
 				var cost := far + float(k - n) * 1.2 + (1.5 if y > 0 and absi(x) < 3 else 0.0)
-				if sister.x >= 0:
+				if sister != LandMap.NOWHERE:
 					cost += Vector2(o - sister).length() * 1.5
 				if cost < least and _on_no_ground(o) and _from_ways(o, others) > far + 1.0:
 					least = cost
 					best = o
-	return best if best.x >= 0 else _against_rock(tiles, n, others, stood)
+	return best if best != LandMap.NOWHERE else _against_rock(tiles, n, others, stood)
 
 
 ## In a narrow way: a tile off the trail against the rock, with three to walk on beside it; or (-1, -1).
@@ -1294,7 +1297,7 @@ func _against_rock(tiles: Array, n: int, others: Array, stood: Dictionary) -> Ve
 					continue
 				if [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(d): return m.is_rock(o.x + d.x, o.y + d.y) and range(1, 4).all(func(i): return m.walkable(o.x - d.x * i, o.y - d.y * i) and not stood.has(o - d * i))):
 					return o
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## No named place's own ground, nor the cave's doorstep, nor where its workbench and the others stand.
@@ -1379,12 +1382,12 @@ func _tidy() -> void:
 		if r == ROCK or r == TIN or r == COPPER:
 			var rr := K[i + 2]
 			if rr != ROCK and rr != TIN and rr != COPPER:
-				_tidy_later(next, i % S + 1, i / S)
-		var d := K[i + S]
+				_tidy_later(next, LandMap.tile(i).x + 1, LandMap.tile(i).y)
+		var d := K[i + DOWN]
 		if d == ROCK or d == TIN or d == COPPER:
-			var dd := K[i + S + S]
+			var dd := K[i + DOWN + DOWN]
 			if dd != ROCK and dd != TIN and dd != COPPER:
-				_tidy_later(next, i % S, i / S + 1)
+				_tidy_later(next, LandMap.tile(i).x, LandMap.tile(i).y + 1)
 	var changed := 1
 	for pass_i in 6 if form == FIRST else 12:
 		if changed == 0:
@@ -1403,7 +1406,7 @@ func _tidy() -> void:
 				n += 1
 				if x < x0 or x >= x1:
 					continue
-				var i := y * S + x
+				var i := LandMap.key(x, y)
 				var k := K[i]
 				if (k != ROCK and k != TIN and k != COPPER) or _locked(x, y):
 					continue
@@ -1438,8 +1441,8 @@ func _tidy_tile(x: int, y: int, i: int) -> bool:
 		return false
 	if x >= yl_x0 and x < yl_x1 and y >= yl_y0 and y < yl_y1:
 		return false
-	var up := K[i - S]
-	var down := K[i + S]
+	var up := K[i - DOWN]
+	var down := K[i + DOWN]
 	var left := K[i - 1]
 	var right := K[i + 1]
 	var ns_open := up != ROCK and up != TIN and up != COPPER and down != ROCK and down != TIN and down != COPPER
@@ -1460,12 +1463,12 @@ func _tunnel_lamps() -> void:
 			since += 1
 			if since < 9 or m.kind(at.x, at.y) != FLOOR:
 				continue
-			var foot := Vector2i(-1, -1)
+			var foot := LandMap.NOWHERE
 			if m.is_rock(at.x, at.y - 1):
 				foot = Vector2i(at.x * 16 + 8, at.y * 16 + 8)
 			elif m.is_rock(at.x - 1, at.y):
 				foot = Vector2i(at.x * 16 + 5, at.y * 16 + 13)
-			if foot.x < 0:
+			if foot == LandMap.NOWHERE:
 				continue
 			since = 0
 			m.lamps.append({"x": foot.x, "y": foot.y - 6, "r": 46})
@@ -1486,10 +1489,11 @@ func _thin_paths() -> void:
 		var changed := 0
 		for i: int in tiles:
 			var k := K[i]
-			if (k != PATH and k != YARD) or K[i + 1] != k or K[i + S] != k or K[i + S + 1] != k:
+			if (k != PATH and k != YARD) or K[i + 1] != k or K[i + DOWN] != k or K[i + DOWN + 1] != k:
 				continue
-			var x := i % S
-			var y := i / S
+			var at_t := LandMap.tile(i)
+			var x := at_t.x
+			var y := at_t.y
 			if x < x0 or x >= x1 or y < y0 or y >= y1:
 				continue
 			# One of the four has no neighbour of its kind outside the block: that one is spare.
@@ -1553,10 +1557,10 @@ func _check() -> bool:
 ## Grass with nothing on or beside it but more grass: somewhere a solid thing can
 ## stand without ever narrowing a way through.
 func _roomy(x: int, y: int) -> bool:
-	if x < 1 or y < 1 or x >= S - 1 or y >= S - 1:
+	if x < first + 1 or y < first + 1 or x >= past - 1 or y >= past - 1:
 		return false
-	var i := y * S + x
-	for j in [-S, 0, S]:
+	var i := LandMap.key(x, y)
+	for j in [-DOWN, 0, DOWN]:
 		for d in [-1, 0, 1]:
 			var k := K[i + j + d]
 			if k != GRASS and k != SCRUB and k != HEATH:
@@ -1565,9 +1569,9 @@ func _roomy(x: int, y: int) -> bool:
 
 
 func _grassy(x: int, y: int) -> bool:
-	if x < 0 or y < 0 or x >= S or y >= S:
+	if x < first or y < first or x >= past or y >= past:
 		return false
-	var k := K[y * S + x]
+	var k := K[LandMap.key(x, y)]
 	return k == GRASS or k == SCRUB or k == HEATH
 
 
@@ -1582,10 +1586,10 @@ func _spots(p: Dictionary) -> Dictionary:
 	var grow := 12.0 if bool(p["glen"]) else (14.0 if p.has("arms") else 4.0)
 	var ex := float(p["rx"]) + grow
 	var ey := float(p["ry"]) + grow
-	var x0 := maxi(floori(at.x - ex), 4)
-	var x1 := mini(ceili(at.x + ex), S - 5)
-	var y0 := maxi(floori(at.y - ey), 4)
-	var y1 := mini(ceili(at.y + ey), S - 5)
+	var x0 := maxi(floori(at.x - ex), first + 4)
+	var x1 := mini(ceili(at.x + ex), past - 5)
+	var y0 := maxi(floori(at.y - ey), first + 4)
+	var y1 := mini(ceili(at.y + ey), past - 5)
 	# Which tiles are grass, and which of those have grass all round them, worked out once for the whole place
 	# (and three tiles past it, which is as far as "wide" looks).
 	var gx := x0 - 3
@@ -1597,7 +1601,7 @@ func _spots(p: Dictionary) -> Dictionary:
 	var grass := PackedByteArray()
 	grass.resize(gw * gh)
 	for j in gh:
-		var row := (gy + j) * S + gx
+		var row := LandMap.key(gx, gy + j)
 		var to := j * gw
 		for i in gw:
 			var k := K[row + i]
@@ -1612,15 +1616,15 @@ func _spots(p: Dictionary) -> Dictionary:
 					and grass[c - gw - 1] == 1 and grass[c - gw + 1] == 1 and grass[c + gw - 1] == 1 and grass[c + gw + 1] == 1:
 				room[c] = 1
 	for y in range(y0, y1 + 1):
-		var row := y * S
+		var row := LandMap.key(0, y)
 		var to := (y - gy) * gw - gx
 		for x in range(x0, x1 + 1):
 			var i := row + x
 			var k := K[i]
-			var up := K[i - S]
+			var up := K[i - DOWN]
 			if k == ROCK or k == TIN or k == COPPER:
 				if k == ROCK and not _locked(x, y):
-					var down := K[i + S]
+					var down := K[i + DOWN]
 					var left := K[i - 1]
 					var right := K[i + 1]
 					if (down != ROCK and down != TIN and down != COPPER and down != WATER) or (up != ROCK and up != TIN and up != COPPER and up != WATER) \
@@ -1656,7 +1660,7 @@ func _take(list: Array, taken: Array, apart: float, dice: RandomNumberGenerator 
 		if ok:
 			taken.append(at)
 			return at
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## A tree standing at the back of a place: a Scots pine, or a rowan one time in three (version 65).
@@ -1762,14 +1766,15 @@ func _tone_and_cover() -> void:
 	var tones := m.tones
 	var broad := RowNoise.new(8.0, 41 + ns)
 	var fine := RowNoise.new(2.6, 43 + ns)
-	var round_it := PackedInt32Array([-S - 1, -S, -S + 1, -1, 0, 1, S - 1, S, S + 1])
+	var round_it := PackedInt32Array([-DOWN - 1, -DOWN, -DOWN + 1, -1, 0, 1, DOWN - 1, DOWN, DOWN + 1])
 	var row_y := -1
 	for i in opened:
 		var here := K[i]
 		if here == ROCK or here == TIN or here == COPPER:
 			continue
-		var y := i / S
-		var x := i - y * S
+		var at_t := LandMap.tile(i)
+		var x := at_t.x
+		var y := at_t.y
 		if y != row_y:
 			broad.row(y)
 			fine.row(y)
@@ -1784,7 +1789,7 @@ func _tone_and_cover() -> void:
 				if k == YARD or k == PATH:
 					tone = 1
 					break
-		if K[i + 1] == WATER or K[i - 1] == WATER or K[i + S] == WATER or K[i - S] == WATER:
+		if K[i + 1] == WATER or K[i - 1] == WATER or K[i + DOWN] == WATER or K[i - DOWN] == WATER:
 			tone = 0
 		tones[i] = tone
 	# Heather and sage scrub, each in one patch at least three tiles across, in under half the places.
@@ -1823,13 +1828,13 @@ func _scree() -> void:
 	var beside2 := float(RING[2]["scree"][1])
 	var under3 := float(RING[3]["scree"][0])
 	var beside3 := float(RING[3]["scree"][1])
-	var beside_it := PackedInt32Array([-1, 1, -S - S, -S - 1, -S + 1])
+	var beside_it := PackedInt32Array([-1, 1, -DOWN - DOWN, -DOWN - 1, -DOWN + 1])
 	var row_y := -1
 	var dy2 := 0
 	for i in opened:
 		if K[i] != GRASS:
 			continue
-		var up := K[i - S]
+		var up := K[i - DOWN]
 		var under := up == ROCK or up == TIN or up == COPPER                           # right under a face
 		var beside := false
 		for off in beside_it:
@@ -1839,8 +1844,9 @@ func _scree() -> void:
 				break
 		if not (under or beside):
 			continue
-		var y := i / S
-		var x := i - y * S
+		var at_t := LandMap.tile(i)
+		var x := at_t.x
+		var y := at_t.y
 		if keep_clear.has_point(Vector2(x, y)):
 			continue
 		if y != row_y:
@@ -1873,7 +1879,7 @@ func _cover_plants() -> void:
 	Painter.load_kit()
 	var feet := {}                         # tile index -> [feet of the things standing there]
 	for t in m.things:
-		var key := (int(t["y"]) >> 4) * S + (int(t["x"]) >> 4)
+		var key := LandMap.key(int(t["x"]) >> 4, int(t["y"]) >> 4)
 		if not feet.has(key):
 			feet[key] = []
 		feet[key].append(Vector2i(int(t["x"]), int(t["y"])))
@@ -1891,13 +1897,14 @@ func _cover_plants() -> void:
 			var k := K[at_i]
 			if k != HEATH and k != SCRUB:
 				continue
-			var y := at_i / S
-			var x := at_i - y * S
-			var row := y * S
+			var at_t := LandMap.tile(at_i)
+			var x := at_t.x
+			var y := at_t.y
+			var row := LandMap.key(0, y)
 			var dy2 := (y - MID) * (y - MID)
 			var dice := rng if dy2 + (x - MID) * (x - MID) <= inner2 else far
 			var same := 0
-			for j in [-S, 0, S]:
+			for j in [-DOWN, 0, DOWN]:
 				for i in [-1, 0, 1]:
 					if K[row + x + j + i] == k:
 						same += 1
@@ -1924,7 +1931,7 @@ func _cover_plants() -> void:
 				var ok := true
 				for j in range(-2, 3):
 					for i in range(-2, 3):
-						var key := (y + j) * S + x + i
+						var key := LandMap.key(x + i, y + j)
 						if placed.has(key):
 							for other: Array in placed[key]:
 								if packed and bool(other[2]):
@@ -1983,12 +1990,12 @@ func _vein(start: Vector2i, n: int, k: int, dice: RandomNumberGenerator = null) 
 
 ## Is there ore within two tiles that is not part of this cluster?
 func _ore_near(at: Vector2i, own: Dictionary) -> bool:
-	if at.x < 2 or at.y < 2 or at.x >= S - 2 or at.y >= S - 2:
+	if at.x < first + 2 or at.y < first + 2 or at.x >= past - 2 or at.y >= past - 2:
 		return false
-	var c := at.y * S + at.x
+	var c := LandMap.key(at.x, at.y)
 	for j in range(-2, 3):
 		for i in range(-2, 3):
-			var k := K[c + j * S + i]
+			var k := K[c + j * DOWN + i]
 			if (k == TIN or k == COPPER) and not own.has(at + Vector2i(i, j)):
 				return true
 	return false
@@ -2020,9 +2027,9 @@ func _ore() -> void:
 	for i in 4:
 		for go in 5:
 			var at := _take(faces, taken, 7.0 if go < 2 else 5.0, ore)
-			if at.x < 0:
+			if at == LandMap.NOWHERE:
 				at = _take(rim, taken, 7.0 if go < 2 else 5.0, ore)
-			if at.x >= 0 and _vein(at, 6 + ore.randi() % 3, TIN if i % 2 == 0 else COPPER) > 0:
+			if at != LandMap.NOWHERE and _vein(at, 6 + ore.randi() % 3, TIN if i % 2 == 0 else COPPER) > 0:
 				break
 	# In the rings: on the edge of about half the open places (more of them farther out, and more of it copper),
 	# always in a sealed one, and clusters deep in the rock.
@@ -2040,12 +2047,12 @@ func _ore() -> void:
 		var used: Array = []
 		var size: Array = rule["vein_size"]
 		for v in veins:
-			var at := Vector2i(-1, -1)
+			var at := LandMap.NOWHERE
 			if dice.randf() < 0.65:
 				at = _take(south, used, 5.0, dice)
-			if at.x < 0:
+			if at == LandMap.NOWHERE:
 				at = _take(spots["rim"], used, 5.0, dice)
-			if at.x >= 0:
+			if at != LandMap.NOWHERE:
 				_vein(at, int(size[0]) + dice.randi() % int(size[1]), TIN if dice.randf() < float(rule["tin"]) else COPPER, dice)
 	var deep := 0
 	for t in 800:
@@ -2057,7 +2064,7 @@ func _ore() -> void:
 		var buried := true
 		for j in range(-2, 3):
 			for i in range(-2, 3):
-				if K[(at.y + j) * S + at.x + i] != ROCK:
+				if K[LandMap.key(at.x + i, at.y + j)] != ROCK:
 					buried = false
 		if buried and _vein(at, 5 + ore.randi() % 4, TIN if ore.randf() < 0.5 else COPPER) > 0:
 			deep += 1
@@ -2076,7 +2083,7 @@ func _ore() -> void:
 			var buried := true
 			for j in range(-2, 3):
 				for i in range(-2, 3):
-					if K[(at.y + j) * S + at.x + i] != ROCK:
+					if K[LandMap.key(at.x + i, at.y + j)] != ROCK:
 						buried = false
 			if buried and _vein(at, 5 + far_ore.randi() % (3 + ring), TIN if far_ore.randf() < float(rule["deep_tin"]) else COPPER, far_ore) > 0:
 				deep += 1
@@ -2091,7 +2098,7 @@ func _ore() -> void:
 		if q_made >= QUARRY_COPPER:
 			break
 		var at := _take(q_faces if go < 12 else q_rim, q_used, 6.0 if go < 18 else 4.0, ore)
-		if at.x >= 0 and _vein(at, 5 + ore.randi() % 3, COPPER) > 0:
+		if at != LandMap.NOWHERE and _vein(at, 5 + ore.randi() % 3, COPPER) > 0:
 			q_made += 1
 	m.sites["quarry"]["copper"] = q_made
 
@@ -2109,18 +2116,18 @@ func _dress() -> void:
 	var taken: Array = []
 	for name in ["boulder_%d" % (rng.randi() % 3), "boulder_%d" % (3 + rng.randi() % 3), "gorse_%d" % (rng.randi() % 3), "juniper_%d" % (rng.randi() % 3), "pine_%d" % (4 + rng.randi() % 2)]:
 		var at := _take(edge, taken, 5.0)
-		if at.x >= 0:
+		if at != LandMap.NOWHERE:
 			_thing(name, at, 4 + rng.randi() % 9, 9 + rng.randi() % 5, rng.randf() < 0.5)
 	var feet: Array = spots["foot"].filter(func(at): return absi(at.x - MID) > 4)
 	for i in 3:
 		var at := _take(feet, taken, 4.0)
-		if at.x >= 0:
+		if at != LandMap.NOWHERE:
 			_thing("bracken_%d" % (rng.randi() % 4), at, 3 + rng.randi() % 10, 5 + rng.randi() % 3)
 	var hare := _take(edge, taken, 4.0)
-	if hare.x >= 0:
+	if hare != LandMap.NOWHERE:
 		_animal("hare", hare.x * 16 + 8, hare.y * 16 + 10, rng.randf() < 0.5)
 	var crow := _take(edge, taken, 4.0)
-	if crow.x >= 0:
+	if crow != LandMap.NOWHERE:
 		_animal("crow", crow.x * 16 + 5, crow.y * 16 + 9, false)
 		_animal("crow", crow.x * 16 + 19, crow.y * 16 + 14, true)
 	# The open places.
@@ -2160,38 +2167,38 @@ func _dress() -> void:
 			var back: Array = spots["roomy"].filter(func(at): return float(at.y) <= p["at"].y)
 			for i in 1 + dice.randi() % 3:
 				var at := _take(back, taken, 2.6, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_thing(_tree(dice, i), at, 4 + dice.randi() % 9, 9 + dice.randi() % 5, dice.randf() < 0.5)
 		var boulders: Array = rule["boulder"]
 		if dice.randf() < float(boulders[0]):
 			for i in int(boulders[1]) + dice.randi() % (int(boulders[2]) - int(boulders[1]) + 1):
 				var at := _take(spots["roomy"], taken, 3.2, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_thing("boulder_%d" % (dice.randi() % 6), at, 4 + dice.randi() % 9, 9 + dice.randi() % 5, dice.randf() < 0.5)
 		if dice.randf() < float(rule["bush"]):
 			for i in 1 + dice.randi() % 2:
 				var at := _take(spots["roomy"], taken, 3.2, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_thing(("gorse_%d" if int(p["ring"]) < 2 and dice.randf() < 0.5 else "juniper_%d") % (dice.randi() % 3), at, 4 + dice.randi() % 9, 9 + dice.randi() % 5, dice.randf() < 0.5)
 		if dice.randf() < float(rule["bracken"]):
 			for i in 2 + dice.randi() % 3:
 				var at := _take(spots["foot"], taken, 2.0, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_thing("bracken_%d" % (dice.randi() % 4), at, 3 + dice.randi() % 10, 5 + dice.randi() % 3)
 		var one := _rare_one(rule["rare"], dice)
 		if one != "":
 			var at := _take(spots["roomy"], taken, 3.2, dice)
-			if at.x >= 0:
+			if at != LandMap.NOWHERE:
 				_thing(one, at, 8, 11)
 		if p.has("tarn"):
 			var wet: Array = []
 			for i in 2 + dice.randi() % 3:
 				var at := _take(spots["bank"], wet, 1.0, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_thing("reeds_%d" % (dice.randi() % 4), at, 3 + dice.randi() % 10, 2 + dice.randi() % 3)
 			for i in 1 + dice.randi() % 2:
 				var at := _take(spots["bank"], wet, 1.0, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_thing("cotton_%d" % (dice.randi() % 3), at, 3 + dice.randi() % 10, 8 + dice.randi() % 5)
 		# Near a named place the land says so (the research: a halo of changed ground): bones on the way to the Den,
 		# goblin litter round the Scrapyard, a cairn or two towards Cairn Field.
@@ -2203,15 +2210,15 @@ func _dress() -> void:
 			if life < float(rule["cow"]) and float(p["rx"]) >= 5.2:
 				for i in 1 + dice.randi() % 3:
 					var at := _take(spots["roomy"], taken, 2.4, dice)
-					if at.x >= 0:
+					if at != LandMap.NOWHERE:
 						_animal("cow", at.x * 16 + 8, at.y * 16 + 11, dice.randf() < 0.5)
 			elif life < float(rule["hare"]):
 				var at := _take(spots["roomy"], taken, 3.0, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_animal("hare", at.x * 16 + 8, at.y * 16 + 10, dice.randf() < 0.5)
 			elif life < float(rule["crow"]):
 				var at := _take(spots["roomy"], taken, 3.0, dice)
-				if at.x >= 0:
+				if at != LandMap.NOWHERE:
 					_animal("crow", at.x * 16 + 5, at.y * 16 + 9, false)
 					_animal("crow", at.x * 16 + 19, at.y * 16 + 14, true)
 					if dice.randf() < 0.4 and _roomy(at.x + 2, at.y):
@@ -2278,7 +2285,7 @@ func _groves() -> void:
 			var open := true
 			for j in range(-3, 2):
 				for i in range(-1, 2):
-					var k := K[(at.y + j) * S + at.x + i]
+					var k := K[LandMap.key(at.x + i, at.y + j)]
 					if open and (k == PATH or k == YARD or k == FLOOR or k == WATER):
 						open = false
 			if open and _grove_clear(here, Vector2i(floori(here.x / 8.0), floori(here.y / 8.0)), ways, middles, standing):
@@ -2363,13 +2370,13 @@ func _dress_watchpost(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 	var at: Vector2 = p["at"]
 	var k := rng.randi() % 12
 	for i in 3:
-		m.decals.append({"n": "road_%d" % ((k + i * 5) % 12), "x": int((at.x + float(i - 1) * 4.2) * 16.0), "y": int((at.y + 1.2 + float(i % 2) * 0.6) * 16.0)})
+		m.decals.append({"n": "road_%d" % ((k + i * 5) % 12), "x": floori((at.x + float(i - 1) * 4.2) * 16.0), "y": floori((at.y + 1.2 + float(i % 2) * 0.6) * 16.0)})
 	for side in [-1, 1]:
-		var post := Vector2i(int(at.x) + side * 3, int(at.y) - 1)
+		var post := Vector2i(floori(at.x) + side * 3, floori(at.y) - 1)
 		if _roomy(post.x, post.y):
 			_thing("post", post, 8, 11)
 			taken.append(post)
-	var cairn := Vector2i(int(at.x), int(at.y) - 2)
+	var cairn := Vector2i(floori(at.x), floori(at.y) - 2)
 	if _roomy(cairn.x, cairn.y):
 		_thing("cairn_0", cairn, 8, 11)
 		taken.append(cairn)
@@ -2391,11 +2398,11 @@ func _dress_quarry(_p: Dictionary, _spots: Dictionary, _taken: Array) -> void:
 	m.lamps.append({"x": lamp.x * 16 + 8, "y": lamp.y * 16 + 6, "r": 46})
 	_thing("lantern", lamp, 8, 12)
 	var barrel := _take(floors, used, 2.0)
-	if barrel.x >= 0:
+	if barrel != LandMap.NOWHERE:
 		_thing("barrel", barrel, 8, 12)
 	for i in 2:
 		var at := _take(floors, used, 2.0)
-		if at.x >= 0:
+		if at != LandMap.NOWHERE:
 			_thing("rubble", at, 8, 12)
 
 
@@ -2419,7 +2426,7 @@ func _band(list: Array, p: Dictionary, from: float, to: float) -> Array:
 func _strew(names: Array, n: int, list: Array, taken: Array, apart: float) -> void:
 	for i in n:
 		var t := _take(list, taken, apart, far)
-		if t.x < 0:
+		if t == LandMap.NOWHERE:
 			continue
 		var name := str(names[far.randi() % names.size()])
 		if name.begins_with("boulder") or name.begins_with("barrel"):
@@ -2460,14 +2467,14 @@ func _dress_gorge(p: Dictionary, spots: Dictionary, taken: Array) -> void:
 	var d: Vector2 = p["glen_dir"]
 	for end in [-0.8, 0.8]:
 		var want: Vector2 = at + d * float(end)
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var best_d := 6.0
 		for t: Vector2i in spots["roomy"]:
 			var far_off := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(want)
 			if far_off < best_d:
 				best_d = far_off
 				best = t
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			_thing("post", best, 8, 11)
 			taken.append(best)
 	_strew(["cairn_0", "cairn_1"], 1, _band(spots["roomy"], p, 0.0, 2.0), taken, 3.0)
@@ -3198,12 +3205,12 @@ func _far_site_ground() -> void:
 		for j in range(-3, 4):
 			for i in range(-3, 4):
 				if i * i + j * j <= 6 and not _locked(c.x + i, c.y + j):
-					K[(c.y + j) * S + c.x + i] = ROCK
+					K[LandMap.key(c.x + i, c.y + j)] = ROCK
 	m.sites["fault"]["falls"] = falls
 	# The Scrapyard: a trodden track from the foot of its wall, under the gate, to the middle of the ground in front.
 	var gate: Vector2i = m.sites["scrapyard"]["gate"]
 	for y in range(yard.end.y, floori(m.sites["scrapyard"]["at"].y) + 1):
-		var i := y * S + gate.x
+		var i := LandMap.key(gate.x, y)
 		if K[i] == GRASS:
 			K[i] = YARD
 			laid[i] = true
@@ -3239,7 +3246,7 @@ var room_of := {}              # tile index -> the number of the room it is in, 
 
 func _rooms() -> void:
 	var seen := m.reach(Vector2i(floori(m.spawn.x), floori(m.spawn.y)))
-	feet.resize(S * S)
+	feet.resize(LandMap.COUNT)
 	Painter.load_kit()
 	for t in m.things:
 		var r: Array = Painter.thing_info(str(t["n"])).get("rect", [0, 0, 0, 0])
@@ -3264,7 +3271,7 @@ func _rooms() -> void:
 			continue
 		var v := m.veils.size()
 		var veil := {"pocket": idx, "pockets": [idx], "tiles": tiles, "kinds": PackedByteArray(), "things": [], "plants": [], "decals": [], "lamps": [],
-			"animals": [], "hidden": false, "wall": Vector2i(-1, -1)}
+			"animals": [], "hidden": false, "wall": LandMap.NOWHERE}
 		for i in tiles:
 			room_of[i] = v
 		m.veils.append(veil)
@@ -3301,7 +3308,7 @@ func _veil() -> void:
 		var p: Dictionary = m.pockets[int(r[1])]
 		if bool(veil["hidden"]):
 			var spot := _chest_spot(veil, p)
-			if spot.x < 0:
+			if spot == LandMap.NOWHERE:
 				veil["hidden"] = false       # (its tunnel still stops at its wall)
 			else:
 				p["hidden"] = true
@@ -3319,7 +3326,7 @@ func _veil() -> void:
 
 ## The tile index a thing (or plant, decal, lamp) stands on.
 static func _foot_tile(it: Dictionary) -> int:
-	return (int(it["y"]) / 16) * S + int(it["x"]) / 16
+	return LandMap.key(int(it["x"]) >> 4, int(it["y"]) >> 4)
 
 
 ## A tile of a sealed place's own ground to start from: its middle, or the nearest open ground to it that nobody can
@@ -3335,7 +3342,7 @@ func _veil_start(p: Dictionary, seen: PackedByteArray, room_of: Dictionary) -> i
 				var y := c.y + dy
 				if x < lock_lo or x > lock_hi or y < lock_lo or y > lock_hi:
 					continue
-				var i := y * S + x
+				var i := LandMap.key(x, y)
 				if room_of.has(i):
 					return i
 				var k := K[i]
@@ -3353,13 +3360,14 @@ func _room_tiles(start: int, seen: PackedByteArray) -> PackedInt32Array:
 	while at < out.size():
 		var i := out[at]
 		at += 1
-		var x := i % S
-		var y := i / S
+		var at_t := LandMap.tile(i)
+		var x := at_t.x
+		var y := at_t.y
 		if m.reached(seen, x, y):
 			return PackedInt32Array()
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
-				var n := (y + dy) * S + x + dx
+				var n := LandMap.key(x + dx, y + dy)
 				if got.has(n) or x + dx < lock_lo or x + dx > lock_hi or y + dy < lock_lo or y + dy > lock_hi:
 					continue
 				var k := K[n]
@@ -3377,7 +3385,7 @@ func _room_tiles(start: int, seen: PackedByteArray) -> PackedInt32Array:
 ## block and the Fault's crack, not already cut, and not beside open ground that is in a room or that nobody can walk
 ## to (so no tunnel ever opens a place sealed in the rock), but for the room's own.
 func _tunnel_can(x: int, y: int, own: int, room_of: Dictionary, seen: PackedByteArray, cut: Dictionary) -> bool:
-	if _locked(x, y) or K[y * S + x] != ROCK:
+	if _locked(x, y) or K[LandMap.key(x, y)] != ROCK:
 		return false
 	if x >= yl_x0 - 3 and x < yl_x1 + 3 and y >= yl_y0 - 3 and y < yl_y1 + 3:
 		return false
@@ -3388,10 +3396,10 @@ func _tunnel_can(x: int, y: int, own: int, room_of: Dictionary, seen: PackedByte
 	# Nothing tall stands just below it (a pine's crown would hang over the tunnel).
 	for j in range(-1, 4):
 		for i in range(-1, 2):
-			if feet[(y + j) * S + x + i] == 1:
+			if feet[LandMap.key(x + i, y + j)] == 1:
 				return false
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var n: int = (y + d.y) * S + x + d.x
+		var n: int = LandMap.key(x + d.x, y + d.y)
 		if room_of.has(n):
 			if int(room_of[n]) != own:
 				return false
@@ -3411,18 +3419,19 @@ func _mend_thin(cut: Dictionary, room_of: Dictionary, seen: PackedByteArray) -> 
 	for pass_n in 4:
 		var more: Array = []
 		for i: int in cut:
-			var x := i % S
-			var y := i / S
+			var at_t := LandMap.tile(i)
+			var x := at_t.x
+			var y := at_t.y
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var rx: int = x + d.x
 				var ry: int = y + d.y
-				var r := ry * S + rx
+				var r := LandMap.key(rx, ry)
 				var kr := K[r]
 				if (kr != ROCK and kr != TIN and kr != COPPER) or room_of.has(r) or _locked(rx, ry):
 					continue           # (ore too: an old tunnel took what lay in its way)
 				for e in [Vector2i(1, 0), Vector2i(0, 1)]:
-					var a: int = (ry - e.y) * S + rx - e.x
-					var b: int = (ry + e.y) * S + rx + e.x
+					var a: int = LandMap.key(rx - e.x, ry - e.y)
+					var b: int = LandMap.key(rx + e.x, ry + e.y)
 					if _walk_after(a, room_of, seen, cut) and _walk_after(b, room_of, seen, cut):
 						more.append(r)
 		if more.is_empty():
@@ -3435,13 +3444,13 @@ func _mend_thin(cut: Dictionary, room_of: Dictionary, seen: PackedByteArray) -> 
 	for i: int in cut:
 		for j in range(-2, 3):
 			for k in range(-2, 3):
-				var n := i + j * S + k
+				var n := i + j * DOWN + k
 				if K[n] != SCREE:
 					continue
 				var by_rock := false
 				for jj in range(-2, 3):
 					for kk in range(-2, 3):
-						var q := n + jj * S + kk
+						var q := n + jj * DOWN + kk
 						if K[q] == ROCK or K[q] == TIN or K[q] == COPPER or room_of.has(q):
 							by_rock = true
 				if not by_rock:
@@ -3457,7 +3466,7 @@ func _walk_after(i: int, room_of: Dictionary, seen: PackedByteArray, cut: Dictio
 	if room_of.has(i):
 		return false
 	var k := K[i]
-	return k != ROCK and k != TIN and k != COPPER and m.reached(seen, i % S, i / S)
+	return k != ROCK and k != TIN and k != COPPER and m.reached(seen, LandMap.tile(i).x, LandMap.tile(i).y)
 
 
 ## Cuts a hidden room's tunnel: the shortest way through plain rock from the room's edge to open ground that can be
@@ -3467,10 +3476,11 @@ func _tunnel_to(veil: Dictionary, own: int, room_of: Dictionary, seen: PackedByt
 	var from := {}                 # tile -> the tile it was come to from (-1 for the room's own edge)
 	var front := PackedInt32Array()
 	for i in (veil["tiles"] as PackedInt32Array):
-		var x := i % S
-		var y := i / S
+		var at_t := LandMap.tile(i)
+		var x := at_t.x
+		var y := at_t.y
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var n: int = (y + d.y) * S + x + d.x
+			var n: int = LandMap.key(x + d.x, y + d.y)
 			if not from.has(n) and _tunnel_can(x + d.x, y + d.y, own, room_of, seen, cut):
 				from[n] = i
 				front.append(n)
@@ -3479,10 +3489,11 @@ func _tunnel_to(veil: Dictionary, own: int, room_of: Dictionary, seen: PackedByt
 	for step in HIDDEN_WAY:
 		var next := PackedInt32Array()
 		for i in front:
-			var x := i % S
-			var y := i / S
+			var at_t := LandMap.tile(i)
+			var x := at_t.x
+			var y := at_t.y
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var n: int = (y + d.y) * S + x + d.x
+				var n: int = LandMap.key(x + d.x, y + d.y)
 				if from.has(n) or room_of.has(n):
 					continue
 				var k := K[n]
@@ -3506,25 +3517,26 @@ func _tunnel_to(veil: Dictionary, own: int, room_of: Dictionary, seen: PackedByt
 	while not room_of.has(at):
 		way.append(at)
 		at = int(from[at])
-	veil["wall"] = Vector2i(at % S, at / S)
+	veil["wall"] = LandMap.tile(at)
 	veil["hidden"] = true
 	for n in way.size():
 		var i: int = way[n]
-		var x := i % S
-		var y := i / S
+		var at_t := LandMap.tile(i)
+		var x := at_t.x
+		var y := at_t.y
 		K[i] = FLOOR
 		cut[i] = true
 		# The second tile of its width: to the right of the way as it goes from the room (or below it).
 		var to: int = way[n - 1] if n > 0 else goal
-		var go := Vector2i(signi(to % S - x), signi(to / S - y))
+		var go := (LandMap.tile(to) - at_t).sign()
 		if go == Vector2i.ZERO:
 			go = Vector2i(1, 0)
 		var side := Vector2i(-go.y, go.x)
 		var sx := x + side.x
 		var sy := y + side.y
-		if not cut.has(sy * S + sx) and _tunnel_can(sx, sy, own, room_of, seen, cut):
-			K[sy * S + sx] = FLOOR
-			cut[sy * S + sx] = true
+		if not cut.has(LandMap.key(sx, sy)) and _tunnel_can(sx, sy, own, room_of, seen, cut):
+			K[LandMap.key(sx, sy)] = FLOOR
+			cut[LandMap.key(sx, sy)] = true
 
 
 ## Where a hidden room's chest stands: a tile of its ground with open ground all round it (or as much as there is),
@@ -3540,24 +3552,25 @@ func _chest_spot(veil: Dictionary, p: Dictionary) -> Vector2i:
 		var t := _foot_tile(it)
 		for dy in range(-2, 3):
 			for dx in range(-2, 3):
-				near[t + dy * S + dx] = true
+				near[t + dy * DOWN + dx] = true
 				if absi(dx) <= 1 and absi(dy) <= 1:
-					taken[t + dy * S + dx] = true
+					taken[t + dy * DOWN + dx] = true
 	for it in veil["plants"]:
 		near[_foot_tile(it)] = true
 	var c: Vector2 = p["at"]
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_score := -INF
 	for i in (veil["tiles"] as PackedInt32Array):
 		var k := K[i]
 		if k == WATER or taken.has(i):
 			continue
-		var x := i % S
-		var y := i / S
+		var at_t := LandMap.tile(i)
+		var x := at_t.x
+		var y := at_t.y
 		var open := 0
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
-				var n := (y + dy) * S + x + dx
+				var n := LandMap.key(x + dx, y + dy)
 				if mine.has(n) and K[n] != WATER and K[n] != ROCK and K[n] != TIN and K[n] != COPPER:
 					open += 1
 		var score := float(mini(open, 9)) * 100.0 - Vector2(x + 0.5, y + 0.5).distance_to(c) - (1000.0 if near.has(i) else 0.0)

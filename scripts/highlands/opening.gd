@@ -73,6 +73,7 @@ func tick() -> bool:
 ## Waits for whatever is under way and gives it up (the screen changed while the land was being made).
 func abandon() -> void:
 	if _thread != null:
+		game.given_up.append(true)          # (another biome that is being laid beside it stops at its next step)
 		_thread.wait_to_finish()
 		_thread = null
 	_todo.clear()

@@ -114,7 +114,7 @@ func setup(plan: Dictionary, saved = null, fits := true) -> void:
 			var t: Vector2i = s[0]
 			if not bool(s[1]) and _built_over(t):
 				t = _another(plan, used)
-				if t.x < 0:
+				if t == LandMap.NOWHERE:
 					t = s[0]
 				used.append(t)
 			_make(t, bool(s[1]))
@@ -129,7 +129,7 @@ func setup(plan: Dictionary, saved = null, fits := true) -> void:
 ## it too)? Its rock belongs to a sealed place now, only a bronze pickaxe breaks it, or none does (the rock a stream comes
 ## out of: `LandMap.keeps`). One already dug free stays.
 func _built_over(tile: Vector2i) -> bool:
-	if not LandMap.rocky(map.kind(tile.x, tile.y)):
+	if not LandMap.rocky(map.kind(tile.x, tile.y)) or not map.region.has_point(tile):      # (another biome's ground: it may not even be laid yet)
 		return false
 	for t: Vector2i in SparkPlan.room(tile):
 		if map.veil_at(t.x, t.y) >= 0 or map.is_granite(t.x, t.y) or map.fixed(t.x, t.y):
@@ -143,7 +143,19 @@ func _another(plan: Dictionary, used: Array) -> Vector2i:
 		var t: Vector2i = plan["spots"][n]["tile"]
 		if SparkPlan.untouched(map, t) and not used.any(func(u): return Vector2(u).distance_to(Vector2(t)) < SparkPlan.APART_LEAST):
 			return t
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
+
+
+## Another biome's Sparks, once its ground is there (forest_life.gd): those this world does not know of yet are its own from now on.
+func more(tiles: Array) -> void:
+	for t: Vector2i in tiles:
+		var known: Array = spots.filter(func(s): return s.tile == t)
+		if known.is_empty():
+			_make(t, false)
+			continue
+		known[0].open = not LandMap.rocky(map.kind(t.x, t.y))
+		_show(spots.find(known[0]))
+	_lights()
 
 
 var spent := 0                       # Sparks taken on this world's land before it was laid out again

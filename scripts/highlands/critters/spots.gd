@@ -42,7 +42,7 @@ func tile_of(at: Vector2) -> Vector2i:
 
 ## Not for them: a base, a boss's ground, the Scrapyard, the Hound Den.
 func barred(t: Vector2i) -> bool:
-	var i := t.y * LandMap.SIZE + t.x
+	var i := LandMap.key(t.x, t.y)
 	if map.laid.has(i) or game.homes != null and (game.homes.walls.has(i) or game.homes.taken.has(i)):
 		return true
 	if game.crown_plan.get("ok", false) and (game.crown_plan["yard"] as Rect2i).has_point(t):
@@ -57,7 +57,7 @@ func at_home(t: Vector2i) -> bool:
 		return false
 	for y in range(-3, 4):
 		for x in range(-3, 4):
-			var i := (t.y + y) * LandMap.SIZE + t.x + x
+			var i := LandMap.key(t.x + x, t.y + y)
 			if map.laid.has(i) or h.walls.has(i) or h.taken.has(i):
 				return true
 	return false
@@ -113,7 +113,11 @@ func _tile_in(area: Rect2) -> Vector2i:
 
 
 func _chunk_in(area: Rect2) -> Vector2i:
-	return _tile_in(area) / CHUNK
+	return _chunk_of(_tile_in(area))
+
+
+func _chunk_of(t: Vector2i) -> Vector2i:
+	return Vector2i(t.x >> 4, t.y >> 4)
 
 
 ## A place for one of this kind somewhere in `area`, or {}; whether it may be there is for critters.gd to say.
@@ -338,7 +342,7 @@ func next_goal(kind: String, feet: Vector2, _d: RandomNumberGenerator) -> Dictio
 	if kind != "dragonfly":
 		return flower_in(round_it)
 	if dice.randf() < 0.3:
-		var ch := tile_of(feet) / CHUNK
+		var ch := _chunk_of(tile_of(feet))
 		for t in map.things_in(ch.x, ch.y):
 			var at := Vector2(t["x"], t["y"]) * 2.0
 			if str(t.get("n", "")).begins_with("reeds_") and round_it.has_point(at) and dice.randf() < 0.4:

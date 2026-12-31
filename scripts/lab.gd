@@ -45,7 +45,8 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "farm": "res://scripts/highlands/farm.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"farm": "res://scripts/highlands/farm.gd", "biomes": "res://scripts/highlands/biomes.gd", "breath": "res://scripts/breath.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -615,6 +616,11 @@ static func _build_rows() -> void:
 	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
+	g = "Hollowoak Forest: laid while you play"
+	_add(p, g, "Begun with somebody this many tiles off", "biomes:NEAR", "n", 10.0, 40.0, 800.0)
+	_add(p, g, "In a hurry from this many tiles off", "biomes:AT_IT", "n", 5.0, 0.0, 400.0)
+	_add(p, g, "Rests this many times as long as it works", "breath:REST", "n", 1.0, 0.0, 8.0)
+	_add(p, g, "Rows of tiles put in at a time", "biomes:ROWS", "n", 1.0, 1.0, 60.0)
 	g = "Hollowoak Forest: roots, honey, mushrooms"
 	_add(p, g, "Dark at the end of a way dug into its hills", "forest_looks:UNDER_DARK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Ancient roots need an axe blow worth", "forest_finds:ROOT_AXE", "", 0.5, 1.0, 10.0)

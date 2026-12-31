@@ -20,6 +20,7 @@ extends RefCounted
 ##
 ## The pictures are STAND-INS (art/build/, tools/new_art/cut_build.py).
 
+const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Front := preload("res://scripts/highlands/build_front.gd")
 const Art := preload("res://scripts/art.gd")
@@ -31,7 +32,6 @@ const PL := 80
 const PB := 140
 const RW := PX + PL * 2
 const RH := PX + PL + PB
-const SIZE := Pieces.SIZE
 const INK := [11, 10, 9]
 const OUT_SHADE := 0.78           # the ground just outside a floor
 const SQUARE := 20                # how far into the open tile beside a wall on rock the ground is open for sure
@@ -68,7 +68,7 @@ static func squares(m, x0: int, y0: int) -> PackedInt64Array:
 	var found: Array = []
 	for ty in range(y0 - 3, y0 + CH + 5):
 		for tx in range(x0 - 3, x0 + CH + 3):
-			if clad.has(ty * SIZE + tx) and _rock(m, tx, ty):
+			if clad.has(LandMap.key(tx, ty)) and _rock(m, tx, ty):
 				found.append(Vector2i(tx, ty))
 	var ox := x0 * T - PL
 	var oy := y0 * T - PL
@@ -125,7 +125,7 @@ static func fill(O: PackedByteArray, boxes: PackedInt64Array) -> void:
 ## The floor's material on each half of tile (tx, ty): [left, right] (0: none). A tile with its own floor has it all
 ## over; a tile an upright wall or a side door runs through takes each neighbour's floor to its middle.
 static func _halves(laid: Dictionary, walled: Dictionary, cache: Dictionary, tx: int, ty: int) -> Array:
-	var k := ty * SIZE + tx
+	var k := LandMap.key(tx, ty)
 	if cache.has(k):
 		return cache[k]
 	var f := int(laid.get(k, 0))
@@ -140,8 +140,8 @@ static func _halves(laid: Dictionary, walled: Dictionary, cache: Dictionary, tx:
 ## The floor at a pixel of the world (0: none): its tile's half, less the nibbled rim (stone: bites along every side
 ## that ends on bare ground; planks: only at their ends, left and right).
 static func _floor_px(laid: Dictionary, walled: Dictionary, cache: Dictionary, wx: int, wy: int) -> int:
-	var tx := wx / T
-	var ty := wy / T
+	var tx := floori(float(wx) / T)
+	var ty := floori(float(wy) / T)
 	var u := wx - tx * T
 	var v := wy - ty * T
 	var h := _halves(laid, walled, cache, tx, ty)
@@ -149,13 +149,13 @@ static func _floor_px(laid: Dictionary, walled: Dictionary, cache: Dictionary, w
 	if mat == 0:
 		return 0
 	if u == 0 or u == T - 1:
-		var nk := ty * SIZE + tx + (-1 if u == 0 else 1)
+		var nk := LandMap.key(tx + (-1 if u == 0 else 1), ty)
 		if not laid.has(nk) and not walled.has(nk):
 			var run := (wy >> 1) if mat == Pieces.STONE else (wy >> 2)
 			if Pieces.hash3(wx, run, 31) % 100 < (30 if mat == Pieces.STONE else 34):
 				return 0
 	if mat == Pieces.STONE and (v == 0 or v == T - 1):
-		var nk := (ty + (-1 if v == 0 else 1)) * SIZE + tx
+		var nk := LandMap.key(tx, ty + (-1 if v == 0 else 1))
 		if not laid.has(nk) and not walled.has(nk) and Pieces.hash3(wx >> 1, wy, 37) % 100 < 30:
 			return 0
 	return mat
@@ -173,7 +173,7 @@ static func lay(m, cx: int, cy: int, out: PackedByteArray, O: PackedByteArray) -
 	var any_wall := false
 	for ty in range(y0 - 2, y0 + CH + 3):
 		for tx in range(x0 - 2, x0 + CH + 2):
-			var k := ty * SIZE + tx
+			var k := LandMap.key(tx, ty)
 			if laid.has(k):
 				any_floor = true
 			if walled.has(k):
@@ -205,7 +205,7 @@ static func _floors(m, x0: int, y0: int, out: PackedByteArray, O: PackedByteArra
 						break
 			if not near:
 				continue
-			var is_walled := walled.has(ty * SIZE + tx)
+			var is_walled := walled.has(LandMap.key(tx, ty))
 			for v in T:
 				var py := tj * T + v
 				var wy := oy + py
@@ -233,7 +233,7 @@ static func _floors(m, x0: int, y0: int, out: PackedByteArray, O: PackedByteArra
 						for d in [[-1, 0], [1, 0], [0, -1], [0, 1]]:
 							var nx := wx + int(d[0])
 							var ny := wy + int(d[1])
-							if _floor_px(laid, walled, cache, nx, ny) != 0 or walled.has((ny / T) * SIZE + nx / T):
+							if _floor_px(laid, walled, cache, nx, ny) != 0 or walled.has(LandMap.key(floori(float(nx) / T), floori(float(ny) / T))):
 								continue
 							var rx := nx - ox + PL
 							var ry := ny - oy + PL
@@ -248,7 +248,7 @@ static func _floors(m, x0: int, y0: int, out: PackedByteArray, O: PackedByteArra
 						continue
 					var t: Array = stone if mat == Pieces.STONE else plank
 					var data: PackedByteArray = t[0]
-					var si := ((wy % int(t[2])) * int(t[1]) + (wx % int(t[1]))) * 4
+					var si := (posmod(wy, int(t[2])) * int(t[1]) + posmod(wx, int(t[1]))) * 4
 					var k := 1.0
 					# The contact shade under standing rock (the painter's own, laid again over the floor).
 					for up in range(1, 8):

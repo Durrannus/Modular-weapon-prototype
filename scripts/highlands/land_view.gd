@@ -80,6 +80,10 @@ var _ahead_done: Array = []             # [[key, Image, light, ask]], filled by 
 ## at real speed; version 137 met the same with missing chunks). So only a tile's own chunk is painted at high
 ## priority, `dig_cap()` of those at once, and every other such job at low priority, which the pool itself keeps to
 ## its share of the threads.
+## ANOTHER BIOME'S CHUNKS (forest_view.gd) are its own: it draws them, stands their things, and takes them down. While they are up
+## they are among `chunks`, at their key and GUEST more ("guest": true), so that every light that comes, goes, is carried or
+## put down reaches them as it reaches this land's own. Only their light is worked out here (`invite`, `let_go`).
+const GUEST := 1 << 40
 const ASK_A_FRAME := 2                  # new chunks asked for in one frame, past those on screen (version 142)
 const DIG_AHEAD := 4                    # tiles kept painted ahead at once (the oldest is forgotten)
 static var DIG_NOW := true              # (a switch for the checks, not in the lab: false is version 137's patch alone)
@@ -240,7 +244,7 @@ func _process(delta: float) -> void:
 		_renew()
 	var keep := want.grow(2)
 	for key in chunks.keys():
-		if not keep.has_point(chunks[key]["at"]):
+		if not keep.has_point(chunks[key]["at"]) and key < GUEST:
 			_drop(key)
 	# Tall things fade while somebody stands behind them.
 	for t in tall:
@@ -263,7 +267,7 @@ func _ask_wanted(most := 1 << 30) -> Rect2i:
 	var missing: Array = []
 	for cy in range(want.position.y, want.end.y):
 		for cx in range(want.position.x, want.end.x):
-			if not chunks.has(LandMap.chunk_key(cx, cy)):
+			if not chunks.has(LandMap.chunk_key(cx, cy)) and not map.elsewhere(cx, cy):
 				missing.append(Vector2i(cx, cy))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_squared_to(mid) < Vector2(b).distance_squared_to(mid))
 	var view: Rect2 = rig.view_rect()
@@ -284,7 +288,8 @@ func unpainted_in_view() -> int:
 	for cy in range(floori(view.position.y / CHUNK), floori((view.end.y - 1.0) / CHUNK) + 1):
 		for cx in range(floori(view.position.x / CHUNK), floori((view.end.x - 1.0) / CHUNK) + 1):
 			var c = chunks.get(LandMap.chunk_key(cx, cy))
-			if c == null or c["sprite"] == null:
+			var guest: Dictionary = chunks.get(LandMap.chunk_key(cx, cy) + GUEST, {})
+			if (c == null or c["sprite"] == null) and not map.elsewhere(cx, cy) or not guest.is_empty() and not guest.has("light"):
 				n += 1
 	return n
 
@@ -356,6 +361,8 @@ func _ensure(cx: int, cy: int, same = null):
 	var key := LandMap.chunk_key(cx, cy)
 	if chunks.has(key):
 		return same
+	if map.elsewhere(cx, cy):
+		return same                    # (another biome's own view draws it: biomes.gd)
 	var c := {"at": Vector2i(cx, cy), "sprite": null, "things": [], "by_thing": {}}
 	_stand_things(c)
 	chunks[key] = c
@@ -378,10 +385,31 @@ func _ensure(cx: int, cy: int, same = null):
 	return same
 
 
+## Another biome's chunk is up: {at, sprite (its shader takes the light's numbers), things (each with its own colour, "base")}. Its sprite shows once its light is there.
+func invite(c: Dictionary) -> void:
+	var key := LandMap.chunk_key(c["at"].x, c["at"].y) + GUEST
+	c.merge({"guest": true, "by_thing": {}, "painted": true})
+	(c["sprite"] as CanvasItem).visible = false
+	chunks[key] = c
+	_dirty[key] = true
+
+
+func let_go(at: Vector2i) -> void:
+	chunks.erase(LandMap.chunk_key(at.x, at.y) + GUEST)
+
+
+## The key a point (the map's pixels) has its light under: this land's own chunk, or a guest's.
+func _key_at(art: Vector2) -> int:
+	var key := LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX))
+	return key if chunks.has(key) else key + GUEST
+
+
 ## Stands a chunk's things on it, with the boxes of those that stop you.
 func _stand_things(c: Dictionary) -> void:
 	var at: Vector2i = c["at"]
 	for t in map.things_in(at.x, at.y):
+		if map.own_map(int(t["x"]) >> 4, int(t["y"]) >> 4) != null:
+			continue              # (another land's, which stands its own: biomes.gd)
 		var name := str(t["n"])
 		var snow := Painter.snowy_thing(map, t) and (Painter.snow_things.has(name) or Painter.painted_snow.has(name))      # (the stations have no snowy picture)
 		# (a painted piece in the snow stops you and stands as it does out of it: version 129)
@@ -413,7 +441,7 @@ func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
 	var wide := 0.0
 	var tex: Texture2D
 	# (on a way: the way's own earth over its foot where the grass is worn off, painted_land.gd `_on_way`)
-	var own := Painted.feet_on_way(map, pc, v, snow, Vector2i((foot * MAP_UNIT / UNIT).round()), flip)
+	var own := Painted.feet_on_way(map, pc, v, snow, Vector2i((foot * MAP_UNIT / UNIT + Vector2(0.5, 0.5)).floor()), flip)
 	if own != null:
 		tex = ImageTexture.create_from_image(own)
 		fx = float(int(Painted.pieces[pc]["stands_x"]) + Painted.FEET_M)
@@ -445,7 +473,7 @@ func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
 
 ## The picture of a thing that stands on the land now (null if its chunk is not shown).
 func sprite_of(t: Dictionary) -> Sprite2D:
-	var key := LandMap.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX))
+	var key := LandMap.chunk_of(int(t["x"]), int(t["y"]))
 	if not chunks.has(key):
 		return null
 	return chunks[key]["by_thing"].get(LandMap.thing_key(t), null)
@@ -454,7 +482,7 @@ func sprite_of(t: Dictionary) -> Sprite2D:
 ## A thing was taken off the land or put on it (a pine felled, its stump left): the things of its chunk are stood
 ## again, and what stops you there is made again. Nothing is painted.
 func things_changed(foot: Vector2) -> void:
-	var key := LandMap.chunk_key(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX))
+	var key := LandMap.chunk_of(floori(foot.x), floori(foot.y))
 	if solid != null:
 		solid.changed(key)
 	_restand(key)
@@ -473,7 +501,7 @@ func hold() -> void:
 ## painted again, with those beside them, and their things stood again.
 func room_found(keys: Array, tiles: PackedInt32Array) -> void:
 	for i in tiles:
-		changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+		changed(LandMap.tile(i))
 	for key in keys:
 		_restand(key)
 
@@ -502,7 +530,7 @@ func _restand(key: int) -> void:
 func _paint(key: int, cx: int, cy: int, m: LandMap, ask := 0) -> void:
 	if _closing:
 		return
-	var made := paint_one(m, cx, cy)
+	var made := paint_one(m, cx, cy) if key < GUEST else [null, LandLight.make(m, cx, cy, [], false)]
 	_mutex.lock()
 	_painted.append([key, made[0], made[1], ask])
 	_mutex.unlock()
@@ -540,6 +568,10 @@ func _show(key: int, img: Image, light: Dictionary, ask: int) -> void:
 	if ask < int(c.get("ask", 0)):
 		return
 	c["ask"] = ask
+	if c.has("guest"):
+		c["sprite"].visible = true
+		_lit(c, light)
+		return
 	if c["sprite"] == null:
 		var s := Sprite2D.new()
 		s.centered = false
@@ -872,6 +904,8 @@ func changed(tile: Vector2i, looks := false) -> void:
 	var is_dug := map != null and not LandMap.rocky(map.kind(tile.x, tile.y))
 	for key in keys:
 		_dirty[key] = true
+		if chunks.has(key + GUEST):
+			_dirty[key + GUEST] = true
 		if solid != null and not looks:
 			solid.changed(key)
 		_changes[key] = int(_changes.get(key, 0)) + 1
@@ -912,7 +946,7 @@ func _renew() -> void:
 ## A chunk's light has come with its picture: the land is drawn through the light's shader, and its things tinted.
 func _lit(c: Dictionary, light: Dictionary) -> void:
 	c["light"] = light
-	var s: Sprite2D = c["sprite"]
+	var s: CanvasItem = c["sprite"]
 	var mat: ShaderMaterial = s.material
 	if mat == null:
 		mat = ShaderMaterial.new()
@@ -939,7 +973,7 @@ func _lit(c: Dictionary, light: Dictionary) -> void:
 
 ## Which of chunk c's tiles stop light changed (a wall or a door somebody built: build.gd): into its shader.
 func stops_changed(c: Dictionary) -> void:
-	if c["sprite"] != null and c["sprite"].material != null:
+	if c["sprite"] != null and c["sprite"].material != null and c.has("light"):
 		(c["sprite"].material as ShaderMaterial).set_shader_parameter("tiles", ImageTexture.create_from_image(c["light"]["tiles"]))
 		_tint_things(c)
 
@@ -971,7 +1005,7 @@ func _flicker(c: Dictionary, mat: ShaderMaterial) -> void:
 
 ## The chunk a point (the map's pixels) is in, if its light is there, or {}.
 func chunk_at(art: Vector2) -> Dictionary:
-	var c: Dictionary = chunks.get(LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX)), {})
+	var c: Dictionary = chunks.get(_key_at(art), {})
 	return c if c.has("light") and c.has("lamps") else {}
 
 
@@ -1099,7 +1133,7 @@ func _tint_by_hand() -> void:
 ## How much of a torch's or a lantern's own light there is at a point (world units), 0 to 1: the lamps on the land.
 func lamp_at(at: Vector2) -> float:
 	var art := at / MAP_UNIT
-	var c: Dictionary = chunks.get(LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX)), {})
+	var c: Dictionary = chunks.get(_key_at(art), {})
 	return LandLight.lamp_share(c["light"], art) if c.has("light") else 0.0
 
 
@@ -1108,8 +1142,7 @@ func lamp_at(at: Vector2) -> float:
 ## `hands` false: without the torches and lanterns people carry.
 func light_at(at: Vector2, hands := true) -> Color:
 	var art := at / MAP_UNIT
-	var key := LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX))
-	var c: Dictionary = chunks.get(key, {})
+	var c: Dictionary = chunks.get(_key_at(art), {})
 	if c.is_empty() or not c.has("light"):
 		return LandLight.sample(null, PackedVector4Array(), art)
 	return LandLight.sample(c["light"], c["lamps"], art, hands)
@@ -1120,15 +1153,16 @@ func _tint_things(c: Dictionary) -> void:
 	c["night"] = LandLight.night
 	if not c.has("light"):
 		return
-	for s: Sprite2D in c["things"]:
+	for s: Node2D in c["things"]:
 		if not is_instance_valid(s):
 			continue
 		_tint_thing(s)
 
 
-func _tint_thing(s: Sprite2D) -> void:
+func _tint_thing(s: Node2D) -> void:
 	var tint := Color.WHITE if UNLIT.has(str(s.get_meta("land", ""))) or s.get_meta("glows", false) else light_at(s.position + Vector2(0, SORT_BIAS))
-	s.modulate = Color(tint.r, tint.g, tint.b, s.modulate.a)
+	var base: Color = s.get_meta("base", Color.WHITE)
+	s.modulate = Color(tint.r * base.r, tint.g * base.g, tint.b * base.b, s.modulate.a)
 
 
 ## Every frame: the day moves on, the shaders hear where everybody is, and those who move take the light they are in.
@@ -1143,7 +1177,7 @@ func _light(delta: float) -> void:
 	_share()
 	for key in chunks:
 		var c: Dictionary = chunks[key]
-		if c["sprite"] == null or c["sprite"].material == null:
+		if c["sprite"] == null or c["sprite"].material == null or not c.has("light"):      # (a guest's: its light is still being made)
 			continue
 		if night_moved:
 			_lamps_of(c)
@@ -1202,4 +1236,6 @@ func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
 	if rig != null and not view.has_point(at):
 		return
 	var tint := Color.WHITE if not LandLight.on else (LandLight.actor_tint(light_at(at)) if ci is CharacterBody2D else LandLight.thing_tint(light_at(at), _off(at)))
+	if ci.has_meta("shade"):
+		tint *= ci.get_meta("shade") as Color      # (what lives in another biome's shade: forest_foe.gd)
 	ci.self_modulate = Color(tint.r, tint.g, tint.b, ci.self_modulate.a)

@@ -44,7 +44,7 @@ const PIP := {
 	"hide_done": "Look at you. Pack and satchel, both mine. The stitches I mean.",
 }
 
-var spot := Vector2i(-1, -1)             # the tile the tongs' block stands on
+var spot := LandMap.NOWHERE             # the tile the tongs' block stands on
 var tongs := ""                          # "" (lying there), "taken", "given"
 var sold := 0                            # parts sold to Pip in this world
 var sewn := false                        # Hide and Seek is done
@@ -68,7 +68,7 @@ func setup() -> void:
 		game._swallow_presses()
 		game.save_after_screen())
 	spot = _find()
-	if spot.x >= 0:
+	if spot != LandMap.NOWHERE:
 		var foot := at()
 		_piece = _stand(foot, func(c: Piece) -> void: _put(c, "tongs" if tongs == "" else "tongs_gone", Vector2(0, SORT_BIAS)))
 		_grow_in(_piece, "tongs", foot)
@@ -88,16 +88,16 @@ func at() -> Vector2:
 
 ## The ground the tongs may lie on, for others to keep off (the Forge Sparks' pockets): [[tile, how many tiles from it]].
 static func clear_of(m: LandMap) -> Array:
-	return [[Vector2i(m.sites["quarry"]["at"]), float(FAR) + 4.0]] if m.sites.has("quarry") else []
+	return [[Vector2i(m.sites["quarry"]["at"].floor()), float(FAR) + 4.0]] if m.sites.has("quarry") else []
 
 
 ## A tile of the Quarry's own ground with room round it, clear of everything there: the furthest from its middle.
 func _find() -> Vector2i:
 	if not map.sites.has("quarry"):
-		return Vector2i(-1, -1)
-	var middle := Vector2i(map.sites["quarry"]["at"])
+		return LandMap.NOWHERE
+	var middle := Vector2i(map.sites["quarry"]["at"].floor())
 	var own: Dictionary = QuarryPlan._own_ground(map, middle, FAR)
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var score := -INF
 	for t: Vector2i in own:
 		var clear := true
@@ -118,7 +118,7 @@ func _free(t: Vector2i) -> bool:
 	for it in game.interactables:
 		if foot.distance_to(it["at"]) < TILE * 3.0:
 			return false
-	var c := t / LandMap.CHUNK
+	var c := Vector2i(t.x >> 4, t.y >> 4)
 	for cy in range(c.y - 1, c.y + 2):
 		for cx in range(c.x - 1, c.x + 2):
 			for o in map.things_in(cx, cy):
@@ -254,7 +254,7 @@ func asked(i: int, crown := "") -> String:
 
 ## Is this ground the tongs' block's (build.gd: nothing is built on it)?
 func holds(t: Vector2i) -> bool:
-	return spot.x >= 0 and absi(t.x - spot.x) <= 1 and t.y - spot.y in [-1, 0, 1]
+	return spot != LandMap.NOWHERE and absi(t.x - spot.x) <= 1 and t.y - spot.y in [-1, 0, 1]
 
 
 func tick(delta: float) -> void:

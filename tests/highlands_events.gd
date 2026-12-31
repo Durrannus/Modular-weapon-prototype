@@ -189,7 +189,7 @@ func _slide() -> void:
 	_check(on_rock > 0 and round_it > 0, "it is painted as a heap of boulders (%d pixels) with rubble round its foot (%d)" % [on_rock, round_it])
 	# Rock that slides onto a dug floor is remembered as slid too, and digging it out leaves the floor dug.
 	var r := _rock_near(n)
-	var ri := r.y * LandMap.SIZE + r.x
+	var ri := LandMap.key(r.x, r.y)
 	n.dig(r.x, r.y)
 	_check(n.fill(r.x, r.y) and n.filled.has(ri) and n.dug.has(ri) and n.is_rock(r.x, r.y), "rock that slides onto a dug floor is slid rock, with the floor dug under it")
 	var again: LandMap = WholeLand.make(SEED)["map"]
@@ -203,7 +203,7 @@ func _slide() -> void:
 		g.foes.nav.tile_changed(u)
 	await _frames(3)
 	_check(ev.running == "" and ev.marks().is_empty() and ev.slide.is_empty(), "dug through, the slide is over and its mark gone")
-	_check((map.changes()["filled"] as Array).is_empty() and not (map.changes()["dug"] as Array).any(func(i): return tiles.has(Vector2i(int(i) % LandMap.SIZE, int(i) / LandMap.SIZE))), "and the ground is as it was made (nothing left to save)")
+	_check((map.changes()["filled"] as Array).is_empty() and not (map.changes()["dug"] as Array).any(func(i): return tiles.has(LandMap.tile(int(i)))), "and the ground is as it was made (nothing left to save)")
 	_check(ev.next_in >= Events.EVERY_MIN and ev.next_in <= Events.EVERY_MAX, "the next event is minutes away (%.0f s)" % ev.next_in)
 	# A slide is plain rock, always (version 142, Darren: "a rockfall fell as ore, this has to be just rock").
 	await _frames(2)
@@ -224,7 +224,7 @@ func _slide() -> void:
 	var n2: LandMap = WholeLand.make(SEED)["map"]
 	var veins_made: int = n2.veins.size()
 	n2.apply_changes(saved)
-	_check(n2.kind(int(filled[0][0]) % LandMap.SIZE, int(filled[0][0]) / LandMap.SIZE) == LandMap.TIN and n2.veins.size() == veins_made + 1, "ore that a slide left in an older world is still there")
+	_check(n2.kind(LandMap.tile(int(filled[0][0])).x, LandMap.tile(int(filled[0][0])).y) == LandMap.TIN and n2.veins.size() == veins_made + 1, "ore that a slide left in an older world is still there")
 	# Mining the ore out takes it back to the ground the land was made with.
 	var middle: Vector2 = ev.slide["middle"]
 	# Left alone, the mark stays a while, then goes.
@@ -325,7 +325,7 @@ func _not_in_the_den() -> void:
 		asked += 1
 		q.global_position = Nav.middle_of(t)
 		for u: Vector2i in g.events.slide_spot(q).get("tiles", []):
-			if g.den.inside.has(u) or g.foes.nav.blocked.has(u.y * LandMap.SIZE + u.x):
+			if g.den.inside.has(u) or g.foes.nav.blocked.has(LandMap.key(u.x, u.y)):
 				fell.append(u)
 	_check(asked > 50 and crossed == 0 and fell.is_empty(), "no rockslide comes down in the Hound Den's maze (%d places asked, %s)" % [asked, str(fell)])
 	g.queue_free()

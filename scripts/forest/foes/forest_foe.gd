@@ -131,7 +131,11 @@ func _process(delta: float) -> void:
 		return
 	_up_share = move_toward(_up_share, 0.0 if _hidden() else 1.0, delta * SHADE_SPEED) if _shaded else (0.0 if _hidden() else 1.0)
 	_shaded = true
-	self_modulate = Color.WHITE.lerp(SHADED.lerp(SHADED_UP, _up_share), nav.looks.shade_at(global_position / TILE))
+	var dark := Color.WHITE.lerp(SHADED.lerp(SHADED_UP, _up_share), nav.looks.shade_at(global_position / TILE))
+	if nav.map.lands.is_empty():
+		self_modulate = dark
+	else:
+		set_meta("shade", dark)          # (in a world the time of day and the torches have their say, too: land_view.gd `_tint_actor`)
 
 
 ## What falls where it stood, and flies off it, is as dark as it was.

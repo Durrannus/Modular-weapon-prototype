@@ -1056,7 +1056,7 @@ static func glow_spots(m: LandMap, x0: int, y0: int, x1: int, y1: int) -> Array:
 	var world := int(m.seed_value & 0xffff) * 31     # (as the painter's)
 	for Y in range(y0, y1):
 		for X in range(x0, x1):
-			if m.kind(X, Y) != LandMap.FLOOR or m.dug.has(Y * LandMap.SIZE + X):
+			if m.kind(X, Y) != LandMap.FLOOR or m.dug.has(LandMap.key(X, Y)):
 				continue
 			if not (LandMap.rocky(m.kind(X - 1, Y)) or LandMap.rocky(m.kind(X + 1, Y)) or LandMap.rocky(m.kind(X, Y - 1)) or LandMap.rocky(m.kind(X, Y + 1))):
 				continue
@@ -1090,7 +1090,7 @@ static func _drift_list(m: LandMap, c: Ctx, snow: bool, world: int) -> Array:
 			var r := float(h & 0xffff) / 65536.0
 			var sec := ""
 			if k == LandMap.FLOOR:
-				if m.dug.has(Y * LandMap.SIZE + X):
+				if m.dug.has(LandMap.key(X, Y)):
 					continue                 # (only the old tunnels: nothing grows yet where you have just dug)
 				var wall := false
 				for d in [-1, 1, -n, n]:
@@ -1196,7 +1196,7 @@ static func _foliage(lit: PackedInt32Array, shade: PackedInt32Array, m: LandMap,
 				continue
 			var kk := c.kinds[tj * n + ti]
 			if dark:
-				if kk != LandMap.FLOOR or m.dug.has((c.y0 + tj - FR) * LandMap.SIZE + c.x0 + ti - FR):
+				if kk != LandMap.FLOOR or m.dug.has(LandMap.key(c.x0 + ti - FR, c.y0 + tj - FR)):
 					continue
 			elif not _turf_ground(kk):
 				continue
@@ -1284,7 +1284,7 @@ static func _marks(lit: PackedInt32Array, shade: PackedInt32Array, m: LandMap, c
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			for t in m.things_in(cx + di, cy + dj):
-				list.append([int(float(t["y"]) * UP), int(float(t["x"]) * UP), str(t["n"])])     # (its place on the map, in our pixels)
+				list.append([floori(float(t["y"]) * UP), floori(float(t["x"]) * UP), str(t["n"])])     # (its place on the map, in our pixels)
 	list.sort()
 	for t in list:
 		var info: Dictionary = things.get(t[2], {})

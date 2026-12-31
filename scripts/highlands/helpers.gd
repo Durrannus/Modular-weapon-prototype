@@ -19,6 +19,7 @@ extends RefCounted
 
 ## A helper -> their name, the bed that makes a room theirs, everything it must have standing in it, and the one
 ## special piece that unlocks their best stock (never needed to move in).
+const LandMap := preload("res://scripts/highlands/land_map.gd")
 const HELPERS := {
 	"pip": {"name": "Pip", "bed": "bedroll", "needs": ["tin_lantern", "bedroll", "table", "chair"], "special": "goat_rug"},
 	"woodcutter": {"name": "The woodcutter", "bed": "bedroll", "needs": ["tin_lantern", "bedroll", "table", "chair"], "special": ""},      # (scripts/forest/woodcutter.gd; his rocking chair is still to come)
@@ -124,10 +125,10 @@ static func lives(homes, name: String, bed: int) -> void:
 		homes.lived_in[bed] = name
 
 
-## This helper stands on that tile now: nothing is built there ((-1, -1): on none).
+## This helper stands on that tile now: nothing is built there (LandMap.NOWHERE: on none).
 static func stands_on(homes, name: String, tile: Vector2i) -> void:
 	homes.standers = _but(homes.standers, name)
-	if tile.x >= 0:
+	if tile != LandMap.NOWHERE:
 		homes.standers[homes.key(tile)] = name
 
 
@@ -182,13 +183,13 @@ static func missing_words(who: String, room: Dictionary) -> String:
 
 
 ## The tile `who` stands on in their room: in front of the table, or the free tile nearest to there; not beside a door
-## (nobody is stood in a doorway) if any other will do. (-1, -1) if the room is full.
+## (nobody is stood in a doorway) if any other will do. LandMap.NOWHERE if the room is full.
 static func stand(homes, room: Dictionary) -> Vector2i:
 	var at := Vector2.INF
 	for k in homes.things:
 		if (room["tiles"] as Dictionary).has(k) and str(homes.things[k]["id"]) == "table":
 			at = Vector2(homes.tile_at(int(k))) + Vector2(0.4, 1.0)
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := INF
 	for k in room["tiles"]:
 		var t: Vector2i = homes.tile_at(int(k))

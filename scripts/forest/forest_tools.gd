@@ -15,8 +15,37 @@ const HERB_COLS := {"wood_sorrel": ["4a7a4a", "6c9a58", "e8e6da", "f4f2ea"], "fi
 const OAK := "oak_wood"
 const LEAN := 0.05                          # how far a struck tree's top leans (skew)
 const TOPPLE := [[0.10, 0.05], [0.10, 0.14], [0.09, 0.32], [0.07, 0.62], [0.06, 0.98], [0.06, 1.30]]      # [seconds, turned this far (radians)]
+var host                                    # the Highlands' tools, where the forest is part of a world: their hands, players and clock are these, and they say when a blow falls
 const GONE := 0.7                           # a fallen tree fades over this long (seconds)
 const LIES := 0.62                          # how far along its height the middle of its crown is
+
+
+## In a world: the tools that work on the forest's ground (biomes.gd). What shows on the screen's edge is the Highlands' to draw.
+func serve(host_) -> void:
+	host = host_
+	game = host.game
+	players = host.players
+	hands = host.hands
+	extras = host.extras                         # (one list: whatever a tool can strike, on whichever ground it stands)
+	host.guests.append(self)
+
+
+func _ready() -> void:
+	super()
+	layer.visible = host == null
+
+
+func tick(delta: float, busy: bool) -> void:
+	if host == null:
+		super(delta, busy)
+		return
+	clock = host.clock
+	map.age = game.map.age
+	_forget()
+
+
+func _mine(i: int) -> bool:
+	return host == null or host._for(players[i], hands[i].dir) == self
 
 
 func find(p, h: Hand, dir: Vector2) -> Dictionary:
@@ -56,8 +85,11 @@ func grow_back() -> void:
 			land.restand(g)
 
 
-## (Nothing can lie on the ground in this first forest: what there is no room for is lost, and the screen says why.)
+## (In the lab's forest nothing can lie on the ground: what there is no room for is lost, and the screen says why.)
 func full(i: int, words := "Your inventory is full") -> void:
+	if host != null:
+		super(i, words)
+		return
 	if clock - float(hands[i].full_at) >= FULL_AGAIN:
 		hands[i].full_at = clock
 		game.finds.say(words)

@@ -14,7 +14,7 @@ var steps := PackedInt32Array()
 
 func _init(map_: LandMap, from: Array) -> void:
 	map = map_
-	box = map.region.grow(2).intersection(Rect2i(1, 1, LandMap.SIZE - 2, LandMap.SIZE - 2))
+	box = map.region.grow(2).intersection(LandMap.WHOLE.grow(-1))
 	steps.resize(box.size.x * box.size.y)
 	steps.fill(-1)
 	for y in range(box.position.y + 1, box.end.y - 1):
@@ -28,7 +28,7 @@ func _init(map_: LandMap, from: Array) -> void:
 func add(from: Array) -> void:
 	var line := PackedInt32Array()
 	for t in from:
-		var n := _by(Vector2i(t))
+		var n := _by(Vector2i(Vector2(t).floor()))
 		if n >= 0 and steps[n] > 0:
 			steps[n] = 0
 			line.append(n)

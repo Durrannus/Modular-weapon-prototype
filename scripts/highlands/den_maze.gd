@@ -198,14 +198,14 @@ static func data(maze: Dictionary) -> Dictionary:
 
 
 static func _numbers(tiles: Array) -> Array:
-	return tiles.map(func(t): return t.y * LandMap.SIZE + t.x)
+	return tiles.map(func(t): return LandMap.key(t.x, t.y))
 
 
 static func _tiles(numbers) -> Array:
 	var out: Array = []
 	for v in numbers if numbers is Array else []:
 		if v is float or v is int:
-			out.append(Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE))
+			out.append(LandMap.tile(int(v)))
 	return out
 
 
@@ -448,7 +448,7 @@ static func _in_sight(g: Ground, a: Array, b: Array) -> bool:
 			var steps := ceili(long * 2.0)
 			var open := true
 			for n in range(1, steps):
-				if g.part[g.at(Vector2i((Vector2(a[i]) + way * float(n) / float(steps)).round()))] == 0:
+				if g.part[g.at(Vector2i((Vector2(a[i]) + way * float(n) / float(steps) + Vector2(0.5, 0.5)).floor()))] == 0:
 					open = false
 					break
 			if open:
@@ -468,7 +468,7 @@ static func _walk(g: Ground, but := "", shy_of := Vector2.INF) -> Dictionary:
 			left[g.at(t)] = 0
 	if shy_of != Vector2.INF:
 		var r := ceili(CLEAR)
-		for t: Vector2i in _tiles_of(Rect2i(Vector2i(shy_of) - Vector2i(r, r), Vector2i(r * 2 + 2, r * 2 + 2)).intersection(g.box)):
+		for t: Vector2i in _tiles_of(Rect2i(Vector2i(shy_of.floor()) - Vector2i(r, r), Vector2i(r * 2 + 2, r * 2 + 2)).intersection(g.box)):
 			if Vector2(t).distance_squared_to(shy_of) < CLEAR * CLEAR:
 				left[g.at(t)] = 0
 	var now := PackedInt32Array()

@@ -16,6 +16,7 @@ const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
 
 const TILE := 32.0
 const EDGE := 218.0
@@ -400,6 +401,7 @@ func _sorted(d: Dictionary) -> Array:
 # --- A world from before -------------------------------------------------------------------------------------------------
 
 func _older() -> void:
+	Biomes.ON = false      # (the Highlands\' own land: the ways to the forest are cut into every world, older ones too: tests/biomes.gd)
 	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLDER))
 	var save: Dictionary = kept["save"]
 	var was: Dictionary = kept["was"]
@@ -411,13 +413,14 @@ func _older() -> void:
 	hash.start(HashingContext.HASH_SHA256)
 	var kinds := m.kinds.duplicate()
 	for t: Vector2i in g.den_plan["maze"]["tiles"]:       # (the Den's maze, version 167, is cut into every older world)
-		kinds[t.y * LandMap.SIZE + t.x] = LandMap.ROCK
+		kinds[LandMap.key(t.x, t.y)] = LandMap.ROCK
 	# (The room behind the Old Quarry's rockfall is hidden till it breaks, since version 172: the same room, its stone and its lantern, and a chest.)
 	var room: Dictionary = m.veils[int(g.quarry_plan["veil"])]
 	_check(room["tiles"].size() == 22 and Array(room["tiles"]).all(func(i): return kinds[i] == LandMap.ROCK), "the keg room's %d tiles are hidden in it now" % room["tiles"].size())
 	for k in room["tiles"].size():
 		kinds[room["tiles"][k]] = room["kinds"][k]
-	hash.update(kinds)
+	for y in LandMap.SIZE:                               # (the Highlands' own ground out of the bigger land)
+		hash.update(kinds.slice(LandMap.key(0, y), LandMap.key(0, y) + LandMap.SIZE))
 	_check(m.form == WorldGen.FIRST and g.relaid == false and hash.finish().hex_encode().left(16) == str(was["kinds"]), "a world version 166 saved has the land it had, tile for tile, its digging with it")
 	_check(m.dug.size() == int(was["dug"]) and str(m.mouth) == str(was["mouth"]) and str(m.region) == str(was["region"]), "its %d dug tiles, its edge and its cave" % int(was["dug"]))
 	# (The land's own lantern posts are taken off as it opens, since version 173: land_dark.gd. The room had one.)

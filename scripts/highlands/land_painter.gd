@@ -670,7 +670,7 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 					continue
 				var r: Array = info["rect"]
 				var at: Array = info.get("at", [0, 0])
-				var dst := Vector2i(int(float(d["x"]) * UP) + int(at[0]) - ox, int(float(d["y"]) * UP) + int(at[1]) - oy)
+				var dst := Vector2i(floori(float(d["x"]) * UP) + int(at[0]) - ox, floori(float(d["y"]) * UP) + int(at[1]) - oy)
 				lit.blend_rect(th, Rect2i(r[0], r[1], r[2], r[3]), dst)
 				var r2: Array = kit_things[str(d["n"]) + "~"]["rect"]
 				shade.blend_rect(th, Rect2i(r2[0], r2[1], r2[2], r2[3]), dst)
@@ -782,7 +782,7 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 				var s: Array = info["shadow"]
 				var sat: Array = info["shadow_at"]
 				mask.blend_rect(sheets["snow/art_things" if sn else str(info.get("shadow_sheet", "art_things"))], Rect2i(s[0], s[1], s[2], s[3]),
-					Vector2i(int(float(t["x"]) * UP) + int(sat[0]) - ox, int(float(t["y"]) * UP) + int(sat[1]) - oy))
+					Vector2i(floori(float(t["x"]) * UP) + int(sat[0]) - ox, floori(float(t["y"]) * UP) + int(sat[1]) - oy))
 	var rock_shadow: Image = sheets[pre + "rock_shadow"]
 	var rocks: Array = []       # [local index, piece number, dug]
 	for lj in range(1, KW - 1):
@@ -893,8 +893,8 @@ static func _light_nums(lamps: Array, ox: int, oy: int) -> PackedFloat64Array:
 			n.append(v.y)
 			n.append(v.z)
 	for l in lamps:
-		n.append(float(int(float(l["x"]) * UP) - ox))
-		n.append(float(int(float(l["y"]) * UP) - oy))
+		n.append(float(floori(float(l["x"]) * UP) - ox))
+		n.append(float(floori(float(l["y"]) * UP) - oy))
 		n.append(float(l["r"]) * UP)
 	return n
 
@@ -914,7 +914,7 @@ const FLOOR_RIM := 15          # and how far it reaches under the rock beside it
 static func _slides(lit: Image, m: LandMap, x0: int, y0: int) -> void:
 	if m.filled.is_empty() or slide_rock == null:
 		return
-	var slid := func(x: int, y: int) -> bool: return m.filled.has(y * LandMap.SIZE + x)
+	var slid := func(x: int, y: int) -> bool: return m.filled.has(LandMap.key(x, y))
 	var any := false
 	for lj in KW:
 		for li in KW:
@@ -956,7 +956,7 @@ static func _old_plants(lit: Image, shade: Image, mask: Image, m: LandMap, cx: i
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			for pl in m.plants_in(cx + di, cy + dj):
-				plants.append([int(float(pl["y"]) * UP) - oy, int(float(pl["x"]) * UP) - ox, str(pl["n"])])
+				plants.append([floori(float(pl["y"]) * UP) - oy, floori(float(pl["x"]) * UP) - ox, str(pl["n"])])
 	plants.sort()
 	for p in plants:
 		var info: Dictionary = kit_things[p[2]]
@@ -1060,7 +1060,7 @@ static func _veins(lit: Image, m: LandMap, cx: int, cy: int, glow = null) -> voi
 		var kind := int(v["kind"])
 		var found: Array = []           # Vector2i
 		var lo := Vector2i(1 << 30, 1 << 30)
-		var hi := Vector2i(-1, -1)
+		var hi := -lo
 		for p: Vector2i in px:
 			if p.x < mox or p.y < moy or p.x >= mox + mpx or p.y >= moy + mpx:
 				continue
@@ -1280,8 +1280,8 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 	var smooth := LandLight.smooth()
 	var rim := LandLight.RIM if smooth else 1.05
 	for l in lamps:
-		var lx := int(float(l["x"]) * UP) - ox            # (a lamp is on the map: its place and reach in the map's pixels)
-		var ly := int(float(l["y"]) * UP) - oy
+		var lx := floori(float(l["x"]) * UP) - ox            # (a lamp is on the map: its place and reach in the map's pixels)
+		var ly := floori(float(l["y"]) * UP) - oy
 		var r := float(l["r"]) * UP
 		var rx := int(r * rim) + 1
 		var ry := int(r * rim / 1.3) + 1
@@ -1296,7 +1296,7 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 				else:
 					var ring := 3 if dd < 0.42 else (2 if dd < 0.72 else (1 if dd < 1.0 else 0))
 					var edge := absf(dd - 0.42) < 0.05 or absf(dd - 0.72) < 0.05 or absf(dd - 1.0) < 0.05
-					if edge and (x + ox + y + oy) % 4 < 2 and ring > 0:
+					if edge and (x + ox + y + oy & 3) < 2 and ring > 0:
 						ring -= 1
 					lv = float(ring) / 3.0
 				if lv > level[y * PX + x]:

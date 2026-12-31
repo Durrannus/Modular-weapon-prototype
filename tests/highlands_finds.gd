@@ -730,7 +730,7 @@ func _saved() -> void:
 	var plan: Array = g.stash_plan
 	var nib: Dictionary = g.den.nib.data()
 	_check(world["stashes"].size() == plan.size() and int(world["stashes"][0][3]) == 1 and int(world["stashes"][1][3]) == 0, "the world's save has where each bundle lies and which is undone")
-	for bad in [[1, [2], ["a", "b", "ashen_locket", 0]], [[0, 0, "no such thing", 0]], [[-4, 9, "ashen_locket", 1]]]:
+	for bad in [[1, [2], ["a", "b", "ashen_locket", 0]], [[0, 0, "no such thing", 0]], [[-900, 9, "ashen_locket", 1]]]:
 		_check(StashPlan.make(g.map, [], [], {}, bad).is_empty(), "a broken save is no trouble")
 	_check(nib["caches"].size() == 1 and nib["caches"][0][2] == "found", "and the cross Pip made")
 	# Words.
@@ -750,7 +750,7 @@ func _saved() -> void:
 	# A world from before there were any, where somebody has dug just where the first would lie.
 	world.erase("stashes")
 	var there: Vector2i = plan[0]["tile"]
-	world["dug"] = (world["dug"] if world.get("dug") is Array else []) + [(there.y - 2) * LandMap.SIZE + there.x]
+	world["dug"] = (world["dug"] if world.get("dug") is Array else []) + [LandMap.key(there.x, there.y - 2)]
 	g = _game(WORLD, 1, false, world)
 	await _frames(4)
 	_check(g.stash_plan.size() >= 3 and not g.stash_plan.any(func(o): return o["tile"] == there) and g.stashes.undone.is_empty(), "an older world gets its own, all tied, none where the players have been digging")

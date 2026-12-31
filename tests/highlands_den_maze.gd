@@ -6,6 +6,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandDark := preload("res://scripts/highlands/land_dark.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -210,7 +211,7 @@ func _plans() -> void:
 				bad["loops"] += " %d" % seed_value
 		# The same again from what its save keeps.
 		var kinds: PackedByteArray = g.map.kinds.duplicate()
-		var kept: Dictionary = JSON.parse_string(JSON.stringify({"seed": seed_value, "land": WorldGen.GEN, "den_mouth": DenPlan.data(plan), "den_maze": DenPlan.Maze.data(maze)}))
+		var kept: Dictionary = JSON.parse_string(JSON.stringify({"seed": seed_value, "land": WorldGen.GEN, "count": SaveCount.NOW, "den_mouth": DenPlan.data(plan), "den_maze": DenPlan.Maze.data(maze)}))
 		var words := str(plan["things"]) + str(plan["props"])
 		g.free()
 		g = _land(seed_value, kept)
@@ -250,7 +251,7 @@ func _built_since() -> void:
 	for seed_value: int in SEEDS.slice(0, 4):
 		var g = _land(seed_value)
 		var words := _laid(g.den_plan)
-		var kept := {"seed": seed_value, "land": WorldGen.GEN, "den_mouth": DenPlan.data(g.den_plan), "den_maze": DenPlan.Maze.data(g.den_plan["maze"])}
+		var kept := {"seed": seed_value, "land": WorldGen.GEN, "count": SaveCount.NOW, "den_mouth": DenPlan.data(g.den_plan), "den_maze": DenPlan.Maze.data(g.den_plan["maze"])}
 		var by: Array = [g.den_plan["chest"]] + (g.den_plan["things"] as Dictionary).values() + (g.den_plan["props"] as Array).map(func(row): return row[0])
 		g.free()
 		for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
@@ -258,7 +259,7 @@ func _built_since() -> void:
 			var save := kept.duplicate(true)
 			save["built"] = {"pieces": spots.map(func(t): return [t.x, t.y, "wood_wall"])}
 			save["stores"] = spots.map(func(t): return {"at": [t.x * TILE + 16.0, t.y * TILE + 16.0], "x": t.x, "y": t.y})
-			save["filled"] = spots.map(func(t): return [t.y * LandMap.SIZE + t.x, LandMap.ROCK])
+			save["filled"] = spots.map(func(t): return [LandMap.key(t.x, t.y), LandMap.ROCK])
 			g = _land(seed_value, JSON.parse_string(JSON.stringify(save)))
 			if _laid(g.den_plan) != words:
 				bad += " %d" % seed_value
@@ -272,7 +273,7 @@ func _built_since() -> void:
 	g = _land(WORLD, {"seed": WORLD, "land": WorldGen.GEN, "built": {"pieces": [[hut.x, hut.y, "wood_wall"]]}})
 	var words := _laid(g.den_plan)
 	var clear: bool = not str(g.den_plan["things"]).contains(str(hut)) and (g.den_plan["maze"]["theirs"] as Array).has(hut)
-	var kept := {"seed": WORLD, "land": WorldGen.GEN, "den_mouth": DenPlan.data(g.den_plan), "den_maze": DenPlan.Maze.data(g.den_plan["maze"])}
+	var kept := {"seed": WORLD, "land": WorldGen.GEN, "count": SaveCount.NOW, "den_mouth": DenPlan.data(g.den_plan), "den_maze": DenPlan.Maze.data(g.den_plan["maze"])}
 	g.free()
 	g = _land(WORLD, JSON.parse_string(JSON.stringify(kept)))
 	_check(clear and _laid(g.den_plan) == words, "what stood there before the maze was cut keeps its room, and taking it down moves nothing either")

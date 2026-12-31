@@ -7,10 +7,21 @@ extends RefCounted
 ## save holds the seed and what was changed since (changes(), apply_changes()),
 ## never the land itself.
 ##
-## Places are in tiles (16 art pixels, 32 world units) from the map's top left
-## corner, or in art pixels where it says so. The cave mouth stands at the middle.
+## Places are in tiles (16 art pixels, 32 world units) from the top left corner of the
+## Highlands' own ground, or in art pixels where it says so. The cave mouth stands at its middle.
 
-const SIZE := 768            # tiles a side: room for the whole Highlands (about 350 tiles out, plus the edge)
+const SIZE := 768            # tiles a side of the Highlands' own ground, (0, 0) to (767, 767): about 350 tiles out, plus the edge
+## THE WHOLE LAND is wider than the Highlands on every side, so that other biomes can lie round them (README, "Joining the
+## forest to the world, step two"): its tiles go from (LOW, LOW) up to (END - 1, END - 1), so x and y can be BELOW ZERO.
+## The Highlands stay where they always were: moved, every older world would come out another land.
+const LOW := -384           # the first column and row (whole chunks, so a chunk's own corner stays on a chunk)
+const ROW := 1536            # tiles in a row, and rows
+const END := LOW + ROW
+const COUNT := ROW * ROW
+const WHOLE := Rect2i(LOW, LOW, ROW, ROW)
+const ZERO := -LOW * (ROW + 1)      # the number of tile (0, 0)
+const FAR_PX := -LOW * 16           # map pixels from the whole land's corner to (0, 0) ...
+const ROW_PX := 32768                # ... and a power of two over the map pixels in a row, for a foot's number (thing_key)
 ## "No such tile". (Vector2i(-1, -1) was that while no tile lay below zero; now it is a tile like any other. So ask
 ## `== NOWHERE`, never `.x < 0`.) It lies far off the land: `kind` calls it rock, no list or dictionary has its number.
 const NOWHERE := Vector2i(-9999, -9999)
@@ -27,7 +38,7 @@ const NAMES := ["grass", "scrub", "heather", "footpath", "yard", "water", "rock"
 
 var seed_value := 0
 var tries := 1                   # how many layouts the generator went through before one passed its checks
-var kinds := PackedByteArray()   # SIZE x SIZE
+var kinds := PackedByteArray()   # ROW x ROW, by `key`
 var tones := PackedByteArray()   # 0 = a hollow (darker, long grass), 1 = plain, 2 = a rise (lighter, grazed short)
 var things: Array = []           # what stands on the land: [{n: name in the kit, x, y: its foot in art pixels, f: flipped}]
 var plants: Array = []           # the heather and scrub bushes, each one its own plant that never overlaps another: [{n, x, y}] (foot, art pixels)
@@ -48,7 +59,15 @@ const FIRST := 1
 var form := FIRST                # which form the land was made in (WorldGen.FORMS: 1 the first, wide one, 2 the smaller one) ...
 var rings: Array = [24.0, 106.0, 204.0, 298.0]   # ... and where its rings end, tiles from the cave (WorldGen.RINGS)
 var main_ways := {}             # (the smaller form) named place -> the tiles down the middle of the main way to it, from the cave out
-var region := Rect2i()           # the part of the map that has anything but solid rock in it
+var region := Rect2i()           # the part of the map that has anything but solid rock in it (the Highlands')
+## OTHER BIOMES ON THE SAME SHEET (README, "Joining the forest to the world, step three"; biomes.gd puts them there while the
+## game runs). `lands`: [{id, box: the ground it lies on, own: its own map, null until it is all in}]. What every tile is
+## and what shuts it is copied onto this map (`lay_row`), so whoever asks this map walks from one to the other; what is
+## done to its ground is kept by its own map (`dig` and the rest hand it on), and saved with it. `wide`: the Highlands
+## and all of them. A box is rock, that nobody digs, until its land is in.
+var lands: Array = []
+var wide := Rect2i()
+var thick := PackedByteArray()   # by `key`: 0, or what stands on a tile so close that nobody gets through (forest_map.gd: trees, thorns, roots). Empty while there is only the Highlands
 ## Ore, as the seams that run through the rock: one entry for every cluster of tin or copper tiles that touch (corners
 ## included): {kind: Veins.TIN or Veins.COPPER, cells: [Vector2i tiles], px: {Vector2i art pixel -> what it is},
 ## pockets: [Vector2i], box: Rect2i in art pixels, set: {tile -> true}, own: {art pixel outside the cluster's own
@@ -90,11 +109,11 @@ var added: Array = []
 ## (unveil()): the place is back as it was made, all at once. One entry for each: {pocket: the first place's number,
 ## pockets: every place in it, tiles: PackedInt32Array (tile indexes), kinds: PackedByteArray (what each of them
 ## really is), things, plants, decals, lamps, animals (what stood in it), hidden: true for a hidden room (a chest,
-## and an old dug tunnel that stops at its wall: world_gen.gd _veil), wall: the tile of that wall (Vector2i(-1, -1)
+## and an old dug tunnel that stops at its wall: world_gen.gd _veil), wall: the tile of that wall (NOWHERE
 ## if it has none)}. Made by world_gen.gd; `opened` (which have been lifted) is saved with the world.
 var veils: Array = []
 var veil_of := {}                # tile index -> the number of the veil over it (only while it is veiled)
-var round_at := Vector2i(-1, -1) # the middle of the Shale Wyrm's round, for its light (land_dark.gd; not saved)
+var round_at := NOWHERE # the middle of the Shale Wyrm's round, for its light (land_dark.gd; not saved)
 var opened: Array = []           # the veils lifted since the land was made, in the order they were lifted
 ## Rock that came down on open ground after the land was made (version 74: a rockslide, events.gd): tile index -> what
 ## it is (ROCK, TIN or COPPER). Saved with the world as "filled"; digging one takes it out again.
@@ -173,9 +192,9 @@ var _lump_lock := Mutex.new()    # (version 133) a cluster's seams are worked ou
 func _init(fresh := true) -> void:
 	if not fresh:
 		return                   # (frozen(): every field is set from the land it copies)
-	kinds.resize(SIZE * SIZE)
+	kinds.resize(COUNT)
 	kinds.fill(ROCK)
-	tones.resize(SIZE * SIZE)
+	tones.resize(COUNT)
 	tones.fill(1)
 
 
@@ -205,6 +224,8 @@ func frozen(same = null) -> RefCounted:
 	f.spawn = spawn
 	f.turn = turn
 	f.region = region
+	f.wide = wide
+	f.thick = thick                           # (never changed under a painter but in a land nobody sees yet. `lands` is not handed on: what is dug on a copy is dug on that copy only)
 	f.form = form
 	f.rings = rings
 	f.copper_from = copper_from
@@ -254,13 +275,13 @@ func mark() -> int:
 ## (frozen()), on the painting thread, for chunk (cx, cy) and `margin` tiles round it: the game's own map, mining,
 ## the maps and Ore Sense know where all the ore is.
 func hide_buried(cx: int, cy: int, margin := CHUNK) -> void:
-	var x0 := maxi(cx * CHUNK - margin, 1)
-	var y0 := maxi(cy * CHUNK - margin, 1)
-	var x1 := mini((cx + 1) * CHUNK + margin, SIZE - 1)
-	var y1 := mini((cy + 1) * CHUNK + margin, SIZE - 1)
+	var x0 := maxi(cx * CHUNK - margin, LOW + 1)
+	var y0 := maxi(cy * CHUNK - margin, LOW + 1)
+	var x1 := mini((cx + 1) * CHUNK + margin, END - 1)
+	var y1 := mini((cy + 1) * CHUNK + margin, END - 1)
 	var hide := PackedInt32Array()
 	for y in range(y0, y1):
-		var row := y * SIZE
+		var row := key(0, y)
 		for x in range(x0, x1):
 			var k := kinds[row + x]
 			if k != TIN and k != COPPER or seen_ore.has(row + x):
@@ -280,14 +301,14 @@ func see_ore(at: Vector2, r: float) -> Array:
 	for y in range(mid.y - ri, mid.y + ri + 1):
 		for x in range(mid.x - ri, mid.x + ri + 1):
 			var k := kind(x, y)
-			if (k != TIN and k != COPPER) or seen_ore.has(y * SIZE + x) or ore_shows(x, y):
+			if (k != TIN and k != COPPER) or seen_ore.has(key(x, y)) or ore_shows(x, y):
 				continue
 			if Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(at) <= r:
 				out.append(Vector2i(x, y))
 	if not out.is_empty():
 		var now := seen_ore.duplicate()
 		for t: Vector2i in out:
-			now[t.y * SIZE + t.x] = true
+			now[key(t.x, t.y)] = true
 		seen_ore = now
 	return out
 
@@ -305,7 +326,7 @@ func ore_shows(x: int, y: int) -> bool:
 		return true
 	for d in range(1, UNDER_FACE + 1):
 		for i in range(-1, 2):
-			if kind(x + i, y + d) == k and (seen_ore.has((y + d) * SIZE + x + i) or _opens(x + i, y + d)):
+			if kind(x + i, y + d) == k and (seen_ore.has(key(x + i, y + d)) or _opens(x + i, y + d)):
 				return true
 	return false
 
@@ -334,31 +355,46 @@ static func _take_out(by: Dictionary, key: int, it) -> void:
 	by[key] = now
 
 
+## A TILE'S NUMBER, AND BACK. `key` is the one sum that makes a tile's number out of its place, `tile` the one that undoes
+## it: where a tile is in `kinds` and the other sheets, its key in `dug`, `veil_of`, `laid` and every other dictionary by
+## tile, and what a world save holds. Never write the sum out by hand: how tiles are counted has changed once (31 December
+## 2026; a save says how it counts, save_count.gd) and may again. What holds however they are
+## counted: `key` counts along a row, so the tile to the right is one more and the one below it ROW more; `key(0, y)` is
+## where row y begins. The five asked most (`kind`, `set_kind`, `tone`, `is_rock`, `walkable`) write the sum out here,
+## because a call for each tile made laying a land a fifth slower: they change with `key`.
+static func key(x: int, y: int) -> int:
+	return y * ROW + x + ZERO
+
+
+static func tile(k: int) -> Vector2i:
+	return Vector2i(k % ROW + LOW, k / ROW + LOW)
+
+
 func inside(x: int, y: int) -> bool:
-	return x >= 0 and y >= 0 and x < SIZE and y < SIZE
+	return x >= LOW and y >= LOW and x < END and y < END
 
 
 ## Past the map's edge it is all rock.
 func kind(x: int, y: int) -> int:
-	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+	if x < LOW or y < LOW or x >= END or y >= END:
 		return ROCK
-	return kinds[y * SIZE + x]
+	return kinds[y * ROW + x + ZERO]
 
 
 func set_kind(x: int, y: int, k: int) -> void:
-	if x >= 0 and y >= 0 and x < SIZE and y < SIZE:
-		kinds[y * SIZE + x] = k
+	if x >= LOW and y >= LOW and x < END and y < END:
+		kinds[y * ROW + x + ZERO] = k
 
 
 func tone(x: int, y: int) -> int:
-	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+	if x < LOW or y < LOW or x >= END or y >= END:
 		return 1
-	return tones[y * SIZE + x]
+	return tones[y * ROW + x + ZERO]
 
 
 ## Is this tile granite, still standing?
 func is_granite(x: int, y: int) -> bool:
-	return granite.has(y * SIZE + x) and is_rock(x, y) and not filled.has(y * SIZE + x)
+	return granite.has(key(x, y)) and is_rock(x, y) and not filled.has(key(x, y))
 
 
 static func rocky(k: int) -> bool:
@@ -368,25 +404,28 @@ static func rocky(k: int) -> bool:
 ## Rock, or ore in it, is dug out: the tile becomes dug floor. Returns what it was (ROCK, TIN or COPPER), or -1 if
 ## there was nothing to dig. The change is remembered for the world save.
 func dig(x: int, y: int) -> int:
-	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+	if x < LOW or y < LOW or x >= END or y >= END:
 		return -1
-	var was := kinds[y * SIZE + x]
+	var its = own_map(x, y)
+	if its != null:
+		return its.dig(x, y)                 # (and what it does shows here: `follow`)
+	var was := kinds[key(x, y)]
 	if not rocky(was):
 		return -1
-	kinds[y * SIZE + x] = FLOOR
-	if filled.has(y * SIZE + x):
-		filled.erase(y * SIZE + x)       # (rock that slid onto open ground: dug out, the ground is as it was made)
+	kinds[key(x, y)] = FLOOR
+	if filled.has(key(x, y)):
+		filled.erase(key(x, y))       # (rock that slid onto open ground: dug out, the ground is as it was made)
 	else:
-		dug[y * SIZE + x] = FLOOR
+		dug[key(x, y)] = FLOOR
 	return was
 
 
 ## Rock comes down on open ground (version 74: a rockslide): the tile becomes `k` (ROCK, TIN or COPPER). False if it
 ## cannot be walked on now (it is rock or water already) or is outside the land.
 func fill(x: int, y: int, k := ROCK) -> bool:
-	if not inside(x, y) or not walkable(x, y) or not rocky(k):
+	if not inside(x, y) or not walkable(x, y) or not rocky(k) or own_map(x, y) != null:      # (nothing comes down in another biome yet)
 		return false
-	var i := y * SIZE + x
+	var i := key(x, y)
 	kinds[i] = k
 	filled[i] = k                        # (on a dug tile it stays dug under it: loading digs it, then fills it. Since
 	return true                          # version 76 slid rock is always remembered as slid, as it is painted as a heap)
@@ -397,7 +436,6 @@ func fill(x: int, y: int, k := ROCK) -> bool:
 func add_vein(cells: Array, k: int) -> void:
 	if cells.is_empty():
 		return
-	var side := CHUNK * TILE_PX
 	var lo: Vector2i = cells[0]
 	var hi: Vector2i = cells[0]
 	for c: Vector2i in cells:
@@ -409,27 +447,37 @@ func add_vein(cells: Array, k: int) -> void:
 	_lumps = lumps
 	_veins_whole = false
 	_lump_lock.unlock()
-	for cy in range(maxi(lo.y * TILE_PX - SEAM_STRAY, 0) / side, (hi.y * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
-		for cx in range(maxi(lo.x * TILE_PX - SEAM_STRAY, 0) / side, (hi.x * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
+	for cy in range((lo.y * TILE_PX - SEAM_STRAY) >> 8, ((hi.y * TILE_PX + TILE_PX - 1 + SEAM_STRAY) >> 8) + 1):
+		for cx in range((lo.x * TILE_PX - SEAM_STRAY) >> 8, ((hi.x * TILE_PX + TILE_PX - 1 + SEAM_STRAY) >> 8) + 1):
 			_put_in(_lumps_by_chunk, chunk_key(cx, cy), _lumps.size() - 1)
 
 
 ## Rock that can never be dug: the hill the cave mouth is set into (the way down to the forge must stay), and the
 ## rim of the land that has been laid out so far (beyond it the next ring is not made yet).
 func fixed(x: int, y: int) -> bool:
+	var its = own_map(x, y)
+	if its != null:
+		return its.fixed(x, y)
 	if absi(x - mouth.x) <= 4 and y <= mouth.y and y >= mouth.y - 6:
 		return true
 	for k in keeps:
 		if (k as Rect2i).has_point(Vector2i(x, y)):
+			return true
+	for l: Dictionary in lands:                # (where another land is to come, or its edge that nobody gets to)
+		if (l["box"] as Rect2i).has_point(Vector2i(x, y)):
 			return true
 	return x < region.position.x + 3 or y < region.position.y + 3 or x >= region.end.x - 3 or y >= region.end.y - 3
 
 
 ## The number of the veil over tile (x, y), or -1 if it is not veiled.
 func veil_at(x: int, y: int) -> int:
-	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+	if x < LOW or y < LOW or x >= END or y >= END:
 		return -1
-	return int(veil_of.get(y * SIZE + x, -1))
+	return int(veil_of.get(key(x, y), -1))
+
+
+func _addable() -> Array:
+	return ADDABLE
 
 
 ## Lifts veil v: its tiles are what they really are again (a tile of it that was dug is too: its wall was only ever
@@ -453,7 +501,7 @@ func unveil(v: int) -> bool:
 		stamp_lamp(l)
 	for pl in veil["plants"]:
 		plants.append(pl)
-		_put_in(_plants_by_chunk, chunk_key(int(pl["x"]) / (CHUNK * TILE_PX), int(pl["y"]) / (CHUNK * TILE_PX)), pl)
+		_put_in(_plants_by_chunk, chunk_of(int(pl["x"]), int(pl["y"])), pl)
 	animals.append_array(veil["animals"])
 	opened.append(v)
 	return true
@@ -463,20 +511,23 @@ func unveil(v: int) -> bool:
 func veil_chunks(v: int) -> Array:
 	var out := {}
 	for i in (veils[v]["tiles"] as PackedInt32Array):
-		out[chunk_key((i % SIZE) / CHUNK, (i / SIZE) / CHUNK)] = true
+		var t := tile(i)
+		out[chunk_key(t.x >> 4, t.y >> 4)] = true
 	return out.keys()
 
 
 ## One number for a thing, from where its foot is (no two things share a foot).
 static func thing_key(t: Dictionary) -> int:
-	return int(t["y"]) * 16384 + int(t["x"])
+	return plant_key(int(t["x"]), int(t["y"]))
 
 
 ## A thing is taken off the land (a pine is felled, a boulder broken up).
 func remove_thing(t: Dictionary) -> void:
-	things.erase(t)
-	var key := chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX))
-	_take_out(_things_by_chunk, key, t)
+	var its = own_map(int(t["x"]) >> 4, int(t["y"]) >> 4)
+	if its != null:
+		its.remove_thing(t)
+		return
+	lift_thing(t)
 	if added.has(t):
 		added.erase(t)
 	else:
@@ -484,9 +535,30 @@ func remove_thing(t: Dictionary) -> void:
 		_taken[thing_key(t)] = t
 
 
+## ... and this alone, where another map remembers it.
+func lift_thing(t: Dictionary) -> void:
+	things.erase(t)
+	_take_out(_things_by_chunk, chunk_of(int(t["x"]), int(t["y"])), t)
+
+
 ## One number for a plant (a heather bush or a flower), from where its foot is, as for a thing.
 static func plant_key(x: int, y: int) -> int:
-	return y * 16384 + x
+	return (y + FAR_PX) * ROW_PX + x + FAR_PX
+
+
+## The foot (map pixels) a thing's or a plant's number is of.
+static func foot_of(k: int) -> Vector2i:
+	return Vector2i(k % ROW_PX - FAR_PX, k / ROW_PX - FAR_PX)
+
+
+## The tile, and the chunk, that a place in map pixels lies in. A plain `/ 16` rounds toward zero, so above or left of
+## (0, 0) it gives the wrong one: ask these, or shift (`>> 4`, `>> 8`), or `floori` where the place is not whole pixels.
+static func tile_at(x: int, y: int) -> Vector2i:
+	return Vector2i(x >> 4, y >> 4)
+
+
+static func chunk_of(x: int, y: int) -> int:
+	return (y >> 8) * 1024 + (x >> 8)
 
 
 func is_picked(x: int, y: int) -> bool:
@@ -512,7 +584,7 @@ func grow_back() -> Array:
 	var feet: Array = []
 	for key in back:
 		now.erase(key)
-		feet.append(Vector2i(int(key) % 16384, int(key) / 16384))
+		feet.append(foot_of(int(key)))
 	picked = now
 	return feet
 
@@ -555,34 +627,43 @@ func put_back(key: int) -> Dictionary:
 	_taken.erase(key)
 	gone.erase(key)
 	things.append(t)
-	_put_in(_things_by_chunk, chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX)), t)
+	_put_in(_things_by_chunk, chunk_of(int(t["x"]), int(t["y"])), t)
 	return t
 
 
 ## A thing is put on the land after the map was made (a stump where a pine stood).
 func add_thing(t: Dictionary) -> void:
-	things.append(t)
+	var its = own_map(int(t["x"]) >> 4, int(t["y"]) >> 4)
+	if its != null:
+		its.add_thing(t)
+		return
+	stamp_thing(t)
 	added.append(t)
-	_put_in(_things_by_chunk, chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX)), t)
 
 
 ## A thing that belongs to the land but is put there after it is made, on every opening of the world (the Throne
 ## Room's lanterns): it is not a change, so no save holds it.
 func stamp_thing(t: Dictionary) -> void:
 	things.append(t)
-	_put_in(_things_by_chunk, chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX)), t)
+	_put_in(_things_by_chunk, chunk_of(int(t["x"]), int(t["y"])), t)
 
 
 ## Lantern light put there the same way.
 func stamp_lamp(l: Dictionary) -> void:
 	lamps.append(l)
-	_put_in(_lamps_by_chunk, chunk_key(int(l["x"]) / (CHUNK * TILE_PX), int(l["y"]) / (CHUNK * TILE_PX)), l)
+	_put_in(_lamps_by_chunk, chunk_of(int(l["x"]), int(l["y"])), l)
+
+
+## A heather or scrub bush put there the same way.
+func stamp_plant(p: Dictionary) -> void:
+	plants.append(p)
+	_put_in(_plants_by_chunk, chunk_of(int(p["x"]), int(p["y"])), p)
 
 
 ## A flat piece painted into the ground, put there the same way (the Hound Den's trodden snow and paw prints: snow.gd).
 func stamp_decal(d: Dictionary) -> void:
 	decals.append(d)
-	_put_in(_decals_by_chunk, chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX)), d)
+	_put_in(_decals_by_chunk, chunk_of(int(d["x"]), int(d["y"])), d)
 
 
 ## What has changed on this land since it was made, as plain values for the world save: the tiles that were dug or
@@ -635,7 +716,7 @@ func apply_changes(d) -> int:
 	if d.get("dug") is Array:
 		for v in d["dug"]:
 			var i := int(v)
-			if (v is int or v is float) and i >= 0 and i < SIZE * SIZE and rocky(kinds[i]) and not fixed(i % SIZE, i / SIZE):
+			if (v is int or v is float) and i >= 0 and i < COUNT and rocky(kinds[i]) and not fixed(tile(i).x, tile(i).y):
 				kinds[i] = FLOOR
 				dug[i] = FLOOR
 			else:
@@ -657,9 +738,9 @@ func apply_changes(d) -> int:
 			if ok:
 				var i := int(v[0])
 				var k := int(v[1])
-				ok = i >= 0 and i < SIZE * SIZE and fill(i % SIZE, i / SIZE, k)
+				ok = i >= 0 and i < COUNT and fill(tile(i).x, tile(i).y, k)
 				if ok and k != ROCK:
-					(ore[k] as Array).append(Vector2i(i % SIZE, i / SIZE))
+					(ore[k] as Array).append(tile(i))
 			if not ok:
 				odd += 1
 		for k in ore:
@@ -687,15 +768,15 @@ func apply_changes(d) -> int:
 	if d.get("seen_ore") is Array:
 		var now := {}
 		for v in d["seen_ore"]:
-			if (v is int or v is float) and int(v) >= 0 and int(v) < SIZE * SIZE:
+			if (v is int or v is float) and int(v) >= 0 and int(v) < COUNT:
 				now[int(v)] = true
 			else:
 				odd += 1
 		seen_ore = now
 	if d.get("added") is Array:
 		for t in d["added"]:
-			if t is Dictionary and t.get("n") is String and str(t["n"]) in ADDABLE and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \
-					and inside(int(t["x"]) / TILE_PX, int(t["y"]) / TILE_PX):
+			if t is Dictionary and t.get("n") is String and str(t["n"]) in _addable() and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \
+					and inside(int(t["x"]) >> 4, int(t["y"]) >> 4):
 				add_thing({"n": str(t["n"]), "x": int(t["x"]), "y": int(t["y"]), "f": bool(t.get("f", false))})
 			else:
 				odd += 1
@@ -713,20 +794,77 @@ func vein_shows(v: Dictionary, p: Vector2i) -> bool:
 
 
 func is_rock(x: int, y: int) -> bool:
-	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+	if x < LOW or y < LOW or x >= END or y >= END:
 		return true
-	var k := kinds[y * SIZE + x]
+	var k := kinds[y * ROW + x + ZERO]
 	return k == ROCK or k == TIN or k == COPPER
 
 
 ## Can somebody stand here? Rock and water stop you.
 func walkable(x: int, y: int) -> bool:
-	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+	if x < LOW or y < LOW or x >= END or y >= END:
 		return false
-	var k := kinds[y * SIZE + x]
-	return k != ROCK and k != TIN and k != COPPER and k != WATER
+	var k := kinds[y * ROW + x + ZERO]
+	return k != ROCK and k != TIN and k != COPPER and k != WATER and (thick.is_empty() or thick[y * ROW + x + ZERO] == 0)
 
 
+# --- Another biome's ground on this sheet (biomes.gd) --------------------------------------------------------------------
+
+## The map of the biome whose ground tile (x, y) is, once it is in (null: the Highlands, or rock).
+func own_map(x: int, y: int) -> RefCounted:
+	for l: Dictionary in lands:
+		if l["own"] != null and (l["box"] as Rect2i).has_point(Vector2i(x, y)):
+			return l["own"]
+	return null
+
+
+## The Highlands and every biome's box.
+func all_ground() -> Rect2i:
+	return wide if wide.has_area() else region
+
+
+## A biome will lie on `box`, which is rock still.
+func make_room(id: String, box: Rect2i) -> void:
+	lands.append({"id": id, "box": box, "own": null})
+	wide = all_ground().merge(box)
+	if thick.is_empty():
+		thick.resize(COUNT)
+
+
+## One row of a biome's own map (`from`, made at the same place) is copied onto this one.
+func lay_row(from: RefCounted, box: Rect2i, y: int) -> void:
+	if y < from.region.position.y or y >= from.region.end.y:
+		return                           # (the box is whole chunks, and may be a little more than its land: that stays rock)
+	var its: PackedByteArray = from.kinds
+	var shut: PackedByteArray = from.thick
+	for k in range(key(maxi(box.position.x, from.region.position.x), y), key(mini(box.end.x, from.region.end.x), y)):
+		kinds[k] = its[k]
+		thick[k] = shut[k]
+
+
+## All its rows are laid: what stands on it stands on this map too, and from now on it is part of the land.
+func let_in(id: String, its: RefCounted) -> void:
+	for t: Dictionary in its.things:
+		stamp_thing(t)
+	for l: Dictionary in lands:
+		if l["id"] == id:
+			l["own"] = its
+	its.above = weakref(self)
+
+
+## A tile of another biome's ground is not what it was: its own map says so.
+func follow(its: RefCounted, i: int) -> void:
+	kinds[i] = its.kinds[i]
+	thick[i] = its.thick[i]
+
+
+## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'. But the last row
+## of chunks before the Highlands is moor in both, and both draw it: there the one picture gives way to the other.)
+func elsewhere(cx: int, cy: int) -> bool:
+	return lands.any(func(l): return (l["box"] as Rect2i).grow_side(SIDE_TOP if l["box"].position.y > MID else SIDE_BOTTOM, -CHUNK).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
+
+
+## (No two chunks of the land share a number, below zero either: it is far fewer than 1,024 chunks wide.)
 static func chunk_key(cx: int, cy: int) -> int:
 	return cy * 1024 + cx
 
@@ -741,7 +879,7 @@ func index() -> void:
 	_lamps_by_chunk.clear()
 	for pair in [[things, _things_by_chunk], [decals, _decals_by_chunk], [floor_decals, _floor_decals_by_chunk], [lamps, _lamps_by_chunk], [plants, _plants_by_chunk]]:
 		for it in pair[0]:
-			var key := chunk_key(int(it["x"]) / (CHUNK * TILE_PX), int(it["y"]) / (CHUNK * TILE_PX))
+			var key := chunk_of(int(it["x"]), int(it["y"]))
 			if not pair[1].has(key):
 				pair[1][key] = []
 			pair[1][key].append(it)
@@ -761,13 +899,12 @@ func index_veins() -> void:
 	_veins_done = []
 	_veins_whole = false
 	var seen := {}
-	var side := CHUNK * TILE_PX
 	for pair in [[TIN, Veins.TIN], [COPPER, Veins.COPPER]]:
 		var k: int = pair[0]
 		var i := kinds.find(k)
 		while i >= 0:
-			var start := Vector2i(i % SIZE, i / SIZE)
-			if not seen.has(start) and start.x >= 1 and start.y >= 1:
+			var start := tile(i)
+			if not seen.has(start) and start.x > LOW and start.y > LOW:
 				var cells: Array = []
 				var stack: Array = [start]
 				seen[start] = true
@@ -781,12 +918,12 @@ func index_veins() -> void:
 					for dy in range(-1, 2):
 						for dx in range(-1, 2):
 							var to := at + Vector2i(dx, dy)
-							if to.x >= 1 and to.y >= 1 and not seen.has(to) and kind(to.x, to.y) == k:
+							if to.x > LOW and to.y > LOW and not seen.has(to) and kind(to.x, to.y) == k:
 								seen[to] = true
 								stack.append(to)
 				_lumps.append({"kind": int(pair[1]), "cells": cells, "v": null, "done": false})
-				for cy in range(maxi(lo.y * TILE_PX - SEAM_STRAY, 0) / side, (hi.y * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
-					for cx in range(maxi(lo.x * TILE_PX - SEAM_STRAY, 0) / side, (hi.x * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
+				for cy in range((lo.y * TILE_PX - SEAM_STRAY) >> 8, ((hi.y * TILE_PX + TILE_PX - 1 + SEAM_STRAY) >> 8) + 1):
+					for cx in range((lo.x * TILE_PX - SEAM_STRAY) >> 8, ((hi.x * TILE_PX + TILE_PX - 1 + SEAM_STRAY) >> 8) + 1):
 						var key := chunk_key(cx, cy)
 						if not _lumps_by_chunk.has(key):
 							_lumps_by_chunk[key] = []
@@ -803,7 +940,7 @@ func _lump_finish(lump: Dictionary) -> void:
 	if px.is_empty():
 		return
 	var lo := Vector2i(1 << 30, 1 << 30)
-	var hi := Vector2i(-1, -1)
+	var hi := -lo
 	for p: Vector2i in px:
 		lo = lo.min(p)
 		hi = hi.max(p)
@@ -832,7 +969,6 @@ func _lump_finish(lump: Dictionary) -> void:
 ## The ore clusters with a seam pixel in chunk (cx, cy), tin before copper, each in reading order.
 func veins_in(cx: int, cy: int) -> Array:
 	var out: Array = []
-	var side := CHUNK * TILE_PX
 	_lump_lock.lock()
 	for n: int in _lumps_by_chunk.get(chunk_key(cx, cy), []):
 		var lump: Dictionary = _lumps[n]
@@ -841,7 +977,7 @@ func veins_in(cx: int, cy: int) -> Array:
 		if lump["v"] == null:
 			continue
 		var box: Rect2i = lump["v"]["box"]
-		if cx >= box.position.x / side and cx <= (box.end.x - 1) / side and cy >= box.position.y / side and cy <= (box.end.y - 1) / side:
+		if cx >= box.position.x >> 8 and cx <= (box.end.x - 1) >> 8 and cy >= box.position.y >> 8 and cy <= (box.end.y - 1) >> 8:
 			out.append(lump["v"])
 	_lump_lock.unlock()
 	return out
@@ -892,7 +1028,7 @@ func reach(from: Vector2i) -> PackedByteArray:
 		var y := at / w
 		var x := at - y * w
 		var row_s := y * w
-		var row_k := (y + y0) * SIZE + x0
+		var row_k := key(x0, y + y0)
 		var l := x
 		while l > 0:
 			var kk := k[row_k + l - 1]
@@ -912,7 +1048,7 @@ func reach(from: Vector2i) -> PackedByteArray:
 			if ny < 0 or ny >= h:
 				continue
 			var n_s := ny * w
-			var n_k := (ny + y0) * SIZE + x0
+			var n_k := key(x0, ny + y0)
 			var in_run := false
 			for i in range(l, r + 1):
 				var kk := k[n_k + i]
@@ -942,10 +1078,10 @@ func open_share(r0: float, r1: float) -> float:
 	var hi := r1 * r1
 	var far := ceili(r1)
 	var k := kinds
-	for y in range(maxi(region.position.y, maxi(MID - far, 0)), mini(region.end.y, mini(MID + far + 1, SIZE))):
+	for y in range(maxi(region.position.y, MID - far), mini(region.end.y, MID + far + 1)):
 		var dy := (y - MID) * (y - MID)
-		var row := y * SIZE
-		for x in range(maxi(region.position.x, maxi(MID - far, 0)), mini(region.end.x, mini(MID + far + 1, SIZE))):
+		var row := key(0, y)
+		for x in range(maxi(region.position.x, MID - far), mini(region.end.x, MID + far + 1)):
 			var d2 := float((x - MID) * (x - MID) + dy)
 			if d2 < lo or d2 > hi:
 				continue

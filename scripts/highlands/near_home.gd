@@ -162,6 +162,6 @@ static func from_save(map: LandMap, list) -> Array:
 	var out: Array = []
 	if list is Array:
 		for t in list:
-			if t is Array and t.size() >= 4 and is_tree(str(t[0])) and map.inside(int(t[1]) / 16, int(t[2]) / 16):
+			if t is Array and t.size() >= 4 and is_tree(str(t[0])) and map.inside(int(t[1]) >> 4, int(t[2]) >> 4):
 				out.append([str(t[0]), int(t[1]), int(t[2]), int(t[3])])
 	return out

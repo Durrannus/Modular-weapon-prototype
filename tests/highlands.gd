@@ -164,7 +164,7 @@ func _buried_ore() -> void:
 	# Stand near it: it shows from then on (Darren: "see it if ur standing next to it like terraria"), and the
 	# world save keeps it.
 	var far := m.see_ore(Vector2(deep) + Vector2(0.5, 0.5) + Vector2(Tools.SEE_ORE + 2.0, 0), Tools.SEE_ORE)
-	_check(not far.has(deep) and not m.seen_ore.has(deep.y * LandMap.SIZE + deep.x), "a few tiles off it stays hidden")
+	_check(not far.has(deep) and not m.seen_ore.has(LandMap.key(deep.x, deep.y)), "a few tiles off it stays hidden")
 	var near_seen := m.see_ore(Vector2(deep) + Vector2(0.5, 0.5) + Vector2(1.5, 0), Tools.SEE_ORE)
 	var s1: LandMap = m.frozen()
 	s1.hide_buried(c.x, c.y)
@@ -356,7 +356,7 @@ func _rules() -> void:
 		var blocked := m.kinds.duplicate()
 		for t in m.things:
 			if Painter.things.get(str(t["n"]), {}).has("solid"):
-				blocked[(int(t["y"]) / 16) * LandMap.SIZE + int(t["x"]) / 16] = LandMap.ROCK
+				blocked[LandMap.key(int(t["x"]) / 16, int(t["y"]) / 16)] = LandMap.ROCK
 		var keep := m.kinds
 		m.kinds = blocked
 		var seen := m.reach(Vector2i(floori(m.spawn.x), floori(m.spawn.y)))
@@ -396,7 +396,7 @@ func _rules() -> void:
 					no_way += 1
 		for v in m.veils.size():
 			for i in (m.veils[v]["tiles"] as PackedInt32Array):
-				if m.kinds[i] != LandMap.ROCK or m.veil_at(i % LandMap.SIZE, i / LandMap.SIZE) != v:
+				if m.kinds[i] != LandMap.ROCK or m.veil_at(LandMap.tile(i).x, LandMap.tile(i).y) != v:
 					open_under += 1
 		_check(unveiled == 0 and open_under == 0 and m.opened.is_empty(), "%s: every place sealed in the rock but the Fault's cavern is under a veil, rock all through (%d veils)" % [who, m.veils.size()])
 		_check(no_way == 0 and hidden_n >= 4, "%s: %d hidden rooms, each with a dug tunnel that can be walked to right up to its wall" % [who, hidden_n])
@@ -687,7 +687,7 @@ func _whole(m: LandMap, who: String) -> void:
 	var blocked := m.kinds.duplicate()
 	for t in m.things:
 		if Painter.things.get(str(t["n"]), {}).has("solid"):
-			blocked[(int(t["y"]) / 16) * S + int(t["x"]) / 16] = LandMap.ROCK
+			blocked[LandMap.key(int(t["x"]) / 16, int(t["y"]) / 16)] = LandMap.ROCK
 	# Each place: walk from its middle, inside its own box, and look at its own ground.
 	var broken := 0
 	var looked := 0
@@ -729,7 +729,7 @@ func _whole(m: LandMap, who: String) -> void:
 		var seen := _walk(blocked, start, func(x: int, y: int) -> bool: return box.has_point(Vector2i(x, y)))
 		var lost := 0
 		for t: Vector2i in own:
-			if _free(blocked, t.x, t.y) and not seen.has(t.y * S + t.x):
+			if _free(blocked, t.x, t.y) and not seen.has(LandMap.key(t.x, t.y)):
 				lost += 1
 		if lost > 0:
 			broken += 1
@@ -757,7 +757,7 @@ func _whole(m: LandMap, who: String) -> void:
 			var got := false
 			for j in range(-2, 3):
 				for i in range(-2, 3):
-					if seen.has((at.y + j) * S + at.x + i):
+					if seen.has(LandMap.key(at.x + i, at.y + j)):
 						got = true
 			if not got:
 				cut += 1
@@ -767,7 +767,7 @@ func _whole(m: LandMap, who: String) -> void:
 func _free(kinds: PackedByteArray, x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= LandMap.SIZE or y >= LandMap.SIZE:
 		return false
-	var k := kinds[y * LandMap.SIZE + x]
+	var k := kinds[LandMap.key(x, y)]
 	return k != LandMap.ROCK and k != LandMap.TIN and k != LandMap.COPPER and k != LandMap.WATER
 
 
@@ -777,13 +777,13 @@ func _walk(kinds: PackedByteArray, from: Vector2i, inside: Callable) -> Dictiona
 	var seen := {}
 	if not _free(kinds, from.x, from.y):
 		return seen
-	seen[from.y * S + from.x] = true
+	seen[LandMap.key(from.x, from.y)] = true
 	var stack: Array = [from]
 	while not stack.is_empty():
 		var at: Vector2i = stack.pop_back()
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var q := at + d
-			var qi := q.y * S + q.x
+			var qi := LandMap.key(q.x, q.y)
 			if seen.has(qi) or not _free(kinds, q.x, q.y) or not inside.call(q.x, q.y):
 				continue
 			seen[qi] = true
@@ -1391,7 +1391,7 @@ func _foliage() -> void:
 	if dark_chunk.x > -99:
 		var dug: Array = []
 		for p in dark:
-			var key := floori(float(p[1]) / LandGrow.T) * LandMap.SIZE + floori(float(p[0]) / LandGrow.T)
+			var key := LandMap.key(floori(float(p[0]) / LandGrow.T), floori(float(p[1]) / LandGrow.T))
 			if not m.dug.has(key):
 				m.dug[key] = true
 				dug.append(key)
@@ -1399,7 +1399,7 @@ func _foliage() -> void:
 		Painter.paint(m, dark_chunk.x, dark_chunk.y)
 		var left := 0
 		for p in LandGrow.noted:
-			if m.dug.has(floori(float(p[1]) / LandGrow.T) * LandMap.SIZE + floori(float(p[0]) / LandGrow.T)):
+			if m.dug.has(LandMap.key(floori(float(p[0]) / LandGrow.T), floori(float(p[1]) / LandGrow.T))):
 				left += 1
 		for key in dug:
 			m.dug.erase(key)

@@ -382,7 +382,7 @@ func _walkable_under(m: LandMap, x: int, y: int) -> bool:
 	if v < 0:
 		return m.walkable(x, y)
 	var veil: Dictionary = m.veils[v]
-	var n := (veil["tiles"] as PackedInt32Array).bsearch(y * LandMap.SIZE + x)
+	var n := (veil["tiles"] as PackedInt32Array).bsearch(LandMap.key(x, y))
 	var k: int = (veil["kinds"] as PackedByteArray)[n]
 	return k != LandMap.WATER and not LandMap.rocky(k)
 
@@ -422,7 +422,7 @@ func _hidden_room() -> void:
 		"its room is under a veil: rock where its ground is, the chest's tile too")
 	_check(before.x >= 0, "an old dug tunnel that can be walked to stops at its wall (%s)" % str(wall))
 	_check(loot.veiled(k) and not (loot.chests[k]["sprite"] as Sprite2D).visible and not loot.open(k, 0), "its chest is not there to see or open")
-	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x, tile.y).r * 255.0)) == LandMap.ROCK, "the maps show rock there too")
+	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x - LandMap.LOW, tile.y - LandMap.LOW).r * 255.0)) == LandMap.ROCK, "the maps show rock there too")
 	var things_before := m.things.size()
 	# The wall dug from the end of the tunnel, with the pickaxe.
 	var pl = g.players[0]
@@ -442,9 +442,9 @@ func _hidden_room() -> void:
 	var back := true
 	var tiles: PackedInt32Array = veil["tiles"]
 	for n in tiles.size():
-		if m.kinds[tiles[n]] != (veil["kinds"] as PackedByteArray)[n] or m.veil_at(tiles[n] % LandMap.SIZE, tiles[n] / LandMap.SIZE) >= 0:
+		if m.kinds[tiles[n]] != (veil["kinds"] as PackedByteArray)[n] or m.veil_at(LandMap.tile(tiles[n]).x, LandMap.tile(tiles[n]).y) >= 0:
 			back = false
-	_check(m.opened == [v] and back and not m.dug.has(wall.y * LandMap.SIZE + wall.x), "dug, the veil lifts: the whole room is as it was made, its wall too (it was only ever the veil)")
+	_check(m.opened == [v] and back and not m.dug.has(LandMap.key(wall.x, wall.y)), "dug, the veil lifts: the whole room is as it was made, its wall too (it was only ever the veil)")
 	_check(m.things.size() == things_before + (veil["things"] as Array).size(), "and what stood in it stands on the land again (%d things)" % (veil["things"] as Array).size())
 	seen = m.reach(Vector2i(m.spawn))
 	_check(m.reached(seen, tile.x, tile.y - 1) or m.reached(seen, tile.x, tile.y + 1) or m.reached(seen, tile.x - 1, tile.y) or m.reached(seen, tile.x + 1, tile.y), "the chest can be walked to now, through the tunnel")
@@ -453,7 +453,7 @@ func _hidden_room() -> void:
 	var path: PackedVector2Array = g.foes.nav.path(pl.global_position, (Vector2(tile) + Vector2(0.5, 1.5)) * TILE)
 	_check(path.size() > 1 and (path[path.size() - 1] - (Vector2(tile) + Vector2(0.5, 1.5)) * TILE).length() < TILE * 2.0, "the enemies' way-finding knows the room is open (%d steps)" % path.size())
 	await _frames(2)
-	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x, tile.y).r * 255.0)) == (veil["kinds"] as PackedByteArray)[tiles.bsearch(tile.y * LandMap.SIZE + tile.x)], "and the maps show the room")
+	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x - LandMap.LOW, tile.y - LandMap.LOW).r * 255.0)) == (veil["kinds"] as PackedByteArray)[tiles.bsearch(LandMap.key(tile.x, tile.y))], "and the maps show the room")
 	_check(loot.open(k, 0) and loot.has_left(k, 0), "the chest opens")
 	_check(g.save_now(), "(saved)")
 	var on_disk := Save.read(Save.WORLDS, str(where["id"]))
@@ -469,7 +469,7 @@ func _hidden_room() -> void:
 		if not m.opened.has(n):
 			other = n
 			break
-	_check(other >= 0 and m.veil_at((m.veils[other]["tiles"] as PackedInt32Array)[0] % LandMap.SIZE, (m.veils[other]["tiles"] as PackedInt32Array)[0] / LandMap.SIZE) == other, "and the rooms nobody found are still veiled")
+	_check(other >= 0 and int(m.veil_of.get((m.veils[other]["tiles"] as PackedInt32Array)[0], -1)) == other, "and the rooms nobody found are still veiled")
 	_check(m.apply_changes({"opened": [v, 99999, "x", -1]}) == 4, "a room found twice, or one this land does not have, is passed over")
 	await _leave(g)
 	Save.root = old_root
@@ -524,6 +524,7 @@ func _chest() -> void:
 	planned.append_array(g.chest_plan.filter(func(c): return int(c["id"]) == 9206))     # (the Den's islet's: tests/highlands_den_small.gd)
 	planned.append_array(Cracks.chests(g.map, g.crack_plan))     # (and the keepers' caches in the grottos)
 	planned.append_array(QuarryPlan.chests(g.map, g.quarry_plan))     # (and the room behind the Quarry's rockfall)
+	planned.append_array(g.chest_plan.filter(func(c): return int(c["id"]) >= 9400 and int(c["id"]) < 9700))     # (and along the ways to the forest: tests/biomes.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")

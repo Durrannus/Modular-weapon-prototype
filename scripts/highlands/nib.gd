@@ -403,7 +403,7 @@ func smell_wall() -> bool:
 	_wall = -1
 	for v in map.veils.size() + _cracks().size():
 		var t := _wall_tile(v)
-		if t.x < 0 or float(_walls.get(v, -1.0)) > clock:
+		if t == LandMap.NOWHERE or float(_walls.get(v, -1.0)) > clock:
 			continue
 		var d := at.distance_to((Vector2(t) + Vector2(0.5, 0.5)) * TILE)
 		if d >= best:
@@ -427,15 +427,15 @@ func _cracks() -> Array:
 func _wall_tile(v: int) -> Vector2i:
 	if v >= map.veils.size():
 		var s = _cracks()[v - map.veils.size()]
-		return Vector2i(-1, -1) if s.open else s.way[0]
+		return LandMap.NOWHERE if s.open else s.way[0]
 	var veil: Dictionary = map.veils[v]
 	if not bool(veil.get("hidden", false)) or veil.has("hut") or veil.has("cellar") or map.opened.has(v):
-		return Vector2i(-1, -1)
-	return veil.get("wall", Vector2i(-1, -1))
+		return LandMap.NOWHERE
+	return veil.get("wall", LandMap.NOWHERE)
 
 
 func _at_wall(delta: float) -> void:
-	if _wall < 0 or _player(owner_i) == null or _wall_tile(_wall).x < 0:
+	if _wall < 0 or _player(owner_i) == null or _wall_tile(_wall) == LandMap.NOWHERE:
 		_be("follow")
 		return
 	if mode == "wall":

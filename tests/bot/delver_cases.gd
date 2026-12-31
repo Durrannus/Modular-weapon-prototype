@@ -423,7 +423,7 @@ func _real() -> void:
 		for pick in ["copper", "bronze"]:
 			for with_perk in [false, true]:
 				for t in v:                     # (the vein put back as it was)
-					m.kinds[t.y * LandMap.SIZE + t.x] = kinds[t]
+					m.kinds[LandMap.key(t.x, t.y)] = kinds[t]
 				g.delver.cracks.clear()
 				g.tools.hands[0].belt["pickaxe"] = pick
 				_perks(g, 0, ["ore_sense", "vein_breaker"] if with_perk else ["ore_sense"])
