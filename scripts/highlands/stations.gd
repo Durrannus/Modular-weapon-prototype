@@ -124,6 +124,7 @@ const RECIPES := {
 		{"key": "copper_axe", "gives": "tool", "id": "axe", "make": "copper"},
 		{"key": "bronze_pickaxe", "gives": "tool", "id": "pickaxe", "make": "bronze"},
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
+		{"key": "watering_can", "gives": "item", "id": "watering_can", "n": 1, "learn": "watering_can", "shown": "learned"},      # (woodcutter.gd; what is done with it: farm.gd)
 	],
 	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
 	# that are placed from the bar; "hand" is what is made with the Builder's Tool in hand and no station (the first
@@ -178,6 +179,7 @@ static var NEEDS := {
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
+	"watering_can": {"iron_bar": 2, "oak_wood": 1},      # (the Bible's, 31 December)
 	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
 	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
 	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},

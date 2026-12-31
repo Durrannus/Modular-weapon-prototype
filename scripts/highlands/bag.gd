@@ -23,6 +23,7 @@ extends RefCounted
 
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
 
 const COLS := 6
 const SLOTS := 24                 # with no backpack: four rows
@@ -40,7 +41,8 @@ const PACKS := [
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
 	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone",
-	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot", "herb_satchel", "mossweave_boots"]
+	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot", "herb_satchel", "mossweave_boots",
+	"iron_hoe", "watering_can"] + FarmPlants.SEEDS
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "blank_stone": "Blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -65,7 +67,9 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion",
 	# The herbalist's (scripts/forest/herbalist.gd).
 	"herb_satchel": "Herbalist's satchel", "poison_cure": "Poison cure",
-	"mossweave_boots": "Mossweave Boots"}
+	"mossweave_boots": "Mossweave Boots",
+	# The wee farm's (farm.gd; the seeds' and saplings' names are farm_plants.gd's).
+	"iron_hoe": "Iron hoe", "watering_can": "Watering can"}
 ## (30 December, Darren: "Items don't need to say anything when u pick them up unless it's quest like item ... Obviously
 ## they have a tiny description in inventory like. Heather 'plant grown, in the moor'"; "I want the player to have to use
 ## the wiki like terraria". A plain thing says in a few words what it IS, never what it is for. Quest things, rules nobody
@@ -141,6 +145,8 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"wanderer_boots": "You walk 3% faster. Five feathers better them.",
 	"feathered_boots": "You walk 5% faster.",
 	"mossweave_boots": "Bog and thorns do half as much to you.",
+	"iron_hoe": "An iron hoe on an oak handle.",
+	"watering_can": "An iron can with a long spout.",
 	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",
 	"water_bottle": "A bottle of fresh water.",
 	"hare_foot": "A rock hare's foot.",
@@ -199,6 +205,8 @@ static func saved(s) -> Array:
 static func name_of(id: String) -> String:
 	if Armour.has(id):
 		return Armour.name_of(id)
+	if FarmPlants.is_seed(id):
+		return FarmPlants.name_of(id)
 	return str(NAMES[id]) if NAMES.has(id) else Accessories.name_of(id)
 
 
@@ -206,6 +214,8 @@ static func name_of(id: String) -> String:
 static func text_of(id: String) -> String:
 	if Armour.has(id):
 		return Armour.text_of(id)
+	if FarmPlants.is_seed(id):
+		return FarmPlants.text_of(id)
 	return str(TEXTS[id]).replace("{way}", PAGE_WAY) if TEXTS.has(id) else Accessories.text_of(id)
 
 
@@ -213,7 +223,7 @@ static func text_of(id: String) -> String:
 static func stack_of(id: String) -> int:
 	if id.begins_with("part:"):
 		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
-	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id in ["wanderer_boots", "feathered_boots", "mossweave_boots"] else (POTIONS if id in USED else STACK)
+	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id in ["wanderer_boots", "feathered_boots", "mossweave_boots", "iron_hoe", "watering_can"] else (POTIONS if id in USED else STACK)
 
 
 ## Is it a boss thing (drawn with the double gold edge)?

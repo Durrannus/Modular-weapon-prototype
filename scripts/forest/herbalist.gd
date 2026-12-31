@@ -4,6 +4,11 @@ extends Node
 ## roughly where, their steps lead on from there, and a few of them guard it. (Darren: "Satchel good"; the hut is one safe place.)
 ## Once she has it back she sells the forest's six plants and the poison cure, to everybody in that world.
 ##
+## HER SEEDS ARE A CHAIN OF FAVOURS (Darren, 31 December 2026: "maybe the herbalist can sell some seeds with a chain of quests you do
+## for her that unlock more and more seeds from later biomes"): the satchel opens the moor's seeds. Then she gives three foxglove
+## seeds and wants to see five foxgloves grown (farm.gd counts what is picked from a bed): that opens the forest's. `FAVOURS` is the
+## list; a later land's is one more row there. The favours and their numbers are Claude's.
+##
 ## A land's favour is worked out from its map alone (herb_plan.gd); what has come of it is `kept`: two or three words, which the
 ## world keeps. THE SATCHEL is a thing in somebody's inventory; while she has not got it back and nobody here carries it, it
 ## lies in the hideout. So it can't be lost, and whoever finds it before they ever met her brings it and is done.
@@ -22,6 +27,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const HerbShop := preload("res://scripts/forest/herb_shop.gd")
+const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -34,6 +40,10 @@ const CURE := "poison_cure"
 const PLANTS := ["wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "coltsfoot", "foxglove"]
 static var PLANT_PRICE := 6          # coins for a plant (foxglove, the strong one, costs half as much again)
 static var CURE_PRICE := 15
+static var SEED_PRICE := 4           # coins for a seed of the moor's ...
+static var FOREST_SEED_PRICE := 8    # ... and of the forest's
+static var TO_GROW := 5              # foxgloves she wants to see grown ...
+static var TO_START := 3             # ... and the seeds she gives for them
 const REACH := 62.0                  # world units from her, and from the satchel
 const FOUND := 9.0                   # tiles from the satchel: that near, you have found the hideout
 const TURNS := 3.6                   # tiles from her: that near, she turns to you
@@ -49,9 +59,18 @@ const AGAIN := "No satchel yet? I've marked your map. Follow their steps from th
 const THANKS := "My satchel! And hardly a leaf missing."
 const FIRST := "That's my satchel! The wood elves had it away from me."
 const OPEN := ["What I pick, I'll sell you. There's a cure for their poison, too.", "And there's more I can teach you. Another day."]
+const GROW := ["I've seed from the moor to sell. The forest's I keep for those who can grow.",
+	"Here's foxglove seed. Grow me those, and the rest is yours to buy."]
+const NO_HOE := "You'll want a hoe. The woodcutter had one, if you can find him."
+const GROWN := ["Foxgloves, and grown straight! Keep them.", "The forest's seeds are for sale to you now."]
 const GREETINGS := ["Take your time. They'll not wilt.", "Cut by an elf? Drink the one with the leaf on it.", "Picked this morning, all of it."]
 
 ## What her shop's screen asks of whoever keeps a shop (ui/shop.gd): she has none of Pip's blueprints.
+## Her favours, first to last: the word the world keeps once it is done, and whose seeds it opens (farm_plants.gd).
+const FAVOURS := [["done", FarmPlants.MOOR], ["grown", FarmPlants.FOREST]]
+const WORDS := ["asked", "done", "found", "grow", "grown"]
+const WANTED := "foxglove"
+
 const NET_NAME := "herbalist"
 const NET_ACTS := ["buy"]
 const BLUEPRINTS := {}
@@ -67,7 +86,7 @@ var ui
 var loot                             # its `purses` ([{coins}]) and `say(words)`
 var plan := {}                       # herb_plan.gd's; worked out in `setup` if nobody has set it before (it may be made on another thread)
 
-var kept := {}                       # what the world keeps: "asked", "done" (she has it back), "found" (the hideout) -> true
+var kept := {}                       # what the world keeps: "asked", "done" (she has it back), "found" (the hideout), "grow" (she has given the foxglove seeds), "grown" -> true
 var uses: Array = []                 # what can be used, as the Highlands' interactables
 var greeted := 0
 var said_next := ""
@@ -190,7 +209,7 @@ func talk(i: int) -> void:
 	if has:
 		tools.bag_of(i).take(SATCHEL, tools.bag_of(i).count(SATCHEL))
 	if kept.has("done"):
-		shop.open(i)
+		_seeds(i)
 	elif has:
 		var first := FIRST if not kept.has("asked") else THANKS
 		kept["done"] = true
@@ -203,6 +222,32 @@ func talk(i: int) -> void:
 	else:
 		_say(ASK, i)
 		kept["asked"] = true
+
+
+## The favour after the satchel: she has forest seeds for whoever can grow.
+func _seeds(i: int) -> void:
+	if not kept.has("grow"):
+		kept["grow"] = true
+		for k in int(TO_START):
+			tools.bag_of(i).put_back(FarmPlants.seed_of(WANTED))      # (they always find room)
+		tools.flies.append({"from": her.position, "spot": her.position + Vector2(0, 26), "i": i, "t": 0.0, "wait": 0.1, "item": FarmPlants.seed_of(WANTED)})
+		Sfx.play(game, "pickup", -8.0, 1.0)
+		var hoe := range(players.size()).any(func(k): return tools.bag_of(k).count("iron_hoe") > 0)
+		_say(GROW + ([] if hoe else [NO_HOE]), i, func(): shop.open(i))
+	elif not kept.has("grown") and wanted()[1] >= wanted()[2]:
+		kept["grown"] = true
+		Sfx.play(game, "pickup", -8.0, 1.0)
+		if not _here(i):
+			loot.say("The herbalist sells the forest's seeds now.")
+		_say(GROWN, i, func(): shop.open(i, 1))
+	else:
+		shop.open(i)
+
+
+## What she wants to see grown: [the plant, how many have been, how many it takes].
+func wanted() -> Array:
+	var farm = tools.farm if tools != null else null
+	return [WANTED, int(farm.grown.get(WANTED, 0)) if farm != null else 0, int(TO_GROW)]
 
 
 func _say(lines: Array, i: int, done := Callable()) -> void:
@@ -230,9 +275,29 @@ func wares() -> Array:
 	return [CURE] + PLANTS
 
 
+## Every seed she has or will have, those of the first favour first.
+func seeds() -> Array:
+	var out: Array = []
+	for f in FAVOURS:
+		out += FarmPlants.seeds_from(f[1])
+	return out
+
+
+## The favour a seed waits for, as Pip's GIFTS says it ({}: she sells it).
+func waits_for(item: String) -> Dictionary:
+	if not FarmPlants.is_seed(item):
+		return {}
+	for f in FAVOURS:
+		if FarmPlants.PLANTS[FarmPlants.of_seed(item)][1] == f[1] and not kept.has(f[0]):
+			return {"gift": WANTED, "given": f[0], "give": ""}
+	return {}
+
+
 func price(item: String) -> int:
 	if item == CURE:
 		return int(CURE_PRICE)
+	if FarmPlants.is_seed(item):
+		return int(SEED_PRICE if FarmPlants.PLANTS[FarmPlants.of_seed(item)][1] == FarmPlants.MOOR else FOREST_SEED_PRICE)
 	return ceili(float(PLANT_PRICE) * (1.5 if item == "foxglove" else 1.0))
 
 
@@ -246,17 +311,9 @@ func ware_text(item: String) -> String:
 
 ## Player i buys one: "" it is theirs, else why not. (On both computers, on the same tick.)
 func buy(i: int, item: String) -> String:
-	if not kept.has("done") or i < 0 or i >= loot.purses.size() or not item in wares():
-		return "She doesn't sell that."
-	var cost := price(item)
-	var purse = loot.purses[i]
-	if int(purse.coins) < cost:
-		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
-	if tools.bag_of(i).room(item) < 1:
-		return "Your inventory is full."
-	purse.coins = int(purse.coins) - cost
-	tools.bag_of(i).add(item, 1)
-	return ""
+	if not waits_for(item).is_empty():
+		return "Grow %d foxgloves first." % int(TO_GROW)
+	return HerbShop.sell(self, i, item, wares() + seeds() if kept.has("done") else [])
 
 
 # --- What the map and the quests show ---------------------------------------------------------------------------------------------
@@ -282,6 +339,8 @@ static func draw_mark(ci: CanvasItem, mark: Dictionary, r: Rect2, top_left: Vect
 
 
 func aim() -> String:
+	if kept.has("grow") and not kept.has("grown"):
+		return "Tell the herbalist: your foxgloves grew" if wanted()[1] >= wanted()[2] else "Grow foxgloves from seed: %d of %d" % [wanted()[1], wanted()[2]]
 	if not kept.has("asked") or kept.has("done"):
 		return ""
 	return "Take the herbalist's satchel back" if range(players.size()).any(holds) else "Find the herbalist's satchel"
@@ -297,7 +356,7 @@ func set_world_data(d) -> void:
 	var told = d.get("herbalist") if d is Dictionary else null
 	kept = {}
 	for word in told if told is Array else []:
-		if str(word) in ["asked", "done", "found"]:
+		if str(word) in WORDS:
 			kept[str(word)] = true
 
 

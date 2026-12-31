@@ -173,8 +173,22 @@ func _stand(c: Vector2i) -> Dictionary:
 		_add(out, _thing(t))
 	for t in map.things_in(c.x, c.y):
 		_add(out, stand_thing(t))
+	for n in node.get_children() if not map.tilled.is_empty() else []:
+		_on_bed(n)
 	world.add_child(node)
 	return out
+
+
+## A tile has been hoed, or is grass again (farm.gd): what grows wild on it is gone, or there again.
+func on_bed(tile: Vector2i) -> void:
+	for n: Node2D in _chunk_of(Vector2(tile) * TILE).get("node", self).get_children():
+		if Vector2i((n.position / TILE).floor()) == tile:
+			_on_bed(n)
+
+
+func _on_bed(n: Node2D) -> void:
+	if not n.has_meta("of") or n.get_meta("of").has("item"):
+		n.visible = not map.tilled.has(Vector2i((n.position / TILE).floor()))
 
 
 func _add(to: Dictionary, s: Node2D) -> void:
@@ -233,6 +247,7 @@ func restand(entry: Dictionary) -> void:
 	if was != null:
 		_drop(c, was)
 		_add(c, _thing(entry))
+		on_bed(Vector2i(entry["at"].floor()))
 
 
 ## Trees of the map's have come or gone round this foot (the map's pixels): only they are stood or taken down.

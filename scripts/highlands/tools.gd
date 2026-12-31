@@ -64,6 +64,8 @@ const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
 const BuildLights := preload("res://scripts/highlands/build_lights.gd")
 const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
+const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
+const FarmWork := preload("res://scripts/highlands/farm_work.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const NewOnBar := preload("res://scripts/highlands/new_on_bar.gd")
@@ -80,8 +82,8 @@ const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
 const FULL_AGAIN := 4.0             # seconds between two lines that say the inventory is full
-const BY_HAND := ["stone"]           # goes on the hotbar too, but only when somebody puts it there (version 172)
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure"] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const BY_HAND := ["stone"] + FarmPlants.SEEDS      # goes on the hotbar too, but only when somebody puts it there (version 172; the first seeds: `_seeds_on_bar`)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure", FarmWork.HOE, FarmWork.CAN] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -258,6 +260,8 @@ class Hand:
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
 	var put := PutMove.new()      # the move of putting a thing down
 	var shovel := Shovel.new()    # and of digging with the shovel
+	var work := FarmWork.new()    # and the wee farm's: hoeing, watering
+	var water := 0                # how many more tiles the watering can waters (farm.gd HOLDS)
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
 	var full_at := -9.0           # when the screen last said that the inventory is full
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
@@ -274,6 +278,7 @@ class Over extends Node2D:
 var game                          # the Highlands scene
 var map: LandMap
 var land                          # land_view.gd
+var farm = null                   # farm.gd, the wee farm (null where there is none)
 var players: Array = []
 var hands: Array = []             # a Hand per player
 var wear := {}                    # what has taken blows: key -> {hits, at, need, tile or thing}
@@ -349,7 +354,7 @@ func _add_hand(i: int) -> void:
 	players[i].tool_draw = _draw_hand.bind(i)
 	# A rune's button with a tool in the hand puts the weapon back (version 96).
 	players[i].unstow = hold_weapon.bind(i)
-	players[i].turns_it = func(b: int) -> bool: return b != 1 and BuildPieces.kind_of(slot_of(i, hands[i].slot)) == "wall"
+	players[i].turns_it = func(b: int) -> bool: return b != 1 and (BuildPieces.kind_of(slot_of(i, hands[i].slot)) == "wall" or FarmPlants.is_seed(slot_of(i, hands[i].slot)))
 	players[i].stowed = false
 
 
@@ -382,12 +387,51 @@ func _tidy_bar(i: int) -> void:
 		if id == "" or h.bag.count(id) > 0:
 			continue
 		h.items[n] = ""
-		h.places[id] = n
+		if FarmPlants.is_seed(id):
+			h.items[n] = _seed_after(h, id, 1)      # (the last one is in the ground: the next kind there is takes its slot)
+			if h.items[n] != "":
+				if h.slot == FIRST_ITEM + n:
+					players[i].need_release = true
+				continue
+		else:
+			h.places[id] = n
 		if h.last == FIRST_ITEM + n:
 			h.last = FIRST_TOOL
 		if h.slot == FIRST_ITEM + n:
 			_choose(i, WEAPON_SLOT)
 			players[i].need_release = true
+
+
+## The kind of seed after (`way` 1) or before (-1) this one that this hand has and that is not on its bar ("": there is none).
+func _seed_after(h: Hand, id: String, way: int) -> String:
+	var all := FarmPlants.SEEDS
+	for k in range(1, all.size()):
+		var other: String = all[posmod(all.find(id) + way * k, all.size())]
+		if h.bag.count(other) > 0 and not other in h.items:
+			return other
+	return ""
+
+
+## ONE SLOT FOR ALL THE SEEDS (the wee farm, Claude's): whoever has a hoe has the first seeds they come by on their bar; what
+## turns a wall (right mouse, R, RB) puts the next kind in the hand.
+func _seeds_on_bar(i: int) -> void:
+	var h: Hand = hands[i]
+	if h.bag.count(FarmWork.HOE) < 1 or h.kept_off.has(FarmPlants.SEED) or h.items.any(FarmPlants.is_seed):
+		return
+	for id in FarmPlants.SEEDS:
+		if h.bag.count(id) > 0:
+			if put_on(i, id, -1, false) >= 0 and clock > 1.0:
+				news.add(i, id, clock)
+			return
+
+
+func _turn_seed(i: int, way: int) -> void:
+	var h: Hand = hands[i]
+	var next := _seed_after(h, str(h.items[h.slot - FIRST_ITEM]), way)
+	if next != "":
+		h.items[h.slot - FIRST_ITEM] = next
+		h.picked_at = clock
+		Sfx.play(game, "click", -10.0, 1.3)
 
 
 ## Where a thing that comes into the inventory goes on the bar by itself: the slot it had, else the first free one (-1).
@@ -429,7 +473,7 @@ func put_on(i: int, id: String, k := -1, light := true) -> int:
 		if str(h.items[n]) == id:
 			h.items[n] = ""
 	h.items[k - FIRST_ITEM] = id
-	h.kept_off.erase(id)
+	h.kept_off.erase(id if not FarmPlants.is_seed(id) else FarmPlants.SEED)
 	if light:
 		h.picked_at = clock
 	return k
@@ -442,7 +486,7 @@ func take_off(i: int, id: String) -> bool:
 	if n < 0:
 		return false
 	h.items[n] = ""
-	h.kept_off[id] = true
+	h.kept_off[id if not FarmPlants.is_seed(id) else FarmPlants.SEED] = true
 	return true
 
 
@@ -461,7 +505,7 @@ func bag_of(i: int) -> Bag:
 ## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "places": h.places.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
+	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "places": h.places.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held(), "water": h.water}
 
 
 ## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
@@ -507,6 +551,7 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 	h.last = h.slot if h.slot != WEAPON_SLOT else FIRST_TOOL
 	if i < players.size() and is_instance_valid(players[i]):
 		players[i].stowed = h.slot != WEAPON_SLOT
+	h.water = clampi(int(d["water"]), 0, 999) if d.get("water") is int or d.get("water") is float else 0
 	if d.get("pack") is int or d.get("pack") is float:
 		h.bag.pack = clampi(int(d["pack"]), 0, Bag.PACKS.size() - 1)
 	if d.has("bag"):
@@ -538,9 +583,10 @@ func tick(delta: float, busy: bool) -> void:
 		# Something for the hotbar that comes into the inventory goes on by itself, in the first free slot (unless it
 		# was taken off by hand).
 		for id in USABLE:
-			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id) and (not id in BY_HAND or h.places.has(id)):
+			if (not id in BY_HAND or h.places.has(id)) and not h.kept_off.has(id) and h.bag.count(id) > 0 and not id in h.items:
 				if put_on(i, id, _place_for(h, id), false) >= 0 and clock > 1.0:
 					news.add(i, id, clock)
+		_seeds_on_bar(i)
 		# Along the bar: the next or the one before (C, the wheel, Select, the cross's left and right), the weapon (the
 		# cross's up), what was held last (its down), or a slot by its key.
 		if inp.tool_next_pressed:
@@ -561,7 +607,13 @@ func tick(delta: float, busy: bool) -> void:
 		# A thing of the bar's own in the hand: the attack button uses it, once a press.
 		if h.slot >= FIRST_ITEM:
 			_stop(p, h)
-			if slot_of(i, h.slot) == Shovel.ID:
+			var held := slot_of(i, h.slot)
+			if FarmWork.takes(held):
+				if FarmPlants.is_seed(held) and not p.need_release and (inp.ability_pressed[0] or inp.ability_pressed[2]):
+					_turn_seed(i, 1)
+				elif inp.attack_held:
+					h.work.button(self, i, held, inp.attack_pressed)
+			elif held == Shovel.ID:
 				if inp.attack_held and not p.need_release and p.current_step < 0 and p.dodge_timer <= 0.0 and h.put.t < 0.0:
 					h.shovel.start(p, p.aim_dir)
 			elif inp.attack_pressed and not p.need_release:
@@ -599,6 +651,7 @@ func tick(delta: float, busy: bool) -> void:
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
 		hands[i].shovel.tick(self, i, delta)
+		hands[i].work.tick(self, i, delta)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -782,7 +835,7 @@ func _carried(h: Hand) -> Array:
 	var id := str(h.items[k]) if k >= 0 and k < h.items.size() else ""
 	if id == "" or h.bag.count(id) <= 0:
 		return []
-	return [Shovel.ID, "basic"] if id == Shovel.ID else BuildLights.carried(id)
+	return [Shovel.ID, "basic"] if id == Shovel.ID else FarmWork.carried(id) if FarmWork.takes(id) else BuildLights.carried(id)
 
 
 ## A TOOL CARRIED, NOT SWUNG (version 172, Darren of the raised one with a loose hand: art/body/tools/carry.json, the art
@@ -792,7 +845,7 @@ func carry_look(p, tool: String, make: String) -> Dictionary:
 	var book: Dictionary = Art.json(CARRY)
 	if book.is_empty() or not str(p.character) in moves().get("bodies", []):
 		return {}
-	for m in [look_of(make), "basic"] if make != "" else [""]:
+	for m in [make, look_of(make), "basic"] if make != "" else [""]:
 		if m != "" and not "%s_%s" % [m, tool] in book["tools"]:
 			continue
 		var tex: Texture2D = p.dressed("body/tools/%s_%s_%s_carry.png" % [str(p.character), m, tool] if m != "" else BuildLights.sheet(str(p.character), tool))      # (no make: a torch, a lantern)
@@ -818,6 +871,9 @@ func belt_sheets(i: int) -> Array:
 	for id in [BuildLights.TORCH, BuildLights.LANTERN] if who in moves().get("bodies", []) and hands[i].bag.count(BuildLights.WOOD) + hands[i].bag.count(BuildLights.LANTERN) + hands[i].bag.count(BuildLights.TORCH) > 0 else []:
 		out.append(BuildLights.sheet(who, BuildLights.carried(id)[0]))
 		out.append("body/tools/%s_%s_light.png" % [who, BuildLights.carried(id)[0]])
+	for id in [FarmWork.HOE, FarmWork.CAN]:
+		if who in moves().get("bodies", []) and hands[i].bag.count(id) > 0:
+			out.append_array(["body/tools/%s_%s.png" % [who, id], "body/tools/%s_%s_carry.png" % [who, id]])
 	return out
 
 
@@ -978,14 +1034,23 @@ static func thing_class(t: Dictionary) -> String:
 	return ""
 
 
+## The land's trees, stumps and boulders in the nine chunks round `from`, and the farm's trees by there (they have a "bed").
+func _things_by(from: Vector2) -> Array:
+	var out: Array = []
+	var c := Vector2i((from / CHUNK).floor())
+	for k in 9:
+		out.append_array(map.things_in(c.x + k % 3 - 1, c.y + k / 3 - 1))
+	if farm != null:
+		out.append_array(farm.trees_near(from))
+	return out
+
+
 ## The stump along `dir` within the tool's reach, what stops you at its foot (no size: none): the axe finds nothing on it
 ## while the button that felled it is held, but whoever swings on over the tree they have just felled is not to walk into it.
 func _stump_ahead(from: Vector2, dir: Vector2) -> Rect2:
-	var c := Vector2i((from / CHUNK).floor())
-	for k in 9:
-		for t in map.things_in(c.x + k % 3 - 1, c.y + k / 3 - 1):
-			if is_stump(str(t["n"])) and thing_box(t).has_point(from + dir * clampf(dir.dot(thing_foot(t).get_center() - from), 0.0, REACH)):
-				return thing_foot(t)
+	for t in _things_by(from):
+		if is_stump(str(t["n"])) and thing_box(t).has_point(from + dir * clampf(dir.dot(thing_foot(t).get_center() - from), 0.0, REACH)):
+			return thing_foot(t)
 	return Rect2()
 
 
@@ -1019,6 +1084,10 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 		var built: Dictionary = game.homes.tool_target(p)      # (the Builder's Tool takes down what was built: build.gd)
 		if not built.is_empty():
 			return built
+	if tool == "mallet" and farm != null:
+		var bed: Dictionary = farm.tool_target(p)              # (and turns the farm's earth back to grass)
+		if not bed.is_empty():
+			return bed
 	if tool == "pickaxe":
 		var d := 8.0
 		while d <= REACH:
@@ -1031,22 +1100,20 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 				break
 			d += 4.0
 	if tool == "pickaxe" or tool == "axe":
-		var cx := floori(from.x / CHUNK)
-		var cy := floori(from.y / CHUNK)
-		for j in range(-1, 2):
-			for i in range(-1, 2):
-				for t in map.things_in(cx + i, cy + j):
-					var cls := thing_class(t)
-					if cls == "" or THING_TOOL[cls] != tool or LandMap.thing_key(t) == h.just_felled:
-						continue
-					var box := thing_box(t)
-					var d := 6.0
-					while d < best_d:
-						if box.has_point(from + dir * d):
-							best = {"thing": t, "class": cls, "at": from + dir * (d + 4.0)}
-							best_d = d
-							break
-						d += 3.0
+		for t in _things_by(from):
+			var cls := thing_class(t)
+			if cls == "" or THING_TOOL[cls] != tool or LandMap.thing_key(t) == h.just_felled:
+				continue
+			var box := thing_box(t)
+			var d := 6.0
+			while d < best_d:
+				if box.has_point(from + dir * d):
+					best = {"thing": t, "class": cls, "at": from + dir * (d + 4.0)}
+					if t.has("bed"):
+						best["gives"] = [t["gives"], THING_GIVES[cls][1]]
+					best_d = d
+					break
+				d += 3.0
 	# What is not the land's own (Pip's cage): any tool strikes it. (A chest only the pickaxe: version 97.)
 	for e in extras:
 		if e.has("tool") and str(e["tool"]) != tool:
@@ -1104,6 +1171,8 @@ func plants_near(from: Vector2) -> Array:
 	if game != null and "brews" in game and game.brews != null:
 		out += game.brews.moss_near(from, REACH + 40.0)      # (moor moss: brews.gd)
 		out += WildPlants.near(map, from, REACH + 40.0).filter(func(w): return game.brews.open_ground(w))      # (thistles, toadstools ...)
+	if farm != null:
+		out += farm.ripe_near(from, REACH + 40.0)
 	return out
 
 
@@ -1313,8 +1382,12 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		var ground := Vector2i(int(foot.x) / LandMap.TILE_PX, int(foot.y) / LandMap.TILE_PX)      # its shadow is painted into the ground
 		if str(t["class"]) in TREES:
 			var lands := _fell(thing, p.global_position)
-			map.remove_thing(thing)
-			var left := stump_of(str(thing["n"]))
+			var left := ""
+			if thing.has("bed"):
+				farm.struck_down(thing["bed"])      # (one of the farm's keeps its own stump)
+			else:
+				map.remove_thing(thing)
+				left = stump_of(str(thing["n"]))
 			# (A tree's own stump is cut from its trunk, so it is mirrored where the tree stood mirrored.)
 			if left != "":
 				map.add_thing({"n": left, "x": int(thing["x"]), "y": int(thing["y"]), "f": left != "pine_stump" and bool(thing.get("f", false))})
@@ -1326,7 +1399,10 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			later.append({"t": after, "tile": ground, "at": at, "i": i})
 			h.just_felled = LandMap.thing_key(thing)
 		else:
-			map.remove_thing(thing)
+			if thing.has("bed"):
+				farm.struck_down(thing["bed"])
+			else:
+				map.remove_thing(thing)
 			if str(t["class"]) == "stump" and thing_class(map.taken(LandMap.thing_key(thing))) in TREES:
 				map.regrow_at(thing, LandMap.NEVER)
 			Sfx.play(game, "slam", -13.0, 1.5)
@@ -1388,6 +1464,10 @@ func _gather(i: int, t: Dictionary) -> void:
 	var g: Dictionary = t["plant"]
 	var item := str(g["item"])
 	h.pause = HIT_STOP * 0.6
+	if g.has("bed"):
+		farm.harvest(i, g["bed"])        # (grown by somebody: farm.gd)
+		h.target = {}
+		return
 	map.pick(int(g["x"]), int(g["y"]), REGROW)
 	var foot := Vector2(float(g["x"]), float(g["y"]))
 	land.changed(Vector2i(int(g["x"]) / LandMap.TILE_PX, int(g["y"]) / LandMap.TILE_PX))
@@ -1403,6 +1483,8 @@ func _gather(i: int, t: Dictionary) -> void:
 	for n in got:
 		var spot := at + away * dice.randf_range(4.0, 7.0) + away.rotated(PI * 0.5) * dice.randf_range(3.0, 7.0) * (1.0 if n % 2 == 0 else -1.0)
 		flies.append({"from": at, "spot": spot, "i": i, "t": 0.0, "wait": LIE * 0.6 + 0.08 * float(n), "item": item})
+	if farm != null:
+		farm.wild(i, item, at)           # (does its seed come with it?)
 	h.target = {}
 
 
@@ -1737,6 +1819,9 @@ func _pose(s: Sprite2D, name: String) -> void:
 func _unpose(s: Sprite2D, name: String) -> void:
 	if not is_instance_valid(s) or not Painter.things.has(name):
 		return
+	if s.has_meta("bed"):
+		farm.look.dress_again(s)
+		return
 	var snow := bool(s.get_meta("snow", false))      # its snowy picture, in the snow round the Hound Den (version 62)
 	s.texture = land.thing_texture(name, 0, snow)
 	s.offset = land.foot_offset(name, snow, s.flip_h, s.texture.region.size.x)
@@ -1758,6 +1843,11 @@ const PAINTED_FADE := 0.18             # seconds a fallen painted tree fades as 
 const FELL_SHAKE_MS := [50, 60]        # (felling.json's "_note" says them too: it wins)
 const FELL_FALL_MS := [70, 70, 70, 60, 60, 110]
 const FELL_FADE := 0.10                # seconds the last fall picture fades as the crown breaks up (Claude's: no pop)
+
+
+## What stands in the world for this tree, stump or boulder: the land's node, or the farm's.
+func _sprite_of(thing: Dictionary) -> Sprite2D:
+	return farm.look.sprite(thing["bed"]) if thing.has("bed") else land.sprite_of(thing)
 
 
 func _painted_tree(name: String) -> bool:
@@ -1818,7 +1908,7 @@ func _fell_ms(key: String, fallback: Array) -> Array:
 ## long it takes], or [] if this tree has no pictures.
 func _fell_frames(thing: Dictionary, right: bool) -> Array:
 	var name := str(thing["n"])
-	var s: Sprite2D = land.sprite_of(thing)
+	var s := _sprite_of(thing)
 	var snow := s != null and bool(s.get_meta("snow", false))
 	var key := _fell_name(name, snow)
 	if key == "":
@@ -1867,8 +1957,8 @@ func _fell_frames(thing: Dictionary, right: bool) -> Array:
 ## [where its crown comes to lie, how long the fall takes], as `_fell`.
 func _fell_painted(thing: Dictionary, right: bool) -> Array:
 	var drawn := _fell_frames(thing, right)      # (version 138: the approved pictures)
-	if not drawn.is_empty():
-		return drawn
+	if not drawn.is_empty() or thing.has("bed"):
+		return drawn if not drawn.is_empty() else farm.look.topple(thing["bed"], Vector2(-INF if right else INF, 0.0))
 	var name := str(thing["n"])
 	var foot := Vector2(float(thing["x"]), float(thing["y"])) * UNIT
 	var flip := bool(thing.get("f", false))
@@ -1904,7 +1994,7 @@ func _fell_painted(thing: Dictionary, right: bool) -> Array:
 ## The struck thing shivers: a pine leans away from the blow and back (the Art builder's two pictures), a boulder
 ## jumps a pixel each way.
 func _shake(thing: Dictionary, from: Vector2) -> void:
-	var s: Sprite2D = land.sprite_of(thing)
+	var s := _sprite_of(thing)
 	if s == null:
 		return
 	if s.has_meta("shake") and (s.get_meta("shake") as Tween).is_valid():
@@ -1912,7 +2002,7 @@ func _shake(thing: Dictionary, from: Vector2) -> void:
 	var name := str(thing["n"])
 	var tw := s.create_tween()
 	s.set_meta("shake", tw)
-	if _painted_tree(name):
+	if _painted_tree(name) or thing.has("bed"):
 		var key := _fell_name(name, bool(s.get_meta("snow", false)))
 		if key != "":
 			# The approved pictures (version 138): a blow from the left sends it right first.
@@ -1955,7 +2045,7 @@ func _fell(thing: Dictionary, from: Vector2) -> Array:
 	var foot := Vector2(float(thing["x"]), float(thing["y"]))
 	var flip := bool(thing.get("f", false))
 	var right := float(thing["x"]) * UNIT >= from.x
-	if _painted_tree(name):
+	if _painted_tree(name) or thing.has("bed"):
 		return _fell_painted(thing, right)
 	var side := "r" if right != flip else "l"
 	var times: Array = fx_rules.get("pines", {}).get("fall_ms", [])
@@ -2542,7 +2632,10 @@ func _draw_fresh() -> void:
 	for item in held:
 		var count := str(h.bag.count(item))
 		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(item, -9.0))) / 0.7, 0.0, 1.0)
-		_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
+		if FarmWork.takes(item):
+			ItemArt.draw_small(panel, item, Rect2(x, mats.position.y + 3.0, 16.0, 16.0), _f(Color.WHITE))
+		else:
+			_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
 		_head(count, Vector2(x + 17.0, mats.position.y + SLOT * 0.5 + 5.0), _f(INK.lerp(AMBER, fresh_in)))
 		x += 17.0 + _head_width(count) + 5.0
 	news.draw(self, panel, mine, clock, h.fade)
@@ -2625,6 +2718,11 @@ func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
 		ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
 		_draw_wait(ci, h, what, r)
 		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
+		if what == FarmWork.HOE:
+			return
+		if what == FarmWork.CAN:
+			FarmWork.draw_water(ci, r, float(h.water) / maxf(float(farm.HOLDS) if farm != null else 10.0, 1.0), _fade, fresh_in)
+			return
 		Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
 
 

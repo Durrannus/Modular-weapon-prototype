@@ -1338,7 +1338,7 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 	if d.get("learned") is Array:
 		purse.learned = []
 		for what in d["learned"]:
-			if what is String and what in ["bronze", "mossweave"] and not what in purse.learned:
+			if what is String and what in ["bronze", "mossweave", "watering_can"] and not what in purse.learned:
 				purse.learned.append(what)
 
 
@@ -1543,6 +1543,8 @@ func no_store(tile: Vector2i) -> String:
 func _store_at(tile: Vector2i) -> void:
 	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0})
 	next_store += 1
+	if game != null and "farm" in game and game.farm != null:
+		game.farm.built_on([tile])
 	if drops != null:
 		drops.move_off([tile])
 
@@ -1574,6 +1576,8 @@ func _room_for(tile: Vector2i) -> String:
 		return "Not by the door"
 	if game != null and "homes" in game and game.homes != null and game.homes.stands(tile):
 		return "Something is here"
+	if game != null and "farm" in game and game.farm != null and game.farm.grows(tile):
+		return "Something grows here"
 	for ch in chests:
 		if bool(ch["gone"]) or bool(ch["veiled"]):
 			continue

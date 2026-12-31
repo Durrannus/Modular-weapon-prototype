@@ -74,6 +74,7 @@ const Critters := preload("res://scripts/highlands/critters.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Build := preload("res://scripts/highlands/build.gd")
+const Farm := preload("res://scripts/highlands/farm.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
@@ -169,6 +170,7 @@ var stations                    # the smelter, the workbench and the anvil by th
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
 var station_rule: int = Stations.RULE     # how they looked for their places (1 in a world begun before version 147)
 var homes                       # base building: what the players built, placing and taking down (build.gd)
+var farm                        # the wee farm: earth the players hoed, and what grows in it (farm.gd)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110)
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
 var quarry                      # the Old Quarry's blasting job, foreman's hut and cellar key (quarry.gd)
@@ -915,6 +917,7 @@ func _ready() -> void:
 	add_child(homes)
 	if not world_save.is_empty() and not new_world:
 		homes.set_data(world_save.get("built"))
+	_make_farm()
 	brews = Brews.new()
 	brews.name = "Brews"
 	brews.game = self
@@ -1202,6 +1205,23 @@ func _ready() -> void:
 		save_note = 8.0
 
 
+## The wee farm (farm.gd), as the world's save has it: before the land is first painted, as what was built.
+func _make_farm() -> void:
+	farm = Farm.new()
+	farm.name = "Farm"
+	farm.game = self
+	farm.map = map
+	farm.land = land
+	farm.tools = tools
+	farm.players = players
+	farm.world = world
+	add_child(farm)
+	farm.setup()
+	tools.farm = farm
+	if not world_save.is_empty() and not new_world:
+		farm.set_data(world_save.get("farm"))
+
+
 ## What the card you arrive to says.
 func welcome_text() -> String:
 	var pad: bool = players[0].input.on_pad()
@@ -1483,6 +1503,8 @@ func _world_now() -> Dictionary:
 	world_save["forge"] = loot.forge_data()
 	if homes != null:
 		world_save["built"] = homes.data()                   # (base building: everything the players built)
+	if farm != null:
+		world_save["farm"] = farm.data()
 	world_save.merge(delver.world_data(), true)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
@@ -1976,6 +1998,8 @@ func _physics_process(delta: float) -> void:
 	tools.tick(delta, busy)
 	if homes != null:
 		homes.tick(delta)
+	if farm != null:
+		farm.tick(delta)
 	if brews != null:
 		brews.tick(delta)
 	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),

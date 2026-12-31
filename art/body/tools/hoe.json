@@ -1,0 +1,77 @@
+{
+ "_note": "Hoeing, in the approved moves' own shape (moves.json, shovel.json). Stand-in.",
+ "file": "<body>_iron_hoe.png",
+ "cell": [
+  128,
+  122
+ ],
+ "feet": [
+  64,
+  103
+ ],
+ "rows": [
+  "south",
+  "east",
+  "north"
+ ],
+ "west": "east mirrored about x = 64",
+ "ms": [
+  100,
+  90,
+  90,
+  110,
+  60,
+  150,
+  90,
+  110
+ ],
+ "hit": 5,
+ "frame_names": [
+  "ready",
+  "lift",
+  "lifted",
+  "lifted_2",
+  "coming_down",
+  "in_the_ground",
+  "drawn_back",
+  "up"
+ ],
+ "strike": {
+  "man": {
+   "south": [
+    11,
+    4
+   ],
+   "east": [
+    34,
+    -9
+   ],
+   "north": [
+    20,
+    -18
+   ],
+   "west": [
+    -34,
+    -9
+   ]
+  },
+  "woman": {
+   "south": [
+    11,
+    7
+   ],
+   "east": [
+    33,
+    -9
+   ],
+   "north": [
+    20,
+    -15
+   ],
+   "west": [
+    -33,
+    -9
+   ]
+  }
+ }
+}

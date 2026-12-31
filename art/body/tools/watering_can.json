@@ -1,0 +1,82 @@
+{
+ "_note": "Watering. 0 held out, 1 tipped, 2 to 5 pouring (goes round while it pours), 6 back, 7 level. The water is in the frames. Stand-in.",
+ "file": "<body>_watering_can.png",
+ "cell": [
+  128,
+  122
+ ],
+ "feet": [
+  64,
+  103
+ ],
+ "rows": [
+  "south",
+  "east",
+  "north"
+ ],
+ "west": "east mirrored about x = 64",
+ "ms": [
+  100,
+  90,
+  90,
+  90,
+  90,
+  90,
+  90,
+  100
+ ],
+ "pour": [
+  2,
+  3,
+  4,
+  5
+ ],
+ "frame_names": [
+  "held_out",
+  "tipped",
+  "pour_1",
+  "pour_2",
+  "pour_3",
+  "pour_4",
+  "back",
+  "level"
+ ],
+ "water": {
+  "man": {
+   "south": [
+    2,
+    10
+   ],
+   "east": [
+    31,
+    -2
+   ],
+   "north": [
+    30,
+    -5
+   ],
+   "west": [
+    -31,
+    -2
+   ]
+  },
+  "woman": {
+   "south": [
+    3,
+    10
+   ],
+   "east": [
+    29,
+    -2
+   ],
+   "north": [
+    29,
+    -5
+   ],
+   "west": [
+    -29,
+    -2
+   ]
+  }
+ }
+}

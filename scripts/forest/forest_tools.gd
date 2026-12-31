@@ -26,7 +26,7 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 		if ore != "":
 			t["gives"] = [ore, 1]
 			t["as"] = ore.trim_suffix("_ore")
-	elif t.has("thing") and str(THING_GIVES[t["class"]][0]) == "wood":
+	elif t.has("thing") and not t["thing"].has("bed") and str(THING_GIVES[t["class"]][0]) == "wood":
 		t["gives"] = [OAK, THING_GIVES[t["class"]][1]]
 	return t
 
@@ -37,11 +37,13 @@ func plants_near(from: Vector2) -> Array:
 		if (g["at"] * TILE).distance_to(from) < REACH + 40.0 and not map.is_picked(g["x"], g["y"]):
 			var r: Array = land.looks.book[g["piece"]]["rect"]
 			out.append({"n": g["piece"], "x": g["x"], "y": g["y"], "class": "wild", "item": g["item"], "size": Vector2(r[2], r[3]) * 0.4, "of": g})
-	return out
+	return out + farm.ripe_near(from, REACH + 40.0) if farm != null else out
 
 
 func _gather(i: int, t: Dictionary) -> void:
 	super(i, t)
+	if t["plant"].has("bed"):
+		return
 	t["plant"]["of"]["piece"] = t["plant"]["of"]["cut"]
 	land.restand(t["plant"]["of"])
 
@@ -75,7 +77,7 @@ func look_for_ore() -> int:
 
 
 func _shake(thing: Dictionary, from: Vector2) -> void:
-	lean(land.sprite_of(thing), from)
+	lean(_sprite_of(thing), from)
 
 
 ## A standing piece leans away from a blow and settles.
@@ -95,6 +97,8 @@ static func lean(n: Node2D, from: Vector2) -> void:
 
 
 func _fell(thing: Dictionary, from: Vector2) -> Array:
+	if thing.has("bed"):
+		return farm.look.topple(thing["bed"], from)
 	var foot := Vector2(float(thing["x"]), float(thing["y"])) * UNIT
 	var way := 1.0 if foot.x >= from.x else -1.0
 	var tree: Node2D = land.stand_thing(thing)
