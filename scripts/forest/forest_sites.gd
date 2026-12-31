@@ -30,6 +30,7 @@ func _init(gen_) -> void:
 	for again in 60:
 		if _deal(nodes):
 			return
+	_deal(nodes, true)
 
 
 func room(n: int) -> float:
@@ -41,8 +42,9 @@ func core(n: int) -> float:
 
 
 ## A kind for every site. The roomiest glades choose first, and big things like room; whatever a glade gets is none of
-## what its nearest sites have, nor what those that count it among their nearest have.
-func _deal(nodes: Array) -> bool:
+## what its nearest sites have, nor what those that count it among their nearest have. (That can't always be: about one
+## forest in ninety never came out in 60 deals. `make_do`: a site left with nothing gets the kind that lies farthest off.)
+func _deal(nodes: Array, make_do := false) -> bool:
 	kinds.clear()
 	var near := {}
 	for n: int in nodes:
@@ -57,8 +59,10 @@ func _deal(nodes: Array) -> bool:
 	var count := {}
 	for n: int in order:
 		var may := KINDS.filter(func(k): return near[n].all(func(o): return kinds.get(o, "") != k) and nodes.all(func(o): return not n in near[o] or kinds.get(o, "") != k))
-		if may.is_empty():
+		if may.is_empty() and not make_do:
 			return false
+		if may.is_empty():
+			may = [_farthest(n)]
 		# (The fewest so far first; and early on, while the glades are roomy, the log and the roost.)
 		var best := ""
 		var least := INF
@@ -70,6 +74,21 @@ func _deal(nodes: Array) -> bool:
 		kinds[n] = best
 		count[best] = count.get(best, 0) + 1
 	return KINDS.all(func(k): return count.get(k, 0) >= 2)
+
+
+## The kind whose nearest one is farthest from this site.
+func _farthest(n: int) -> String:
+	var best := ""
+	var far := -1.0
+	for k: String in KINDS:
+		var near := INF
+		for o: int in kinds:
+			if kinds[o] == k:
+				near = minf(near, _apart(n, o))
+		if near > far:
+			far = near
+			best = k
+	return best
 
 
 func _apart(a: int, b: int) -> float:

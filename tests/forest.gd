@@ -83,6 +83,11 @@ func _makes_do() -> void:
 			check("%d, made do: %s is %s" % [s, p["name"], "shut" if p["id"] == "grove" else "reached"], got.call(p["at"]) == false if p["id"] == "grove" else got.call(p["door"]))
 		check("%d, made do: every way in" % s, m.entries.size() >= 3 and m.entries.all(func(e): return got.call(e["at"])))
 	Plan.DEALS = was
+	# (Two forests whose small sites can't all be unlike their neighbours: each still gets one, and nothing after it is left out.)
+	for s in [107, 164]:
+		var m: ForestMap = Gen.make(s)
+		var sites := m.glades.filter(func(g): return g["holds"] == "site").size()
+		check("%d, made do: each of its %d small sites is there, its ways and its signs" % [s, sites], sites > 0 and m.small.size() == sites and m.ways.size() > 20 and m.places.size() == Plan.PLACES.size())
 
 
 ## If you can see a gap you can walk through it, and what can be walked to looks like it (Darren, 29 and 30 December).
