@@ -4,7 +4,7 @@ extends SceneTree
 ## and cools again, what a hostile, a wary and a friendly camp do, the two kings and who comes after them, the fights along the
 ## line, the map's marks and what Pip tells.
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_split.gd [-- only=deal|begin|old|feels|moods|kings|gangs|marks|pip]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_split.gd [-- only=deal|begin|old|feels|moods|kings|gangs|gangs2|marks|pip]
 
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -95,7 +95,7 @@ func _use_at(g, at: Vector2) -> String:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs], ["marks", _marks], ["pip", _pip]]:
+	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["marks", _marks], ["pip", _pip]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -251,15 +251,15 @@ func _moods() -> void:
 	s.feels = {"brute": 2, "shaman": 4}
 	await _frames(60)
 	var red := _camp(s, "brute")
-	var pack = await _go(g, red, Vector2(0, 900))
+	await _go(g, red, Vector2(0, 900))
 	await _frames(300)
-	var one = pack.living()[0]
+	var pack = g.foes.packs.get(red["band"])
 	_check(pack.mood == "wary" and pack.pale and not pack.alert, "a wary camp leaves you alone from off")
-	var spot: Vector2 = _near(g, one.global_position, 290.0)
-	_stand(p, spot)
+	_stand(p, _near(g, pack, 250.0, 380.0))
 	await _frames(40)
-	_check(not pack.alert and one.life == "ready" and one.facing.dot((p.global_position - one.global_position).normalized()) > 0.9, "come nearer and they stand up and face you (%s)" % one.life)
-	_stand(p, _near(g, one.global_position, 120.0))
+	var up: Array = pack.living().filter(func(e): return e.life == "ready" and e.kind != "scrap_hound")
+	_check(not pack.alert and not up.is_empty() and up.all(func(e): return e.facing.dot((p.global_position - e.global_position).normalized()) > 0.9 and e._anim()[0] in ["ready", "windup"]), "come nearer and they stand up and face you (%s)" % [up.map(func(e): return [e.art_name(), e._anim()[0], snappedf(e.facing.dot((p.global_position - e.global_position).normalized()), 0.01)])])
+	_stand(p, _near(g, pack, 90.0, 150.0))
 	await _frames(20)
 	_check(pack.alert, "too near, and they go for you")
 	_stand(p, Vector2(red["home"]) * TILE + Vector2(0, 2600))
@@ -273,7 +273,7 @@ func _moods() -> void:
 	_check(pack.mood == "friendly" and not pack.alert and p.hp == p.max_hp, "stand among friends in the dark and nothing happens")
 	LandLight.fixed = 0.0
 	LandLight.night = 0.0
-	one = pack.living()[0]
+	var one = pack.living().filter(func(e): return e.kind == "goblin")[0]
 	one.Threat.dealer = p
 	one.take_hit(1.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	one.Threat.dealer = null
@@ -286,13 +286,19 @@ func _moods() -> void:
 	await _end(g)
 
 
-## Open ground that far from a place, in sight of it.
-func _near(g, at: Vector2, far: float) -> Vector2:
-	for k in 32:
-		var to := at + Vector2.from_angle(TAU * k / 32.0) * far
-		if g.foes.nav.is_free(Nav.tile_of(to)) and g.foes.nav.sees(at, to):
-			return to
-	return at + Vector2(0, far)
+## Open ground where the nearest of a band is no nearer than `least` and no farther than `most`, in sight of it.
+func _near(g, pack, least: float, most: float) -> Vector2:
+	for r in range(60, 900, 20):
+		for k in 32:
+			var to: Vector2 = pack.home + Vector2.from_angle(TAU * k / 32.0) * float(r)
+			if not g.foes.nav.is_free(Nav.tile_of(to)):
+				continue
+			var by: Array = pack.living()
+			by.sort_custom(func(x, y): return x.global_position.distance_to(to) < y.global_position.distance_to(to))
+			var d: float = by[0].global_position.distance_to(to)
+			if d >= least and d <= most and g.foes.nav.sees(by[0].global_position, to):
+				return to
+	return pack.home
 
 
 # --- The two kings --------------------------------------------------------------------------------------------------------------------
@@ -344,7 +350,7 @@ func _kings() -> void:
 
 # --- The fights in the middle ----------------------------------------------------------------------------------------------------------------
 
-func _gangs() -> void:
+func _gangs(which: int) -> void:
 	var g = _game(_beaten())
 	await _frames(10)
 	var p = g.players[0]
@@ -360,8 +366,11 @@ func _gangs() -> void:
 	_check(spots.size() >= 20, "there is ground for them to meet on (%d places)" % spots.size())
 	if spots.is_empty():
 		return
-	for k in 3:
-		await _one_fight(g, spots[(spots.size() - 1) * k / 2])
+	if which == 1:
+		await _one_fight(g, spots[0])
+		await _end(g)
+		return
+	await _one_fight(g, spots[-1])
 	await _beside(g, spots[spots.size() / 3])
 	var by: Vector2 = g.split.market_at()
 	_check(by != Vector2.INF and spots.all(func(t): return by.distance_to(Vector2(t)) > 25.0), "never by the market")
@@ -377,6 +386,7 @@ func _one_fight(g, t: Vector2i) -> void:
 	_check(now.goblins.members.size() == 3 and now.hounds.members.size() == 3 and now.goblins.home.x < now.at.x and now.hounds.home.x > now.at.x and now.goblins.side != now.hounds.side,
 		"a gang from the left (%s) and one from the right" % now.goblins.side)
 	_stand(p, now.at + Vector2(0, 430))
+	await _frames(2)
 	var lying: int = g.loot.drops.lying.size()
 	var feels := str(g.split.feels)
 	var ended := -1

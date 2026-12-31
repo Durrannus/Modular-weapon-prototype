@@ -52,7 +52,7 @@ static func cave() -> Vector2:
 static func bands(plan: Array) -> Array:
 	return range(plan.size()).filter(func(i):
 		var g: Dictionary = plan[i]
-		return str(g["what"]) == "goblins" and str(g.get("site", "")) == "" and not g.has("room") and not g.has("horn") \
+		return str(g["what"]) == "goblins" and str(g.get("site", "")) == "" and not g.has("room") and not bool(g.get("horn", false)) \
 			and int(g.get("pocket", -1)) >= 0 and not (g["members"] as Array).is_empty())
 
 
