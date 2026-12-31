@@ -195,10 +195,13 @@ func _comes_out() -> void:
 	await _put(his.hut["at"] + Vector2(-0.4, 5.0))
 	var seen := {}
 	var light := []
+	var before := true
 	for i in 420:
 		await physics_frame
 		seen[his.him.anim] = true
 		light.append(his.him.modulate.r)
+		before = before and his.him.position.y > g.land.node_of(his.hut).position.y
+	check("in his doorway he is seen, before the hut and not behind it", before and his.him.ahead == 0.0)
 	check("they are gone: he shades his eyes, steps out and comes into the light", seen.has("step_out") and seen.has("walk_down") and light[0] < 0.5 and light[-1] == 1.0 and his.waits())
 	check("then he stands where nobody stood, and nobody walks through him", his._feet().distance_to(his._spot()) < 0.01 and not his.body.disabled and g.map.walkable(floori(his._spot().x), floori(his._spot().y)))
 	check("no more of them come", _roots() == 0 and his.sent == 2)

@@ -233,6 +233,11 @@ class Actor extends Node2D:
 	var shadow_at := Vector2(3, 1) # that shadow's middle from the feet, in its pictures' pixels
 	var shadow_k := 1.0            # how dark that shadow is (the hanging cage's darker: CAGE_SHADOW)
 	var under := ""                # a shadow piece under the feet, as a player's (Art's "shadow_m"; version 132)
+	var ahead := 0.0:              # drawn this much higher than where they stand in the world's order (in the doorway of a house, before it)
+		set(v):
+			if ahead != v:
+				ahead = v
+				queue_redraw()
 	var _shown := -1
 
 	func play(name: String, loop_ := true, again := false) -> void:
@@ -272,13 +277,13 @@ class Actor extends Node2D:
 		var fw := float(box[2]) / float(frames())
 		_shown = frame()
 		if under != "":
-			Art.draw_piece(self, under, 0, Vector2(0, LIFT))
+			Art.draw_piece(self, under, 0, Vector2(0, LIFT - ahead))
 		if shadow != Vector2.ZERO:
 			# the ground darkened under it, as the painted land's objects (painted_land.gd _oval): two flat tones
-			draw_set_transform(Vector2(shadow_at.x * PX * size, LIFT + shadow_at.y * PX * size), 0.0, Vector2(PX, PX) * size)
+			draw_set_transform(Vector2(shadow_at.x * PX * size, LIFT - ahead + shadow_at.y * PX * size), 0.0, Vector2(PX, PX) * size)
 			_ellipse(shadow, Color(0, 0, 0, 0.2 * shadow_k))
 			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13 * shadow_k))
-		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(PX, PX) * size)
+		draw_set_transform(Vector2(0, LIFT - ahead), 0.0, Vector2(PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

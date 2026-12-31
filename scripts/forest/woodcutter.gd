@@ -353,6 +353,8 @@ func _feet() -> Vector2:
 func _place() -> void:
 	him.visible = kept.has("free")
 	him.position = _feet() * TILE - Vector2(0, Folk.SORT_BIAS)
+	him.ahead = maxf(roundf(hut["at"].y * TILE) + 1.0 - him.position.y, 0.0) if room.x < 0 else 0.0      # (in his doorway he is before the hut)
+	him.position.y += him.ahead
 	if not _talk.is_empty():
 		_talk["at"] = _feet() * TILE
 
