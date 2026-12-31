@@ -190,7 +190,7 @@ func door_job() -> bool:
 
 func _make_fall() -> void:
 	var lo := Vector2i(1 << 20, 1 << 20)
-	var hi := Vector2i(-1, -1)
+	var hi := -lo
 	for t: Vector2i in plan["fall"]:
 		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
 		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))

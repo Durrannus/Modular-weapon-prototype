@@ -49,7 +49,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 	var tiles: Array = own.keys()
 	tiles.sort()
 	# The entrance: where the way from the rest of the land comes in, the one nearest the cave. A gorge has one or two.
-	var entrance := Vector2i(-1, -1)
+	var entrance := LandMap.NOWHERE
 	var best_d := INF
 	for t: Vector2i in tiles:
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
@@ -58,7 +58,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 				if far < best_d:
 					best_d = far
 					entrance = t
-	if entrance.x < 0:
+	if entrance == LandMap.NOWHERE:
 		entrance = tiles[0]
 	plan["entrance"] = entrance
 	var steps := _steps(own, entrance)
@@ -77,13 +77,13 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 			avoid.append(f["tile"])
 	var things: Array = []
 	for t in map.things:
-		var tile := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
+		var tile := LandMap.tile_at(int(t["x"]), int(t["y"]))
 		if own.has(tile):
 			things.append([tile, t])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map.seed_value, "Echo Gorge's bells"])
 	# The great bell: near the entrance, against a wall, clear of the footpath, with a way past it.
-	var great := Vector2i(-1, -1)
+	var great := LandMap.NOWHERE
 	var best := INF
 	for t: Vector2i in tiles:
 		var n := int(steps.get(t, 999))
@@ -98,7 +98,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 		if s < best:
 			best = s
 			great = t
-	if great.x < 0:
+	if great == LandMap.NOWHERE:
 		return plan
 	plan["great"] = great
 	# The four along the walls: spread from one end of the gorge to the other, left wall and right by turns.
@@ -142,7 +142,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 		if near:
 			(plan["clear"] as Array).append(t[1])
 	# The hounds sleep out in the open, half way to the far end, not right by a bell.
-	var lie := Vector2i(-1, -1)
+	var lie := LandMap.NOWHERE
 	best = INF
 	for t: Vector2i in tiles:
 		if not steps.has(t) or not _room(map, own, t, 1) or Vector2(t).distance_to(Vector2(great)) < 7.0:
@@ -153,7 +153,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 		if s < best:
 			best = s
 			lie = t
-	plan["sleepers"] = lie if lie.x >= 0 else c
+	plan["sleepers"] = lie if lie != LandMap.NOWHERE else c
 	for t in things:
 		if Vector2(t[0]).distance_to(Vector2(plan["sleepers"])) < 3.5 and str(t[1]["n"]) == "rubble" and not (t[1] in plan["clear"]):
 			(plan["clear"] as Array).append(t[1])      # (nobody lies down on stones)
@@ -311,7 +311,7 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		return
 	for t in plan["clear"]:
 		map.things.erase(t)
-		LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)
+		LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(t["x"]), int(t["y"])), t)
 	for k in plan["keeps"]:
 		if not map.keeps.has(k):
 			map.keeps.append(k)

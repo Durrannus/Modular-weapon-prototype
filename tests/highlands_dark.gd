@@ -81,7 +81,7 @@ func _stand() -> void:
 	bag.add("wall_torch", 9)
 	bag.add("tin_lantern", 9)
 	var s := _site(g, 5, 5)
-	b.put("floor_plank", s + Vector2i(1, 1), Vector2i(-1, -1), 0, -1, true)
+	b.put("floor_plank", s + Vector2i(1, 1), LandMap.NOWHERE, 0, -1, true)
 	for want in ["grass", "earth", "snow", "dug", "floor"]:
 		var t := _tile_of_kind(g, want, s) if want != "floor" else s + Vector2i(1, 1)
 		_check(t.x >= 0, "(somewhere with %s under it: %s)" % [want, str(t)])
@@ -115,11 +115,11 @@ func _stand() -> void:
 			g.loot.drops.lying.clear()
 	# Aimed at a wall it hangs, beside it it stands.
 	_put(g, s + Vector2i(2, 3))
-	b.put("wall_wood", s + Vector2i(2, 1), Vector2i(-1, -1), 0, -1, true)
+	b.put("wall_wood", s + Vector2i(2, 1), LandMap.NOWHERE, 0, -1, true)
 	_check(_build(g, "wall_torch", s + Vector2i(2, 1)) and b.torches.size() == 1 and _build(g, "wall_torch", s + Vector2i(2, 2)) and b.things.has(Build.key(s + Vector2i(2, 2))), "aimed at a wall a torch hangs on it, aimed at the ground before it another stands there")
 	_check(_build(g, "floor_plank", s + Vector2i(2, 2)) or bag.count("floor_plank") == 0, "a floor goes under one that stands")
 	# Walked right through.
-	b.put("ground_torch", s + Vector2i(1, 4), Vector2i(-1, -1), 0, -1, true)
+	b.put("ground_torch", s + Vector2i(1, 4), LandMap.NOWHERE, 0, -1, true)
 	_check(not (b.things[Build.key(s + Vector2i(1, 4))]["node"].get_children().any(func(n): return n is CollisionObject2D)), "nothing about it stops anybody")
 	LandLight.fixed = -1.0
 	b.aim_at.clear()
@@ -249,7 +249,7 @@ func _dark() -> void:
 	var p := (Vector2(deep) + Vector2(0.5, 0.5)) * TILE
 	var before := _lum(g.land.light_at(p))
 	_check(before < 0.16 and before > 0.02, "the old tunnel is dark, not black (%.2f)" % before)
-	_check(g.homes.put("wall_torch", deep + Vector2i(1, 0), Vector2i(-1, -1), 0, -1, true) == "", "(a torch in it)")
+	_check(g.homes.put("wall_torch", deep + Vector2i(1, 0), LandMap.NOWHERE, 0, -1, true) == "", "(a torch in it)")
 	await _frames(10)
 	_check(_lum(g.land.light_at(p)) > 0.75, "one torch lights it (%.2f)" % _lum(g.land.light_at(p)))
 	# In the Den: what is seen to glow or burn, and nothing else.
@@ -314,7 +314,7 @@ func _hand() -> void:
 			await process_frame
 		_check(LandLight.carried.is_empty() and lit.call() == dark, "with both arms full it is put away")
 		p.hands_full = false
-		_check(g.homes.put(id, at, Vector2i(-1, -1), 0, -1, true) == "", "the %s goes down" % name)
+		_check(g.homes.put(id, at, LandMap.NOWHERE, 0, -1, true) == "", "the %s goes down" % name)
 		g.tools.hold_weapon(0)
 		await _frames(14)
 		var stood := _lum(g.land.light_at(p.global_position + Vector2(6, 0)))
@@ -387,7 +387,7 @@ func _kept() -> void:
 	var g = _game(SEED, [who], where)
 	await _frames(6)
 	var s := _site(g, 6, 6)
-	_check(g.homes.put("wall_torch", s + Vector2i(1, 1), Vector2i(-1, -1), 0, -1, true) == "" and g.homes.put("tin_lantern", s + Vector2i(3, 1), Vector2i(-1, -1), 0, -1, true) == "", "(a torch and a lantern on the grass)")
+	_check(g.homes.put("wall_torch", s + Vector2i(1, 1), LandMap.NOWHERE, 0, -1, true) == "" and g.homes.put("tin_lantern", s + Vector2i(3, 1), LandMap.NOWHERE, 0, -1, true) == "", "(a torch and a lantern on the grass)")
 	var lamps: Array = g.map.lamps.duplicate(true)
 	g.save_now()
 	await _leave(g)

@@ -443,7 +443,7 @@ func _game() -> void:
 	# The maps.
 	var img: Image = Charts.snow_image(m)
 	var den := Vector2i(m.sites["den"]["at"])
-	_check(img.get_pixel(den.x, den.y).r > 0.5 and img.get_pixel(LandMap.MID, LandMap.MID).r < 0.5, "the small map and the whole map show the snow at the Den and not at the cave")
+	_check(img.get_pixel(den.x - LandMap.LOW, den.y - LandMap.LOW).r > 0.5 and img.get_pixel(LandMap.MID - LandMap.LOW, LandMap.MID - LandMap.LOW).r < 0.5, "the small map and the whole map show the snow at the Den and not at the cave")
 	g.queue_free()
 	await _frames(3)
 

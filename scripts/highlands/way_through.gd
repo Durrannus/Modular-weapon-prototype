@@ -174,7 +174,7 @@ static func _way_round(map: LandMap, first: Vector2i, wide: int, of: PackedInt32
 static func clear_boulders(map: LandMap) -> Array:
 	var out: Array = []
 	for t in map.things.filter(func(o): return str(o["n"]).begins_with("boulder_")):
-		if _hemmed(map, Vector2i(int(t["x"]) / 16, (int(t["y"]) - 2) / 16)) and shuts(map, box_of(t), [], t):
+		if _hemmed(map, LandMap.tile_at(int(t["x"]), int(t["y"]) - 2)) and shuts(map, box_of(t), [], t):
 			take_off(map, t)
 			out.append(t)
 	return out
@@ -294,4 +294,4 @@ static func covers(map: LandMap, t: Dictionary, look: Rect2) -> float:
 
 static func take_off(map: LandMap, t: Dictionary) -> void:
 	map.things.erase(t)
-	LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)
+	LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(t["x"]), int(t["y"])), t)

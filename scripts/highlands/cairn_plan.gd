@@ -35,7 +35,7 @@ static func _clear_beside(map: LandMap, plan: Dictionary) -> void:
 	if map.form == WorldGen.FIRST:
 		return
 	for t in map.things:
-		var it := Vector2(int(t["x"]) / 16, int(t["y"]) / 16)
+		var it := Vector2(LandMap.tile_at(int(t["x"]), int(t["y"])))
 		if like_stone(str(t["n"])) and not (t in plan["clear"]) and plan["loose"].any(func(o): return Vector2(o["tile"]).distance_to(it) < 2.9):
 			(plan["clear"] as Array).append(t)
 
@@ -64,7 +64,7 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 	var things: Array = []
 	var like: Array = []             # where the field's own stones stand
 	for t in map.things:
-		var tile := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
+		var tile := LandMap.tile_at(int(t["x"]), int(t["y"]))
 		if own.has(tile):
 			things.append([tile, t])
 		if like_stone(str(t["n"])) and Vector2(tile).distance_to(Vector2(c)) < float(REACH) + 4.0:
@@ -73,7 +73,7 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 	rng.seed = hash([map.seed_value, "Cairn Field's stones"])
 	# The grid: open ground of the field's own, the nearest to its middle, off the footpath and with little on it.
 	var best := INF
-	var grid := Vector2i(-1, -1)
+	var grid := LandMap.NOWHERE
 	for g: Vector2i in tiles:
 		var s := (Vector2(g) + Vector2(0.5, 0.5)).distance_to(at)
 		if s >= best or s > 9.0:
@@ -95,7 +95,7 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 		if s < best:
 			best = s
 			grid = g
-	if grid.x < 0:
+	if grid == LandMap.NOWHERE:
 		return plan
 	plan["grid"] = grid
 	plan["stone"] = grid + Vector2i(0, -STONE_UP)
@@ -128,13 +128,13 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 	GorgePlan._shuffle(kinds, rng)
 	var turn := rng.randf() * TAU
 	for k in kinds.size():
-		var pick := Vector2i(-1, -1)
+		var pick := LandMap.NOWHERE
 		var pick_s := INF
 		var a := turn + TAU * float(k) / float(kinds.size())
 		var want := Vector2(grid) + Vector2(cos(a) * 8.0, sin(a) * 6.5)
 		# (a little nearer each other, where the only ground left is right beside the field's own stones)
 		for apart: float in [LOOSE_APART, LOOSE_APART * 0.6]:
-			if pick.x >= 0 and pick_s < 20.0:
+			if pick != LandMap.NOWHERE and pick_s < 20.0:
 				break
 			for t: Vector2i in tiles:
 				var far := Vector2(t).distance_to(Vector2(grid))
@@ -150,7 +150,7 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 				if s < pick_s:
 					pick_s = s
 					pick = t
-		if pick.x < 0:
+		if pick == LandMap.NOWHERE:
 			return plan
 		loose.append({"tile": pick, "kind": kinds[k]})
 	plan["loose"] = loose

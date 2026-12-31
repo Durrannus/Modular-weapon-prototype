@@ -14,6 +14,7 @@ extends RefCounted
 ##   saves/characters/character_3.json        the save
 ##   saves/characters/character_3.json.bak    the save as it was before the last change: the one backup
 ##   saves/worlds/world_2.json  (and .bak)
+##   saves/older/worlds/world_2.json          a world as an older game wrote it, from before the land grew (see WORLD_FORMAT)
 ##   saves/deleted/...                        what was deleted on the pick screen, kept until somebody clears it out
 ##
 ## A save is written to a new file first and then swapped in, so a crash or a power cut in the middle of a write
@@ -26,13 +27,16 @@ extends RefCounted
 
 const OldItems := preload("res://scripts/old_items.gd")
 
-const FORMAT := 1                 # raised when a save is written in a way an older game could not read
+const FORMAT := 1                 # raised when a save is written in a way an older game could not read ...
+const WORLD_FORMAT := 2           # ... and for a world (2: its tiles are counted from the bigger land's corner, save_count.gd)
+const OLDER := "older"            # where a world's file is kept as it was before the first write in a newer way
 const CHARACTERS := "characters"
 const WORLDS := "worlds"
 const WORDS := {CHARACTERS: "character", WORLDS: "world"}
 const TITLES := {CHARACTERS: "Character", WORLDS: "World"}
 
 static var root := "user://saves"     # the tests keep theirs somewhere else
+static var trouble := ""              # why the last write failed, in words for the screen ("" if it did not)
 static var only: Array = []           # while an online game runs: the only saves that may be written, [[kind, id]] (scripts/net/online_save.gd)
 
 
@@ -83,7 +87,7 @@ static func read(kind: String, id: String) -> Dictionary:
 		if d.is_empty():
 			return {}
 		d["restored"] = true
-	if int(d["format"]) > FORMAT:
+	if int(d["format"]) > newest(kind):
 		d["newer"] = true
 	return d
 
@@ -170,12 +174,21 @@ static func clean_number(n) -> String:
 	return s
 
 
+## The highest way of writing a save of this kind that this game can read, and the way this one is written.
+static func newest(kind: String) -> int:
+	return WORLD_FORMAT if kind == WORLDS else FORMAT
+
+
+static func format_of(d: Dictionary) -> int:
+	return WORLD_FORMAT if str(d.get("kind", "")) == WORDS[WORLDS] and d.has("count") else FORMAT
+
+
 ## The text a save is written as. (The marks this file adds while a save is in use are left out.)
 static func text_of(data: Dictionary) -> String:
 	var d := data.duplicate()
 	for mark in ["restored", "newer", "unsaved", "relaid"]:
 		d.erase(mark)
-	d["format"] = FORMAT
+	d["format"] = format_of(d)
 	return JSON.stringify(d, "\t")
 
 
@@ -183,7 +196,10 @@ static func text_of(data: Dictionary) -> String:
 ## new file could not be written whole.
 static func write(kind: String, data: Dictionary) -> bool:
 	var id := str(data.get("id", ""))
-	if data.get("newer", false) or not write_text(kind, id, text_of(data)):
+	if data.get("newer", false):
+		trouble = "Could not save: a newer game wrote this " + str(WORDS.get(kind, "save"))
+		return false
+	if not write_text(kind, id, text_of(data)):
 		return false
 	data.erase("unsaved")
 	return true
@@ -191,10 +207,14 @@ static func write(kind: String, data: Dictionary) -> bool:
 
 ## The same with the text already made (`text_of`), under the name `id`.
 static func write_text(kind: String, id: String, text: String) -> bool:
+	trouble = "Could not save: the disk may be full"
 	if not good_id(kind, id) or not (only.is_empty() or [kind, id] in only):
 		return false
 	DirAccess.make_dir_recursive_absolute(folder(kind))
 	var file := path(kind, id)
+	if kind == WORLDS and text.contains("\n\t\"format\": %d" % WORLD_FORMAT) and not _keep_older(id):
+		trouble = "Not saved: no spare copy of the older world could be made"
+		return false
 	var f := FileAccess.open(file + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return false
@@ -215,7 +235,43 @@ static func write_text(kind: String, id: String, text: String) -> bool:
 				return false
 		else:
 			DirAccess.remove_absolute(file)
-	return DirAccess.rename_absolute(file + ".tmp", file) == OK
+	if DirAccess.rename_absolute(file + ".tmp", file) != OK:
+		return false
+	trouble = ""
+	return true
+
+
+## Before a world is written in the new way for the first time, the file an older game wrote is copied to saves/older/worlds/
+## and stays there: an older copy of the game can't open the new one. It is never written over: if another file has its
+## name (a spare that was put back and played on), it takes the next free one. False if there is something to keep and it
+## could not be copied whole. (What is kept is what would be read: the save, or its backup where the save is damaged.)
+static func _keep_older(id: String) -> bool:
+	var from := path(WORLDS, id)
+	var was := _read_file(from, WORLDS, id)
+	if was.is_empty():
+		from += ".bak"
+		was = _read_file(from, WORLDS, id)
+	if was.is_empty() or int(was["format"]) >= WORLD_FORMAT:
+		return true
+	var bytes := FileAccess.get_file_as_bytes(from)
+	var bin := "%s/%s/%s" % [root, OLDER, WORLDS]
+	DirAccess.make_dir_recursive_absolute(bin)
+	var n := 1
+	var to := "%s/%s.json" % [bin, id]
+	while FileAccess.file_exists(to):
+		if FileAccess.get_file_as_bytes(to) == bytes:
+			return true
+		n += 1
+		to = "%s/%s_older_%d.json" % [bin, id, n]
+	var f := FileAccess.open(to, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(bytes)
+	f.close()
+	if FileAccess.get_file_as_bytes(to) == bytes:
+		return true
+	DirAccess.remove_absolute(to)
+	return false
 
 
 ## Takes a save off the lists. Its file and its backup are moved to saves/deleted/, not destroyed, so a save deleted

@@ -46,6 +46,7 @@ extends "res://scripts/game_base.gd"
 ## To see one map again without saving anything, give its number:
 ##   godot --path . -- highlands seed=123456
 
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -285,6 +286,8 @@ func begin() -> void:
 	if not Net.online():
 		Sim.shuffle()
 	if not world_save.is_empty():
+		SaveCount.bring_up(world_save)      # (an older save counts its tiles another way)
+	if not world_save.is_empty():
 		world_seed = int(world_save.get("seed", 0))
 		new_world = bool(world_save.get("unsaved", false)) or world_seed <= 0
 	else:
@@ -391,7 +394,7 @@ func lay_land() -> void:
 	if deep_plan.get("ok", false):
 		spoken.append(deep_plan["front"])          # (before the sealed shaft)
 	if quarry_plan.get("camp") is Vector2:
-		spoken.append(Vector2i(quarry_plan["camp"]))
+		spoken.append(Vector2i(quarry_plan["camp"].floor()))
 	spoken.append_array(quarry_plan.get("fall", []))
 	for c in den_plan.get("caches", []):
 		spoken.append(c["tile"] if c is Dictionary else c)
@@ -513,7 +516,7 @@ func _fill_out(fits: bool) -> void:
 func _worth_the_walk() -> Array:
 	var out: Array = [map.spawn]
 	for name in map.sites:
-		out.append(Vector2i(map.sites[name]["at"]))
+		out.append(Vector2i(map.sites[name]["at"].floor()))
 	for s in waystone_plan + stash_plan + (sites_plan.get("sites", []) as Array) + (sites_plan.get("streams", []) as Array):
 		out.append(s["tile"])
 	return out
@@ -1464,6 +1467,7 @@ func _character_now(i: int) -> Dictionary:
 ## things stand with Pip, the quests and the waystone.
 func _world_now() -> Dictionary:
 	world_save["seed"] = world_seed
+	world_save["count"] = SaveCount.NOW
 	world_save["land"] = WorldGen.GEN
 	world_save["form"] = map.form
 	world_save["lay"] = map_lay
@@ -1564,7 +1568,7 @@ func save_now(leaving := false, tell := true) -> bool:
 		return keeper.save(leaving, tell) if keeper != null else true
 	var now := Time.get_unix_time_from_system()
 	var wrote := false
-	var failed := false
+	var failed := ""
 	for pair in _saves_now():
 		var d: Dictionary = pair[1]
 		var id := str(d.get("id", ""))
@@ -1579,17 +1583,17 @@ func save_now(leaving := false, tell := true) -> bool:
 			saves_written += 1
 			wrote = true
 		else:
-			failed = true
+			failed = Save.trouble
 	save_clock = 0.0
-	if failed:
-		save_word = "Could not save: the disk may be full"
+	if failed != "":
+		save_word = failed
 		save_failed = true
 		save_note = 6.0
 	elif wrote and tell:
 		save_word = "Saved"
 		save_failed = false
 		save_note = SAVE_NOTE
-	return not failed
+	return failed == ""
 
 
 ## The clock: how long each save has been played, and the autosave.

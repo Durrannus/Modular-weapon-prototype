@@ -53,7 +53,7 @@ var spots := {}                      # a page's name -> the node it lies in
 var paid := false                    # has the smith all of them, and the Memory for it been given?
 var _look := 0.0
 var _shelf: Node2D                   # his stone, with what he has on it
-var _shelf_tile := Vector2i(-1, -1)
+var _shelf_tile := LandMap.NOWHERE
 
 
 static func item(kind: String) -> String:

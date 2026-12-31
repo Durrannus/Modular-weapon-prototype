@@ -203,8 +203,8 @@ func _look_about() -> void:
 	if game.homes != null:
 		for l in game.homes.lights():
 			_add_light(Vector2(l["x"], l["y"]) * 2.0, 22.0, area)
-	var a := tile_of(area.position) / 16
-	var b := tile_of(area.end) / 16
+	var a := LandMap.tile_at(floori(area.position.x / TILE), floori(area.position.y / TILE))
+	var b := LandMap.tile_at(floori(area.end.x / TILE), floori(area.end.y / TILE))
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			for l in map.lamps_in(x, y):

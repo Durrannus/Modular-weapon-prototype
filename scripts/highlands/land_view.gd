@@ -413,7 +413,7 @@ func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
 	var wide := 0.0
 	var tex: Texture2D
 	# (on a way: the way's own earth over its foot where the grass is worn off, painted_land.gd `_on_way`)
-	var own := Painted.feet_on_way(map, pc, v, snow, Vector2i((foot * MAP_UNIT / UNIT).round()), flip)
+	var own := Painted.feet_on_way(map, pc, v, snow, Vector2i((foot * MAP_UNIT / UNIT + Vector2(0.5, 0.5)).floor()), flip)
 	if own != null:
 		tex = ImageTexture.create_from_image(own)
 		fx = float(int(Painted.pieces[pc]["stands_x"]) + Painted.FEET_M)
@@ -445,7 +445,7 @@ func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
 
 ## The picture of a thing that stands on the land now (null if its chunk is not shown).
 func sprite_of(t: Dictionary) -> Sprite2D:
-	var key := LandMap.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX))
+	var key := LandMap.chunk_of(int(t["x"]), int(t["y"]))
 	if not chunks.has(key):
 		return null
 	return chunks[key]["by_thing"].get(LandMap.thing_key(t), null)
@@ -454,7 +454,7 @@ func sprite_of(t: Dictionary) -> Sprite2D:
 ## A thing was taken off the land or put on it (a pine felled, its stump left): the things of its chunk are stood
 ## again, and what stops you there is made again. Nothing is painted.
 func things_changed(foot: Vector2) -> void:
-	var key := LandMap.chunk_key(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX))
+	var key := LandMap.chunk_of(floori(foot.x), floori(foot.y))
 	if solid != null:
 		solid.changed(key)
 	_restand(key)

@@ -694,7 +694,7 @@ func _saved() -> void:
 	var plan: Array = g.stash_plan
 	var nib: Dictionary = g.den.nib.data()
 	_check(world["stashes"].size() == plan.size() and int(world["stashes"][0][3]) == 1 and int(world["stashes"][1][3]) == 0, "the world's save has where each bundle lies and which is undone")
-	for bad in [[1, [2], ["a", "b", "ashen_locket", 0]], [[0, 0, "no such thing", 0]], [[-4, 9, "ashen_locket", 1]]]:
+	for bad in [[1, [2], ["a", "b", "ashen_locket", 0]], [[0, 0, "no such thing", 0]], [[-900, 9, "ashen_locket", 1]]]:
 		_check(StashPlan.make(g.map, [], [], {}, bad).is_empty(), "a broken save is no trouble")
 	_check(nib["caches"].size() == 1 and nib["caches"][0][2] == "found", "and the cross Pip made")
 	# Words.

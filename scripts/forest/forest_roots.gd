@@ -227,7 +227,7 @@ func shut() -> void:
 			gen.map.thick[ForestMap.key(t.x, t.y)] = ForestMap.ROOTS
 		var piece := {"piece": ["roots_a", "roots_b"][dice.randi() % 2], "at": Vector2((xs.min() + xs.max() + 1) * 0.5, at.y + 0.9), "flip": dice.randf() < 0.5}
 		gen.map.stood.append(piece)
-		gen.map.roots.append({"at": at, "tiles": tiles, "stands": piece, "cut": false, "secret": Vector2i(f["secret"]) + O if f["secret"] != null else Vector2i(-1, -1), "holds": ""})
+		gen.map.roots.append({"at": at, "tiles": tiles, "stands": piece, "cut": false, "secret": Vector2i(f["secret"]) + O if f["secret"] != null else ForestMap.NOWHERE, "holds": ""})
 
 
 ## What the secret glades hold, and the word of all of it for the maps.
@@ -235,7 +235,7 @@ func tell() -> void:
 	var k := 0
 	for r in gen.map.roots:
 		gen.map.spots.append({"kind": "roots", "at": r["at"], "where": "roots", "what": ""})
-		if r["secret"].x < 0:
+		if r["secret"] == ForestMap.NOWHERE:
 			continue
 		r["holds"] = HOLDS[k % HOLDS.size()]
 		k += 1

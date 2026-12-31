@@ -123,7 +123,7 @@ func _worlds() -> void:
 	_check(g.home_trees.is_empty(), "and still after it is saved by this version")
 	await _leave(g)
 	# Rubbish in a save does no harm.
-	_check(NearHome.from_save(plain, [1, ["pine_0"], ["lantern", 5, 5, 0], ["pine_0", -900, 5, 0], ["pine_0", 1600.0, 1600.0, 1.0]]).size() == 1 and NearHome.from_save(plain, "x").is_empty(), "odd lines in a save are left out")
+	_check(NearHome.from_save(plain, [1, ["pine_0"], ["lantern", 5, 5, 0], ["pine_0", -9000, 5, 0], ["pine_0", 1600.0, 1600.0, 1.0]]).size() == 1 and NearHome.from_save(plain, "x").is_empty(), "odd lines in a save are left out")
 
 
 # --- The others who use that ground --------------------------------------------------------------

@@ -1111,9 +1111,9 @@ static func plant_box(g: Dictionary) -> Rect2:
 
 func _wear_key(t: Dictionary) -> int:
 	if t.has("extra"):
-		return -2000000000 - extras.find(t["extra"])
+		return -3000000000 - extras.find(t["extra"])
 	if t.has("plant"):
-		return -500000000 - LandMap.plant_key(int(t["plant"]["x"]), int(t["plant"]["y"]))
+		return -1000000000 - LandMap.plant_key(int(t["plant"]["x"]), int(t["plant"]["y"]))
 	if t.has("tile"):
 		return LandMap.key(int(t["tile"].x), int(t["tile"].y))
 	return -1 - LandMap.thing_key(t["thing"])
@@ -1298,7 +1298,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 	else:
 		var thing: Dictionary = t["thing"]
 		var foot := Vector2(float(thing["x"]), float(thing["y"]))
-		var ground := Vector2i(int(foot.x) / LandMap.TILE_PX, int(foot.y) / LandMap.TILE_PX)      # its shadow is painted into the ground
+		var ground := LandMap.tile_at(floori(foot.x), floori(foot.y))      # its shadow is painted into the ground
 		if str(t["class"]) in TREES:
 			var lands := _fell(thing, p.global_position)
 			map.remove_thing(thing)
@@ -1378,7 +1378,7 @@ func _gather(i: int, t: Dictionary) -> void:
 	h.pause = HIT_STOP * 0.6
 	map.pick(int(g["x"]), int(g["y"]), REGROW)
 	var foot := Vector2(float(g["x"]), float(g["y"]))
-	land.changed(Vector2i(int(g["x"]) / LandMap.TILE_PX, int(g["y"]) / LandMap.TILE_PX))
+	land.changed(LandMap.tile_at(int(g["x"]), int(g["y"])))
 	var at := (foot + Vector2(0, -3)) * UNIT
 	var cols := _cols(item)
 	_burst(at, 5, cols)
@@ -1397,7 +1397,7 @@ func _gather(i: int, t: Dictionary) -> void:
 ## The plants whose time has come grow back, and their ground is painted again (the game calls it now and then).
 func grow_back() -> void:
 	for foot in map.grow_back():
-		land.changed(Vector2i((foot as Vector2i).x / LandMap.TILE_PX, (foot as Vector2i).y / LandMap.TILE_PX))
+		land.changed(LandMap.tile_at((foot as Vector2i).x, (foot as Vector2i).y))
 	regrow_trees()
 
 
@@ -1482,10 +1482,10 @@ func regrow_trees() -> int:
 			map.put_back(int(key))           # (nothing to put back: it stops waiting)
 			continue
 		var foot := Vector2(float(t["x"]), float(t["y"]))
-		var tile := Vector2i(int(foot.x) / LandMap.TILE_PX, int(foot.y) / LandMap.TILE_PX)
+		var tile := LandMap.tile_at(floori(foot.x), floori(foot.y))
 		if not map.walkable(tile.x, tile.y) or seen(foot):
 			continue
-		for s in map.things_in(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX)):
+		for s in map.things_in(tile.x >> 4, tile.y >> 4):
 			if is_stump(str(s["n"])) and LandMap.thing_key(s) == int(key):
 				map.remove_thing(s)
 				break

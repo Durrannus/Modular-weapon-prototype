@@ -308,7 +308,7 @@ func _always_back() -> void:
 		_check(await see_her.call(), "(%s) and is in her lair again, whole, with the mouthpiece" % way)
 	# She is out hunting when the world is saved and opened again.
 	await _come_unseen(g, "hall")
-	var kept: Dictionary = {"seed": WORLD, "land": WorldGen.GEN, "den_maze": DenPlan.Maze.data(g.den_plan["maze"]), "den_mouth": DenPlan.data(g.den_plan)}
+	var kept: Dictionary = {"seed": WORLD, "land": WorldGen.GEN, "count": SaveCount.NOW, "den_maze": DenPlan.Maze.data(g.den_plan["maze"]), "den_mouth": DenPlan.data(g.den_plan)}
 	kept.merge(JSON.parse_string(JSON.stringify(g.den.world_data())))
 	await _end(g)
 	g = _game(WORLD, 1, true, kept)

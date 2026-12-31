@@ -113,7 +113,11 @@ func _tile_in(area: Rect2) -> Vector2i:
 
 
 func _chunk_in(area: Rect2) -> Vector2i:
-	return _tile_in(area) / CHUNK
+	return _chunk_of(_tile_in(area))
+
+
+func _chunk_of(t: Vector2i) -> Vector2i:
+	return Vector2i(t.x >> 4, t.y >> 4)
 
 
 ## A place for one of this kind somewhere in `area`, or {}; whether it may be there is for critters.gd to say.
@@ -338,7 +342,7 @@ func next_goal(kind: String, feet: Vector2, _d: RandomNumberGenerator) -> Dictio
 	if kind != "dragonfly":
 		return flower_in(round_it)
 	if dice.randf() < 0.3:
-		var ch := tile_of(feet) / CHUNK
+		var ch := _chunk_of(tile_of(feet))
 		for t in map.things_in(ch.x, ch.y):
 			var at := Vector2(t["x"], t["y"]) * 2.0
 			if str(t.get("n", "")).begins_with("reeds_") and round_it.has_point(at) and dice.randf() < 0.4:

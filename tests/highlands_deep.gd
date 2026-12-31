@@ -8,6 +8,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Plan := preload("res://scripts/highlands/deep_quarry_plan.gd")
@@ -712,7 +713,7 @@ func _older() -> void:
 		var a = Highlands.new()
 		a.world_seed = s
 		a.lay_land()
-		var save := {"seed": s, "land": a.world_save.get("land", 0), "dug": []}
+		var save := {"seed": s, "land": a.world_save.get("land", 0), "count": SaveCount.NOW, "dug": []}
 		var m: Vector2i = a.deep_plan["middle"]
 		for x in range(m.x - 12, m.x + 13):
 			save["dug"].append(LandMap.key(x, m.y))

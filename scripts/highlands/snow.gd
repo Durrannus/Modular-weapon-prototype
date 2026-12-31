@@ -133,10 +133,10 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 	var rx := float(p.get("rx", 8.0))
 	var ry := float(p.get("ry", 6.0))
 	var want := Vector2(at.x, at.y - ry)            # the middle of the Den's north side
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := 1e9
-	for ty in range(int(at.y - ry - 6.0), int(at.y + 2.0)):
-		for tx in range(int(at.x - rx - 2.0), int(at.x + rx + 3.0)):
+	for ty in range(floori(at.y - ry - 6.0), floori(at.y + 2.0)):
+		for tx in range(floori(at.x - rx - 2.0), floori(at.x + rx + 3.0)):
 			var d := Vector2(tx + 0.5, ty + 0.5).distance_to(want)
 			var backed := Painted.ON and _den_backed(m, tx, ty)
 			if Painted.ON and not backed:
@@ -148,17 +148,17 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 	var tunnels: bool = site.has("den_mouth")         # (den_plan.gd cut the Den's tunnels: their mouth is den.gd's, and can be walked into)
 	if tunnels:
 		best = site["den_mouth"]
-	if best.x < 0:
+	if best == LandMap.NOWHERE:
 		return Vector2.INF
 	var foot := Vector2(best.x * 16 + 8, best.y * 16 + (2 if Painted.ON else 12))      # (the painted mouth is set into the rock's foot, not out on the snow: version 142)
 	if not tunnels:
-		m.stamp_thing({"n": "den", "x": int(foot.x), "y": int(foot.y), "f": false})
+		m.stamp_thing({"n": "den", "x": floori(foot.x), "y": floori(foot.y), "f": false})
 	# The trodden ground in front of the mouth, and three lines of paw prints leading off from it (the Art builder's
 	# own preview lays them like this).
-	m.stamp_decal({"n": "trample", "x": int(foot.x) - 5, "y": int(foot.y) + 7})
-	m.stamp_decal({"n": "tracks_e", "x": int(foot.x) + 26, "y": int(foot.y) + 12})
-	m.stamp_decal({"n": "tracks_se", "x": int(foot.x) + 16, "y": int(foot.y) + 18})
-	m.stamp_decal({"n": "tracks_ne", "x": int(foot.x) - 76, "y": int(foot.y) + 4})
+	m.stamp_decal({"n": "trample", "x": floori(foot.x) - 5, "y": floori(foot.y) + 7})
+	m.stamp_decal({"n": "tracks_e", "x": floori(foot.x) + 26, "y": floori(foot.y) + 12})
+	m.stamp_decal({"n": "tracks_se", "x": floori(foot.x) + 16, "y": floori(foot.y) + 18})
+	m.stamp_decal({"n": "tracks_ne", "x": floori(foot.x) - 76, "y": floori(foot.y) + 4})
 	# The painted look has no such prints: there the way out of the mouth is trodden to slush instead (version 142; the
 	# painter reads it, the land itself is the same land).
 	var way := {}

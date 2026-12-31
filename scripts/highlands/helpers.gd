@@ -19,6 +19,7 @@ extends RefCounted
 
 ## A helper -> their name, the bed that makes a room theirs, everything it must have standing in it, and the one
 ## special piece that unlocks their best stock (never needed to move in).
+const LandMap := preload("res://scripts/highlands/land_map.gd")
 const HELPERS := {
 	"pip": {"name": "Pip", "bed": "bedroll", "needs": ["tin_lantern", "bedroll", "table", "chair"], "special": "goat_rug"},
 }
@@ -149,13 +150,13 @@ static func missing_words(who: String, room: Dictionary) -> String:
 
 
 ## The tile `who` stands on in their room: in front of the table, or the free tile nearest to there; not beside a door
-## (nobody is stood in a doorway) if any other will do. (-1, -1) if the room is full.
+## (nobody is stood in a doorway) if any other will do. LandMap.NOWHERE if the room is full.
 static func stand(homes, room: Dictionary) -> Vector2i:
 	var at := Vector2.INF
 	for k in homes.things:
 		if (room["tiles"] as Dictionary).has(k) and str(homes.things[k]["id"]) == "table":
 			at = Vector2(homes.tile_at(int(k))) + Vector2(0.4, 1.0)
-	var best := Vector2i(-1, -1)
+	var best := LandMap.NOWHERE
 	var best_d := INF
 	for k in room["tiles"]:
 		var t: Vector2i = homes.tile_at(int(k))

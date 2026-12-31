@@ -156,7 +156,7 @@ func _walls(g, s: Vector2i) -> Vector2i:
 	for i in 8:
 		for t in [s + Vector2i(i, 0), s + Vector2i(i, 7), s + Vector2i(0, i), s + Vector2i(7, i)]:
 			if not g.homes.walls.has(Build.key(t)) and t != s + Vector2i(4, 7):
-				g.homes.put("wall_wood", t, Vector2i(-1, -1), 0, -1, true)
+				g.homes.put("wall_wood", t, LandMap.NOWHERE, 0, -1, true)
 	return s + Vector2i(4, 7)
 
 
@@ -173,7 +173,7 @@ func _middle(t: Vector2i) -> Vector2:
 func _furnish(g, s: Vector2i, without: Array = []) -> void:
 	for row in [["floor_plank", Vector2i(1, 1)], ["tin_lantern", Vector2i(1, 1)], ["table", Vector2i(3, 2)], ["chair", Vector2i(5, 2)], ["bedroll", Vector2i(6, 1)]]:
 		if not without.has(row[0]):
-			_check(g.homes.put(str(row[0]), s + (row[1] as Vector2i), Vector2i(-1, -1), 0, -1, true) == "", "(the %s goes in)" % row[0])
+			_check(g.homes.put(str(row[0]), s + (row[1] as Vector2i), LandMap.NOWHERE, 0, -1, true) == "", "(the %s goes in)" % row[0])
 
 
 # --- He asks, the players build, he moves in ------------------------------------------------------
@@ -219,13 +219,13 @@ func _moving_in() -> void:
 	await _frames(20)
 	_check(folk.room_lacks.filter(func(r): return bool(r[1])).map(func(r): return r[0]) == ["Tin lantern", "Hare-hide bedroll"], "what is there already is ticked while the doorway is still open")
 	_check(folk.room_bed < 0 and not folk.shop_open() and not (folk._rooms as Array).any(func(r): return bool(r["ok"])), "no door, no room")
-	b.put("door_wood", door, Vector2i(-1, -1), 0, -1, true)
+	b.put("door_wood", door, LandMap.NOWHERE, 0, -1, true)
 	await _frames(20)
 	_check(folk.room_lacks.filter(func(r): return not bool(r[1])).map(func(r): return r[0]) == ["Table", "Chair"], "with a door on, the list wants the table and the chair (%s)" % str(folk.room_lacks))
 	_check(folk.room_words() == [Folk.ROOM_LACKS % "a table and a chair"], "and so does he (\"%s\")" % str(folk.room_words()))
 	_check(not folk.shop_open() and folk.pip_home() == camp, "he does not move in without them")
-	b.put("table", s + Vector2i(3, 2), Vector2i(-1, -1), 0, -1, true)
-	b.put("chair", s + Vector2i(5, 2), Vector2i(-1, -1), 0, -1, true)
+	b.put("table", s + Vector2i(3, 2), LandMap.NOWHERE, 0, -1, true)
+	b.put("chair", s + Vector2i(5, 2), LandMap.NOWHERE, 0, -1, true)
 	await _frames(20)
 	_check(folk.room_bed == Build.key(s + Vector2i(6, 1)) and folk.room_ok and folk.shop_open(), "the last chair in, the room is his and his shop is open")
 	_check(str(g.loot.said).begins_with("Pip's room is done") and folk._moving > 0.0 and folk.pip_actor.modulate.a < 1.0, "the screen says so, and he fades from the cave mouth (\"%s\")" % str(g.loot.said))
@@ -264,8 +264,8 @@ func _moving_in() -> void:
 	_down(g, s + Vector2i(7, 3), "wall")
 	await _frames(20)
 	_check(folk.room_words()[0].contains("needs rock or joined walls all round and a table"), "a wall gone too, he wants it shut in (\"%s\")" % folk.room_words()[0])
-	b.put("wall_wood", s + Vector2i(7, 3), Vector2i(-1, -1), 0, -1, true)
-	b.put("table", s + Vector2i(3, 2), Vector2i(-1, -1), 0, -1, true)
+	b.put("wall_wood", s + Vector2i(7, 3), LandMap.NOWHERE, 0, -1, true)
+	b.put("table", s + Vector2i(3, 2), LandMap.NOWHERE, 0, -1, true)
 	await _frames(20)
 	_check(folk.shop_open() and folk.room_tile == stood and folk._moving == 0.0, "both back, the shop is open again")
 	b.use_door(Build.key(door), -1)
@@ -275,7 +275,7 @@ func _moving_in() -> void:
 	_down(g, s + Vector2i(6, 1))
 	await _frames(MOVED + 20)
 	_check(folk.room_bed < 0 and folk.pip_home() == camp and not folk.shop_open() and b.lived_in.is_empty() and b.standers.is_empty(), "his bed taken, he is back at the cave mouth, his shop shut")
-	b.put("bedroll", s + Vector2i(1, 3), Vector2i(-1, -1), 0, -1, true)
+	b.put("bedroll", s + Vector2i(1, 3), LandMap.NOWHERE, 0, -1, true)
 	await _frames(MOVED + 20)
 	_check(folk.room_bed == Build.key(s + Vector2i(1, 3)) and folk.shop_open() and folk.pip_home() != camp, "a bed laid there again, he comes back")
 	# A player's own room, finished as his is, is not taken while there is one without a bed of theirs.
@@ -298,7 +298,7 @@ func _rug() -> void:
 		folk.found["rug_asked"] = true
 		folk._show()
 		var s := _site(g, 9, 10)
-		b.put("door_wood", _walls(g, s), Vector2i(-1, -1), 0, -1, true)
+		b.put("door_wood", _walls(g, s), LandMap.NOWHERE, 0, -1, true)
 		_furnish(g, s)
 		await _frames(MOVED + 10)
 		_check(folk.shop_open() and folk.room_tile.x > 0, "(he has his room)")
@@ -306,7 +306,7 @@ func _rug() -> void:
 		var bag = g.tools.bag_of(0)
 		if way == "laid":
 			# Laid somewhere else it is only a rug.
-			b.put("goat_rug", s + Vector2i(2, 8), Vector2i(-1, -1), 0, -1, true)
+			b.put("goat_rug", s + Vector2i(2, 8), LandMap.NOWHERE, 0, -1, true)
 			await _frames(10)
 			_check(b.taken.has(Build.key(s + Vector2i(3, 8))) and not g.loot.knows(0, "bronze") and not folk.found.has("rug"), "the rug laid outside his room teaches nothing")
 			_down(g, s + Vector2i(2, 8))
@@ -351,7 +351,7 @@ func _saved() -> void:
 	g.save_now()
 	var none := Save.read(Save.WORLDS, str(where["id"]))
 	_check(int(none["folk"]["room"]) == -1 and none["folk"]["kept_open"] == false, "a world where he has no room yet is saved so")
-	g.homes.put("door_wood", _walls(g, s), Vector2i(-1, -1), 0, -1, true)
+	g.homes.put("door_wood", _walls(g, s), LandMap.NOWHERE, 0, -1, true)
 	_furnish(g, s)
 	await _frames(MOVED + 10)
 	var stood: Vector2i = g.folk.room_tile

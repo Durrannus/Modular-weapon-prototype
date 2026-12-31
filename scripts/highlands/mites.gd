@@ -78,14 +78,14 @@ static func make(m: LandMap, groups: Array, shut := {}) -> Array:
 		var at := cave + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf_range(FROM * FROM, FAR * FAR))
 		var many := rng.randi_range(2, 4)
 		var y := floori(at.y)
-		if y < 4 or y >= LandMap.SIZE - 4:
+		if y < LandMap.LOW + 4 or y >= LandMap.END - 4:
 			continue
-		var t := Vector2i(-1, -1)
-		for x in range(clampi(floori(at.x), 4, LandMap.SIZE - 5), clampi(floori(at.x) + 40, 4, LandMap.SIZE - 4)):
+		var t := LandMap.NOWHERE
+		for x in range(clampi(floori(at.x), LandMap.LOW + 4, LandMap.END - 5), clampi(floori(at.x) + 40, LandMap.LOW + 4, LandMap.END - 4)):
 			if GIVES.has(m.kind(x, y)) and m.walkable(x, y + 1):
 				t = Vector2i(x, y)
 				break
-		if t.x < 0 or m.veil_at(t.x, t.y) >= 0 or m.veil_at(t.x, t.y + 1) >= 0:
+		if t == LandMap.NOWHERE or m.veil_at(t.x, t.y) >= 0 or m.veil_at(t.x, t.y + 1) >= 0:
 			continue
 		var here := Vector2(t)
 		if here.distance_to(cave) < FROM or keep.any(func(k): return here.distance_to(k[0]) < k[1]) or out.any(func(n): return here.distance_to(Vector2(n["ore"])) < APART):

@@ -154,7 +154,7 @@ static func _ways(open: Dictionary, from: Vector2i, wide: bool, salt: int, most:
 			var n := t + d
 			if not open.has(n) or (wide and not (open.has(n + Vector2i(1, 0)) and open.has(n + Vector2i(0, 1)) and open.has(n + Vector2i(1, 1)))):
 				continue
-			var c := float(cost[t]) + 1.0 + BEND * 2.0 * _hash(n / 2, salt)
+			var c := float(cost[t]) + 1.0 + BEND * 2.0 * _hash(Vector2i(n.x >> 1, n.y >> 1), salt)
 			if c < float(cost.get(n, INF)):
 				cost[n] = c
 				steps[n] = int(steps[t]) + 1

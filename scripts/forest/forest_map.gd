@@ -5,7 +5,7 @@ extends "res://scripts/highlands/land_map.gd"
 ## A forest's walls are its trees. A tile under close trees keeps the ground it stands on in `kinds` (the painter paints
 ## moss and fern there) and is shut by `thick`; rock and water shut as they do everywhere.
 
-const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the map's 768 x 768 tiles
+const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the land's tiles (while it is a land of its own)
 const RIM := 3                                 # this near the edge of the forest's ground rock is never dug
 const ORES := ["", "iron_ore", "coal"]         # what a tile's ore gives, by `ores`
 
@@ -16,10 +16,10 @@ const GROUNDS := ["The old woods", "The bog", "The thorns", "The iron hills", "T
 ## What shuts a tile besides rock and water.
 enum { CLEAR, TREES, BRAMBLES, BURNT, WALL, TRUNK, ROOTS }
 
-var grounds := PackedByteArray()      # SIZE x SIZE: which of the six grounds (and the moor's edge) a tile is
-var thick := PackedByteArray()        # SIZE x SIZE: CLEAR, or what stands on it so close that nobody gets through
-var ores := PackedByteArray()         # SIZE x SIZE: 1 iron, 2 coal, in the hills' rock
-var burn := PackedByteArray()         # SIZE x SIZE: how scorched, 0 to 255 (the side that looks to the Ashen Fields)
+var grounds := PackedByteArray()      # by `key`: which of the six grounds (and the moor's edge) a tile is
+var thick := PackedByteArray()        # by `key`: CLEAR, or what stands on it so close that nobody gets through
+var ores := PackedByteArray()         # by `key`: 1 iron, 2 coal, in the hills' rock
+var burn := PackedByteArray()         # by `key`: how scorched, 0 to 255 (the side that looks to the Ashen Fields)
 var places: Array = []                # [{id, name, at, door, rx, ry, reach}] in tiles (forest_gen.gd PLACES)
 var glades: Array = []                # the open spots the ways join: [{at, r, place, ground, holds}]
 var ways: Array = []                  # [{a, b, line: tiles down its middle, main: worn by many feet, holds}]
@@ -41,7 +41,7 @@ func _init(fresh := true) -> void:
 		return
 	kinds.fill(GRASS)
 	for bytes in [grounds, thick, ores, burn]:
-		bytes.resize(SIZE * SIZE)
+		bytes.resize(COUNT)
 	thick.fill(TREES)
 	region = AREA
 

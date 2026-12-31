@@ -13,7 +13,7 @@ extends RefCounted
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 
-const NONE := Vector2i(-1, -1)
+const NONE := LandMap.NOWHERE
 const FROM := 70.0                   # the keeper sits at least this far from the cave (tiles) ...
 const TO := 150.0                    # ... and at most this
 const TRIES := 6000

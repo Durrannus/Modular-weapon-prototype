@@ -140,8 +140,8 @@ static func _halves(laid: Dictionary, walled: Dictionary, cache: Dictionary, tx:
 ## The floor at a pixel of the world (0: none): its tile's half, less the nibbled rim (stone: bites along every side
 ## that ends on bare ground; planks: only at their ends, left and right).
 static func _floor_px(laid: Dictionary, walled: Dictionary, cache: Dictionary, wx: int, wy: int) -> int:
-	var tx := wx / T
-	var ty := wy / T
+	var tx := floori(float(wx) / T)
+	var ty := floori(float(wy) / T)
 	var u := wx - tx * T
 	var v := wy - ty * T
 	var h := _halves(laid, walled, cache, tx, ty)
@@ -233,7 +233,7 @@ static func _floors(m, x0: int, y0: int, out: PackedByteArray, O: PackedByteArra
 						for d in [[-1, 0], [1, 0], [0, -1], [0, 1]]:
 							var nx := wx + int(d[0])
 							var ny := wy + int(d[1])
-							if _floor_px(laid, walled, cache, nx, ny) != 0 or walled.has(LandMap.key(nx / T, ny / T)):
+							if _floor_px(laid, walled, cache, nx, ny) != 0 or walled.has(LandMap.key(floori(float(nx) / T), floori(float(ny) / T))):
 								continue
 							var rx := nx - ox + PL
 							var ry := ny - oy + PL
@@ -248,7 +248,7 @@ static func _floors(m, x0: int, y0: int, out: PackedByteArray, O: PackedByteArra
 						continue
 					var t: Array = stone if mat == Pieces.STONE else plank
 					var data: PackedByteArray = t[0]
-					var si := ((wy % int(t[2])) * int(t[1]) + (wx % int(t[1]))) * 4
+					var si := (posmod(wy, int(t[2])) * int(t[1]) + posmod(wx, int(t[1]))) * 4
 					var k := 1.0
 					# The contact shade under standing rock (the painter's own, laid again over the floor).
 					for up in range(1, 8):

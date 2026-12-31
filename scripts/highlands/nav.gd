@@ -43,7 +43,7 @@ const LOOK := 6000               # when ground is shut, how many tiles are looke
 func setup(map_: LandMap) -> void:
 	var t0 := Time.get_ticks_usec()
 	map = map_
-	region = map.region.grow(2).intersection(Rect2i(0, 0, LandMap.SIZE, LandMap.SIZE))
+	region = map.region.grow(2).intersection(LandMap.WHOLE)
 	grid.region = region
 	grid.cell_size = Vector2(TILE, TILE)
 	grid.offset = Vector2(TILE, TILE) * 0.5
@@ -326,7 +326,7 @@ func nearest_free(tile: Vector2i, far := 4) -> Vector2i:
 	if is_free(tile):
 		return tile
 	for r in range(1, far + 1):
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var best_d := INF
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
@@ -338,9 +338,9 @@ func nearest_free(tile: Vector2i, far := 4) -> Vector2i:
 					if d < best_d:
 						best_d = d
 						best = at
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			return best
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## The way from one place to another, as the middles of the tiles to walk through (world units), the first being
@@ -349,12 +349,12 @@ func nearest_free(tile: Vector2i, far := 4) -> Vector2i:
 func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var a := nearest_free(tile_of(from))
 	var b := nearest_free(tile_of(to))
-	if a.x < 0 or b.x < 0:
+	if a == LandMap.NOWHERE or b == LandMap.NOWHERE:
 		return PackedVector2Array()
 	if not joined(a, b):
 		# No way there: the way goes to the nearest tile round it that can be got to, if one is near.
 		b = _nearest_joined(a, b, 10)
-		if b.x < 0:
+		if b == LandMap.NOWHERE:
 			return PackedVector2Array()
 	return grid.get_point_path(a, b, true)
 
@@ -362,7 +362,7 @@ func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 ## The free tile nearest to `to`, within `far` tiles of it, that can be walked to from `from`. (-1, -1) if none.
 func _nearest_joined(from: Vector2i, to: Vector2i, far: int) -> Vector2i:
 	for r in range(1, far + 1):
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var best_d := INF
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
@@ -372,16 +372,16 @@ func _nearest_joined(from: Vector2i, to: Vector2i, far: int) -> Vector2i:
 				if is_free(at) and float(i * i + j * j) < best_d and joined(from, at):
 					best_d = float(i * i + j * j)
 					best = at
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			return best
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## How many tiles the way from one place to another is (-1 if there is none).
 func steps(from: Vector2, to: Vector2) -> int:
 	var a := nearest_free(tile_of(from))
 	var b := nearest_free(tile_of(to))
-	if a.x < 0 or b.x < 0 or not joined(a, b):
+	if a == LandMap.NOWHERE or b == LandMap.NOWHERE or not joined(a, b):
 		return -1
 	var p := grid.get_id_path(a, b, false)
 	return p.size() - 1 if not p.is_empty() else -1

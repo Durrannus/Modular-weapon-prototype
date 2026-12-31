@@ -102,7 +102,7 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], taken
 		if turn[1]:
 			mouths = mouths.filter(func(m): return m[1] == Vector2i.UP)
 		var reach := _reach(off, from, W, mouths)
-		var mid := Vector2i(-1, -1)
+		var mid := LandMap.NOWHERE
 		var best := INF
 		for t: Vector2i in reach:
 			var d := Vector2(t - c).length_squared() + float(t.y) * 0.001 + float(t.x) * 0.000001
@@ -110,7 +110,7 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], taken
 					and off[(t.y - from.y) * W + t.x - from.x] >= ALONE:
 				best = d
 				mid = t
-		if mid.x >= 0:
+		if mid != LandMap.NOWHERE:
 			var way := _way(off, from, W, mid, mouths)
 			if least.is_empty() or (way["line"] as Array).size() < (least["line"] as Array).size():
 				least = way
@@ -234,8 +234,8 @@ static func _mouths(map: LandMap, off: PackedFloat32Array, from: Vector2i, W: in
 			if not fits or busy.any(func(b): return maxi(absi(b.x - g.x), absi(b.y - g.y)) <= 2):
 				continue
 			var s := Vector2(g).distance_to(Vector2(c)) * 0.7 + float(row[1])
-			for t in map.things_in(g.x / LandMap.CHUNK, g.y / LandMap.CHUNK):
-				var d := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16) - g
+			for t in map.things_in(g.x >> 4, g.y >> 4):
+				var d := LandMap.tile_at(int(t["x"]), int(t["y"])) - g
 				if d.x >= -1 and d.x <= 2 and d.y >= -1 and d.y <= 2:
 					s += 6.0                 # (something of the land's stands before it)
 			out.append([first, dir, g, s])
@@ -353,7 +353,7 @@ static func _lay_out(plan: Dictionary, mid: Vector2i, found: Dictionary) -> void
 	var lamps: Array = []
 	for k in LAMPS:
 		var a := -PI * 0.5 + (float(k) + 0.5) / float(LAMPS) * TAU
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		var near := INF
 		for t: Vector2i in round_:
 			var d := Vector2(t - mid)
@@ -365,7 +365,7 @@ static func _lay_out(plan: Dictionary, mid: Vector2i, found: Dictionary) -> void
 			if s < near:
 				near = s
 				best = t
-		if best.x >= 0 and near < 3.0 and not lamps.has(best):
+		if best != LandMap.NOWHERE and near < 3.0 and not lamps.has(best):
 			lamps.append(best)
 	plan["lamps"] = lamps
 	# And along the way, in its upper wall, one every so often.
@@ -406,7 +406,7 @@ static func chests(map: LandMap, plan: Dictionary) -> Array:
 ## reward"). (-1, -1) where there is no Deep Quarry.
 static func split_spot(plan: Dictionary) -> Vector2i:
 	if not bool(plan.get("ok", false)):
-		return Vector2i(-1, -1)
+		return LandMap.NOWHERE
 	return (plan["hoard"]["chest"] as Vector2i) + Vector2i(1, 1)
 
 
@@ -420,10 +420,10 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	# (Whatever grew before the shaft's mouth is gone: it is walked through.)
 	var side := Vector2i(absi((plan["dir"] as Vector2i).y), absi((plan["dir"] as Vector2i).x))
 	for t in map.things.duplicate():
-		var at := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
+		var at := LandMap.tile_at(int(t["x"]), int(t["y"]))
 		if at in [plan["front"], plan["front"] + side, plan["front"] - plan["dir"], plan["front"] + side - plan["dir"]]:
 			map.things.erase(t)
-			LandMap._take_out(map._things_by_chunk, map.chunk_key(at.x / LandMap.CHUNK, at.y / LandMap.CHUNK), t)
+			LandMap._take_out(map._things_by_chunk, LandMap.chunk_key(at.x >> 4, at.y >> 4), t)
 	var things: Array = []
 	var lamps: Array = []
 	var mid: Vector2i = plan["middle"]

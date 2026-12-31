@@ -8,6 +8,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const LongWalks := preload("res://scripts/highlands/long_walks.gd")
@@ -797,7 +798,7 @@ func _older() -> void:
 	var dug: Vector2i = CracksPlan.room(c)[3]
 	fresh.free()
 	for form in [WorldGen.FIRST, WorldGen.NEWEST]:
-		var old := {"form": form, "lay": 0, "land": WorldGen.GEN, "seed": WORLD, "dug": [float(LandMap.key(dug.x, dug.y))] if form == WorldGen.FIRST else [],
+		var old := {"form": form, "lay": 0, "land": WorldGen.GEN, "seed": WORLD, "count": SaveCount.NOW, "dug": [float(LandMap.key(dug.x, dug.y))] if form == WorldGen.FIRST else [],
 			"built": {"floors": [[float(b["tile"].x), float(b["tile"].y), "wood"]]} if form == WorldGen.FIRST else {}}
 		var g = _game(WORLD, 1, old, true)
 		await _frames(4)

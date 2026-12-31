@@ -114,7 +114,7 @@ func setup(plan: Dictionary, saved = null, fits := true) -> void:
 			var t: Vector2i = s[0]
 			if not bool(s[1]) and _built_over(t):
 				t = _another(plan, used)
-				if t.x < 0:
+				if t == LandMap.NOWHERE:
 					t = s[0]
 				used.append(t)
 			_make(t, bool(s[1]))
@@ -143,7 +143,7 @@ func _another(plan: Dictionary, used: Array) -> Vector2i:
 		var t: Vector2i = plan["spots"][n]["tile"]
 		if SparkPlan.untouched(map, t) and not used.any(func(u): return Vector2(u).distance_to(Vector2(t)) < SparkPlan.APART_LEAST):
 			return t
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 var spent := 0                       # Sparks taken on this world's land before it was laid out again

@@ -111,7 +111,7 @@ func _draw_fire(n: Piece, s: Spot) -> void:
 	var at := Vector2(0, SORT_BIAS - 0.1 - 72.0 * PX)
 	var beat := 0.82 + 0.10 * sin(clock * 5.3 + s.foot.x) + 0.08 * sin(clock * 9.1)
 	_put(n, "fire_halo", at + Vector2(0, -8.0 * PX), Color(1, 1, 1, up * beat * (0.55 + 0.45 * LandLight.night)))
-	_put(n, "flame_%d" % (int(clock * 8.0 + s.foot.x) % 8), at + Vector2(0, 8.0 * PX), Color(1, 1, 1, up))
+	_put(n, "flame_%d" % posmod(int(clock * 8.0 + s.foot.x), 8), at + Vector2(0, 8.0 * PX), Color(1, 1, 1, up))
 
 
 func _lights() -> void:

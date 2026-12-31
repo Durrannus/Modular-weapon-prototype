@@ -285,7 +285,7 @@ func moss_in(cx: int, cy: int) -> Array:
 	var out: Array = []
 	_moss[ck] = out
 	var seed_ := map.seed_value
-	if cx < 0 or cy < 0 or cx * LandMap.CHUNK >= LandMap.SIZE or cy * LandMap.CHUNK >= LandMap.SIZE or float(_hash(cx, cy, seed_ + 5) % 1000) >= float(MOSS_SHARE) * 1000.0:
+	if not LandMap.WHOLE.has_point(Vector2i(cx, cy) * LandMap.CHUNK) or float(_hash(cx, cy, seed_ + 5) % 1000) >= float(MOSS_SHARE) * 1000.0:
 		return out
 	var spots: Array = []
 	for y in range(cy * LandMap.CHUNK, (cy + 1) * LandMap.CHUNK):
@@ -318,7 +318,7 @@ func _grows(m: Dictionary) -> bool:
 
 ## Is the ground this plant stands on still the moor's own: not laid or built over, nor one of the places' own?
 func open_ground(m: Dictionary) -> bool:
-	var t := Vector2i(int(m["x"]) / LandMap.TILE_PX, int(m["y"]) / LandMap.TILE_PX)
+	var t := LandMap.tile_at(int(m["x"]), int(m["y"]))
 	for name in ["cairns", "fault", "pages", "stashes", "beacons"]:      # (nor on the ground those keep for themselves)
 		var place = game.get(name) if game != null else null
 		if place != null and place.holds(t):

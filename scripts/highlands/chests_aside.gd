@@ -45,7 +45,7 @@ static func step(map: LandMap, chest_plan: Array, shown: Array, avoid: Array, us
 						and cover(map, at, shown) <= COVERED * 0.5
 			for far in FAR:
 				var to := LootPlan._stand(map, middle, middle, far, 9, near, 0.0, free)
-				if to.x >= 0:
+				if to != LandMap.NOWHERE:
 					out[int(c["id"])] = to
 					others.append(to)
 					break

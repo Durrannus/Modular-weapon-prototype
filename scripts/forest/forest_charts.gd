@@ -22,7 +22,7 @@ func _ready() -> void:
 	super()
 	var data := PackedByteArray()
 	var shut := PackedByteArray()
-	data.resize(ForestMap.SIZE * ForestMap.SIZE)
+	data.resize(ForestMap.COUNT)
 	shut.resize(data.size())
 	data.fill(FOG)
 	for y in range(map.region.position.y, map.region.end.y):
@@ -30,7 +30,7 @@ func _ready() -> void:
 			var i := ForestMap.key(x, y)
 			data[i] = _code(i)
 			shut[i] = 255 if data[i] < WAY and map.thick[i] != ForestMap.CLEAR else 0
-	kinds_img = Image.create_from_data(ForestMap.SIZE, ForestMap.SIZE, false, Image.FORMAT_R8, data)
+	kinds_img = Image.create_from_data(ForestMap.ROW, ForestMap.ROW, false, Image.FORMAT_R8, data)
 	kinds_tex = ImageTexture.create_from_image(kinds_img)
 	var pal := Image.create(16, 2, false, Image.FORMAT_RGBA8)
 	pal.fill(Color(PLATE, 0.86))
@@ -41,7 +41,7 @@ func _ready() -> void:
 		pal.set_pixel(k, 0, Color(REST[k]))
 	for m: ShaderMaterial in [mat, corner_mat]:
 		m.set_shader_parameter("palette", ImageTexture.create_from_image(pal))
-		m.set_shader_parameter("snow", ImageTexture.create_from_image(Image.create_from_data(ForestMap.SIZE, ForestMap.SIZE, false, Image.FORMAT_R8, shut)))
+		m.set_shader_parameter("snow", ImageTexture.create_from_image(Image.create_from_data(ForestMap.ROW, ForestMap.ROW, false, Image.FORMAT_R8, shut)))
 
 
 ## Only what has been dug since is drawn anew (the Highlands' map would draw it all, in its own colours).
@@ -53,7 +53,7 @@ func _refresh() -> void:
 		for v: int in map.opened:
 			now.append_array(Array(map.veils[v]["tiles"]))
 		for i: int in now:
-			kinds_img.set_pixelv(ForestMap.tile(i), Color8(_code(i), 0, 0))
+			kinds_img.set_pixelv(ForestMap.tile(i) - ForestMap.WHOLE.position, Color8(_code(i), 0, 0))
 		kinds_tex.update(kinds_img)
 	super()
 

@@ -115,7 +115,7 @@ func _no_way_round(s: int, m: ForestMap) -> void:
 			if at + d >= 0 and at + d < open.size() and open[at + d] == 1:
 				open[at + d] = 2
 				line.append(at + d)
-	var round := m.roots.filter(func(r): return r["secret"].x >= 0 and open[(r["secret"].y - m.region.position.y) * w + r["secret"].x - m.region.position.x] == 2)
+	var round := m.roots.filter(func(r): return r["secret"] != ForestMap.NOWHERE and open[(r["secret"].y - m.region.position.y) * w + r["secret"].x - m.region.position.x] == 2)
 	check("%d: nobody digs their way round ancient roots (%s)" % [s, round.map(func(r): return r["secret"])], round.is_empty())
 
 

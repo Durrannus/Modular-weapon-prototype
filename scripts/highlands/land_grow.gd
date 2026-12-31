@@ -1276,7 +1276,7 @@ static func _marks(lit: PackedInt32Array, shade: PackedInt32Array, m: LandMap, c
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			for t in m.things_in(cx + di, cy + dj):
-				list.append([int(float(t["y"]) * UP), int(float(t["x"]) * UP), str(t["n"])])     # (its place on the map, in our pixels)
+				list.append([floori(float(t["y"]) * UP), floori(float(t["x"]) * UP), str(t["n"])])     # (its place on the map, in our pixels)
 	list.sort()
 	for t in list:
 		var info: Dictionary = things.get(t[2], {})

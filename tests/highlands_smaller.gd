@@ -417,7 +417,8 @@ func _older() -> void:
 	_check(room["tiles"].size() == 22 and Array(room["tiles"]).all(func(i): return kinds[i] == LandMap.ROCK), "the keg room's %d tiles are hidden in it now" % room["tiles"].size())
 	for k in room["tiles"].size():
 		kinds[room["tiles"][k]] = room["kinds"][k]
-	hash.update(kinds)
+	for y in LandMap.SIZE:                               # (the Highlands' own ground out of the bigger land)
+		hash.update(kinds.slice(LandMap.key(0, y), LandMap.key(0, y) + LandMap.SIZE))
 	_check(m.form == WorldGen.FIRST and g.relaid == false and hash.finish().hex_encode().left(16) == str(was["kinds"]), "a world version 166 saved has the land it had, tile for tile, its digging with it")
 	_check(m.dug.size() == int(was["dug"]) and str(m.mouth) == str(was["mouth"]) and str(m.region) == str(was["region"]), "its %d dug tiles, its edge and its cave" % int(was["dug"]))
 	# (The land's own lantern posts are taken off as it opens, since version 173: land_dark.gd. The room had one.)

@@ -19,7 +19,7 @@ const Plants := preload("res://scripts/forest/forest_plants.gd")
 const W := Plan.W
 const H := Plan.H
 const O := ForestMap.AREA.position
-const SIZE := ForestMap.SIZE
+const DOWN := ForestMap.ROW      # what a step one row down adds to a tile's number
 
 const WAY := [1.6, 1.8, 1.55, 2.0, 1.7, 2.4, 2.6]      # half the width of a way through each ground (ForestMap.GROUNDS), tiles
 const ROUGH := [2.0, 1.8, 1.7, 2.2, 2.2, 3.0, 2.8]     # how ragged the trees stand beside it
@@ -275,9 +275,9 @@ func _drown_scraps() -> void:
 	for y in range(3, H - 3):
 		for x in range(4, W - 4):
 			var i := ForestMap.key(x + O.x, y + O.y)
-			if map.thick[i] == ForestMap.CLEAR or not (map.kinds[i - 1] == ForestMap.WATER or map.kinds[i + 1] == ForestMap.WATER or map.kinds[i - SIZE] == ForestMap.WATER or map.kinds[i + SIZE] == ForestMap.WATER):
+			if map.thick[i] == ForestMap.CLEAR or not (map.kinds[i - 1] == ForestMap.WATER or map.kinds[i + 1] == ForestMap.WATER or map.kinds[i - DOWN] == ForestMap.WATER or map.kinds[i + DOWN] == ForestMap.WATER):
 				continue
-			if not [0, -1, -SIZE, -SIZE - 1].any(func(o): return [0, 1, SIZE, SIZE + 1].all(func(d): return map.thick[i + o + d] != ForestMap.CLEAR)):
+			if not [0, -1, -DOWN, -DOWN - 1].any(func(o): return [0, 1, DOWN, DOWN + 1].all(func(d): return map.thick[i + o + d] != ForestMap.CLEAR)):
 				under.append(i)
 	for i: int in under:
 		map.thick[i] = ForestMap.CLEAR
@@ -362,7 +362,7 @@ func _wear_ways() -> void:
 
 ## Open tiles nobody can get to are closed again, but for the places that are meant to be shut.
 func _shut_pockets() -> void:
-	var seen := map.reach(Vector2i(map.spawn))
+	var seen := map.reach(Vector2i(map.spawn.floor()))
 	for y in H:
 		for x in W:
 			var t := Vector2i(x, y) + O

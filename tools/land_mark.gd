@@ -32,8 +32,9 @@ func _init() -> void:
 static func mark(m: LandMap) -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	ctx.update(m.kinds)
-	ctx.update(m.tones)
+	for sheet: PackedByteArray in [m.kinds, m.tones]:    # (the Highlands' own ground out of the bigger land)
+		for y in LandMap.SIZE:
+			ctx.update(sheet.slice(LandMap.key(0, y), LandMap.key(0, y) + LandMap.SIZE))
 	var places: Array = []
 	for p in m.pockets:
 		places.append([p["at"], p["rx"], p["ry"], p["sealed"], p["gate"], p["site"], p["glen"]])

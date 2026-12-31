@@ -775,7 +775,7 @@ func _embers() -> void:
 	had = g.loot.purses.map(func(p): return int(p.memory))
 	many = ev.embers.size()
 	_check(ev.clear(bed), "where an ember lies is a place for one")
-	var why_not: String = g.homes.put("bedroll", bed, Vector2i(-1, -1), 0, -1, true)
+	var why_not: String = g.homes.put("bedroll", bed, LandMap.NOWHERE, 0, -1, true)
 	await _frames(2)
 	_check(why_not == "" and ev.embers.size() == many - 1 and int(g.loot.purses[0].memory) == had[0] + EmberFall.MEMORY, "a bedroll put down on one picks it up, it never lies under it (%s)" % why_not)
 	_check(not ev.clear(bed) and not ev.clear(bed + Vector2i(1, 0)) and not ev.clear(bed - Vector2i(0, 2)), "and none lands on it, beside it or behind it from then on")

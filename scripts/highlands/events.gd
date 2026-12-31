@@ -229,7 +229,7 @@ func _may_fill(u: Vector2i) -> bool:
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			for th in map.things_in(cx + di, cy + dj):
-				var foot := Vector2i(int(th["x"]) / LandMap.TILE_PX, int(th["y"]) / LandMap.TILE_PX)
+				var foot := LandMap.tile_at(int(th["x"]), int(th["y"]))
 				if absi(foot.x - u.x) <= 1 and absi(foot.y - u.y) <= 1:
 					return false
 	return true
@@ -308,13 +308,13 @@ func _land_slide() -> void:
 ## The walkable tile nearest `from` that is not one of the slide's.
 func _clear_of(from: Vector2i, set: Dictionary) -> Vector2i:
 	for r in range(1, 6):
-		var best := Vector2i(-1, -1)
+		var best := LandMap.NOWHERE
 		for j in range(-r, r + 1):
 			for i in range(-r, r + 1):
 				var t := from + Vector2i(i, j)
-				if not set.has(t) and map.walkable(t.x, t.y) and (best.x < 0 or Vector2(t - from).length() < Vector2(best - from).length()):
+				if not set.has(t) and map.walkable(t.x, t.y) and (best == LandMap.NOWHERE or Vector2(t - from).length() < Vector2(best - from).length()):
 					best = t
-		if best.x >= 0:
+		if best != LandMap.NOWHERE:
 			return best
 	return from
 

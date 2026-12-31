@@ -422,7 +422,7 @@ func _hidden_room() -> void:
 		"its room is under a veil: rock where its ground is, the chest's tile too")
 	_check(before.x >= 0, "an old dug tunnel that can be walked to stops at its wall (%s)" % str(wall))
 	_check(loot.veiled(k) and not (loot.chests[k]["sprite"] as Sprite2D).visible and not loot.open(k, 0), "its chest is not there to see or open")
-	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x, tile.y).r * 255.0)) == LandMap.ROCK, "the maps show rock there too")
+	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x - LandMap.LOW, tile.y - LandMap.LOW).r * 255.0)) == LandMap.ROCK, "the maps show rock there too")
 	var things_before := m.things.size()
 	# The wall dug from the end of the tunnel, with the pickaxe.
 	var pl = g.players[0]
@@ -453,7 +453,7 @@ func _hidden_room() -> void:
 	var path: PackedVector2Array = g.foes.nav.path(pl.global_position, (Vector2(tile) + Vector2(0.5, 1.5)) * TILE)
 	_check(path.size() > 1 and (path[path.size() - 1] - (Vector2(tile) + Vector2(0.5, 1.5)) * TILE).length() < TILE * 2.0, "the enemies' way-finding knows the room is open (%d steps)" % path.size())
 	await _frames(2)
-	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x, tile.y).r * 255.0)) == (veil["kinds"] as PackedByteArray)[tiles.bsearch(LandMap.key(tile.x, tile.y))], "and the maps show the room")
+	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x - LandMap.LOW, tile.y - LandMap.LOW).r * 255.0)) == (veil["kinds"] as PackedByteArray)[tiles.bsearch(LandMap.key(tile.x, tile.y))], "and the maps show the room")
 	_check(loot.open(k, 0) and loot.has_left(k, 0), "the chest opens")
 	_check(g.save_now(), "(saved)")
 	var on_disk := Save.read(Save.WORLDS, str(where["id"]))

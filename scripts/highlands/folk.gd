@@ -331,18 +331,18 @@ var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest d
 var _new: Dictionary = Art.json(NEW_BOOK).get("actors", {})   # their book (art/folk/new/folk.json)
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
-var _pip_tile := Vector2i(-1, -1)     # the tile shut to whoever finds a way by the tiles, because he stands there
+var _pip_tile := LandMap.NOWHERE     # the tile shut to whoever finds a way by the tiles, because he stands there
 var pip_entry := {}                # his entry in the game's interactables, once he is at the base
 ## His room (helpers.gd).
 var room_bed := -1                 # the tile number of the bedroll he sleeps on (-1: he camps at the cave mouth)
-var room_tile := Vector2i(-1, -1)  # the tile he stands on in his room
+var room_tile := LandMap.NOWHERE  # the tile he stands on in his room
 var room_ok := false               # his room is finished, as it is now
 var kept_open := false             # his shop was open before there were rooms, or his room went with a land laid out again
 var room_lacks: Array = []         # the list on the screen: [[words, is it done?]], [] while it is not shown
 var _room_seen := -1               # build.gd's `touched` when the rooms were last looked at
 var _rooms: Array = []             # and what was seen then
 var _moving := 0.0                 # seconds of his fading over still to go ...
-var _move_to := Vector2i(-1, -1)   # ... to this tile ((-1, -1): the cave mouth)
+var _move_to := LandMap.NOWHERE   # ... to this tile ((-1, -1): the cave mouth)
 var _list_due := 0.0
 var layer: CanvasLayer
 var panel: Control
@@ -414,7 +414,7 @@ func pip_landing() -> Vector2:
 
 ## Where he lives: in his room, or beside the cave mouth until he has one.
 func pip_home() -> Vector2:
-	return pip_camp() if room_tile.x < 0 else (Vector2(room_tile) + Vector2(0.5, 0.75)) * TILE
+	return pip_camp() if room_tile == LandMap.NOWHERE else (Vector2(room_tile) + Vector2(0.5, 0.75)) * TILE
 
 
 func pip_camp() -> Vector2:
@@ -734,9 +734,9 @@ func _pip_stands(feet: Vector2) -> void:
 	var t := _stands_on(feet)
 	if t == _pip_tile or foes == null or foes.nav == null:
 		return
-	if _pip_tile.x >= 0:
+	if _pip_tile != LandMap.NOWHERE:
 		foes.nav.unblock(_pip_tile)
-	_pip_tile = Vector2i(-1, -1)
+	_pip_tile = LandMap.NOWHERE
 	if foes.nav.is_free(t):
 		_pip_tile = t
 		_block(t)
@@ -1000,7 +1000,7 @@ func _tick_room(delta: float) -> void:
 		if was > MOVE_TIME * 0.5 and _moving <= MOVE_TIME * 0.5:
 			room_tile = _move_to
 			_place_pip()
-			if room_tile.x >= 0:
+			if room_tile != LandMap.NOWHERE:
 				cheer_base = BASE_CHEER
 				Sfx.play(game, "pickup", -8.0, 1.0)
 		if pip_actor != null:
@@ -1024,9 +1024,9 @@ func _look_at_rooms(homes) -> void:
 		var new_room := room_bed < 0
 		room_bed = int(home["bed"])
 		homes.lived_in = {room_bed: NAME}
-		if room_tile.x < 0 or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
+		if room_tile == LandMap.NOWHERE or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
 			var to := Helpers.stand(homes, home)
-			_go_to(homes, to if to.x >= 0 else homes.tile_at(room_bed), opening)
+			_go_to(homes, to if to != LandMap.NOWHERE else homes.tile_at(room_bed), opening)
 		if new_room:
 			loot.say("Pip's room is done. He is moving in, and his shop is open.")
 			game.save_now()
@@ -1045,11 +1045,11 @@ func _look_at_rooms(homes) -> void:
 		# His bed is gone: back to the cave mouth.
 		room_bed = -1
 		homes.lived_in = {}
-		_go_to(homes, Vector2i(-1, -1), opening)
+		_go_to(homes, LandMap.NOWHERE, opening)
 
 
 func _go_to(homes, tile: Vector2i, now: bool) -> void:
-	homes.standers = {homes.key(tile): true} if tile.x >= 0 else {}
+	homes.standers = {homes.key(tile): true} if tile != LandMap.NOWHERE else {}
 	if now:
 		room_tile = tile
 		_place_pip()
@@ -2002,7 +2002,7 @@ func set_world_data(d) -> void:
 	found = {}
 	cage_hits = 0
 	room_bed = -1
-	room_tile = Vector2i(-1, -1)
+	room_tile = LandMap.NOWHERE
 	room_ok = false
 	kept_open = false
 	_room_seen = -1

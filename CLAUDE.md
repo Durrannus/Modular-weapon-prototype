@@ -48,6 +48,7 @@ The README is the long, plain-words story for Darren; this file is only for find
 - Say `Threat.dealer = <player or null>` just before any `take_hit()`.
 - Online: every new place or system needs `net_state()` (plain values) and must follow the README's "Playing online" rules; `tests/highlands_same.gd` finds the first thing that parts.
 - Every menu takes the mouse as well as the controller and keyboard (version 166): a new screen's buttons and tabs are clickable.
+- **A TILE CAN LIE BELOW ZERO.** "No such tile" is `LandMap.NOWHERE`, never (-1, -1) or `.x < 0`; a place becomes a tile with `LandMap.tile_at`/`chunk_of`, `floori` or `>> 4`, never `int()`, `Vector2i(place)` or `/ 16`; `%` on a tile is `posmod`. `tests/below_zero.gd` finds the rest.
 - Saves: one new top-level key per system, never rename or reuse one. Only the Prototype builder raises `Save.FORMAT`.
 - How land is made: since version 168 a change goes in as a new form in `WorldGen.FORMS`, so every world saved before stays tile for tile with its digging. `WorldGen.GEN` stays as it is unless the Overseer agrees. A check that gives a `world_save` without "form" gets the OLD land.
 - A new named place joins `WholeLand`'s `missing()`, or a new world may be made without it.
@@ -75,7 +76,8 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/cave/` | The tutorial cave (`cave.gd`), its crawler, burrower, forge guardian, hazards, screen furniture. |
 | `scripts/highlands/highlands.gd` | The Highlands game: makes the world, players, systems, saving hooks, the Highlands-only shares. |
 | `scripts/highlands/opening.gd` | Opening a Highlands world while the loading screen plays: `start(g)`, `stage` ("land": `game.lay_land()` on a thread; "paint": the first view's chunks on the painting threads, each from `LandMap.frozen()`, never every thread at once; more in the notes. |
-| `scripts/highlands/world_gen.gd`, `land_map.gd` | Making a map from a seed (rings, places, ore, dressing, pine groves); the map as tiles. A tile's number is `LandMap.key(x, y)`, and `LandMap.tile(k)` undoes it: never write the sum out (`tests/code_shape.gd` fails). |
+| `scripts/highlands/world_gen.gd`, `land_map.gd` | Making a map from a seed (rings, places, ore, dressing, pine groves); the map as tiles. A tile's number is `LandMap.key(x, y)`, and `LandMap.tile(k)` undoes it: never write the sum out (`tests/code_shape.gd` fails). Tiles go from `LOW` (-384) to `END` (1152): the Highlands are 0 to 767. |
+| `scripts/highlands/save_count.gd` | How a world save counts its tiles (`"count": 2`), and an older one's numbers brought up to date as it opens. |
 | `scripts/highlands/land_painter.gd`, `land_view.gd`, `veins.gd` | Painting the land from the art kit (and the snow kit round the Den: `_snow_edge`); showing it near the camera; ore veins. |
 | `scripts/highlands/painted_land.gd` | THE PAINTED LOOK. Static, run on the painting threads: `ON` (a switch, not in the lab), `load_art()` (the pictures in `art/highlands/painted/`, from `tools/new_art/cut_world.py`), `paint(m, cx, cy, art, sheets, glow)` -> {img, floor}; more in the notes. |
 | `scripts/highlands/land_helper.gd`, `native/`, `tools/land_helper/` | THE LAND HELPER: the slow half of painting a chunk in C, about 20 times as fast, the same bytes. |
@@ -167,7 +169,7 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/art.gd`, `sfx.gd`, `music.gd`, `sim.gd`, `version.gd` | Loading art by name; sounds made in code; music; the game's dice; the version stamp. |
 | `art/`, `parts/`, `scenes/`, `shaders/` | Pictures and their json; weapon parts as `.tres`; scenes; shaders. |
 | `tools/` | Bakers and picture makers (map overviews, perk icons, the Windows exe; the old Rattlecrown kit left with version 122). `addons/fetch.sh` fetches Sentry and GodotSteam. |
-| `tests/` | One suite per area (named after it), `run.sh`, `online.sh`, `version_check.gd`. |
+| `tests/` | One suite per area (named after it), `run.sh`, `online.sh`, `version_check.gd`. `below_zero.gd` (with `below_zero_side.gd`, run inside its copies): the Highlands wholly below zero are the same land. |
 | `scripts/highlands/helpers.gd` | THE HELPERS' ROOMS. Static, builds nothing: `HELPERS` (one row a helper: bed, needs, special), `parts`, `look(homes, who, tile)` ({ok, done, bed, own, tiles, special}), `rooms`, `home(among, had)`, `started`, `missing_words`, `stand`. |
 | `scripts/highlands/landing.gd` | WHERE A JOURNEY ENDS: `places(game, to, n)` (asked by `folk.gd` `_arrive`): each player's place, the nearest to in front of the stone where they can stand and nothing hides them (`stands`, `hidden`; the land's things by their pictures; more in the notes. |
 | `scripts/highlands/waystone_plan.gd`, `waystones.gd`, `scripts/ui/waystone_screen.gd` | THE WAYSTONES. The plan is static: `make` (where each stands, after every stamp, never saved), `cost`, `pay`, the words. |

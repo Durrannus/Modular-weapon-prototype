@@ -328,9 +328,9 @@ func _of_places(t: Vector2i, light := false) -> bool:
 func _stands_on(t: Vector2i) -> bool:
 	var px := float(LandMap.TILE_PX)
 	var tile := Rect2(Vector2(t) * px, Vector2(px, px))
-	var c := Vector2i(t.x / LandMap.CHUNK, t.y / LandMap.CHUNK)
-	for dy in range(-1 if t.y % LandMap.CHUNK == 0 else 0, 2 if t.y % LandMap.CHUNK == LandMap.CHUNK - 1 else 1):
-		for dx in range(-1 if t.x % LandMap.CHUNK == 0 else 0, 2 if t.x % LandMap.CHUNK == LandMap.CHUNK - 1 else 1):
+	var c := Vector2i(t.x >> 4, t.y >> 4)
+	for dy in range(-1 if (t.y & 15) == 0 else 0, 2 if (t.y & 15) == LandMap.CHUNK - 1 else 1):
+		for dx in range(-1 if (t.x & 15) == 0 else 0, 2 if (t.x & 15) == LandMap.CHUNK - 1 else 1):
 			for th in map.things_in(c.x + dx, c.y + dy):
 				var info: Dictionary = Painter.things.get(str(th["n"]), {})
 				if not info.has("solid"):
@@ -438,7 +438,7 @@ func _thing_tiles(id: String, t: Vector2i) -> Array:
 
 
 ## Why piece `id` cannot be built on `tile` ("" if it can). `from`: the tile it is built from (a torch's side).
-func why_not(id: String, tile: Vector2i, from := Vector2i(-1, -1)) -> String:
+func why_not(id: String, tile: Vector2i, from := LandMap.NOWHERE) -> String:
 	if not Pieces.has(id) or map == null:
 		return "That cannot be built"
 	if not map.inside(tile.x, tile.y):
@@ -470,11 +470,11 @@ func why_not(id: String, tile: Vector2i, from := Vector2i(-1, -1)) -> String:
 		"torch":
 			if not torch_host(tile):
 				return "Needs a wall or rock"
-			if from.x < 0:
+			if from == LandMap.NOWHERE:
 				from = tile + Vector2i(0, 1)
 			return "" if torch_side(tile, from) >= 0 else "No open side"
 		"thing":
-			if bool(info.get("small", false)) and _top_of(tile).x >= 0.0:
+			if bool(info.get("small", false)) and _top_of(tile) != Vector2.INF:
 				return "Something is on it" if tops.has(k) else ""
 			for t in _thing_tiles(id, tile):
 				var why := _free(t, bool(info.get("block", false)))
@@ -572,7 +572,7 @@ static func _far(tile: Vector2i, here: Vector2i) -> bool:
 ## Builds piece `id` on `tile`. `from`: the tile it is built from; `v`: which of its pictures (a chair's back), or how a
 ## wall is turned (`turns`);
 ## `by`: who gets back what it replaces (-1: nobody). "" if built.
-func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1, quiet := false) -> String:
+func put(id: String, tile: Vector2i, from := LandMap.NOWHERE, v := 0, by := -1, quiet := false) -> String:
 	var why := why_not(id, tile, from)
 	if why != "":
 		return why
@@ -605,7 +605,7 @@ func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1,
 			map.walled = _with(map.walled, k, way)
 			_stand_door(k)
 		"torch":
-			if from.x < 0:
+			if from == LandMap.NOWHERE:
 				from = tile + Vector2i(0, 1)
 			var tk := k * 4 + torch_side(tile, from)
 			torches[tk] = {"node": null}
@@ -985,12 +985,12 @@ func _stand_thing(k: int) -> void:
 func _top_of(t: Vector2i) -> Vector2:
 	var k := key(t)
 	if not taken.has(k):
-		return Vector2(-1, -1)
+		return Vector2.INF
 	var first := tile_at(int(taken[k]))
 	var holds: Array = Pieces.PIECES[str(things[int(taken[k])]["id"])].get("holds", [])
 	var n := t.x - first.x
 	if t.y != first.y or n >= holds.size():
-		return Vector2(-1, -1)
+		return Vector2.INF
 	return Vector2(first) * TILE + Vector2(float(holds[n][0]), float(holds[n][1])) * PXU
 
 
@@ -1165,7 +1165,7 @@ func take_down(t: Dictionary, by := -1) -> bool:
 			var rec: Dictionary = benches[k]
 			var thing: Dictionary = rec["thing"]
 			map.things.erase(thing)
-			LandMap._take_out(map._things_by_chunk, LandMap.chunk_key(int(thing["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(thing["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), thing)
+			LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(thing["x"]), int(thing["y"])), thing)
 			if game != null and "stations" in game and game.stations != null:
 				game.stations.spots.erase(rec["spot"])
 			benches.erase(k)
@@ -1460,7 +1460,7 @@ func tick(delta: float) -> void:
 	while aims.size() < players.size():
 		aims.append({})
 		uses.append({})
-		last_put.append(Vector2i(-1, -1))
+		last_put.append(LandMap.NOWHERE)
 		rested.append(0.0)
 	while turns.size() < players.size():
 		turns.append(0)
@@ -1501,10 +1501,10 @@ func tick(delta: float) -> void:
 			# The button held down goes on building along the way you move your aim (walls and floors).
 			var inp = p.input
 			if inp != null and inp.attack_held and not inp.attack_pressed and not p.need_release and not p.frozen and why == "" \
-					and tile != last_put[i] and last_put[i].x >= 0 and Pieces.kind_of(held) in ["wall", "floor", "rock"]:
+					and tile != last_put[i] and last_put[i] != LandMap.NOWHERE and Pieces.kind_of(held) in ["wall", "floor", "rock"]:
 				tools.use(i)
 			if inp != null and not inp.attack_held:
-				last_put[i] = Vector2i(-1, -1)
+				last_put[i] = LandMap.NOWHERE
 		elif _chest_in_hand(i):
 			var on: Vector2i = game.loot.store_tile(i)
 			aims[i] = {"tile": on, "why": game.loot.no_store(on), "id": "chest"}
@@ -1597,17 +1597,17 @@ func lights() -> Array:
 	var out: Array = []
 	for tk in torches:
 		var at := torch_light(int(tk))
-		out.append({"x": roundi(at.x), "y": roundi(at.y), "r": roundi(TORCH_REACH)})
+		out.append({"x": floori(at.x + 0.5), "y": floori(at.y + 0.5), "r": roundi(TORCH_REACH)})
 	for k in things:
 		var info: Dictionary = Pieces.PIECES[str(things[k]["id"])]
 		if info.has("light"):
 			var t := tile_at(k)
 			var at := Vector2(t) * 16.0 + Vector2(float(info["foot"][0]), float(info["foot"][1]) - 8.0) * 0.4
-			out.append({"x": roundi(at.x), "y": roundi(at.y), "r": roundi(LANTERN_REACH)})
+			out.append({"x": floori(at.x + 0.5), "y": floori(at.y + 0.5), "r": roundi(LANTERN_REACH)})
 	for k in tops:
 		if Pieces.PIECES[str(tops[k]["id"])].has("light"):
 			var at := Vector2(tile_at(k)) * 16.0 + Vector2(8.0, 9.0)
-			out.append({"x": roundi(at.x), "y": roundi(at.y), "r": roundi(LANTERN_REACH)})
+			out.append({"x": floori(at.x + 0.5), "y": floori(at.y + 0.5), "r": roundi(LANTERN_REACH)})
 	return out
 
 
@@ -1626,7 +1626,7 @@ func _relight() -> void:
 			keep.append(l)
 		else:
 			map.lamps.erase(l)
-			LandMap._take_out(map._lamps_by_chunk, LandMap.chunk_key(int(l["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(l["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), l)
+			LandMap._take_out(map._lamps_by_chunk, LandMap.chunk_of(int(l["x"]), int(l["y"])), l)
 			_lamp_shown(l, false)
 	for w in want:
 		var have := false
@@ -1651,7 +1651,7 @@ func _lamp_shown(l: Dictionary, on: bool) -> void:
 	var r := float(l["r"])
 	for key in land.chunks:
 		_lamp_in(land.chunks[key], at, r, on)
-	var t := Vector2i(int(at.x) / LandMap.TILE_PX, int(at.y) / LandMap.TILE_PX)
+	var t := LandMap.tile_at(floori(at.x), floori(at.y))
 	for d in [Vector2i(0, 0), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(3, 3)]:
 		if map.inside(t.x + d.x, t.y + d.y):
 			land.changed(t + d)
@@ -1914,7 +1914,7 @@ func _draw_thing_as_if(ci: CanvasItem, i: int, id: String, tile: Vector2i, ok: b
 	if pic == null:
 		return false
 	var foot := Vector2(tile) * TILE + Vector2(float(info["foot"][0]), float(info["foot"][1])) * PXU
-	if bool(info.get("small", false)) and _top_of(tile).x >= 0.0:
+	if bool(info.get("small", false)) and _top_of(tile) != Vector2.INF:
 		foot = _top_of(tile)
 	ci.draw_texture_rect(pic, Rect2(foot - Vector2(float(info["at"][0]), float(info["at"][1])) * PXU, pic.get_size() * PXU), false, Color(1, 1, 1, 0.72) if ok else Color(1.0, 0.5, 0.45, 0.6))
 	return true
@@ -2049,8 +2049,8 @@ func set_data(d) -> void:
 ## What stands on the tables, out of a save.
 func _tops_in(rows: Array) -> void:
 	for r in rows:
-		var at := Vector2i(int(r[1]), int(r[2])) if _row(r, 3) else Vector2i(-1, -1)
-		if at.x >= 0 and Pieces.has(str(r[0])) and bool(Pieces.PIECES[str(r[0])].get("small", false)) and _top_of(at).x >= 0.0 and not tops.has(key(at)):
+		var at := Vector2i(int(r[1]), int(r[2])) if _row(r, 3) else LandMap.NOWHERE
+		if at != LandMap.NOWHERE and Pieces.has(str(r[0])) and bool(Pieces.PIECES[str(r[0])].get("small", false)) and _top_of(at) != Vector2.INF and not tops.has(key(at)):
 			tops[key(at)] = {"id": str(r[0]), "node": null}
 			_stand_top(key(at))
 		else:

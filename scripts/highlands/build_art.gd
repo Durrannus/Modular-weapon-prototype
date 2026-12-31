@@ -150,14 +150,14 @@ static func tile_image(walled: Dictionary, x: int, y: int, grass: bool) -> Image
 						rgb = lit
 					else:
 						var t: Array = top_up if k == 5 else top_t
-						var si := ((wy % int(t[2])) * int(t[1]) + wx % int(t[1])) * 4
+						var si := (posmod(wy, int(t[2])) * int(t[1]) + posmod(wx, int(t[1]))) * 4
 						rgb = [t[0][si], t[0][si + 1], t[0][si + 2]]
 			else:
 				var l := km[i - 1]
 				var rr := km[i + 1]
 				if not (l == 0 or l == 3 or rr == 0 or rr == 3 or km[i + W] == 0):
 					var row := wy - ((y + 1) * T - FH)
-					var si := (clampi(row, 0, FH - 1) * int(face_t[1]) + wx % int(face_t[1])) * 4
+					var si := (clampi(row, 0, FH - 1) * int(face_t[1]) + posmod(wx, int(face_t[1]))) * 4
 					rgb = [face_t[0][si], face_t[0][si + 1], face_t[0][si + 2]]
 			out[o] = rgb[0]
 			out[o + 1] = rgb[1]

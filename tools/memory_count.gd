@@ -58,7 +58,7 @@ static func world(seed_value: int) -> Dictionary:
 				stops.append(Vector2i(g["home"]))
 	var here := Vector2i(map.spawn)
 	var near := PackedByteArray()
-	near.resize(size * size)
+	near.resize(LandMap.COUNT)
 	while true:
 		var next := gate
 		if not stops.is_empty():
@@ -128,7 +128,7 @@ static func _by(near: PackedByteArray, t: Vector2) -> bool:
 ## Marks every tile within NEAR tiles of the shortest walk from `from` to `to` (rock may be dug, so the walk goes through
 ## open ground where it can and through rock at a cost of 4 a tile where it must).
 static func _near_walk(map: LandMap, from: Vector2i, to: Vector2i, near: PackedByteArray) -> void:
-	var n := size * size
+	var n := LandMap.COUNT
 	var best := PackedInt32Array()
 	best.resize(n)
 	best.fill(1 << 30)

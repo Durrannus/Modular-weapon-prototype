@@ -410,7 +410,7 @@ func uncover() -> int:
 
 ## Is a chest under a veil, or in the rock of a grotto nobody has dug into ("buried": cracks.gd)?
 func _unseen(c: Dictionary) -> bool:
-	var t: Vector2i = c.get("tile", Vector2i(-1, -1))
+	var t: Vector2i = c.get("tile", LandMap.NOWHERE)
 	return map != null and (map.veil_at(t.x, t.y) >= 0 or bool(c.get("buried", false)) and LandMap.rocky(map.kind(t.x, t.y)))
 
 
@@ -1550,14 +1550,14 @@ func _store_at(tile: Vector2i) -> void:
 ## Puts a chest down on the nearest free tile to the cave's mouth with these stacks in it ([item, how many]). How many
 ## of them it took (0: no tile there is free).
 func store_by_cave(stacks: Array) -> int:
-	var spot := Vector2i(-1, -1)
+	var spot := LandMap.NOWHERE
 	for r in range(3, 13):
 		for dy in range(1, r + 1):
 			for dx in range(-r, r + 1):
 				var tile := map.mouth + Vector2i(dx, dy)
-				if spot.x < 0 and maxi(absi(dx), dy) == r and _room_for(tile) == "":
+				if spot == LandMap.NOWHERE and maxi(absi(dx), dy) == r and _room_for(tile) == "":
 					spot = tile
-	if spot.x < 0:
+	if spot == LandMap.NOWHERE:
 		return 0
 	_store_at(spot)
 	var took := stacks.slice(0, STORE_COLS * STORE_ROWS)

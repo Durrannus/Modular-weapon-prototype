@@ -53,7 +53,7 @@ static func _keep(gen) -> void:
 			var half: Vector2 = s["half"] + Vector2(ROUND_PLACE, ROUND_PLACE)
 			gen.map.keeps.append(Rect2i(Vector2i((Vector2(s["at"]) - half).floor()) + O, Vector2i((half * 2.0).ceil()) + Vector2i.ONE))
 	for r in gen.map.roots:
-		if r["secret"].x >= 0:
+		if r["secret"] != ForestMap.NOWHERE:
 			gen.map.keeps.append(Rect2i(r["secret"], Vector2i.ONE).grow(ROUND_SECRET))
 
 

@@ -533,4 +533,4 @@ static func _light(plan: Dictionary) -> void:
 			from = LAKE_LAMPS.map(func(d): return mid + d)
 			r = LAKE_LIGHT
 		for m: Vector2 in from:
-			plan["lamps"].append({"x": int(m.x * 16.0), "y": int(m.y * 16.0), "r": r, "place": name})
+			plan["lamps"].append({"x": floori(m.x * 16.0), "y": floori(m.y * 16.0), "r": r, "place": name})

@@ -58,7 +58,7 @@ static func make(map: LandMap, groups: Array, chests: Array) -> Dictionary:
 		var p: Dictionary = map.pockets[int(pair[0])]
 		var at: Vector2 = p["at"]
 		var tile := LootPlan._stand(map, at, at, maxf(float(p["rx"]), float(p["ry"])), 9, taken, CAGE_WIDE)
-		if tile.x < 0:
+		if tile == LandMap.NOWHERE:
 			continue
 		var group := int(pair[1])
 		if group < 0:
@@ -78,11 +78,11 @@ static func make(map: LandMap, groups: Array, chests: Array) -> Dictionary:
 		var want := at
 		if d > 0.5:
 			want = at - (at - cave) / d * minf(float(p["rx"]), float(p["ry"])) * 0.5
-		var tile := Vector2i(-1, -1)
+		var tile := LandMap.NOWHERE
 		for need in [9, 6, 4]:
-			if tile.x < 0:
+			if tile == LandMap.NOWHERE:
 				tile = LootPlan._stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])), need, taken, STONE_WIDE)
-		if tile.x >= 0:
+		if tile != LandMap.NOWHERE:
 			var group := -1
 			for k in groups.size():
 				if int(groups[k]["pocket"]) == pocket:
@@ -93,12 +93,12 @@ static func make(map: LandMap, groups: Array, chests: Array) -> Dictionary:
 
 	# Pip's camp: beside the cave mouth, to its right as you look at it, clear of the way in.
 	var mouth := Vector2(map.mouth.x + 0.5, map.mouth.y + 0.5)
-	var home := Vector2i(-1, -1)
+	var home := LandMap.NOWHERE
 	for want in [mouth + Vector2(4.0, 2.6), mouth + Vector2(-4.0, 2.6), mouth + Vector2(5.0, 4.0), map.spawn + Vector2(3.0, 0.0)]:
 		for need in [9, 6]:
-			if home.x < 0:
+			if home == LandMap.NOWHERE:
 				home = LootPlan._stand(map, map.spawn, want, 8.0, need, taken, 0.0)
-	if home.x < 0:
+	if home == LandMap.NOWHERE:
 		home = Vector2i(floori(map.spawn.x) + 2, floori(map.spawn.y))
 	out["pip"] = {"tile": home, "foot": Vector2(home.x * 16 + 8, home.y * 16 + 12)}
 	return out

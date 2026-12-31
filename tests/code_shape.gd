@@ -14,6 +14,7 @@ extends SceneTree
 
 ## Since 31 December 2026 it also reads every script and check for a tile's number worked out by hand (`_by_hand`):
 ## `LandMap.key(x, y)` and `LandMap.tile(k)` are the only sums, so that how tiles are counted can change in one place.
+## And since tiles may lie below zero, every script of the lands for three ways of going wrong there (`_below_zero`).
 
 const LONGEST := 80        # lines in one function
 const DEEPEST := 5         # blocks inside one another (the function's own body is 1)
@@ -72,6 +73,13 @@ func _initialize() -> void:
 	if _by_hand("const S := LandMap.SIZE\nvar i := y * S + x\nvar t := Vector2i(i % S, i / S)\nvar j := i + dy * S + dx\nK.resize(S * S)\nvar o := t.y * LandMap.SIZE + t.x\n") != [2, 3, 6]:
 		failed += 1
 		print("FAIL  (the search for tile numbers worked out by hand no longer finds them)")
+	for path in _scripts("res://scripts/highlands") + _scripts("res://scripts/forest") + _scripts("res://scripts/foes"):
+		for n in _below_zero(FileAccess.get_file_as_string(path)):
+			failed += 1
+			print("FAIL  %s:%d goes wrong for a tile below zero: \"no such tile\" is LandMap.NOWHERE, a sheet of tiles holds LandMap.COUNT, a place becomes a tile with floori or LandMap.tile_at" % [path.trim_prefix("res://"), n])
+	if _below_zero("var a := Vector2i(-1, -1)\nfor d in [Vector2i(-1, -1)]:\nif t == Vector2i(-1, -1):\nk.resize(LandMap.SIZE * LandMap.SIZE)\nvar x := int(p.x) / 16\nvar y := floori(p.y / 16.0)\nreturn Vector2i(-1, -1)\nvar z := int(t[\"y\"]) / CHUNK\n") != [1, 3, 4, 5, 7, 8]:
+		failed += 1
+		print("FAIL  (the search for what goes wrong below zero no longer finds it)")
 	var better := 0
 	for key in was:
 		if not measured.has(key) or (measured[key][0] <= LONGEST and measured[key][1] <= DEEPEST):
@@ -96,6 +104,20 @@ func _by_hand(code: String) -> Array:
 	var lines := code.split("\n")
 	for n in lines.size():
 		if not lines[n].strip_edges().begins_with("#") and sum.search(lines[n]) != null:
+			out.append(n + 1)
+	return out
+
+
+## The lines (from 1) that would go wrong for a tile below zero: (-1, -1) as "no such tile" (it is a tile like any other
+## now; a step in a list of steps may stay), a sheet as big as the Highlands' own ground, a place cut to a whole number
+## and then divided (both round toward zero, so the tile left of 0 would be 0 too). What this cannot see,
+## tests/below_zero.gd finds.
+func _below_zero(code: String) -> Array:
+	var out: Array = []
+	var bad := RegEx.create_from_string("(?:=|return|else) Vector2i\\(-1, -1\\)|\\bSIZE \\* (?:\\w+\\.)?SIZE\\b|\\bint\\([^()]*(?:\\.[xy]|\\[\"[xy]\"\\])\\) / (?:\\d|[A-Z])")
+	var lines := code.split("\n")
+	for n in lines.size():
+		if not lines[n].strip_edges().begins_with("#") and bad.search(lines[n]) != null:
 			out.append(n + 1)
 	return out
 

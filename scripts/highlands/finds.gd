@@ -89,19 +89,19 @@ static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: 
 				if want != middle:
 					break
 		# The roomiest ground near the spot, but not far from it: a tighter spot much nearer wins (a gorge is narrow).
-		var tile := Vector2i(-1, -1)
+		var tile := LandMap.NOWHERE
 		var tile_d := INF
 		for need in [9, 6, 4]:
 			var t := LootPlan._stand(map, middle, want, maxf(float(p["rx"]), float(p["ry"])), need, avoid)
-			if t.x < 0:
+			if t == LandMap.NOWHERE:
 				continue
 			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(want)
-			if tile.x < 0 or d < tile_d - 1.5:
+			if tile == LandMap.NOWHERE or d < tile_d - 1.5:
 				tile = t
 				tile_d = d
 			if tile_d <= NEAR:
 				break
-		if tile.x < 0:
+		if tile == LandMap.NOWHERE:
 			continue
 		avoid.append(tile)
 		out.append({"id": str(f["id"]), "name": str(f["name"]), "site": site, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)})
@@ -111,7 +111,7 @@ static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: 
 ## Find `id` lies on another tile than was planned.
 static func move(plan_: Array, id: String, tile: Vector2i) -> void:
 	for f in plan_:
-		if str(f["id"]) == id and tile.x >= 0:
+		if str(f["id"]) == id and tile != LandMap.NOWHERE:
 			f["tile"] = tile
 			f["foot"] = Vector2(tile.x * 16 + 8, tile.y * 16 + 12)
 

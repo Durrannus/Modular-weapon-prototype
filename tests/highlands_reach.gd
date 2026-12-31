@@ -7,6 +7,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const SaveCount := preload("res://scripts/highlands/save_count.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Landing := preload("res://scripts/highlands/landing.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -188,7 +189,7 @@ func _steps_aside(land: LandMap, kind: Dictionary, new: Dictionary) -> void:
 	var walled = _laid({"seed": 424242, "land": WorldGen.GEN, "built": {"walls": [[to.x, to.y, "wood"]]}}.merged(kind, true))
 	_check(walled.chests_moved.has(id) and walled.chests_moved[id] != to, "never onto what somebody built: %s, not %s" % [walled.chests_moved.get(id), to])
 	var slid: Array = [[LandMap.key(to.x, to.y), LandMap.ROCK]]
-	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "filled": slid}.merged(kind, true))
+	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "count": SaveCount.NOW, "filled": slid}.merged(kind, true))
 	var away: Vector2i = rocks.chests_moved.get(id, to)
 	_check(rocks.map.filled.has(int(slid[0][0])) and maxi(absi(away.x - to.x), absi(away.y - to.y)) > 1, "nor under or right beside rock that slid there: %s" % away)
 	for g in [fresh, older, again, walled, rocks]:

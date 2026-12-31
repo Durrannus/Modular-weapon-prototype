@@ -86,7 +86,7 @@ func tick(delta: float) -> void:
 		return
 	var kind: String = may[mini(int(Sim.chance() * may.size()), may.size() - 1)]
 	var t := _ahead_of(players[mini(int(Sim.chance() * players.size()), players.size() - 1)], kind)
-	if t.x >= 0:
+	if t != LandMap.NOWHERE:
 		begin(kind, t)
 
 
@@ -153,7 +153,7 @@ func _ahead_of(p, kind: String) -> Vector2i:
 		var steps: int = game.foes.nav.steps(p.global_position, Nav.middle_of(t))
 		if steps >= 0 and steps < 60:
 			return t
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## Open moor, far from everything.

@@ -17,9 +17,9 @@ static func of(map: LandMap, chest_plan: Array, foe_groups: Array, mites: Array,
 		g["mites"].append(n["home"])
 	for a in avoid:
 		if a is Vector2i or a is Vector2:
-			g["taken"][Vector2i(a)] = true
+			g["taken"][Vector2i(Vector2(a).floor())] = true
 			g["busy"].append([Vector2(a), CLEAR])
 		elif a is Array and a.size() == 2 and (a[0] is Vector2i or a[0] is Vector2):
-			g["taken"][Vector2i(a[0])] = true
+			g["taken"][Vector2i(Vector2(a[0]).floor())] = true
 			g["busy"].append([Vector2(a[0]), float(a[1])])
 	return g

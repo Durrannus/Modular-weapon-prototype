@@ -174,7 +174,7 @@ func _house(g) -> void:
 			var clear := true
 			for y in range(-1, 7):
 				for x in range(-4, 8):
-					if clear and (not g.map.walkable(tx + x, ty + y) or g.homes.why_not("wall_wood", Vector2i(tx + x, ty + y), Vector2i(-1, -1)) != ""):
+					if clear and (not g.map.walkable(tx + x, ty + y) or g.homes.why_not("wall_wood", Vector2i(tx + x, ty + y), LandMap.NOWHERE) != ""):
 						clear = false
 			for l in g.map.lamps + LandLight.extra:
 				clear = clear and Vector2(float(l["x"]) / 16.0 - tx, float(l["y"]) / 16.0 - ty).length() > 24.0
@@ -187,11 +187,11 @@ func _house(g) -> void:
 	for y in 5:
 		for x in 7:
 			if (x == 0 or y == 0 or x == 6 or y == 4) and Vector2i(x, y) != Vector2i(0, 2):
-				g.homes.put("wall_wood", s + Vector2i(x, y), Vector2i(-1, -1), 0, -1, true)
+				g.homes.put("wall_wood", s + Vector2i(x, y), LandMap.NOWHERE, 0, -1, true)
 			elif x > 0:
-				g.homes.put("floor_plank", s + Vector2i(x, y), Vector2i(-1, -1), 0, -1, true)
-	g.homes.put("tin_lantern", s + Vector2i(5, 2), Vector2i(-1, -1), 0, -1, true)
-	g.homes.put("tin_lantern", s + Vector2i(1, 2), Vector2i(-1, -1), 0, -1, true)
+				g.homes.put("floor_plank", s + Vector2i(x, y), LandMap.NOWHERE, 0, -1, true)
+	g.homes.put("tin_lantern", s + Vector2i(5, 2), LandMap.NOWHERE, 0, -1, true)
+	g.homes.put("tin_lantern", s + Vector2i(1, 2), LandMap.NOWHERE, 0, -1, true)
 	await _look(g, "a house with a gap in its wall", (Vector2(s) + Vector2(3.5, 2.5)) * 32.0)
 	_only_land(g, true)
 	await _frames(4)
@@ -321,7 +321,7 @@ func _torches(g, lamps: Array) -> void:
 				break
 			await _look(g, "a torch hung on the rock", (Vector2(up) + Vector2(0.5, 1.6)) * 32.0)
 			for k in 12:
-				g.homes.put("wall_torch", t + Vector2i(k % 4 - 1, k / 4 - 1), Vector2i(-1, -1), 0, -1, true)
+				g.homes.put("wall_torch", t + Vector2i(k % 4 - 1, k / 4 - 1), LandMap.NOWHERE, 0, -1, true)
 			await _look(g, "a dozen torches together", (Vector2(t) + Vector2(0.5, 0.5)) * 32.0)
 			return
 
@@ -383,7 +383,7 @@ func _run() -> void:
 	# open ground, the one furthest from it, the Old Quarry's.
 	var lamps: Array = []
 	for t in g.posts:
-		if g.homes.put("tin_lantern" if lamps.size() % 3 == 2 else "wall_torch", Vector2i(int(t["x"]) / 16, int(t["y"]) / 16), Vector2i(-1, -1), 0, -1, true) == "":
+		if g.homes.put("tin_lantern" if lamps.size() % 3 == 2 else "wall_torch", Vector2i(int(t["x"]) / 16, int(t["y"]) / 16), LandMap.NOWHERE, 0, -1, true) == "":
 			lamps.append(t)
 	var quarry: Vector2 = Vector2(m.sites["quarry"]["at"]) * 32.0 if m.sites.has("quarry") else Vector2.ZERO
 	var near_open = null

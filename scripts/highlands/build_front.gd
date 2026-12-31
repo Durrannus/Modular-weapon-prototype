@@ -64,8 +64,8 @@ static func _chip(wx: int, wy: int) -> int:
 	for o: Array in [[11, 3.6, 51], [4, 1.8, 53]]:
 		var n: int = o[0]
 		var f := float(posmod(wx, n)) / float(n)
-		var a := float(Pieces.hash3(wx / n, wy, o[2]) % 1000) / 500.0 - 1.0
-		var b := float(Pieces.hash3(wx / n + 1, wy, o[2]) % 1000) / 500.0 - 1.0
+		var a := float(Pieces.hash3(floori(float(wx) / n), wy, o[2]) % 1000) / 500.0 - 1.0
+		var b := float(Pieces.hash3(floori(float(wx) / n) + 1, wy, o[2]) % 1000) / 500.0 - 1.0
 		out += lerpf(a, b, f) * float(o[1])
 	return roundi(out)
 
@@ -433,7 +433,7 @@ static func keep(homes) -> void:
 			node.queue_free()
 			homes.fronts.erase(k)
 			continue
-		var c: Dictionary = chunks.get(LandMap.chunk_key(node.tile.x / CH, node.tile.y / CH), {})
+		var c: Dictionary = chunks.get(LandMap.chunk_key(node.tile.x >> 4, node.tile.y >> 4), {})
 		var s = c.get("sprite")
 		var tex: Texture2D = s.texture if s != null else null
 		if not is_same(tex, node.tex):

@@ -39,7 +39,7 @@ static func make(map) -> Array:
 	var out: Array = []
 	for s: Dictionary in map.spots:
 		var at := Vector2(s["at"])
-		var ground: int = map.ground(int(at.x), int(at.y))
+		var ground: int = map.ground(floori(at.x), floori(at.y))
 		if str(s["kind"]) != "fight" or not BY_GROUND.has(ground):
 			continue
 		var beside := out.duplicate()

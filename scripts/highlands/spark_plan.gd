@@ -64,7 +64,7 @@ static func make(map: LandMap, avoid: Array = []) -> Dictionary:
 				if spots.any(func(o): return int(o["pocket"]) == k):
 					continue
 				var tile := _beside(map, map.pockets[k], rng, keep, spots, apart)
-				if tile.x >= 0:
+				if tile != LandMap.NOWHERE:
 					spots.append({"tile": tile, "ring": ring, "pocket": k})
 					got += 1
 	# One from each ring first, then the rest as the dice have them.
@@ -142,7 +142,7 @@ static func _beside(map: LandMap, p: Dictionary, rng: RandomNumberGenerator, kee
 		var tile := Vector2i(floori(m.x), floori(m.y))
 		if fits(map, tile) and _clear(map, Vector2(tile), keep, spots, apart) and _soft(map, at + dir * far, dir, deep):
 			return tile
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## Can any pickaxe dig straight in from the open ground's edge at `from`? (Granite in the way needs a bronze one.)

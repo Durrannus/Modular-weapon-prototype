@@ -487,9 +487,9 @@ func _cellar() -> void:
 	var cellar: Rect2i = q.plan["cellar"]["room"]
 	for i in cellar.get_area():
 		var t := cellar.position + Vector2i(i % cellar.size.x, i / cellar.size.x)
-		if g.homes.why_not("wall_torch", t, Vector2i(-1, -1)) == "":
+		if g.homes.why_not("wall_torch", t, LandMap.NOWHERE) == "":
 			free.append(t)
-	_check(free.size() >= cellar.get_area() / 3 and g.homes.put("wall_torch", free[0], Vector2i(-1, -1), 0, -1, true) == "", "... until somebody puts a torch down in it (on %d of its %d tiles)" % [free.size(), cellar.get_area()])
+	_check(free.size() >= cellar.get_area() / 3 and g.homes.put("wall_torch", free[0], LandMap.NOWHERE, 0, -1, true) == "", "... until somebody puts a torch down in it (on %d of its %d tiles)" % [free.size(), cellar.get_area()])
 	# The key cannot be lost before the door is open.
 	var g2 = null
 	await _end(g)

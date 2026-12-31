@@ -1016,6 +1016,22 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
+## Joining the forest to the world, step two: room on every side (the places builder, 31 December)
+
+A world was exactly as big as the Highlands needs, with its tiles counted from its top left corner. There was no room above the Scrapyard for a forest. **Now the land has room on every side: 1,536 tiles each way instead of 768.** The Highlands lie where they always lay, and the new room is plain rock nobody can reach. So you see no difference, and a tile's x or y can now be below zero.
+
+**Worlds saved before this open as they were.** Tiles are saved as numbers and those numbers changed with the land, so an older world is turned over to the new ones as it opens. A world really saved by every version from 120 to 173 (all but 171) was opened, walked in, dug, saved and opened again, in this version and in the one before the change. Every tile, tree, wall, chest, plan and saved field came out the same.
+
+**An older copy of the game can't open a world once this version has saved it.** It would read the numbers wrongly and cut holes in the wrong places. It says "Saved by a newer version of the game: it cannot be opened here.", and leaves the file alone (tried with the real version 173). Characters are written as before and go both ways.
+
+**So the older file is kept.** Before a world is first saved the new way, its file is put aside as it was, in `saves/older/worlds/` beside the other saves. It is never written over. If it can't be put aside, the world isn't saved and the screen says "Not saved: no spare copy of the older world could be made". To go back to an older version, copy that file into `saves/worlds/`.
+
+**Two players online** both turn an older world over with the same sums, from the same file.
+
+**A new check, `tests/below_zero.gd`.** Nothing in the Highlands lies below zero, so a fault there would only have shown once a forest was laid. The check makes two copies of the game: one with the whole Highlands above zero and one with the whole Highlands below. It lays the same world in both, paints it, plays in it (walking, digging, building, light, enemies, saving) and compares every number and picture. The forest's own checks run below zero too. It found about fifteen real faults, all mended: a cave's side rooms cut elsewhere, a lamp's light and plants half a dot off, wood and stone floors with a seam, ore seams and beacons that came out otherwise. `tests/code_shape.gd` refuses the three commonest ways of making such a fault again.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): how big the land is, and as much room on every side (384 tiles); that an older copy is refused rather than let in; where the spare file lies and that nothing is saved without it; the words when it can't be made.
+
 ## Joining the forest to the world, step one: one way to number a tile (the places builder, 31 December)
 
 The forest is still a test world of its own. To stand behind the Scrapyard in a real world, the land has to grow upward and sideways, past where its tiles are counted from today. Every tile has a number, and about eighty scripts worked that number out for themselves. If the way of counting changed, each of them would be wrong at once.
@@ -4980,6 +4996,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Joining the forest to the world, step two (31 December).** All Claude's: a land of 1,536 tiles each way, with 384 to spare on every side of the Highlands; that an older copy of the game can't open a world this version has saved; the older file kept in `saves/older/worlds/`, and nothing saved if it can't be put there; the words for that.
 
 **Joining the forest to the world, step one (31 December).** All Claude's: doing it in four steps, the numbers of the tiles first and alone; the names of the two sums; a check that refuses the sum written by hand. Nothing in the game changes.
 

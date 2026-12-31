@@ -181,10 +181,10 @@ func _is_near(e: Ember) -> bool:
 
 
 ## An ember starts to fall: at `tile`, or wherever one may land. Null if there is nowhere.
-func fall(tile := Vector2i(-1, -1)) -> Ember:
-	if tile.x < 0:
+func fall(tile := LandMap.NOWHERE) -> Ember:
+	if tile == LandMap.NOWHERE:
 		tile = spot()
-	if tile.x < 0 or world == null:
+	if tile == LandMap.NOWHERE or world == null:
 		return null
 	var e := Ember.new()
 	e.tile = tile
@@ -229,7 +229,7 @@ func spot() -> Vector2i:
 		if embers.any(func(e): return Vector2(e.tile - t).length() < APART) or not clear(t):
 			continue
 		return t
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## Is tile t open moor an ember may lie on: grown ground (no dug floor, nothing built), wide open, out of the snow?

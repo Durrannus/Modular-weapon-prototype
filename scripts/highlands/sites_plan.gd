@@ -199,7 +199,7 @@ static func _sites(g: Dictionary, plan: Dictionary, kind: String, again := false
 			continue
 		if kind == "hide" and not (g["goats"] as Array).any(func(h): return h.distance_to(middle) < GOATS_IN):
 			continue
-		if kind == "shelter" and _trees(map, Vector2i(middle), 14.0) < TREES:
+		if kind == "shelter" and _trees(map, Vector2i(middle.floor()), 14.0) < TREES:
 			continue
 		for n in TRIES * (4 if kind in ["hide", "shelter"] else 2):
 			var t := _in_place(p, rng)
@@ -325,7 +325,7 @@ static func _alone(g: Dictionary, r: Rect2i, calm := true) -> bool:
 	if Snow.depth(map, c.x, c.y) > -1.0 or Snow.depth(map, float(r.position.x), float(r.position.y)) > -1.0 or Snow.depth(map, float(r.end.x), float(r.end.y)) > -1.0:
 		return false
 	for a in map.animals:
-		if r.grow(1).has_point(Vector2i(int(a["x"]) / 16, int(a["y"]) / 16)):
+		if r.grow(1).has_point(LandMap.tile_at(int(a["x"]), int(a["y"]))):
 			return false                 # (a cow or a crow of the moor's starts out here)
 	return true
 
@@ -350,7 +350,7 @@ static func _sweep(map: LandMap, r: Rect2i) -> void:
 	for pair in [[map.things, map._things_by_chunk, false], [map.plants, map._plants_by_chunk, true]]:
 		for it in (pair[0] as Array).filter(func(o): return px.has_point(Vector2(o["x"], o["y"])) and (bool(pair[2]) or _loose(str(o["n"])))):
 			(pair[0] as Array).erase(it)
-			LandMap._take_out(pair[1], map.chunk_key(int(it["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(it["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), it)
+			LandMap._take_out(pair[1], LandMap.chunk_of(int(it["x"]), int(it["y"])), it)
 
 
 static func _loose(name: String) -> bool:

@@ -54,7 +54,7 @@ static func make(map: LandMap, folk_plan: Dictionary, taken: Array) -> Array:
 		var at: Vector2 = p["at"]
 		var way := (cave - at).normalized() if at.distance_to(cave) > 0.5 else Vector2.DOWN
 		var tile := _spot(map, p, at + way * minf(float(p["rx"]), float(p["ry"])) * 0.6, keep)
-		if tile.x >= 0:
+		if tile != LandMap.NOWHERE:
 			_add(out, stand, keep, "quarry", pocket, tile)
 	var named := {}
 	for name in map.sites:
@@ -74,7 +74,7 @@ static func make(map: LandMap, folk_plan: Dictionary, taken: Array) -> Array:
 		for pair in by:
 			var p: Dictionary = map.pockets[int(pair[1])]
 			var tile := _spot(map, p, p["at"], keep)
-			if tile.x >= 0 and not _near(Vector2(tile), stand):
+			if tile != LandMap.NOWHERE and not _near(Vector2(tile), stand):
 				_add(out, stand, keep, id, int(pair[1]), tile)
 				break
 	return out
@@ -83,9 +83,9 @@ static func make(map: LandMap, folk_plan: Dictionary, taken: Array) -> Array:
 static func _spot(map: LandMap, p: Dictionary, want: Vector2, keep: Array) -> Vector2i:
 	for need in [9, 6]:
 		var tile := LootPlan._stand(map, p["at"], want, maxf(float(p["rx"]), float(p["ry"])), need, keep, WIDE)
-		if tile.x >= 0 and _open(map, tile):
+		if tile != LandMap.NOWHERE and _open(map, tile):
 			return tile
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## Not on rock kept for good, nor under anything hidden: the ground a named place has already spoken for.

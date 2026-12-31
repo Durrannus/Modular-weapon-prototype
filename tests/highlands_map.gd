@@ -178,7 +178,7 @@ func _map() -> void:
 	if rock.x >= 0:
 		m.dig(rock.x, rock.y)
 		await _frames(2)
-		_check(m.dug.size() == from + 1 and c.kinds_img.get_pixel(rock.x, rock.y).r8 == LandMap.FLOOR, "a dug tile is dug floor on the map")
+		_check(m.dug.size() == from + 1 and c.kinds_img.get_pixel(rock.x - LandMap.LOW, rock.y - LandMap.LOW).r8 == LandMap.FLOOR, "a dug tile is dug floor on the map")
 	# Shown while playing; put away while a screen stops the game.
 	await _frames(2)
 	_check(c.corner.visible, "the small map shows while the game is played")
@@ -404,7 +404,7 @@ func _lab_map() -> void:
 			if edge.x < 0 and m.is_rock(t.x, t.y) and nav.is_free(t + Vector2i(0, 1)):
 				edge = t
 	_check(edge.x >= 0 and c.landing(edge) != edge and c.landing(edge).x >= 0 and m.walkable(c.landing(edge).x, c.landing(edge).y), "a click on rock beside open ground lands on the ground beside it")
-	_check(c.landing(Vector2i(-1, -1)) == Vector2i(-1, -1) and c.landing(Vector2i(LandMap.SIZE + 5, 3)) == Vector2i(-1, -1), "off the land nobody goes anywhere")
+	_check(c.landing(LandMap.NOWHERE) == LandMap.NOWHERE and c.landing(Vector2i(LandMap.SIZE + 5, 3)) == LandMap.NOWHERE, "off the land nobody goes anywhere")
 	# A real click of the mouse's left button on the whole map does the same.
 	var aim: Vector2i = c.landing(home + Vector2i(0, 3))
 	c.open()
@@ -542,9 +542,8 @@ func _clear_marks() -> void:
 
 
 func _hills() -> void:
-	var size := LandMap.SIZE
 	var kinds := PackedByteArray()
-	kinds.resize(size * size)
+	kinds.resize(LandMap.COUNT)
 	kinds.fill(LandMap.ROCK)
 	var region := Rect2i(100, 100, 200, 200)
 	for y in range(100, 300):

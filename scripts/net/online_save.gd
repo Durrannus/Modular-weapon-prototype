@@ -156,7 +156,7 @@ func as_mine(d: Dictionary) -> Dictionary:
 
 
 func _write(files: Array, tell: bool) -> bool:
-	var failed := false
+	var failed := ""
 	for f in files:
 		if Save.write_text(f[0], f[1], f[2]):
 			game._saved_text[f[1]] = f[3]
@@ -164,16 +164,16 @@ func _write(files: Array, tell: bool) -> bool:
 			game.saves_written += 1
 			written += 1
 		else:
-			failed = true
-	if failed:
-		game.save_word = "Could not save: the disk may be full"
+			failed = Save.trouble
+	if failed != "":
+		game.save_word = failed
 		game.save_failed = true
 		game.save_note = 6.0
 	elif tell and not files.is_empty():
 		game.save_word = "Saved"
 		game.save_failed = false
 		game.save_note = game.SAVE_NOTE
-	return not failed
+	return failed == ""
 
 
 ## (The checks.) What both computers would write, a fingerprint of each part, among the checksums they compare.

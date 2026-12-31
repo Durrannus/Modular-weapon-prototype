@@ -96,11 +96,11 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 			_richer(chests[pocket])
 	# The pockets.
 	var r: Rect2i = m.region if m.region.size.x > 0 else Rect2i(0, 0, LandMap.SIZE, LandMap.SIZE)
-	for cy in range(r.position.y / POCKET_EACH, r.end.y / POCKET_EACH + 1):
-		for cx in range(r.position.x / POCKET_EACH, r.end.x / POCKET_EACH + 1):
+	for cy in range(floori(r.position.y / float(POCKET_EACH)), floori(r.end.y / float(POCKET_EACH)) + 1):
+		for cx in range(floori(r.position.x / float(POCKET_EACH)), floori(r.end.x / float(POCKET_EACH)) + 1):
 			var id := cy * 1000 + cx
 			var mid := _edge_of(m, Vector2i(cx, cy) * POCKET_EACH, id)
-			if mid.x < 0 or Vector2(mid).distance_to(cave) < NEAR + 4.0 or _near_named(Vector2(mid), keep_off):
+			if mid == LandMap.NOWHERE or Vector2(mid).distance_to(cave) < NEAR + 4.0 or _near_named(Vector2(mid), keep_off):
 				continue
 			var rx := lerpf(POCKET_R[0], POCKET_R[1], _hash(m, id, 5))
 			var ry := lerpf(POCKET_R[0], POCKET_R[1], _hash(m, id, 6)) * 0.8
@@ -142,7 +142,7 @@ static func _edge_of(m: LandMap, from: Vector2i, id: int) -> Vector2i:
 		for s: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 2), Vector2i(2, 0), Vector2i(-2, 0)]:
 			if m.walkable(t.x + s.x, t.y + s.y):
 				return t
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
 
 
 ## The named places: [middle, how far round it stays plain rock].

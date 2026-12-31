@@ -728,9 +728,9 @@ func _walls_round(g, s: Vector2i, inside: int, door := true) -> void:
 	for i in n:
 		for t in [s + Vector2i(i, 0), s + Vector2i(i, n - 1), s + Vector2i(0, i), s + Vector2i(n - 1, i)]:
 			if not b.walls.has(Build.key(t)) and not (door and t == s + Vector2i(n / 2, n - 1)):
-				b.put("wall_wood", t, Vector2i(-1, -1), 0, -1, true)
+				b.put("wall_wood", t, LandMap.NOWHERE, 0, -1, true)
 	if door:
-		b.put("door_wood", s + Vector2i(n / 2, n - 1), Vector2i(-1, -1), 0, -1, true)
+		b.put("door_wood", s + Vector2i(n / 2, n - 1), LandMap.NOWHERE, 0, -1, true)
 
 
 func _room() -> void:
@@ -1065,7 +1065,7 @@ func _rock_in_front() -> void:
 	var c := (s + Vector2i(3, 3)) / 16
 	var bare: Dictionary = Painted.paint(g.map.frozen(), c.x, c.y, Painter.art, Painter.sheets, null)
 	for x in range(1, 7):
-		b.put("wall_stone" if x < 4 else "wall_wood", s + Vector2i(x, 3), Vector2i(-1, -1), 0, -1, true)
+		b.put("wall_stone" if x < 4 else "wall_wood", s + Vector2i(x, 3), LandMap.NOWHERE, 0, -1, true)
 	await _frames(20)
 	_check(b.fronts.is_empty() and Front.boxes(g.map.frozen(), c.x * 16, c.y * 16, 16, 0, 0).is_empty(), "a wall on open ground has nothing in front of it")
 	var saved := JSON.stringify(b.data())
@@ -1154,7 +1154,7 @@ func _raw_stone() -> void:
 	var t := me + Vector2i(1, 0)
 	_check(_build(g, "stone", t) and g.map.kind(t.x, t.y) == LandMap.ROCK and bag.count("stone") == 39, "a stone becomes a tile of rock beside you, and one is used up")
 	_check(not g.foes.nav.is_free(t) and g.map.changes().get("filled", []).size() > 0, "it stops everybody, and is saved with the land")
-	_check(not b.fit("stone", me + Vector2i(1, 0), me) == Vector2i(-1, -1) and b.why_not("stone", t) != "", "not twice on one tile")
+	_check(not b.fit("stone", me + Vector2i(1, 0), me) == LandMap.NOWHERE and b.why_not("stone", t) != "", "not twice on one tile")
 	g.tools.hold_tool(0, "pickaxe")
 	g.tools._break(0, {"tile": t, "kind": LandMap.ROCK, "fixed": false}, ["stone", 1])
 	_check(g.map.walkable(t.x, t.y) and bag.count("stone") == 40, "mined again, it gives its stone back")
@@ -1468,7 +1468,7 @@ func _saved() -> void:
 			b.put("floor_stone" if (dx + dy) % 5 == 0 else "floor_plank", s + Vector2i(dx, dy))
 	b.put("tin_lantern", s + Vector2i(1, 1))
 	b.put("table", s + Vector2i(3, 2))
-	b.put("chair", s + Vector2i(5, 2), Vector2i(-1, -1), 1)
+	b.put("chair", s + Vector2i(5, 2), LandMap.NOWHERE, 1)
 	b.put("bed", s + Vector2i(6, 1))
 	b.put("bedroll", s + Vector2i(1, 4))
 	b.use_door(Build.key(s + Vector2i(4, 7)), -1)
