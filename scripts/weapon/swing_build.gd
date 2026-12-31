@@ -389,7 +389,7 @@ static var WEIGHTS := {
 	"tin_weight": {"name": "Tin Plain Weight", "metal": "tin", "made": "butt", "color": Color("#c4ccc8")},
 	"copper_weight": {"name": "Copper Plain Weight", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_weight": {"name": "Bronze Plain Weight", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
-	"iron_weight": {"name": "Iron Plain Weight", "metal": "iron", "made": "butt", "color": Color("#7f878d")},
+	"iron_weight": {"name": "Iron Plain Weight", "metal": "iron", "made": "butt", "color": Color("#87837a")},
 }
 const WEIGHT_ORDER := ["plain_weight", "keen_weight", "heavy_weight", "light_weight"]
 
@@ -546,7 +546,7 @@ static var CAPS := {
 	"tin_cap": {"name": "Tin End Cap", "metal": "tin", "made": "butt", "color": Color("#c4ccc8")},
 	"copper_cap": {"name": "Copper End Cap", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_cap": {"name": "Bronze End Cap", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
-	"iron_cap": {"name": "Iron End Cap", "metal": "iron", "made": "butt", "color": Color("#7f878d")},
+	"iron_cap": {"name": "Iron End Cap", "metal": "iron", "made": "butt", "color": Color("#87837a")},
 }
 const CAP_ORDER := ["plain_cap", "keen_cap", "heavy_cap", "light_cap"]
 
@@ -1516,7 +1516,7 @@ static var POMMELS := {
 	"tin_knob": {"name": "Tin Knob", "metal": "tin", "made": "butt", "color": Color("#c4ccc8")},
 	"copper_knob": {"name": "Copper Knob", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_knob": {"name": "Bronze Knob", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
-	"iron_knob": {"name": "Iron Knob", "metal": "iron", "made": "butt", "color": Color("#7f878d")},
+	"iron_knob": {"name": "Iron Knob", "metal": "iron", "made": "butt", "color": Color("#87837a")},
 }
 const POMMEL_ORDER := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel"]
 

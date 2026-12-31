@@ -99,7 +99,7 @@ func _prompts() -> Array:
 
 func _roots() -> void:
 	var m = g.map
-	check("everybody has an iron axe in the forest", tools.make_of(0, "axe") == "iron" and tools.make_of(1, "axe") == "iron")
+	check("nobody is given an iron axe: it is made, or taken from the yard's rack", Finds.LAB_AXE == 0 and tools.make_of(0, "axe") != "iron")
 	var r: Dictionary = m.roots.filter(func(q): return q["secret"].x >= 0)[0]
 	var up: float = signf(float(r["secret"].y - r["at"].y))
 	var shut := func() -> bool: return (r["tiles"] as Array).all(func(t): return not m.walkable(t.x, t.y))

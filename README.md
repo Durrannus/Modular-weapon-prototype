@@ -1061,6 +1061,28 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
 
+## Iron, the step after bronze (the second builder, 31 December, for the version after 175)
+
+Darren, 31 December: "Ok can we keep building ?". Iron is Hollowoak Forest's metal: dug in its iron hills, smelted and worked at the Highlands' own stations once the forge has Rattlecrown's rings. In a world where that is not done yet the smelter says so in a few words, and nothing else speaks of iron.
+
+- **A bar** is 2 iron ore and 1 wood at the plain smelter.
+- **An iron pickaxe or axe** is 2 iron bars and 1 oak wood (the forest's own wood) at the plain anvil, a blow worth 4 of a shoddy one's (bronze 3). The axe goes through the forest's ancient roots. **Granite breaks for any pickaxe from bronze up**: it asked for the word "bronze", so an iron one would have bounced off. A check now tries every make there is.
+- **Weapon parts:** the same three heads, grips, pommels, arrows and crystals for all four weapons as in bronze, 23% stronger metal (8.9 against 7.25). Oak wood goes in where bronze takes wood. Found parts of iron have the extra seat the seats plan gives them (a rare head two, a heavy grip one more).
+- **The smith remakes a part in iron**, once the rings are on the forge and you have held some. A part that has a seat more in iron opens it empty; every rune stays in the seat it was in, in the hand, put away and in your presets.
+- **Armour:** a cuirass, legplates and five helms, as in bronze. A whole set takes 26% off a hit (bronze 22%), 29% with the guard helm (24%). Each weapon's helm gives 8% of what bronze's gives 5%.
+@@BOSS@@
+- **The pictures are stand-ins**: bronze's own shapes in a dark, plain grey (the art thread's iron, `/mnt/project-files/art/iron-set-v1/`; the arena's older iron parts were put in the same grey). On the list of what needs proper art.
+
+**To try it: the work yard in the forest** (Pause > Lab > Hollowoak Forest). A small open place in the rock beside the way in has a chest of everything iron takes, as often as you like; a smelter and an anvil; a bench for your weapons; and two racks that dress you from head to foot in bronze or in iron (all four weapons with your runes in them, the tools, the armour with the helm for the weapon in your hand), so the step between them can be felt on the same enemies. You no longer start there with an iron axe (the lab has the switch). There is no inventory screen in the forest yet, so armour made at its anvil is put on at once. What you came in wearing is not brought along, as before. The yard is never saved and goes when the forest joins the real world.
+
+**Two numbers in the lab** that came from the pictures before, with the values they had: how long each of the forest's three enemies takes to get up, and how long the wood elf takes to go down under its leaves.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number but the tools' cost (the Overseer's, told to Darren); oak in iron's weapon parts; that the smelter shows its iron recipe, waiting, to whoever carries iron ore before the rings; the yard and everything in it.
+
+**Old saves.** Nothing is saved in a new shape. The test arena's iron heads (two seats) keep their ids and stay what they are for a character from before version 103 who holds one; the anvil's have ids of their own ("wrought_sabre").
+
+**How it is built.** `swing_build.gd` `made_head`, `METALS`, `swap_part` (`_reseated`), `stations.gd` (`AFTER`, `LATER`, `waits`, `later`, `done_here`, `OF_THE_FOREST`), `reforge.gd` `_works`, `granite.gd` `breaks`, `armour.gd`, `armour_gifts.gd`, `scripts/forest/forest_yard.gd`; pictures `tools/new_art/make_iron.py`. Everything is in the lab: "Iron", and with the other metals' and tools' rows. Checks: `tests/highlands_iron.gd` (`only=gate|made|granite|armour|smith|old`), `tests/forest_yard.gd` (`seeds=40`, `shot=`), `tests/highlands_kept.gd` (one of everything, saved twice).
+
 ## Hollowoak Forest's first three enemies (the second builder, 30 December, for version 175)
 
 Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies", "No stand ins are good" (their art) and, once the attacks were written down, "Yep I will try and see, enemies look is good enough for now until we temake". So these are three of the forest's twelve to fight and judge, in the test world (Pause > Lab > Hollowoak Forest). How each fights is in the Bible, the forest's tab, "How each forest enemy attacks". No marks on the ground and no words over heads: the wind-up is the warning.
@@ -4969,6 +4991,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Iron (31 December).** The Overseer's, told to Darren: 2 bars and 1 oak wood for a tool, any pickaxe for iron ore, bronze or better for granite. Claude's: every other number of iron (bars, armour, 23% over bronze, 8% helms), oak in its weapon parts, what the smelter says before the rings, and the forest's work yard. The whole list is in "Iron, the step after bronze".
 
 **Hollowoak Forest's first three enemies (30 December).** Darren's: that they are built with stand-in art, and that he judges the attacks by fighting them. Claude's: all their numbers, who lives where, that a dodge tears you out of root grabbers, what bog and thorns do, that poison goes through a dodge and can finish you, how an elf is found out, how dark they are in the shade. The whole list is in "Hollowoak Forest's first three enemies".
 

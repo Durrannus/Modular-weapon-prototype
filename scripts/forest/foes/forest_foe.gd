@@ -25,7 +25,7 @@ const WOOD := [Color("8a6a46"), Color("5a4632")]
 
 var view8 := -1
 var settled := 1.0                   # 1: lying hidden, 0: up
-var up_len := 0.5                    # how long getting up takes (its strip's own time)
+var up_len := 0.5                    # how long getting up takes (each kind's UP)
 var _up_share := 1.0                 # (1 up and about, 0 lying hidden: how bright it is in the shade)
 var _shaded := false
 var _rise := false                   # (it is getting up: the fight waits)
@@ -33,7 +33,7 @@ var _rise := false                   # (it is getting up: the fight waits)
 
 func _ready() -> void:
 	super._ready()
-	up_len = _length(_up_strip())
+	up_len = _up_takes()
 	if pack == null or pack.alert:
 		settled = 0.0
 
@@ -41,6 +41,11 @@ func _ready() -> void:
 ## The strip of its getting up, played backwards as it settles; and the one it lies in.
 func _up_strip() -> String:
 	return "wake"
+
+
+## How long getting up takes, in seconds: each kind's own number, in the lab (its pictures go as fast as that asks).
+func _up_takes() -> float:
+	return _length(_up_strip())
 
 
 func _down_strip() -> String:

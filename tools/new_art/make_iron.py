@@ -22,11 +22,11 @@ from make_den import ROOT
 from make_getabout import made_small
 
 BRONZE = ["4a2c2a", "70482e", "83603a", "8d6838", "96703a", "dcba74", "f8e8b8"]      # (the parts' ramp, dark to light)
-IRON = ["26282c", "3a3e44", "50565c", "60666c", "767c82", "8e969c", "c0c6ca"]        # (cut_weapons.py's)
-MORE = {"b68e48": "7f878d",                                                              # the armour's one step more
-        "1a5654": "40281a", "2a7f70": "64401f", "4aa888": "86582e",                      # verdigris: oak
-        "4a3e26": "26282c", "6e5c2c": "3a3e44", "9a7a30": "50565c", "b4963a": "767c82",  # the bar's and the bar tools' ramp
-        "e0c86c": "8e969c", "fff0b4": "c0c6ca", "f6f0d4": "dce2e4"}
+IRON = ["201e1b", "383531", "4f4c46", "605d56", "7a766d", "a19c91", "d0cabd"]        # (a dark, plain grey with a hint of brown: iron-set-v1)
+VERDIGRIS = {"1a5654": "40281a", "2a7f70": "64401f", "4aa888": "86582e"}                 # verdigris: oak
+MORE = {"b68e48": "87837a", **VERDIGRIS,                                                 # the armour's one step more
+        "4a3e26": "201e1b", "6e5c2c": "383531", "9a7a30": "605d56", "b4963a": "8d887e",  # the bar's and the bar tools' ramp
+        "e0c86c": "b5afa3", "fff0b4": "e0dacd", "f6f0d4": "e6e1d4"}                      # (a step lighter, for the dark slots)
 PARTS = {"bow/limbs": ["flatbow", "warbow"], "bow/grips": ["bow_grip"], "staff/blades": ["fork", "knot"], "staff/grips": ["shaft"],
          "staff/pommels": ["cap"], "hammer/grips": ["haft"], "hammer/pommels": ["weight"], "sword/grips": ["grip"], "sword/pommels": ["knob"]}
 ARMOUR = ["sword_helm", "hammer_helm", "bow_helm", "staff_helm", "guard_helm", "cuirass", "legplates"]
@@ -40,11 +40,13 @@ def rgb(h):
 RAMP = {rgb(a): rgb(b) for a, b in list(zip(BRONZE, IRON)) + list(MORE.items())}
 
 
-def iron(im, where=None):
-    """The picture in iron's ramp (only `where` it is given)."""
+def iron(im, where=None, keep=()):
+    """The picture in iron's ramp (only `where` it is given; the colours in `keep` stay as they are)."""
     a = np.asarray(im.convert("RGBA")).copy()
     out = a.copy()
     for was, now in RAMP.items():
+        if was in keep:
+            continue
         at = (a[..., :3] == was).all(-1) & (a[..., 3] > 0)
         out[at if where is None else at & where, :3] = now
     return Image.fromarray(out)
@@ -93,7 +95,8 @@ def parts():
 def items():
     at = f"{ROOT}/art/items"
     for name in ARMOUR:
-        iron(Image.open(f"{at}/bronze_{name}_icon.png")).save(f"{at}/iron_{name}_icon.png")
+        gem = [rgb(c) for c in VERDIGRIS] if name == "staff_helm" else ()           # (its green is the gem)
+        iron(Image.open(f"{at}/bronze_{name}_icon.png"), keep=gem).save(f"{at}/iron_{name}_icon.png")
     sheet = Image.new("RGBA", (44, 1 + 17 * (len(ARMOUR) + 1)))
     book = {"note": "Small pictures: STAND-INS by tools/new_art/make_iron.py.", "sprites": {}}
     for k, name in enumerate(ARMOUR + ["bar"]):

@@ -16,6 +16,7 @@ const ForestCharts := preload("res://scripts/forest/forest_charts.gd")
 const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
 const ForestFoes := preload("res://scripts/forest/foes/forest_foes.gd")
+const ForestYard := preload("res://scripts/forest/forest_yard.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const LandSolid := preload("res://scripts/highlands/land_solid.gd")
@@ -33,6 +34,10 @@ var ui: CaveUi                       # prompts, and the line at the top (charts.
 var tools: ForestTools
 var finds: ForestFinds
 var foes: ForestFoes
+var yard: ForestYard                  # iron, to try out by the way in
+var yard_at: Array = []               # (where its things stand)
+var owned: Array = []                 # per player: the part ids they can use there
+var done_here := ["twice"]            # what counts as done in this world, for its smelter (stations.gd `done_here`)
 var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack}, or {}
 var ash: CPUParticles2D
 var words: Label
@@ -44,7 +49,7 @@ func bring(from) -> void:
 		var who: Dictionary = from.looks_of(i)
 		given_looks.append(who)
 		brought.append({"weapon": from.builds[i].get_data(), "stowed": (from.builds[i].stowed as Dictionary).duplicate(true),
-			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {}})
+			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {}, "owned": from.owned[i] if "owned" in from else null})
 
 
 func look_of(i: int) -> Dictionary:
@@ -53,6 +58,7 @@ func look_of(i: int) -> Dictionary:
 
 func lay_land() -> void:
 	map = ForestGen.make(number)
+	yard_at = ForestYard.lay(map)
 
 
 func _ready() -> void:
@@ -106,6 +112,10 @@ func _arm(i: int) -> void:
 		builds[i].stowed = its["stowed"]
 		builds[i].set_data(its["weapon"])
 		builds[i].changed.emit()
+	var parts = its.get("owned")
+	var kit: Dictionary = (builds[i].stowed as Dictionary).duplicate()
+	kit[builds[i].weapon()] = builds[i].get_data()
+	owned.append((parts as Array).duplicate() if parts is Array else SwingBuild.kit_owned(kit))
 	ahead_all.call_deferred(i)
 
 
@@ -114,7 +124,7 @@ func _make_tools() -> void:
 	ui = CaveUi.new()
 	add_child(ui)
 	ui.cam = rig.camera
-	ui.covered = func(): return build_menu.is_open or charts.is_open or pause_menu.is_open()
+	ui.covered = func(): return build_menu.is_open or charts.is_open or pause_menu.is_open() or screen_open()
 	tools = ForestTools.new()
 	tools.game = self
 	tools.map = map
@@ -137,6 +147,32 @@ func _make_tools() -> void:
 	add_child(finds)
 	finds.setup()
 	_make_foes()
+	_make_yard()
+
+
+## Iron, to try out (scripts/forest/forest_yard.gd).
+func _make_yard() -> void:
+	build_menu.sandbox = false
+	yard = ForestYard.new()
+	yard.game = self
+	yard.map = map
+	yard.land = land
+	yard.tools = tools
+	yard.players = players
+	add_child(yard)
+	yard.setup(yard_at)
+
+
+## Is a screen of the yard's open? (session.gd: whoever has it stands still.)
+func screen_open() -> bool:
+	return yard != null and yard.open()
+
+
+func net_command(i: int, cmd: Array) -> bool:
+	if str(cmd[0]) == "act" and cmd.size() == 4 and cmd[3] is Array and str(cmd[1]) == "stations" and i >= 0 and i < players.size():
+		Net.acted(yard.stations, i, str(cmd[2]), cmd[3])
+		return true
+	return super(i, cmd)
 
 
 ## Who lives here (scripts/forest/foes/). A player who falls wakes at the way in: nothing is lost, the forest is the lab's.
@@ -214,15 +250,16 @@ func _physics_process(delta: float) -> void:
 	solid.tick()
 	ui.advance(false, delta)
 	_tick_players()
-	var busy: bool = charts.is_open or build_menu.is_open
+	var busy: bool = charts.is_open or build_menu.is_open or screen_open()
 	map.age += delta
 	tools.tick(delta, busy)
 	finds.tick(delta, busy)
 	foes.tick(delta)
+	yard.tick(delta)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
-	charts.allowed = not build_menu.is_open
-	if charts.is_open or build_menu.is_open:
+	charts.allowed = not build_menu.is_open and not screen_open()
+	if busy:
 		return
 	if Input.is_physical_key_pressed(KEY_B) and Input.is_action_just_pressed("swap_weapon"):
 		swap_weapon(0)
@@ -264,7 +301,7 @@ func dug_at(tile: Vector2i) -> void:
 
 
 func net_state() -> Array:
-	return super() + finds.net_state() + foes.net_state() + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+	return super() + finds.net_state() + foes.net_state() + yard.net_state() + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
 
 
 ## A tap of a controller's right stick: that player's other weapon.

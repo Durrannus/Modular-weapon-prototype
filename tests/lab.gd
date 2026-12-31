@@ -201,7 +201,7 @@ func _search() -> void:
 
 ## A change reaches the game's own code, and a reset takes it out again.
 func _changes() -> void:
-	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 7.0), "an iron broadsword hits for 7 to begin with (Darren's lab, version 57)")
+	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 8.9), "an iron broadsword hits for 8.9 to begin with (a step over bronze)")
 	Lab.set_value("build:METALS/iron", 22.0)
 	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 22.0), "iron at 22: an iron broadsword hits for 22")
 	_check(is_equal_approx(float(SwingBuild.blade_info("iron_greatsword")["damage"]), 22.0 * 2.25), "...and a greatsword for 2.25 times that")
@@ -209,7 +209,7 @@ func _changes() -> void:
 	_check(Lab.changed_count() == 1 and Lab.changed_on("All weapons") == 1 and Lab.changed_on("Sword") == 0, "one number is changed, on its own page")
 	_check(Lab.words("build:METALS/iron", Lab.value("build:METALS/iron")) == "22", "it reads 22")
 	Lab.reset("build:METALS/iron")
-	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 7.0) and Lab.changed_count() == 0, "reset: 7 again, nothing changed")
+	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 8.9) and Lab.changed_count() == 0, "reset: 8.9 again, nothing changed")
 	# A number kept in several places (every finisher's strength).
 	Lab.set_value("chain_finisher", 2.0)
 	_check(is_equal_approx(float(Player.MOVES["overhead"]["power"]), 2.0) and is_equal_approx(float(Player.MOVES["crush"]["power"]), 2.0)
@@ -314,7 +314,7 @@ func _arena() -> void:
 	_check(m.hud.has_lab, "the HUD knows the lab is there (its button shows)")
 	var version = root.get_node_or_null("VersionLabel")
 	_check(version != null and version.lab_words() == "", "the version corner says nothing about the lab while nothing is changed")
-	_check(is_equal_approx(float(p.weapon["damage"]), 7.0), "the test sword hits for 7")
+	_check(is_equal_approx(float(p.weapon["damage"]), 8.9), "the test sword hits for 8.9")
 	# Open: the game stops. Change iron and health; close: both are in force.
 	m.open_lab()
 	_check(s.is_open and paused, "L opens it and the game stops")
@@ -328,8 +328,8 @@ func _arena() -> void:
 		_check(s._rows.size() == want and want > 0, "the page %s shows its %d numbers (%d)" % [page, want, s._rows.size()])
 	s._show_page("All weapons")
 	s._nudge("build:METALS/iron", 1)
-	_check(is_equal_approx(SwingBuild.METALS["iron"], 7.5), "+ on iron: 7.5")
-	_check(s._rows["build:METALS/iron"]["was"].text == "game: 7" and s._rows["build:METALS/iron"]["reset"].visible, "the row says what the game's own number is and offers Reset")
+	_check(is_equal_approx(SwingBuild.METALS["iron"], 9.0), "+ on iron: 9")
+	_check(s._rows["build:METALS/iron"]["was"].text == "game: 8.9" and s._rows["build:METALS/iron"]["reset"].visible, "the row says what the game's own number is and offers Reset")
 	_check(s._status.text == "1 number changed." and str(s._page_buttons["All weapons"].text) == "ALL WEAPONS (1)", "the screen counts it: %s / %s" % [s._status.text, s._page_buttons["All weapons"].text])
 	# Typing a number.
 	var box = s._rows["build:METALS/iron"]["edit"]
@@ -348,7 +348,7 @@ func _arena() -> void:
 		box.put(ch)
 	box.finish()
 	p.hp = 50.0
-	_check(is_equal_approx(float(p.weapon["damage"]), 7.0), "(the sword in the hand waits for the screen to close)")
+	_check(is_equal_approx(float(p.weapon["damage"]), 8.9), "(the sword in the hand waits for the screen to close)")
 	s.close()
 	_check(not s.is_open and not paused, "closing it starts the game again")
 	_check(is_equal_approx(float(p.weapon["damage"]), 22.0), "the sword in the hand now hits for 22")
@@ -363,7 +363,7 @@ func _arena() -> void:
 	s._reset_all()
 	_check(Lab.changed_count() == 0 and s._status.text == "Every number is the game's own.", "reset everything")
 	s.close()
-	_check(is_equal_approx(float(p.weapon["damage"]), 7.0) and is_equal_approx(p.max_hp, 100.0), "and the game follows: 7 damage, 100 health")
+	_check(is_equal_approx(float(p.weapon["damage"]), 8.9) and is_equal_approx(p.max_hp, 100.0), "and the game follows: 8.9 damage, 100 health")
 	# The spawner: every enemy in the game.
 	m.open_lab()
 	s._show_page("Spawn")
