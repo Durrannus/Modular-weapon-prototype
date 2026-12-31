@@ -1085,7 +1085,7 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 
 ## Hollowoak Forest's herbalist (the prototype builder, 31 December, not in a version yet)
 
-Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for now". She is the first of the forest's two people (the Bible, the forest's tab). For now she lives in the lab's forest (Pause > Lab > Hollowoak Forest > Walk a new forest), which is never saved.
+Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for now". She is the first of the forest's two people (the Bible, the forest's tab): that she stays in her hut, one safe place in the forest, and teaches you once you have done her a favour is his; the stolen satchel was Claude's idea and he said "Satchel good" (28 December). For now she lives in the lab's forest (Pause > Lab > Hollowoak Forest > Walk a new forest), which is never saved.
 
 **Her hut stands on the forest's near side**, smoke rising from it, and she stands by her pot outside. Come near and she turns to you.
 
@@ -1099,7 +1099,7 @@ Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for 
 
 **Two players.** Whoever talks to her stands still for it, the other plays on. One can ask and the other fetch; her shop is then open to both, each with their own coins, on their own screen.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): all her words; every price; the cure's minute of safety, and that it helps against the mushroom; the ring's size and how far off its middle is; the trails from other sides; that three elves guard it (the camp's Trapper and the snares come with their own batch); that the satchel goes back when nobody has it; that the hideout is not on the map until you have been there; 100 coins to try her shop with in the lab's forest, none of which go home. The numbers are in the lab: "Hollowoak Forest: the herbalist". All of the pictures are the art thread's STAND-INS.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that she marks a ring on your map and that the elves' footprints lead on from it; that she sells the plants and the cure; all her words; every price; the cure's minute of safety, and that it helps against the mushroom; the ring's size and how far off its middle is; the trails from other sides; that three elves guard it (the camp's Trapper and the snares come with their own batch); that the satchel goes back when nobody has it; that the hideout is not on the map until you have been there; 100 coins to try her shop with in the lab's forest, none of which go home. The numbers are in the lab: "Hollowoak Forest: the herbalist". All of the pictures are the art thread's STAND-INS.
 
 **How it is built.** `scripts/forest/herb_plan.gd` works out a land's favour from its map alone (where she stands, where the satchel lies, the ring, every footprint), with dice of its own, so the same land always has the same one; it touches nothing that is drawn and may run on another thread. `scripts/forest/herbalist.gd` is she herself, `herb_shop.gd` her shop (Pip's screen, `scripts/ui/shop.gd`, which now asks its keeper for the name on the board). For the real world: the head of `herbalist.gd` says what to set and call; `world_data()` is two or three words. Pictures by `tools/new_art/make_herbalist.py`. Checks: `tests/forest_herbalist.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=6`, which begins with the favour.
 
@@ -4990,7 +4990,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**Hollowoak Forest's herbalist (31 December).** Darren's: that she is in the forest, and her look ("Ok fine for now"). Claude's: her words, every price, a minute's safety from poison after the cure, the ring on the map and the elves' trails, that the satchel can't be lost. The whole list is in "Hollowoak Forest's herbalist".
+**Hollowoak Forest's herbalist (31 December).** Darren's: that she stays in her hut and wants a favour first, the stolen satchel ("Satchel good"), her look ("Ok fine for now"). Claude's: her words, every price, a minute's safety from poison after the cure, the ring on the map and the elves' trails, that the satchel can't be lost. The whole list is in "Hollowoak Forest's herbalist".
 
 **Hollowoak Forest's first three enemies (30 December).** Darren's: that they are built with stand-in art, and that he judges the attacks by fighting them. Claude's: all their numbers, who lives where, that a dodge tears you out of root grabbers, what bog and thorns do, that poison goes through a dodge and can finish you, how an elf is found out, how dark they are in the shade. The whole list is in "Hollowoak Forest's first three enemies".
 
