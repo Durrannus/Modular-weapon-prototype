@@ -161,14 +161,25 @@ var seen := {}               # every thing that has ever been in it (which recip
 var all_seen := false        # a character from before that was kept: every recipe shows
 
 
-## Things that became another (version 172, point 43: the passive and the active blank stones are one Blank stone):
-## wherever an old one is put in, read from a save or given, the new one is.
-const RENAMED := {"passive_blank": "blank_stone", "active_blank": "blank_stone"}
+## Things that became another (version 172, point 43: the passive and the active blank stones are one Blank stone; and
+## two names that were never things, which version 173's day scenes handed out for small hides): wherever an old one is
+## put in, read from a save or given, the new one is.
+const RENAMED := {"passive_blank": "blank_stone", "active_blank": "blank_stone", "leather": "hide_small", "small_hide": "hide_small"}
 
 
 ## What a thing is now (itself, unless it is in RENAMED).
 static func now(id: String) -> String:
 	return str(RENAMED.get(id, id))
+
+
+## A slot as a save has it, [what, how many], by the thing's name of now: [] if it makes no sense. EVERYTHING that lies
+## in slots is read back through this (the inventory, the land's chests, the chests put down), and what this game does
+## not know is kept as it is. (Until version 174 each had a list of its own of what there is, and a weapon part put in a
+## chest of your own was gone when the world was played again: the list there had no parts.)
+static func saved(s) -> Array:
+	if not (s is Array) or (s as Array).size() != 2 or not (s[0] is String) or s[0] == "" or not (s[1] is int or s[1] is float) or int(s[1]) <= 0:
+		return []
+	return [now(s[0]), int(s[1])]
 
 
 ## What a thing is called.
@@ -304,6 +315,7 @@ func set_data(d) -> void:
 	slots = []
 	if not (d is Array):
 		return
-	for s in d:
-		if s is Array and s.size() == 2 and s[0] is String and (s[1] is int or s[1] is float) and int(s[1]) > 0 and slots.size() < MOST:
-			slots.append([now(s[0]), mini(int(s[1]), stack_of(now(s[0])))])
+	for row in d:
+		var s := saved(row)
+		if not s.is_empty() and slots.size() < MOST:
+			slots.append([s[0], mini(s[1], stack_of(s[0]))])

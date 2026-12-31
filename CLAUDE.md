@@ -145,7 +145,7 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/trees_wait.gd` | THE ROLE TREES WAIT FOR THE SMITH'S JOURNAL. Owned by `levels.gd` (`levels.trees_wait`): `shut()` (nothing learnt or forgotten; ask it before any words that call for a point to spend), `why()`, `aim()`, `quest()`; more in the notes. |
 | `scripts/highlands/downed.gd` | A KNOCKED-OUT FRIEND GOT BACK UP (`game.downed`, only with two or more players): `lies(p)`, `near(i)` (who can be helped; `highlands.gd` sets `interact_ready` for it), `UP_TIME`, `UP_HEALTH`, `LIE_TIME`, `GIVE_UP`; `time_of` (Helping Hand). |
 | `scripts/highlands/folk.gd`, `folk_plan.gd` | Pip, his cage, the quests and their list, the waystone. The goal: `aim()` is the one line, `aim_lines`, `aim_rect` its plate under the small map and the day strip, `_draw_aim`; the old list (`track_at`; more in the notes. |
-| `scripts/highlands/bag.gd`, `gear.gd`, `accessories.gd` | The inventory, the Accessory Satchel, what each accessory does. |
+| `scripts/highlands/bag.gd`, `gear.gd`, `accessories.gd` | The inventory, the Accessory Satchel, what each accessory does. Whatever reads slots from a save uses `Bag.saved`; a renamed thing goes into `Bag.RENAMED`. |
 | `scripts/highlands/armour.gd` | Scrap armour: the pieces, where each is worn (`SLOTS`), `DEFENCE`, `cut`. |
 | `scripts/highlands/shovel.gd` | Digging with the shovel from the bar: one for each player, asked by `tools.gd` each tick. |
 | `scripts/highlands/new_on_bar.gd` | A new thing flies to its slot on the bar and the slot stays lit (`add`, `still`, `draw`). |

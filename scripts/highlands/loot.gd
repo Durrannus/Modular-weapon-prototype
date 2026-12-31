@@ -863,7 +863,7 @@ func keep_parts(i: int) -> Array:
 	var bag = tools.bag_of(i)
 	for s in (bag.slots as Array).duplicate():
 		var item := str(s[0])
-		if not Rarity.is_part(item):
+		if not Rarity.is_part(item) or not Rarity.known(item):      # (a part this game does not know stays carried)
 			continue
 		var n := int(s[1])
 		find_part(i, Rarity.part_of(item))
@@ -1366,8 +1366,8 @@ func left_data() -> Dictionary:
 	return out
 
 
-## And back, after set_opened(): what was left in them is there again. Anything this game does not know, or a chest
-## that is not open, is passed over. (A world saved before version 60 has none: its opened chests are empty, as
+## And back, after set_opened(): what was left in them is there again (Bag.saved). A chest that is not open is passed
+## over. (A world saved before version 60 has none: its opened chests are empty, as
 ## they were. One saved before version 120 kept a share for each player: the first player's that holds anything is
 ## the chest's now.)
 func set_left(d) -> void:
@@ -1387,16 +1387,12 @@ func set_left(d) -> void:
 					break
 			from = first
 		var slots: Array = []
-		for slot in from:
-			if _is_slot(slot) and int(slot[1]) > 0 and Rarity.known(slot[0]) and slots.size() < CHEST_COLS * CHEST_ROWS:
-				slots.append([Bag.now(str(slot[0])), int(slot[1])])
+		for row in from:
+			var slot := Bag.saved(row)
+			if not slot.is_empty() and slots.size() < CHEST_COLS * CHEST_ROWS:
+				slots.append(slot)
 		chests[k]["left"] = slots
 		(chests[k]["sprite"] as Sprite2D).texture = _frame("chest", 4) if any_left(k) else _frame("chest_empty")
-
-
-## Is this a saved slot: [what, how many]?
-func _is_slot(slot) -> bool:
-	return slot is Array and (slot as Array).size() == 2 and slot[0] is String and (slot[1] is int or slot[1] is float)
 
 
 ## And back: those chests stand open and empty. An id this land has no chest for is passed over.
@@ -1670,8 +1666,7 @@ func stores_data() -> Array:
 	return out
 
 
-## And back: each stands where it was put down again, with what was in it. Anything this game does not know is left
-## out.
+## And back: each stands where it was put down again, with everything that was in it (Bag.saved; coins never lie there).
 func set_stores(d) -> void:
 	if not (d is Array):
 		return
@@ -1682,10 +1677,10 @@ func set_stores(d) -> void:
 		_store_at(tile)
 		var slots: Array = []
 		if e.get("slots") is Array:
-			for slot in e["slots"]:
-				if slot is Array and slot.size() == 2 and slot[0] is String and (slot[1] is int or slot[1] is float) and int(slot[1]) > 0 \
-						and (Bag.NAMES.has(str(slot[0])) or Accessories.has(str(slot[0])) or Armour.has(str(slot[0]))) and slots.size() < STORE_COLS * STORE_ROWS:
-					slots.append([Bag.now(str(slot[0])), mini(int(slot[1]), Bag.stack_of(str(slot[0])))])
+			for row in e["slots"]:
+				var slot := Bag.saved(row)
+				if not slot.is_empty() and slot[0] != "coins" and slots.size() < STORE_COLS * STORE_ROWS:
+					slots.append([slot[0], mini(slot[1], Bag.stack_of(slot[0]))])
 		chests[chests.size() - 1]["slots"] = slots
 
 

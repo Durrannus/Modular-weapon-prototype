@@ -11,6 +11,7 @@ extends "res://tests/online_lobby.gd"
 ##             to save; the host presses "Play on alone".
 ## Round 2 is begun by a host who presses the button the moment it can be pressed, with a friend whose computer is slower;
 ## round 3 with a controller, from a host who had "Play on alone" picked.
+## Each player puts a weapon part into one chest they share every round: all of them are there in the next (version 174).
 ## Each game but the last is broken off in the middle of a fight (version 156): both computers must have the same count of
 ## who has hurt the enemy how much, and nothing of it when the friend is back.
 ##   from=1..5     which round this copy begins at (a copy that was killed goes on at the next)
@@ -97,6 +98,12 @@ func _ordered(i: int, cmd: Array) -> bool:
 		"test_give": g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
 		"test_stone": g.loot.forge_runes[g.loot._forge_name(i)] = ["leap"]
 		"test_save": g.save_now()
+		"test_part":
+			var bag = g.tools.bag_of(i)
+			bag.add(_part(i, round_), 1)
+			if _shared(g) < 0:
+				g.loot.store_by_cave([])
+			g.loot.put_in(_shared(g), i, bag.slots.map(func(b): return b[0]).find(_part(i, round_)))
 		"test_foe":
 			# (A goblin, and a pack of hounds that take turns at whoever they are after.)
 			foe = _fight(g, ["goblin"], Vector2(150, 0))
@@ -112,6 +119,24 @@ func _ordered(i: int, cmd: Array) -> bool:
 			f.close()
 		_: return false
 	return true
+
+
+## The found part player i brings in round n, and the chest both put theirs into (-1: it is not there).
+func _part(i: int, n: int) -> String:
+	return "part:%s:0" % SwingBuild.found_id("rapier", "rare", "bronze", n * 2 + i)
+
+
+func _shared(g) -> int:
+	for k in g.loot.chests.size():
+		if g.loot.is_store(k) and not bool(g.loot.chests[k]["gone"]):
+			return k
+	return -1
+
+
+func _parts_in(g) -> Array:
+	var out: Array = g.loot.chests[_shared(g)]["slots"].map(func(b): return b[0]) if _shared(g) >= 0 else []
+	out.sort()
+	return out
 
 
 func _round() -> void:
@@ -156,6 +181,11 @@ func _round() -> void:
 	var had := [(round_ - 1) * int(NOTES["host"]), (round_ - 1) * int(NOTES["join"])]
 	_ok(g.loot.purses[0].coins == had[0] and g.loot.purses[1].coins == had[1], "round %d: both have the coins of the rounds before (%d and %d; %s)" % [round_, g.loot.purses[0].coins, g.loot.purses[1].coins, had])
 	_ok(g.tools.bag_of(me).count("tin_ore") == round_ - 1 or round_ == 1, "round %d: and what was in their bag (%d)" % [round_, g.tools.bag_of(me).count("tin_ore")])
+	var brought: Array = []
+	for n in range(1, round_):
+		brought += [_part(0, n), _part(1, n)]
+	brought.sort()
+	_ok(_parts_in(g) == brought, "round %d: and every weapon part they put in their chest (%d: %s)" % [round_, brought.size(), _parts_in(g)])
 	if round_ > 1:
 		_ok(g.loot.forge_runes.get(guest) == ["leap"], "round %d: the world's forge knows the friend again (%s)" % [round_, g.loot.forge_runes])
 	_ok(_due(g).max() == 0.0, "round %d: no hound waits for its turn yet (%s)" % [round_, _due(g)])
@@ -171,6 +201,7 @@ func _round() -> void:
 		await _ticks(60)
 	Net.command(["test_coins", NOTES[role]])
 	Net.command(["test_give", "tin_ore", 1])
+	Net.command(["test_part"])
 	if me == 1:
 		Net.command(["test_stone"])
 	await _ticks(60)

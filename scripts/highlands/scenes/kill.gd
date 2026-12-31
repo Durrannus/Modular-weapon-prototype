@@ -4,7 +4,7 @@ extends "res://scripts/highlands/scenes/scene.gd"
 
 const CROWS := 5
 const UP := 150.0                    # somebody this near and they all go up
-const FINDS := [["potion", 1], ["gut", 3], ["small_hide", 2], ["coins", 14]]
+const FINDS := [["potion", 1], ["gut", 3], ["hide_small", 2], ["coins", 14]]
 
 var goat: Piece
 var bag: Piece
