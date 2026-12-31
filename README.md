@@ -1083,6 +1083,26 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 
 **How it is built.** `scripts/forest/foes/`: `forest_foes.gd` keeps them (the Highlands' `foes.gd` with the forest's plan), `forest_plan.gd` says who lives where (dice of its own), `forest_nav.gd` is the way round (trees and thorns shut it and hide what is behind them), `forest_foe.gd` what the three share (lying hidden, eight views, the shade), `ills.gd` what they do to people besides hurting them. A new kind is a script beside them, a row in `scripts/foes/make.gd`, its strips in `art/forest/foes.json` (`tools/new_art/cut_forest_foes.py`) and a place in `forest_plan.gd` `BANDS`. Their pictures and sounds are read while the forest opens (read when first seen, they held the game up for a tenth of a second). Eight of them at once cost about 2 ms a frame on a machine with no graphics card. Checks: `tests/forest_foes.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=5` (the game itself opens no forest online yet).
 
+## Hollowoak Forest's herbalist (the prototype builder, 31 December, not in a version yet)
+
+Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for now". She is the first of the forest's two people (the Bible, the forest's tab). For now she lives in the lab's forest (Pause > Lab > Hollowoak Forest > Walk a new forest), which is never saved.
+
+**Her hut stands on the forest's near side**, smoke rising from it, and she stands by her pot outside. Come near and she turns to you.
+
+**Her favour.** The wood elves have stolen her satchel and taken it to a small hideout. She marks roughly where on your map: a pale dashed ring about 40 tiles across, on both maps, with the hideout somewhere in it and never at its middle. From her door the elves' small footprints lead off a little way; from the ring's edge they go on, with a dropped sprig here and there, all the way to the satchel. One or two more trails come in from other sides, so whoever walks round finds one. Three elves lie in wait at the hideout. Take the satchel, bring it back, and she thanks you.
+
+**Then she sells**, to everybody in that world, for good: the six forest plants (6 coins each, foxglove 9) and the **poison cure** (15). The cure goes on the bar and is used like a potion: it stops poison at once, and for a minute nothing poisons you; a small picture by the bar counts it down. It settles a stomach full of bad mushroom too.
+
+**The satchel can't be lost.** It is a quest thing in your inventory, never sold or broken down. If nobody has it, it lies in the hideout again. Whoever finds it before they ever met her brings it and is done.
+
+**The Stagbloom's scent** is only a line of hers for now: "And there's more I can teach you. Another day." The Stag waits until Darren brings it up.
+
+**Two players.** Whoever talks to her stands still for it, the other plays on. One can ask and the other fetch; her shop is then open to both, each with their own coins, on their own screen.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): all her words; every price; the cure's minute of safety, and that it helps against the mushroom; the ring's size and how far off its middle is; the trails from other sides; that three elves guard it (the camp's Trapper and the snares come with their own batch); that the satchel goes back when nobody has it; that the hideout is not on the map until you have been there; 100 coins to try her shop with in the lab's forest, none of which go home. The numbers are in the lab: "Hollowoak Forest: the herbalist". All of the pictures are the art thread's STAND-INS.
+
+**How it is built.** `scripts/forest/herb_plan.gd` works out a land's favour from its map alone (where she stands, where the satchel lies, the ring, every footprint), with dice of its own, so the same land always has the same one; it touches nothing that is drawn and may run on another thread. `scripts/forest/herbalist.gd` is she herself, `herb_shop.gd` her shop (Pip's screen, `scripts/ui/shop.gd`, which now asks its keeper for the name on the board). For the real world: the head of `herbalist.gd` says what to set and call; `world_data()` is two or three words. Pictures by `tools/new_art/make_herbalist.py`. Checks: `tests/forest_herbalist.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=6`, which begins with the favour.
+
 ## Three small hints, and five faults a new player meets (for version 169, 28 December)
 
 A new player's run through version 167 found that the game seldom says what to do next, and four things on the screen that misled. A fifth turned up on the way.
@@ -4969,6 +4989,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Hollowoak Forest's herbalist (31 December).** Darren's: that she is in the forest, and her look ("Ok fine for now"). Claude's: her words, every price, a minute's safety from poison after the cure, the ring on the map and the elves' trails, that the satchel can't be lost. The whole list is in "Hollowoak Forest's herbalist".
 
 **Hollowoak Forest's first three enemies (30 December).** Darren's: that they are built with stand-in art, and that he judges the attacks by fighting them. Claude's: all their numbers, who lives where, that a dodge tears you out of root grabbers, what bog and thorns do, that poison goes through a dodge and can finish you, how an elf is found out, how dark they are in the shade. The whole list is in "Hollowoak Forest's first three enemies".
 

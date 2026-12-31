@@ -5,6 +5,7 @@ extends RefCounted
 ##   slowed     each root grabber on their feet takes a quarter of their pace
 ##   held       three grabbers at once: a second on the spot, or until fewer than three are left on them. NEVER HELD TWICE RUNNING: once free, nothing holds them again
 ##              for 4 seconds
+##   (the herbalist's cure stops poison at once, and for a minute nothing poisons them: `cure`)
 ##   shoved     thrown at the bog or the thorns: bog mires them, thorns hurt ("Bog slows you, thorns hurt")
 ##
 ## Claude's: how long the bog holds on and how much, what thorns take, that poison goes through a dodge and can finish you,
@@ -18,6 +19,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const TILE := 32.0
 static var POISON := 2.0             # health a second ...
 static var POISON_FOR := 4.0         # ... for this long
+static var CURE_FOR := 60.0          # the cure keeps poison off for this long
 static var GRAB_SLOW := 0.25         # each grabber on you takes this share of your pace ...
 static var GRAB_MOST := 3            # ... this many of them count
 static var HOLD_AT := 3              # so many at once hold you still ...
@@ -37,6 +39,7 @@ const MUD := Color("2e3a2c")
 const MUD_WET := Color("6d7a4c")
 
 var poison := 0.0                    # seconds of it left
+var proof := 0.0                     # seconds nothing poisons them yet: the cure
 var held := 0.0
 var free := 0.0                      # seconds nothing may hold them yet
 var mired := 0.0
@@ -56,9 +59,20 @@ static func of(p):
 
 
 func poisoned(_p) -> void:
+	if proof > 0.0:
+		return
 	if poison <= 0.0:
 		_drip = DRIP
 	poison = float(POISON_FOR)
+
+
+## They drink the herbalist's cure: "" and it is drunk, else why not (it still works, and no poison is in them).
+func cure() -> String:
+	if poison <= 0.0 and proof > float(CURE_FOR) * 0.5:
+		return "Still working"
+	poison = 0.0
+	proof = float(CURE_FOR)
+	return ""
 
 
 ## A blow has thrown them this way: whatever ground they are thrown into has its say.
@@ -85,6 +99,7 @@ func pace() -> float:
 
 func clear() -> void:
 	poison = 0.0
+	proof = 0.0
 	held = 0.0
 	free = 0.0
 	mired = 0.0
@@ -114,6 +129,7 @@ func tick(p, map, delta: float) -> void:
 		if clinging.size() >= int(HOLD_AT) and hold(float(HOLD_FOR)):
 			Sfx.play(p, "thud", -10.0, 0.7)
 	mired = maxf(mired - delta, 0.0)
+	proof = maxf(proof - delta, 0.0)
 	if poison > 0.0:
 		poison = maxf(poison - delta, 0.0)
 		_drip -= delta
@@ -210,4 +226,4 @@ func _bubble(at: Vector2, r: int, col: Color, seen: float) -> void:
 
 
 func net_state() -> Array:
-	return [poison, held, free, mired, clinging.size(), elves_due, _flight]
+	return [poison, proof, held, free, mired, clinging.size(), elves_due, _flight]

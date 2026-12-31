@@ -75,6 +75,8 @@ var foot: Array = []             # ... and the foot's buttons (Plain.foot)
 var root: Control
 var selling := false             # turned to what he buys from you: spare weapon parts (pips_trade.gd)
 var sure := ""                   # an epic part pressed once: the second press sells it
+var keeper := "Pip"              # whose shop it is (the herbalist's: scripts/forest/herb_shop.gd) ...
+var signs := ["He sells", "He buys"]         # ... and what the two tabs of the counter say
 
 
 func _ready() -> void:
@@ -86,6 +88,11 @@ func _ready() -> void:
 	root.visible = false
 	add_child(root)
 	root.draw.connect(_draw_screen)
+
+
+## Does whoever keeps this shop buy of player `who`, too?
+func buys() -> bool:
+	return Trade.open_for(folk, who)
 
 
 ## What he sells, first first: the bars, the healing potion, the piece of scrap armour you have not got (version 71),
@@ -339,7 +346,7 @@ func _bought(item: String, cost: int, why: String) -> void:
 
 ## Turns the shop round: from what he sells to what he buys of you, and back.
 func turn() -> void:
-	if not Trade.open_for(folk, who):
+	if not buys():
 		return
 	selling = not selling
 	row = 0
@@ -467,9 +474,9 @@ func prompts() -> Array:
 	var out: Array = []
 	if not items().is_empty():
 		out.append(["pad_a" if pad else "e", "sell" if selling else "buy"])
-	if pad and Trade.open_for(folk, who):        # (with a mouse his two tabs are clicked; T and Tab turn him too)
+	if pad and buys():        # (with a mouse his two tabs are clicked; T and Tab turn him too)
 		out.append(["pad_x", "see his stock" if selling else "sell him spare parts"])
-	out.append(["pad_y" if pad else "q", "ask him" if Trade.open_for(folk, who) else "ask about the Scrap Crown"])
+	out.append(["pad_y" if pad else "q", "ask him" if buys() else "ask about the Scrap Crown"])
 	out.append(["pad_b" if pad else "esc", "leave"])
 	return out
 
@@ -550,7 +557,7 @@ func _draw_screen() -> void:
 	if face != null:
 		root.draw_texture(face, (FRAME.get_center() - face.get_size() * 0.5).floor())
 	Crafted.piece(root, "speech", SPEECH)
-	Crafted.ink(root, SPEECH.position + Vector2(SAYS_IN, 9), "Pip", "caps", Crafted.INK2)
+	Crafted.ink(root, SPEECH.position + Vector2(SAYS_IN, 9), keeper, "caps", Crafted.INK2)
 	Crafted.whose(root, SPEECH.position + Vector2(SAYS_IN, 9), folk.players, who, line_width(), HORIZONTAL_ALIGNMENT_RIGHT)
 	var said := Plain.lines("\"" + line + "\"", "text", line_width())
 	for m in mini(said.size(), 4):
@@ -559,7 +566,7 @@ func _draw_screen() -> void:
 	# His counter, its cloth and tabs, and your coins.
 	Crafted.piece(root, "counter", COUNTER)
 	Crafted.piece(root, "cloth", CLOTH)
-	var names := ["He sells", "He buys"] if Trade.open_for(folk, who) else ["He sells"]
+	var names := signs if buys() else signs.slice(0, 1)
 	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, names, 1 if selling else 0, pad, false)
 	var more: int = Trade.offers(folk, who).size() - sold.size() if selling else 0
 	if more > 0:        # (he looks at Trade.SHOWN of them at a time)
