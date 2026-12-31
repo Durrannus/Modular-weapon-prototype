@@ -380,10 +380,10 @@ func _stays_out() -> void:
 		if g.homes.why_not("tin_lantern", t) == "":
 			break
 	_check(g.homes.why_not(Pieces.wall_item(Pieces.WOOD), t) != "" and g.homes.why_not(Pieces.floor_item(Pieces.WOOD), t) != "" and g.homes.put("tin_lantern", t) == "", "a lantern can be put down there, a wall or a floor cannot")
-	var lit: Array = g.charts.pins().filter(func(q): return q["id"] == "bear")
+	var lit: Array = g.charts.pins(true).filter(func(q): return q["id"] == "bear")
 	var bear: Dictionary = own.places.filter(func(q): return q["id"] == "bear")[0]
 	g.charts.reveal(Vector2(bear["at"]) * TILE)
-	_check(lit.is_empty() and g.charts.pins().any(func(q): return q["id"] == "bear" and q["text"] == bear["name"]), "a place of it is on the map once somebody has seen it, and not before")
+	_check(lit.is_empty() and g.charts.pins(true).any(func(q): return q["id"] == "bear" and q["text"] == bear["name"]), "a place of it is on the map once somebody has seen it, and not before")
 
 
 # --- Kept -------------------------------------------------------------------------------------------------------------------------

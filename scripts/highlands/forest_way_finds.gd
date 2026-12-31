@@ -47,23 +47,26 @@ static func heaths(g: WorldGen) -> void:
 					g.m.set_kind(x, y, LandMap.HEATH)
 
 
-## Ore, cairns.
+## Ore, cairns; each in the other's place where there is no room for it.
 static func on_land(g: WorldGen) -> void:
 	for p in g.m.pockets:
-		match p["holds"]:
-			"ore":
-				_ore(g, p)
-			"cairn":
-				var at := g._take(g._spots(p)["roomy"], [], 1.0, g.far)
-				if at != LandMap.NOWHERE:
-					g._thing(["cairn_%d", "stone_%d"][g.far.randi() % 2] % (g.far.randi() % 2), at)
-				else:
-					p["holds"] = "ore"           # (no room for a stone: something in the wall, then)
-					_ore(g, p)
+		if p["holds"] == "ore" and not _ore(g, p) and _cairn(g, p):
+			p["holds"] = "cairn"
+		elif p["holds"] == "cairn" and not _cairn(g, p) and _ore(g, p):
+			p["holds"] = "ore"
+
+
+static func _cairn(g: WorldGen, p: Dictionary) -> bool:
+	var near: Array = g._spots(p)["roomy"].filter(func(t): return Vector2(t).distance_to(p["at"]) < p["rx"] + 2.0)
+	var at := g._take(near, [], 1.0, g.far)
+	if at == LandMap.NOWHERE:
+		return false
+	g._thing(["cairn_%d", "stone_%d"][g.far.randi() % 2] % (g.far.randi() % 2), at)
+	return true
 
 
 ## A vein in the wall at the place's back, where it is seen from the place.
-static func _ore(g: WorldGen, p: Dictionary) -> void:
+static func _ore(g: WorldGen, p: Dictionary) -> bool:
 	var at: Vector2 = p["at"]
 	var walls: Array = []
 	for y in range(floori(at.y - p["ry"] - 4.0), floori(at.y)):
@@ -73,7 +76,8 @@ static func _ore(g: WorldGen, p: Dictionary) -> void:
 	p["ore"] = LandMap.COPPER if g.far.randf() < 0.6 else LandMap.TIN
 	for n in 12:
 		if not walls.is_empty() and g._vein(walls[g.far.randi() % walls.size()], g.far.randi_range(ORE[0], ORE[1]), p["ore"], g.far) > 1:
-			return
+			return true
+	return false
 
 
 ## -> {chests, groups}, for the ends of the land's own lists.

@@ -461,6 +461,9 @@ func fixed(x: int, y: int) -> bool:
 	for k in keeps:
 		if (k as Rect2i).has_point(Vector2i(x, y)):
 			return true
+	for l: Dictionary in lands:                # (where another land is to come, or its edge that nobody gets to)
+		if (l["box"] as Rect2i).has_point(Vector2i(x, y)):
+			return true
 	return x < region.position.x + 3 or y < region.position.y + 3 or x >= region.end.x - 3 or y >= region.end.y - 3
 
 

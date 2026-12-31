@@ -26,6 +26,8 @@ const THIN_OUT := 0.30
 const SEAM := 13.0                              # rows at its near side over which its picture gives way to the Highlands', where it is part of a world
 const RIM := 4.0                                # tiles from its other edges in over which it goes dark ...
 const RIM_OUT := 40.0                           # ... and as far out all is dark: no crown stands out over nothing
+const RIM_UP := [2.0, 9.0]                      # tiles before its near edge: where the dark of its sides starts to thin out, and where it is gone
+const RIM_SIDE := 6.0                           # (at its sides less: the Highlands may lie beside it, forest_side.gd CLEAR)
 const BLACK := Color("000001")                  # (as the Highlands' deep rock is once their light has been over it)
 const DARK := 0.16                              # how much darker people are in the deepest shade
 
@@ -77,25 +79,28 @@ func _ready() -> void:
 	stand_round(1 << 30)
 
 
-## Its other three sides go off into the dark, trees and all, so that nobody sees where the land ends.
+## Its other three sides go off into the dark, trees and all, so that nobody sees where the land ends. (Toward its near edge the
+## dark thins out over some rows, above the last crowns: one of its ways in may lie near a side.)
 func _rim(box: Rect2) -> Node2D:
 	var n := Node2D.new()
 	n.z_index = 20                    # (over the trees: this view lies 10 under the world)
 	n.draw.connect(func() -> void:
-		var near := box.position.y + CHUNK * TILE if map.below else box.end.y - CHUNK * TILE
-		var dark := Color(BLACK, 1.0)
-		var none := Color(BLACK, 0.0)
+		var up := -TILE if map.below else TILE
+		var edge := box.position.y if map.below else box.end.y
 		var round_it := func(out: float) -> Array:      # (down one side, along the far end and up the other, so many tiles out)
 			var far := box.end.y + out * TILE if map.below else box.position.y - out * TILE
-			var l := box.position.x - out * TILE
-			var r := box.end.x + out * TILE
-			return [Vector2(l, near), Vector2(l, far), Vector2(r, far), Vector2(r, near)]
-		var a: Array = round_it.call(-RIM)
-		var b: Array = round_it.call(0.0)
-		var c: Array = round_it.call(RIM_OUT)
-		for k in 3:
-			n.draw_polygon([a[k], a[k + 1], b[k + 1], b[k]], [none, none, dark, dark])
-			n.draw_polygon([b[k], b[k + 1], c[k + 1], c[k]], [dark]))
+			var l := box.position.x - minf(out, RIM_SIDE) * TILE
+			var r := box.end.x + minf(out, RIM_SIDE) * TILE
+			return [Vector2(l, edge + RIM_UP[1] * up), Vector2(l, edge + RIM_UP[0] * up), Vector2(l, far), Vector2(r, far), Vector2(r, edge + RIM_UP[0] * up), Vector2(r, edge + RIM_UP[1] * up)]
+		var lines: Array = [round_it.call(-RIM), round_it.call(0.0), round_it.call(RIM_OUT)]
+		var much := [0.0, 1.0, 1.0]                      # (how dark on each of the three lines, but for their two ends)
+		for side in 2:
+			for k in 5:
+				var four := [[side, k], [side, k + 1], [side + 1, k + 1], [side + 1, k]]
+				var of := four.map(func(q): return 0.0 if q[1] in [0, 5] else much[q[0]])
+				if of.max() <= 0.0:
+					continue
+				n.draw_polygon(four.map(func(q): return lines[q[0]][q[1]]), of.map(func(v): return Color(BLACK, v))))
 	return n
 
 

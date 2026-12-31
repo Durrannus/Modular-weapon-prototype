@@ -100,17 +100,17 @@ func row_laid(y: int, x0: int, x1: int) -> void:
 	var row := LandMap.key(0, y)
 	var up := _at(Vector2i(0, y - 1))
 	var here := _at(Vector2i(0, y))
-	var from := -1
+	var from := x1                       # (where the open ground it is in began; x1: it is in none. A tile may lie below zero)
 	var left := 0
 	for x in range(x0, x1 + 1):
 		var k := kinds[row + x]
 		if x == x1 or thick[row + x] != 0 or k >= LandMap.WATER and k <= LandMap.COPPER:
-			if from >= 0:
+			if from < x1:
 				grid.fill_solid_region(Rect2i(from, y, x - from, 1), false)
-			from = -1
+			from = x1
 			left = 0
 			continue
-		if from < 0:
+		if from == x1:
 			from = x
 		if not labels_ok:
 			continue

@@ -13,10 +13,12 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Opening := preload("res://scripts/highlands/opening.gd")
 const Save := preload("res://scripts/save.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
+const Side := preload("res://scripts/highlands/forest_side.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const Breath := preload("res://scripts/breath.gd")
+const Light := preload("res://scripts/highlands/greenwood_light.gd")
 const TILE := 32.0
 const SEED := 7
 
@@ -126,7 +128,7 @@ func _ways(nav, box: Rect2i) -> Array:
 			var t := Vector2i(x, y)
 			shut.append(1 if nav.grid.is_point_solid(t) else 0)
 			var l: int = nav.label[nav._at(t)]
-			l = nav._find(l) if l > 0 else 0
+			l = nav._find(l) if l > 0 and shut[-1] == 0 else 0          # (what a shut tile once belonged to makes no odds)
 			if l > 0 and not firsts.has(l):
 				firsts[l] = LandMap.key(x, y)
 			hang.append(firsts.get(l, -1))
@@ -163,6 +165,7 @@ func _laid() -> void:
 	_check(plain.map.lands.is_empty() and plain.map.thick.is_empty() and not _saved(plain).has("biomes"), "a world without other biomes is as it was")
 	var region: Rect2i = plain.map.region
 	var highlands := _own_ground(plain.map, region)
+	var before_it: PackedByteArray = plain.map.kinds.duplicate()
 	var odd := {"seed": SEED, "count": 2, "land": Highlands.WorldGen.GEN, "form": plain.map.form, "biomes": {"forest": {"form": 1, "at": [1, 2], "changes": {}}, "later": 5}}
 	_shut(plain)
 	var kept = _game(odd)
@@ -173,7 +176,7 @@ func _laid() -> void:
 	var a = _game()
 	var b: Dictionary = a.biomes.all[0]
 	var box: Rect2i = b["box"]
-	_check(LandMap.WHOLE.encloses(box) and box.encloses(Rect2i(b["at"], ForestMap.AREA.size)) and not box.intersects(a.map.region) and posmod(box.position.x, 16) == 0 and posmod(box.position.y, 16) == 0, "the forest's ground %s lies on the land, clear of the Highlands %s" % [box, region])
+	_check(LandMap.WHOLE.encloses(box) and box.encloses(Rect2i(b["at"], ForestMap.AREA.size)) and _beside(before_it, box) and posmod(box.position.x, 16) == 0 and posmod(box.position.y, 16) == 0, "the forest's ground %s lies on the land, clear of the Highlands %s" % [box, region])
 	var highlands_now := _own_ground(a.map, region)
 	_check(a.map.mark() != 0 and highlands_now != highlands and mark != 0, "there are ways through the Highlands' rock now")
 	await _frames(40)
@@ -181,7 +184,7 @@ func _laid() -> void:
 	var rock := Vector2i(box.get_center())
 	_check(a.map.is_rock(rock.x, rock.y) and a.map.fixed(rock.x, rock.y) and not a.map.walkable(rock.x, rock.y), "until then it is rock that nobody digs")
 	_check(not _saved(a).has("biomes"), "and the save says nothing of it")
-	_tiles_before = _tiles(a.map, region)
+	_tiles_before = _tiles(a.map, region, box)
 	a.players[0].global_position = _under(b, 100)
 	await _frames(3)
 	_check(b["state"] == "laying", "somebody within %d tiles: it is laid" % int(Biomes.NEAR))
@@ -199,11 +202,11 @@ func _laid() -> void:
 	if _ways(nav, nav.region) != step_by_step:
 		_first_other(step_by_step, _ways(nav, nav.region), nav.region)
 	_check(trusted and _ways(nav, nav.region) == step_by_step, "the ways through all the land, joined up row by row, are as when worked out whole (%.0f ms, %.0f with it)" % [once, nav.labelled_ms] + ("" if trusted else " (they were not trusted)"))
-	var alone := ForestGen.make(SEED, b["at"], [], b["ways"].map(func(w): return w["in"]))
+	var alone := ForestGen.make(SEED, b["at"], [], b["ways"].map(func(w): return w["in"]), b["side"])
 	var land := Rect2i(b["at"], ForestMap.AREA.size)
 	_check(_ground(a.map, land) == _ground(alone, land) and _stands(a.map, box) == _stands(alone, box) and _stands(alone, box).size() > 60, "the very land its number gives (%d trees to fell)" % alone.things.size())
-	_check(_tiles(a.map, region) == _tiles_before, "the Highlands' tiles are still exactly where they were")
-	_check(_saved(a)["biomes"]["forest"].keys() == ["at", "form", "ways"], "nobody has set foot in it: the save says only where it lies, its form and its ways")
+	_check(_tiles(a.map, region, box) == _tiles_before, "the Highlands' tiles are still exactly where they were")
+	_check(_saved(a)["biomes"]["forest"].keys() == ["at", "form", "side", "ways"], "nobody has set foot in it: the save says only where it lies, its form, at which end its main way is, and its ways")
 	await _deeds(a, b)
 	var d := _saved(a)
 	var said: Dictionary = d["biomes"]["forest"]
@@ -257,9 +260,24 @@ func _deeds(g, b: Dictionary) -> void:
 	await _frames(20)
 
 
-## The tiles of the Highlands alone.
-func _tiles(m: LandMap, region: Rect2i) -> String:
-	return _own_ground(m, region).left(32)
+## The tiles of the Highlands alone (the forest may lie on a corner of their rock).
+func _tiles(m: LandMap, region: Rect2i, box: Rect2i) -> String:
+	var out := PackedByteArray()
+	for y in range(region.position.y, region.end.y):
+		for x in range(region.position.x, region.end.x):
+			if not box.has_point(Vector2i(x, y)):
+				out.append(m.kinds[LandMap.key(x, y)])
+	return out.hex_encode().md5_text()
+
+
+## Is there nothing but plain rock where the forest is to lie, and some tiles round it?
+func _beside(kinds: PackedByteArray, box: Rect2i) -> bool:
+	var below := box.position.y > LandMap.MID
+	for y in range(box.position.y - (Side.CLEAR.y - 1 if below else 0), box.end.y + (0 if below else Side.CLEAR.y - 1)):
+		for x in range(box.position.x - Side.CLEAR.x + 1, box.end.x + Side.CLEAR.x - 1):
+			if kinds[LandMap.key(x, y)] != LandMap.ROCK:
+				return false
+	return true
 
 
 ## The Highlands' own tiles, whatever lies round them.
@@ -399,14 +417,15 @@ func _way_by_way(g, plain, b: Dictionary, worst: Dictionary) -> void:
 		if not before.has(Vector2i(line[2])) or before.has(row.call(3)) or not after.has(row.call(1)):
 			worst["cut"] += 1
 			print("  world %d, form %d, way %d: from the cave to its last place %s, past the rock %s, once it is gone %s, %s" % [g.world_seed, m.form, w["in"], before.has(Vector2i(line[2])), before.has(row.call(3)), after.has(row.call(1)), line])
-		var last := ""
+		var last: Array = []
 		for i in range(2, line.size()):
 			worst["long"] = maxf(worst["long"], line[i].distance_to(line[i - 1])) if i > 2 else worst["long"]
 			if i < line.size() - 1:
-				var what := _lies(g, line[i], w)
-				worst["empty"] += 1 if what == "" else 0
-				worst["same"] += 1 if what != "" and what == last else 0
-				if what == "" or what == last:
+				var what := _lies(g, line[i])
+				var same := what.size() == 1 and what == last
+				worst["empty"] += 1 if what.is_empty() else 0
+				worst["same"] += 1 if same else 0
+				if what.is_empty() or same:
 					print("  world %d, form %d, way %d, place %d at %s: '%s' after '%s'" % [g.world_seed, m.form, w["in"], i, line[i], what, last])
 				last = what
 	for y in range(m.region.position.y, m.region.end.y):
@@ -425,27 +444,26 @@ func _way_by_way(g, plain, b: Dictionary, worst: Dictionary) -> void:
 
 
 ## What is to be found within a place's walls: a creature, a chest, ore, a tarn, heather, a stone.
-func _lies(g, at: Vector2, _w: Dictionary) -> String:
-	var out := ""
+## (All of it: a vein goes some way up from its wall, and can be seen from the next place too.)
+func _lies(g, at: Vector2) -> Array:
+	var out: Array = []
 	for f in g.foe_groups:
 		if (f["home"] as Vector2).distance_to(at) < 3.0:
-			out = f["what"]
+			out.append(f["what"])
 	for c in g.chest_plan:
 		if Vector2(c["tile"]).distance_to(at) < 8.0:
-			out = "chest"
-	if out != "":
-		return out
+			out.append("chest" if c["id"] >= Ways.Finds.CHEST_ID else "the Highlands' chest")
 	var kinds := {}
-	for y in range(int(at.y) - 12, int(at.y) + 7):        # (a vein goes some way up from its wall)
+	for y in range(int(at.y) - 12, int(at.y) + 7):
 		for x in range(int(at.x) - 9, int(at.x) + 10):
 			kinds[g.map.kind(x, y)] = true
-	for k: Array in [[LandMap.TIN, "ore"], [LandMap.COPPER, "ore"], [LandMap.WATER, "tarn"]]:
-		if kinds.has(k[0]):
-			return k[1]
+	for k: Array in [[LandMap.TIN, "ore"], [LandMap.COPPER, "ore"], [LandMap.WATER, "tarn"], [LandMap.HEATH, "heath"]]:
+		if kinds.has(k[0]) and not k[1] in out:
+			out.append(k[1])
 	for t in g.map.things:
-		if Vector2(t["x"], t["y"]).distance_to(at * 16.0) < 176.0 and (str(t["n"]).begins_with("cairn") or str(t["n"]).begins_with("stone_")):
-			return "cairn"
-	return "heath" if kinds.has(LandMap.HEATH) else ""
+		if not "cairn" in out and Vector2(t["x"], t["y"]).distance_to(at * 16.0) < 160.0 and (str(t["n"]).begins_with("cairn") or str(t["n"]).begins_with("stone_")):
+			out.append("cairn")
+	return out
 
 
 ## Every tile that can be walked to from the cave, with `stones` in the way.
@@ -544,7 +562,7 @@ func _quit() -> void:
 	_shut(g2)
 	_check(true, "and with half its rows in")
 	# A world with the forest in it, given up while it is being opened.
-	var saved := {"seed": SEED, "count": 2, "land": Highlands.WorldGen.GEN, "form": g2_form, "biomes": {"forest": {"form": 1, "at": [b2["at"].x, b2["at"].y], "ways": Ways.words(b2["ways"]), "changes": {}}}}
+	var saved := {"seed": SEED, "count": 2, "land": Highlands.WorldGen.GEN, "form": g2_form, "biomes": {"forest": {"form": 1, "at": [b2["at"].x, b2["at"].y], "side": b2["side"], "ways": Ways.words(b2["ways"]), "changes": {}}}}
 	var g3 = _game(saved, false)
 	var job := Opening.new()
 	job.start(g3)
@@ -556,17 +574,32 @@ func _quit() -> void:
 
 # --- Where it lies ---------------------------------------------------------------------------------------------------------
 
+## "I want it exact opposite to market" (Darren, 31 December 2026), and every biome in a corner of its own.
 func _places() -> void:
-	for region: Rect2i in [Rect2i(152, 106, 464, 510), Rect2i(56, 40, 660, 660), Rect2i(80, 63, 610, 600)]:
-		for mid: int in [region.position.x + 10, region.get_center().x, region.end.x - 10]:
-			var m := LandMap.new()
-			m.region = region
-			for low: bool in [false, true]:
-				var list := Biomes.plan(m, {"ok": true, "yard": Rect2i(mid - 20, region.end.y - 60 if low else region.position.y, 40, 60)}, {})
-				var box: Rect2i = list[0]["box"]
-				var gap := region.position.y - box.end.y if low else box.position.y - region.end.y
-				var across := (box.get_center().x - LandMap.MID) * signi(LandMap.MID - mid)
-				_check(LandMap.WHOLE.encloses(box) and gap >= Biomes.GAP and gap < Biomes.GAP + 16 and (absi(mid - LandMap.MID) < 30 or across > 0) and absi(across) < Biomes.ASIDE + 80, "Highlands %s, the Scrapyard at %d %s: the forest lies at the other end, %s" % [region, mid, "below" if low else "above", box])
+	var mid := Vector2(LandMap.MID, LandMap.MID)
+	for w: Array in [[1, 0], [8, 0], [5, 0], [4, 0], [40, 0], [15, 0], [19, 0], [1, 1], [10, 1], [14, 1]]:      # ([number, form]: out at the left, the bottom, the right, the top)
+		Biomes.ON = false
+		var plain = _ways_in(w[0], w[1])[0]
+		Biomes.ON = true
+		var both := _ways_in(w[0], w[1])
+		var g = both[0]
+		var b: Dictionary = both[1]
+		var name := "world %d, form %d" % [w[0], g.map.form]
+		if b.is_empty():
+			_check(false, name + ": there is no forest")
+			continue
+		var gate := Vector2(g.crown_plan["gate"].x, g.crown_plan["yard"].end.y)
+		var way := (mid - gate).normalized()
+		var ends: Array = b["ways"].map(func(v): return v["line"][-1] - mid)
+		var off := absf(ends[0].cross(way))
+		var box: Rect2i = b["box"]
+		_check(off < (30.0 if w[0] == 19 else 11.0) and ends[0].dot(way) > 100.0, "%s: its main way comes out opposite the Scrapyard's gate, %.0f tiles from the line through the cave" % [name, off])
+		_check(ends.size() > 1 and ends.all(func(e): return absf(e.angle_to(way)) < Ways.SAME_SIDE), "... its %d ways all on that side" % ends.size())
+		_check((box.end.x < mid.x + 48 if way.x < 0.0 else box.position.x > mid.x - 48) and (box.position.y > mid.y if way.y > 0.0 else box.end.y < mid.y) and LandMap.WHOLE.encloses(box) and _beside(plain.map.kinds, box), "... the forest in the corner there, %s, on plain rock" % box)
+		var light := Vector2i((Light.by_the_way_in(g.map, b["ways"][0]["line"]) / TILE).floor())
+		_check(g.map.is_rock(light.x, light.y) and Vector2(light).distance_to(b["ways"][0]["line"][-1]) < Light.REACHED - 3.0, "... and the light to follow stands in the rock beside its mouth, %.0f tiles off" % Vector2(light).distance_to(b["ways"][0]["line"][-1]))
+		for it in [g, plain]:
+			it.free()
 
 
 # --- What players built ---------------------------------------------------------------------------------------------------
@@ -603,8 +636,8 @@ func _homes() -> void:
 				if it[0].map.kinds[i] != plain[0].map.kinds[i] and not LandMap.tile(i) in dug.map(func(v): return LandMap.tile(int(v))):
 					for r in walls:
 						near = minf(near, Vector2(x, y).distance_to(Vector2(r[0], r[1])))
-		_check(near >= 12.0, "%s: nothing is opened nearer than %.1f tiles" % [case, near])
-		_check(it[1]["ways"].size() >= 1, "... and the forest has %d ways in" % it[1]["ways"].size())
+		_check(near >= 12.0 and not it[1].is_empty(), "%s: nothing is opened nearer than %.1f tiles" % [case, near])
+		_check(it[1].get("ways", []).size() >= 1, "... and the forest has %d ways in" % it[1].get("ways", []).size())
 		plain[0].free()
 		it[0].free()
 
@@ -635,7 +668,7 @@ func _map() -> void:
 	var l: Array = c.layout()
 	var tile: Vector2 = g.players[0].global_position / TILE
 	_check(l[3] and is_equal_approx(l[2], alone[2]), "with it the land is drawn as big as before (%.2f dots a tile, was %.2f)" % [l[2], alone[2]])
-	_check((l[1] as Rect2).has_point(tile) and (l[1] as Rect2).get_center().distance_to(tile) < 80.0, "and opens on the player")
+	_check((l[1] as Rect2).has_point(tile) and absf((l[1] as Rect2).get_center().y - tile.y) < 40.0, "and opens on the player (%s of %s, somebody at %s)" % [l[1], c.shown_tiles(), tile])
 	var all: Rect2 = c.shown_tiles()
 	_check((l[1] as Rect2).size.x < all.size.x or (l[1] as Rect2).size.y < all.size.y, "(there is more of it than the paper holds)")
 	c._push = {0: Vector2(0, 1)}

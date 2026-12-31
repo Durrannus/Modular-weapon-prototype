@@ -41,19 +41,19 @@ var ins = null                         # in a world: which of its three ways in 
 var _noise := {}
 
 
-static func make(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways = null) -> ForestMap:
-	return new().lay(seed_value, at, stop, ways)
+static func make(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways = null, side := 0) -> ForestMap:
+	return new().lay(seed_value, at, stop, ways, side)
 
 
 ## `at`: the tile its top left corner lies on. `ways`: `ins`. `stop`: an empty list; whoever no longer wants the land puts something in it (from
-## another thread, too), and it is given up at the next step: then there is no map. (No step takes long.)
-func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways = null) -> ForestMap:
+## another thread, too), and it is given up at the next step: then there is no map. (No step takes long.) `side`: forest_plan.gd's.
+func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways = null, side := 0) -> ForestMap:
 	corner = at
 	ins = ways
 	map = ForestMap.new(true, corner)
 	map.seed_value = seed_value
 	map.joined = ins != null
-	plan = Plan.new(seed_value, Plan.LAB if ins == null else (Plan.BELOW if map.below else Plan.ABOVE))
+	plan = Plan.new(seed_value, Plan.LAB if ins == null else (Plan.BELOW if map.below else Plan.ABOVE), side)
 	fill = Fill.new(plan)
 	dice = plan.dice
 	sites = Sites.new(self)

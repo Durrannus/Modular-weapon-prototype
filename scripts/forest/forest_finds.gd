@@ -92,10 +92,10 @@ func setup() -> void:
 
 func _offer(at: Vector2, text: String, lift: float, can: Callable, use: Callable) -> void:
 	var it := {"at": at * TILE, "radius": REACH, "text": text, "lift": lift, "can": can, "use": use}
+	it["can"] = func(_i): return can.call()          # (who asks makes no odds)
 	if host == null:
 		its.append(it)
 		return
-	it["can"] = func(_i): return can.call()
 	host.interactables.append(it)
 
 

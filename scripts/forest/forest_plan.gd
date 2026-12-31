@@ -45,6 +45,7 @@ var spots := {}                       # a place's id -> {id, name, at, door, hal
 var nodes: Array = []                 # [{at, r, place: its id or "", entry: 0 to 2 or -1}]
 var links := {}                       # Vector2i(a, b), a < b -> {line: PackedVector2Array, main}
 var lies := LAB
+var side := 0                         # 1: the main way in is at the right end of its near edge, the others next to it; -1: at the left end (highlands/forest_side.gd)
 var scrap := Rect2i()                 # the Scrapyard's back wall in the strip (nothing in a world: it is not there)
 var keep := Rect2i()                  # the ground kept for the Oak's inside
 var scorched := ""
@@ -53,8 +54,9 @@ var hills_down := 0.0                 # how far down the map the hills run: 0 sh
 var grown := {}                       # a ground -> how much bigger (or smaller, below 0) it is than its fair share, tiles
 
 
-func _init(seed_value: int, lies_ := LAB) -> void:
+func _init(seed_value: int, lies_ := LAB, side_ := 0) -> void:
 	lies = lies_
+	side = side_
 	dice.seed = seed_value
 	for i in 4000:
 		if _deal_places():
@@ -144,10 +146,13 @@ func _deal_nodes() -> void:
 	for id: String in spots:
 		if id != "grove":
 			nodes.append({"at": spots[id]["door"], "r": 4.0, "place": id, "entry": -1})
-	var side := -1.0 if dice.randf() < 0.5 else 1.0
+	var hand := -1.0 if dice.randf() < 0.5 else 1.0
 	var mid := roundi(W * 0.5 + dice.randf_range(-14, 14))
 	scrap = Rect2i(mid - SCRAP.x / 2, H - SCRAP.y, SCRAP.x, SCRAP.y) if lies == LAB else Rect2i()
-	var ins := [dice.randf_range(28, 52), mid + side * (SCRAP.x * 0.5 + 7), dice.randf_range(236, 262)]
+	var ins := [dice.randf_range(28, 52), mid + hand * (SCRAP.x * 0.5 + 7), dice.randf_range(236, 262)]
+	if side != 0:
+		var from := W - 15.0 if side > 0 else 15.0
+		ins = [from - side * (24.0 + ins[0]), from, from - side * (ins[2] - 124.0)]          # (52 to 76 tiles from it, and 112 to 138)
 	for i in 3:
 		nodes.append({"at": Vector2(ins[i], row(6)).round(), "r": 3.5, "place": "", "entry": i})
 	for i in 9000:

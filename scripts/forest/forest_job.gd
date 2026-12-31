@@ -24,19 +24,19 @@ var _gently := false             # the game is played meanwhile: it draws breath
 
 
 ## `stop`: whoever holds this list may put something in it, and the land is given up. `gently`: the game is played meanwhile.
-## `ins`: the ways in that go on into the Highlands (forest_gen.gd). `form`: the form it is laid in (one so far: biomes.gd `FORMS`).
-func start(number: int, at: Vector2i, changes, stop: Array = [], gently := false, ins = null, form := 1) -> void:
+## `ins`: the ways in that go on into the Highlands (forest_gen.gd). `form`: the form it is laid in (one so far: biomes.gd `FORMS`). `side`: forest_plan.gd's.
+func start(number: int, at: Vector2i, changes, stop: Array = [], gently := false, ins = null, form := 1, side := 0) -> void:
 	_stop = stop
 	_gently = gently
 	_thread = Thread.new()
-	_thread.start(_work.bind(number, at, changes, ins, form), Thread.PRIORITY_LOW)
+	_thread.start(_work.bind(number, at, changes, ins, form, side), Thread.PRIORITY_LOW)
 
 
-func _work(number: int, at: Vector2i, changes, ins, _form: int) -> void:
+func _work(number: int, at: Vector2i, changes, ins, _form: int, side: int) -> void:
 	if _gently:
 		Breath.begin()
 	var from := Time.get_ticks_usec()
-	var its := ForestGen.make(number, at, _stop, ins)
+	var its := ForestGen.make(number, at, _stop, ins, side)
 	if its == null:
 		return
 	favour = HerbPlan.make(its)

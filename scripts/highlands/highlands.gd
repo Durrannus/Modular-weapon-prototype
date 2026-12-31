@@ -348,7 +348,7 @@ func lay_land() -> void:
 	crown_plan = CrownPlan.make(map)
 	CrownPlan.stamp(map, crown_plan)
 	var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
-	biome_plan = Biomes.plan(map, crown_plan, world_save if fits else {})     # (the other biomes: room is made for them, and one that somebody has been in is laid beside all this)
+	biome_plan = Biomes.plan(map, world_save if fits else {})     # (the other biomes: one that somebody has been in is laid beside all this)
 	Biomes.begin(biome_plan, world_seed, given_up)
 	if crown_plan.get("ok", false):
 		chest_plan.append_array(crown_plan["chests"])

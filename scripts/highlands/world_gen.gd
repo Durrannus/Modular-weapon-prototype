@@ -204,6 +204,8 @@ var m: LandMap
 var K := PackedByteArray()     # the map's own tiles (m.kinds: the same array, not a copy), for the loops that read millions of them
 var lock_lo := 0               # the first and last tile, each way, that is not the map's rim
 var lock_hi := 0
+var first := 0                 # the ground it may look at: `first` up to `past` - 1, each way (forest_ways.gd goes beyond the Highlands' own)
+var past := S
 var laid := {}                 # every tile that was ever made footpath or yard track (tile index -> true)
 var opened := PackedInt32Array()   # every tile that was ever opened (tile index), as it happened; in reading order once _tidy is done
 var rng := RandomNumberGenerator.new()
@@ -1555,7 +1557,7 @@ func _check() -> bool:
 ## Grass with nothing on or beside it but more grass: somewhere a solid thing can
 ## stand without ever narrowing a way through.
 func _roomy(x: int, y: int) -> bool:
-	if x < 1 or y < 1 or x >= S - 1 or y >= S - 1:
+	if x < first + 1 or y < first + 1 or x >= past - 1 or y >= past - 1:
 		return false
 	var i := LandMap.key(x, y)
 	for j in [-DOWN, 0, DOWN]:
@@ -1567,7 +1569,7 @@ func _roomy(x: int, y: int) -> bool:
 
 
 func _grassy(x: int, y: int) -> bool:
-	if x < 0 or y < 0 or x >= S or y >= S:
+	if x < first or y < first or x >= past or y >= past:
 		return false
 	var k := K[LandMap.key(x, y)]
 	return k == GRASS or k == SCRUB or k == HEATH
@@ -1584,10 +1586,10 @@ func _spots(p: Dictionary) -> Dictionary:
 	var grow := 12.0 if bool(p["glen"]) else (14.0 if p.has("arms") else 4.0)
 	var ex := float(p["rx"]) + grow
 	var ey := float(p["ry"]) + grow
-	var x0 := maxi(floori(at.x - ex), 4)
-	var x1 := mini(ceili(at.x + ex), S - 5)
-	var y0 := maxi(floori(at.y - ey), 4)
-	var y1 := mini(ceili(at.y + ey), S - 5)
+	var x0 := maxi(floori(at.x - ex), first + 4)
+	var x1 := mini(ceili(at.x + ex), past - 5)
+	var y0 := maxi(floori(at.y - ey), first + 4)
+	var y1 := mini(ceili(at.y + ey), past - 5)
 	# Which tiles are grass, and which of those have grass all round them, worked out once for the whole place
 	# (and three tiles past it, which is as far as "wide" looks).
 	var gx := x0 - 3
@@ -1988,7 +1990,7 @@ func _vein(start: Vector2i, n: int, k: int, dice: RandomNumberGenerator = null) 
 
 ## Is there ore within two tiles that is not part of this cluster?
 func _ore_near(at: Vector2i, own: Dictionary) -> bool:
-	if at.x < 2 or at.y < 2 or at.x >= S - 2 or at.y >= S - 2:
+	if at.x < first + 2 or at.y < first + 2 or at.x >= past - 2 or at.y >= past - 2:
 		return false
 	var c := LandMap.key(at.x, at.y)
 	for j in range(-2, 3):
