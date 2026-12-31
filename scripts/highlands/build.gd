@@ -1232,6 +1232,7 @@ func take_down(t: Dictionary, by := -1) -> bool:
 			LandMap._take_out(map._things_by_chunk, LandMap.chunk_key(int(thing["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(thing["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), thing)
 			if game != null and "stations" in game and game.stations != null:
 				game.stations.spots.erase(rec["spot"])
+				game.stations.fires.erase(k)       # (its coal goes with it: the next one put here starts cold)
 			benches.erase(k)
 			_station_changed(tile_at(k), Vector2(float(thing["x"]), float(thing["y"])))
 			_give(by, str(rec["kind"]), tile)

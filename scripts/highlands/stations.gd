@@ -664,10 +664,16 @@ func from_chests(i: int, key: String, mix: Array = [], place := -1) -> Dictionar
 	return out
 
 
+## The slip of the station made better than one of this kind at this step, "" if there is none (yet).
+func up_of(kind: String, step: int) -> String:
+	var next := Steps.after(Steps.id_at(kind, step)) if Steps.STEPS.has(kind) else ""
+	return Steps.UP + next if next != "" and not later(Steps.UP + next) else ""
+
+
 ## Every row, whether player i has held what it takes or not.
 func all_keys(kind: String, i: int, page := "", step := 1) -> Array:
-	var next := Steps.after(Steps.id_at(kind, step)) if page == "" and Steps.STEPS.has(kind) else ""
-	var first: Array = [Steps.UP + next] if next != "" and not later(Steps.UP + next) else []
+	var up := up_of(kind, step) if page == "" else ""
+	var first: Array = [up] if up != "" else []
 	if RECIPES.has(page):
 		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
 	elif page != "":

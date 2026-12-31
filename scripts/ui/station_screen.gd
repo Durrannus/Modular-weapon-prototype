@@ -74,6 +74,7 @@ var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
 var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot)
 var top := 0                  # a long page: the first row of slips shown (`row` is the picked slip, counted along the rows)
+var home := 0                 # the page it opened at
 var column := 0               # the column the cursor keeps to when it goes up and down past a short row
 var note_bad := false         # the news is why nothing happened (red), not what was made (green)
 var page := 0                 # which of the station's pages is shown (version 103: the anvil's)
@@ -95,9 +96,15 @@ func _ready() -> void:
 
 
 ## What this station makes, top row first (its recipes' keys; at the anvil, then a row to break down each kind of
-## armour the player carries).
+## armour the player carries). The station made better comes first on the page the board opened at (`home`).
 func keys() -> Array:
-	return stations.keys_for(kind, who, page_key(), step_here())
+	var out: Array = stations.keys_for(kind, who, page_key(), step_here())
+	var up: String = stations.up_of(kind, step_here()) if home > 0 else ""
+	if up != "":
+		out.erase(up)
+		if page == home:
+			out.push_front(up)
+	return out
 
 
 ## The step this station stands at (station_steps.gd).
@@ -116,12 +123,12 @@ func page_key() -> String:
 
 
 ## Which page a station opens on: its first with a thing on it (version 161: a new character's workbench opened on a
-## page with nothing but "2 more"), else the first.
+## page with nothing but "2 more"; the station made better alone is not one), else the first.
 func first_page() -> int:
 	var all := pages()
 	if all.size() > 1:
 		for k in all.size():
-			if not stations.keys_for(kind, who, str(all[k]), step_here()).is_empty():
+			if stations.keys_for(kind, who, str(all[k]), step_here()).any(func(key): return not str(key).begins_with(Steps.UP)):
 				return k
 	return 0
 
@@ -131,10 +138,24 @@ func flip(dir: int) -> void:
 	if pages().size() <= 1:
 		return
 	page = posmod(page + dir, pages().size())
-	row = 0
-	top = 0
-	column = 0
+	_to_first()
 	Sfx.play(self, "click", -12.0, 1.1)
+
+
+## The cursor on the page's first slip that is not the station made better, so nobody who presses twice for a bar spends
+## his iron on that. (On it if there is nothing else.)
+func _to_first() -> void:
+	row = _first_row()
+	top = 0
+	column = row % COLS
+
+
+func _first_row() -> int:
+	var made := keys()
+	for k in made.size():
+		if not str(made[k]).begins_with(Steps.UP):
+			return k
+	return 0
 
 
 ## The slips' names, in order.
@@ -156,10 +177,9 @@ func open(i: int, which: String, where := -1) -> void:
 	kind = which
 	place = where
 	is_open = true
-	row = 0
-	top = 0
-	column = 0
-	page = first_page()
+	home = first_page()
+	page = home
+	_to_first()
 	shelf.open()
 	note = ""
 	opened_at = t
@@ -381,7 +401,7 @@ func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 			shelf.again()
 		else:
 			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
-		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
+		row = keys().find(key) if key in keys() else _first_row()      # (a recipe that shows now may have come in above it)
 		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, maxi(keys().size() - 1, 0))      # (the last of a piece broken down: its slip has gone)
 		column = row % COLS
@@ -433,7 +453,7 @@ static func list_words(what: Dictionary) -> String:
 ## How many of this page's recipes are not shown yet (something they take was never held). A later biome's are not told of.
 func unseen() -> int:
 	var shown := keys()
-	return stations.all_keys(kind, who, page_key(), step_here()).filter(func(key): return not key in shown and not stations.later(key)).size()
+	return stations.all_keys(kind, who, page_key(), step_here()).filter(func(key): return not key in shown and not stations.later(key) and not key.begins_with(Steps.UP)).size()
 
 
 # --- Drawing ------------------------------------------------------------------------------

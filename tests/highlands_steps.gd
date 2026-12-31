@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks for the crafting stations' STEPS (scripts/highlands/station_steps.gd): made better where they stand, the ready-made ones
 ## and the built ones, for what they cost and no other way; the new pictures, in the snow too; what they make then; coal;
 ## taken up, carried, put down again, saved; what the better workbench builds (oak walls and doors, fences, gates, the big chest); and nobody shut in by the anvil's tub.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_steps.gd [-- only=table|cave|built|coal|stand|tub|oak|fence|chest|saved]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_steps.gd [-- only=table|pressed|cave|built|coal|stand|tub|oak|fence|chest|saved]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -15,7 +15,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
-const PARTS := ["table", "cave", "built", "coal", "stand", "tub", "oak", "fence", "chest", "saved"]
+const PARTS := ["table", "pressed", "cave", "built", "coal", "stand", "tub", "oak", "fence", "chest", "saved"]
 
 var fails := 0
 var checks := 0
@@ -127,9 +127,11 @@ func _cave() -> void:
 		var place := await _to(kind)
 		st.open(0, kind, place)
 		await _frames(2)
-		_check(st.screen.keys().size() > 0 and str(st.screen.keys()[0]) == key and st.screen.row == 0 and st.screen.page == 0, "%s: the better one is the first thing on its board, with nothing in the pack" % kind)
+		_check(st.screen.keys().size() > 0 and str(st.screen.keys()[0]) == key and st.screen.page == st.screen.home, "%s: the better one is the first thing on its board, with nothing in the pack" % kind)
+		_check(st.screen.row == (1 if st.screen.keys().size() > 1 else 0), "... and the cursor is on the thing after it, if there is one")
 		_check(st.screen.mark_of(key)[0] == "need %d" % int(Steps.NEEDS[id].values()[0]) and st.make(0, key, place) != "" and st.id_at(place) == kind, "... it says what is short, and nothing comes of a press")
 		_pay(id)
+		st.screen.row = 0
 		_check(st.make(0, key, -1) != "" and st.make(0, key, place + 1) != "", "... not made anywhere but there")
 		st.screen.confirm()
 		await _frames(2)
@@ -174,7 +176,65 @@ func _built() -> void:
 	_check(g.homes.take_down({"what": "station", "k": one, "tile": spots[0]}, 0) and bag.count("workbench_2") == 1 and bag.count("workbench") == 0 and st.id_at(one) == "", "taken up, it is the better one in the pack")
 	_check(g.homes.put("workbench_2", spots[0]) == "" and st.step_at("workbench", one) == 2, "and put down again it still is")
 	var kept: Dictionary = g.homes.data()
+	_check(g.homes.take_down({"what": "station", "k": two, "tile": spots[1]}, 0) and g.homes.put("smelter_2", spots[1]) == "", "a better smelter put up where the other was")
+	st.fires[two] = 3
+	_check(g.homes.take_down({"what": "station", "k": two, "tile": spots[1]}, 0) and st.fires.is_empty() and g.homes.put("smelter_2", spots[1]) == "" and st.fires.is_empty() and st.world_data()["station_steps"]["fires"].is_empty(), "taken down, its coal goes with it: the next one there starts cold, and the save has none")
 	_check(kept["stations"].has(["workbench_2", spots[0].x, spots[0].y]) and kept["stations"].has(["workbench", spots[1].x, spots[1].y]), "both are in the save as what they are")
+
+
+## Somebody opens a station and presses twice, with all the better one takes in the pack: he makes two of the first
+## ordinary thing, and the station stays as it is. Real presses, of a key and of a controller; at all four.
+func _pressed() -> void:
+	var here := Vector2i((p.global_position / Build.TILE).floor())
+	var at := Vector2i(-1, -1)
+	for r in range(2, 14):
+		for dx in range(-r, r + 1):
+			if at.x < 0 and g.homes.why_not("brewing_stand", here + Vector2i(dx, r)) == "" and g.homes.put("brewing_stand", here + Vector2i(dx, r)) == "":
+				at = here + Vector2i(dx, r)
+	for kind in ["workbench", "smelter", "anvil", "brew"]:
+		for pad in [false, true]:
+			var id := "brewing_stand_2" if kind == "brew" else Steps.id_at(kind, 2)
+			var place := Build.key(at)
+			if kind == "brew":
+				p.global_position = (Vector2(at) + Vector2(0.5, 1.4)) * Build.TILE
+				await _frames(3)
+			else:
+				place = await _to(kind)
+			_pay(id)
+			for x in [["tin_ore", 4], ["wood", 8], ["tin_bar", 12], ["stone", 20], ["water_bottle", 2], ["heather", 4], ["hare_foot", 2]]:
+				bag.add(x[0], x[1])
+			st.open(0, kind, place)
+			await _frames(12)
+			_check(str(st.screen.keys()[0]) == Steps.UP + id, "%s: the better one is first on the page it opens at (%d)" % [kind, st.screen.page])
+			var on := str(st.screen.keys()[st.screen.row])
+			for n in 2:
+				await _press(pad)
+			var whole := true
+			for item in Steps.NEEDS[id]:
+				whole = whole and bag.count(item) >= int(Steps.NEEDS[id][item])
+			_check(not on.begins_with(Steps.UP) and st.step_at(kind, place) == 1 and whole, "%s, two presses of %s: %s, and the better one is neither made nor paid" % [kind, "a controller" if pad else "a key", on])
+			if st.screen.pages().size() > 1:
+				st.screen.flip(1)
+				_check(not st.screen.keys().any(func(key): return key.begins_with(Steps.UP)), "... on that page and not the next")
+				st.screen.flip(-1)
+				_check(not str(st.screen.keys()[st.screen.row]).begins_with(Steps.UP), "... nor is the cursor on it as its page comes round again")
+			st.screen.close()
+			await _frames(3)
+	g.homes.take_down({"what": "thing", "k": Build.key(at), "tile": at}, 0)
+
+
+func _press(pad: bool) -> void:
+	for down in [true, false]:
+		var e: InputEvent
+		if pad:
+			e = InputEventJoypadButton.new()
+			e.button_index = JOY_BUTTON_A
+		else:
+			e = InputEventKey.new()
+			e.physical_keycode = KEY_E
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _frames(4)
 
 
 ## The better smelter's coal.
@@ -223,6 +283,7 @@ func _stand() -> void:
 	await _frames(2)
 	_check(st.screen.is_open and st.screen.place == place and str(st.screen.keys()[0]) == "up:brewing_stand_2", "its board opens with the better one first")
 	_pay("brewing_stand_2")
+	st.screen.row = 0
 	st.screen.confirm()
 	await _frames(2)
 	st.screen.close()
