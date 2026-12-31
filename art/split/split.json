@@ -1,0 +1,384 @@
+{
+ "px": 0.8,
+ "things": {
+  "rag_tusk": {
+   "file": "rag_tusk.png",
+   "cell": [
+    45,
+    85
+   ],
+   "foot": [
+    9,
+    81
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "brute"
+  },
+  "rag_eye": {
+   "file": "rag_eye.png",
+   "cell": [
+    39,
+    87
+   ],
+   "foot": [
+    16,
+    83
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "shaman"
+  },
+  "rag_trade": {
+   "file": "rag_trade.png",
+   "cell": [
+    40,
+    66
+   ],
+   "foot": [
+    9,
+    62
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "trade"
+  },
+  "rag_tusk_small": {
+   "file": "rag_tusk_small.png",
+   "cell": [
+    32,
+    55
+   ],
+   "foot": [
+    9,
+    51
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "brute"
+  },
+  "rag_eye_small": {
+   "file": "rag_eye_small.png",
+   "cell": [
+    19,
+    52
+   ],
+   "foot": [
+    9,
+    48
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "shaman"
+  },
+  "rag_trade_small": {
+   "file": "rag_trade_small.png",
+   "cell": [
+    28,
+    45
+   ],
+   "foot": [
+    9,
+    41
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "trade"
+  },
+  "stall_kegs": {
+   "file": "stall_kegs.png",
+   "cell": [
+    100,
+    103
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    95,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow"
+   ],
+   "frames": 8,
+   "fps": 5
+  },
+  "stall_hides": {
+   "file": "stall_hides.png",
+   "cell": [
+    107,
+    104
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    103,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow"
+   ],
+   "frames": 8,
+   "fps": 5
+  },
+  "stall_maps": {
+   "file": "stall_maps.png",
+   "cell": [
+    83,
+    101
+   ],
+   "foot": [
+    41,
+    89
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow"
+   ],
+   "frames": 8,
+   "fps": 5
+  },
+  "stall_camp": {
+   "file": "stall_camp.png",
+   "cell": [
+    125,
+    102
+   ],
+   "foot": [
+    58,
+    91
+   ],
+   "solid": [
+    -59,
+    -12,
+    125,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow"
+   ],
+   "frames": 8,
+   "fps": 5
+  },
+  "yard_lamp": {
+   "file": "yard_lamp.png",
+   "cell": [
+    30,
+    60
+   ],
+   "foot": [
+    11,
+    56
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_rags": {
+   "file": "yard_rags.png",
+   "cell": [
+    201,
+    68
+   ],
+   "foot": [
+    100,
+    64
+   ],
+   "solid": [
+    [
+     -98,
+     -3,
+     6,
+     4
+    ],
+    [
+     92,
+     -3,
+     6,
+     4
+    ]
+   ],
+   "rows": [
+    "plain"
+   ],
+   "frames": 6,
+   "fps": 7
+  },
+  "yard_sign": {
+   "file": "yard_sign.png",
+   "cell": [
+    32,
+    60
+   ],
+   "foot": [
+    15,
+    56
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_rug": {
+   "file": "yard_rug.png",
+   "cell": [
+    70,
+    31
+   ],
+   "foot": [
+    35,
+    18
+   ],
+   "solid": null,
+   "rows": [
+    "plain"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_pot": {
+   "file": "yard_pot.png",
+   "cell": [
+    83,
+    59
+   ],
+   "foot": [
+    42,
+    47
+   ],
+   "solid": [
+    -13,
+    -8,
+    26,
+    12
+   ],
+   "rows": [
+    "plain"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_cart": {
+   "file": "yard_cart.png",
+   "cell": [
+    79,
+    41
+   ],
+   "foot": [
+    27,
+    30
+   ],
+   "solid": [
+    -26,
+    -10,
+    46,
+    14
+   ],
+   "rows": [
+    "plain"
+   ],
+   "frames": 1,
+   "fps": 7
+  }
+ }
+}
