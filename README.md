@@ -1083,7 +1083,7 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 
 **How it is built.** `scripts/forest/foes/`: `forest_foes.gd` keeps them (the Highlands' `foes.gd` with the forest's plan), `forest_plan.gd` says who lives where (dice of its own), `forest_nav.gd` is the way round (trees and thorns shut it and hide what is behind them), `forest_foe.gd` what the three share (lying hidden, eight views, the shade), `ills.gd` what they do to people besides hurting them. A new kind is a script beside them, a row in `scripts/foes/make.gd`, its strips in `art/forest/foes.json` (`tools/new_art/cut_forest_foes.py`) and a place in `forest_plan.gd` `BANDS`. Their pictures and sounds are read while the forest opens (read when first seen, they held the game up for a tenth of a second). Eight of them at once cost about 2 ms a frame on a machine with no graphics card. Checks: `tests/forest_foes.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=5` (the game itself opens no forest online yet).
 
-## Hollowoak Forest's herbalist (the prototype builder, 31 December, not in a version yet)
+## Hollowoak Forest's herbalist (the prototype builder, 31 December, for version 176)
 
 Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for now". She is the first of the forest's two people (the Bible, the forest's tab): that she stays in her hut, one safe place in the forest, and teaches you once you have done her a favour is his; the stolen satchel was Claude's idea and he said "Satchel good" (28 December). For now she lives in the lab's forest (Pause > Lab > Hollowoak Forest > Walk a new forest), which is never saved.
 
@@ -1103,7 +1103,7 @@ Darren, 31 December: "Ok can we keep building ?", and of her look: "Ok fine for 
 
 **How it is built.** `scripts/forest/herb_plan.gd` works out a land's favour from its map alone (where she stands, where the satchel lies, the ring, every footprint), with dice of its own, so the same land always has the same one; it touches nothing that is drawn and may run on another thread. `scripts/forest/herbalist.gd` is she herself, `herb_shop.gd` her shop (Pip's screen, `scripts/ui/shop.gd`, which now asks its keeper for the name on the board). For the real world: the head of `herbalist.gd` says what to set and call; `world_data()` is two or three words. Pictures by `tools/new_art/make_herbalist.py`. Checks: `tests/forest_herbalist.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=6`, which begins with the favour.
 
-## Hollowoak Forest's woodcutter (the prototype builder, 31 December, not in a version yet)
+## Hollowoak Forest's woodcutter (the prototype builder, 31 December, for version 176)
 
 The second of the forest's two people (the Bible, the forest's tab). Darren's: that he teaches steel tools, and the boots ("you can make mossweave boots or feathered mossweave boots", 27 December), and his look ("Ok fine for now"). The hut grown shut, the axe, the noise and the room at the base are the Bible's plan. For now he lives in the lab's forest, which is never saved.
 
@@ -1121,7 +1121,7 @@ The second of the forest's two people (the Bible, the forest's tab). Darren's: t
 
 **How it is built.** `scripts/forest/woodcutter.gd` is he himself; its head says what to set and call for the real world, and `_moves_in()` is the one place where "he has his room" happens. Rooms for more than one helper: `scripts/highlands/helpers.gd` (`HELPERS`, `taken`, `lives`, `stands_on`), which Pip goes by too. Pictures by `tools/new_art/make_woodcutter.py`, run after `cut_forest.py`. Checks: `tests/forest_woodcutter.gd`; two computers: `TEST=online_forest tests/online_highlands.sh <godot> minutes=6`, which chops him out after the herbalist's favour.
 
-## A shop shows what a locked thing takes (the prototype builder, 31 December, not in a version yet)
+## A shop shows what a locked thing takes (the prototype builder, 31 December, for version 176)
 
 Darren, 31 December: "Ok make the recipe in shops clearly shown so it's like a wee objective".
 
