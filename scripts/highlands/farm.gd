@@ -12,7 +12,8 @@ extends Node2D
 ##
 ## Claude's choices, the numbers in the lab: a plant takes a day watered and twice that dry, a sapling three; one watering lasts
 ## a day; a ripe plant gives two of itself and always one seed, one time in four a second; a wild plant gathered drops its seed
-## one time in four; a tree needs the eight tiles round it free of other trees.
+## one time in four, from when somebody here first has a hoe (`begun`: no seeds that nobody could use yet); a tree needs the
+## eight tiles round it free of other trees.
 ##
 ## THE RULES are here, how it looks is farm_look.gd's, the moves with hoe, can and seed are farm_work.gd's. It works in the
 ## Highlands and in Hollowoak Forest alike, on what both have (a LandMap, tools.gd); base building is asked where there is any.
@@ -64,6 +65,7 @@ var players: Array = []
 ## ground is green again round it), 2 its stump}
 var beds := {}
 var grown := {}                         # plant -> how many were grown and picked here (the herbalist asks: scripts/forest/herbalist.gd)
+var begun := false                      # has anybody in this world had a hoe?
 var marks: Array = []                   # a player -> what the thing in their hand would do: [] or [tile, 1 yes / 0 no need / -1 no, what they hold]
 var aim_at := {}                        # a player -> the tile they aim at, whatever their controls say (the checks)
 var look: Look
@@ -364,7 +366,7 @@ func harvest(i: int, t: Vector2i) -> void:
 
 ## Player i has gathered a wild one: does its seed come with it?
 func wild(i: int, item: String, at: Vector2) -> void:
-	if Plants.PLANTS.has(item) and Sim.chance() < float(WILD_SEED):
+	if begun and Plants.PLANTS.has(item) and Sim.chance() < float(WILD_SEED):
 		_give(i, Plants.seed_of(item), 1, at)
 
 
@@ -477,6 +479,7 @@ func tick(_delta: float) -> void:
 	for i in players.size():
 		marks[i] = _mark_for(i)
 	if _ticks % EVERY == 0:
+		begun = begun or range(players.size()).any(func(i): return tools.bag_of(i).count(Work.HOE) > 0)
 		for t in beds.keys():
 			var b: Dictionary = beds[t]
 			# (A trunk does not come up under anybody: it waits until they have moved on.)
@@ -525,7 +528,7 @@ func data() -> Dictionary:
 	for t in beds:
 		var b: Dictionary = beds[t]
 		rows.append([t.x, t.y, b["p"], b["g"], b["at"], b["wet"], b["v"], b["up"]])
-	return {"beds": rows, "grown": grown.duplicate()}
+	return {"beds": rows, "grown": grown.duplicate(), "begun": begun}
 
 
 ## Puts back what a save holds (nothing when it holds none). A bed that no longer fits the land (a world laid out again) is
@@ -533,6 +536,7 @@ func data() -> Dictionary:
 func set_data(d) -> void:
 	if not (d is Dictionary):
 		return
+	begun = d.get("begun") == true
 	for p in d.get("grown", {}) if d.get("grown") is Dictionary else {}:
 		if Plants.PLANTS.has(p):
 			grown[p] = maxi(int(d["grown"][p]), 0)

@@ -365,6 +365,12 @@ func _wild() -> void:
 	Farm.WILD_SEED = 1.0
 	var t := _wild_tile()
 	_check(t.x >= 0, "there is a wild plant near by")
+	f.wild(0, "heather", p.global_position)
+	_check(_bag("heather_seed") == 0 and not f.begun, "no seeds before anybody here has had a hoe")
+	g.tools.bag_of(0).add(Work.HOE, 1)
+	await _frames(Farm.EVERY + 2)
+	_check(f.begun and f.data()["begun"], "from then on they drop, and the world keeps that")
+	g.tools.bag_of(0).take(Work.HOE, 1)
 	_stand(t + Vector2i(0, 1))
 	p.input.slot_pick = Tools.FIRST_TOOL + 1
 	await _frames(1)
@@ -388,7 +394,7 @@ func _wild() -> void:
 	_check(hits > 60 and hits < 145, "one time in four: %d of 400" % hits)
 	# Seeds on the bar: one slot for all of them.
 	await _frames(30)
-	_check(g.tools.hands[0].items.all(func(id): return not Plants.is_seed(str(id))), "seeds don't push onto the bar by themselves")
+	_check(g.tools.hands[0].items.all(func(id): return not Plants.is_seed(str(id))), "seeds don't push onto the bar of somebody without a hoe")
 	for id in ["heather_seed", "yarrow_seed", "sloe_seed"]:
 		g.tools.bag_of(0).add(id, 2)
 	await _hold("heather_seed", 0)
