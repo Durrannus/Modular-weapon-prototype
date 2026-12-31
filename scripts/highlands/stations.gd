@@ -676,7 +676,7 @@ func why_not(i: int, key: String) -> String:
 				return "It needs fuel: %d wood." % int(needs[item])      # (base building: the smelter burns wood)
 			var what := Bag.name_of(str(item)).to_lower()
 			return "You need %d %s." % [int(needs[item]), what + "s" if what.ends_with(" bar") and int(needs[item]) > 1 else what]
-	if str(r["gives"]) in ["item", "bars"]:
+	if str(r["gives"]) in ["item", "bars"] or str(r["gives"]) == "boots" and not _on_feet(i, r, needs):
 		# Room for it once what it takes has come out.
 		var after := Bag.new()
 		after.pack = bag.pack
@@ -687,6 +687,11 @@ func why_not(i: int, key: String) -> String:
 		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
 	return ""
+
+
+## Is the pair it is made out of the one on player i's feet? (Another pair there is left alone.)
+func _on_feet(i: int, r: Dictionary, needs: Dictionary) -> bool:
+	return str(r["gives"]) == "boots" and gear != null and needs.has(str(gear.boots_of(i)))
 
 
 ## Player i makes one: what it takes comes out of their inventory and what it makes is theirs. "" if it was made,
@@ -701,9 +706,9 @@ func make(i: int, key: String) -> String:
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	var near := chests_by(i)
-	var worn: bool = str(r["gives"]) == "boots" and Wares.is_boots(str(gear.boots_of(i)))
+	var worn := _on_feet(i, r, needs)
 	for item in needs:
-		if not (worn and Wares.is_boots(str(item))):      # (the pair on your feet)
+		if not (worn and str(item) == str(gear.boots_of(i))):      # (the pair on your feet)
 			Near.take(_loot(), near, bag, str(item), int(needs[item]))
 	var id := str(r["id"])
 	match str(r["gives"]):
