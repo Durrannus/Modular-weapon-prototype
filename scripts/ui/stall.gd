@@ -1,12 +1,10 @@
 extends "res://scripts/ui/shop.gd"
 ## A stall of the goblins' market (highlands/goblin_market.gd): Pip's counter (shop.gd) kept by whoever's it is, `folk`
-## (highlands/goblin_trade.gd). His prices and what buying does are its. One screen for them all: most only sell, the hide buyer
-## only buys, the peddler swaps.
+## (highlands/goblin_trade.gd). His prices and what buying does are its. One screen for them all: the Highlands' also buys of you, on the
+## counter's other side, as Pip does; the forest's swaps some of what he has.
 
 const ICONS := {"goblin_mark": "cache_map"}
 const HORN_PICTURE := "split/horn.png"
-const EMPTY := {"barrel": "The barrel is empty. There is something else in it tomorrow.", "trinkets": "Sold for today. He has another tomorrow.", "maps": "He knows of no place you haven't seen."}
-
 const NOTHING := "He buys hides, gut and meat. You have none."
 
 var split
@@ -22,22 +20,12 @@ func open_at(goods, i: int) -> void:
 		goods.greeting(i)
 		return
 	folk = goods
+	nothing = NOTHING
 	open(i)
-	signs = ["He buys"] if selling else (["He swaps"] if goods.id == "peddler" else ["He sells"])
-	nothing = NOTHING if selling else str(EMPTY.get(goods.id, "He has nothing today."))
 
 
-## (Each has one tab only: nothing to turn.)
 func buys() -> bool:
-	return false
-
-
-func turned() -> bool:
-	return folk != null and folk.id == "hides"
-
-
-func turn() -> void:
-	pass
+	return folk != null and folk.buys()
 
 
 func offers() -> Array:
@@ -58,10 +46,15 @@ func ask() -> void:
 
 func prompts() -> Array:
 	var out: Array = super().filter(func(b): return not str(b[0]) in ["q", "pad_y"])
+	var on := items()
 	for b in out:
-		if b[1] == "buy" and folk.id == "peddler":
+		if b[1] == "buy" and not folk.takes(str(on[clampi(row, 0, on.size() - 1)])).is_empty():
 			b[1] = "swap"
 	return out
+
+
+func turn_words() -> String:
+	return "see his stock" if selling else "sell to him"
 
 
 func confirm() -> void:
@@ -89,6 +82,8 @@ func _dealt(item: String, cost: int, why: String) -> void:
 		say("It stands beside the stall.", 4.0)
 	elif item == folk.MARK:
 		say("He scratches it on your map.", 4.0)
+	elif folk.of_the_day(item) != "":
+		say("Bought for %d coins. He has another tomorrow." % cost, 4.0)
 	elif cost > 0:
 		say("Bought for %d coins." % cost)
 	else:

@@ -1,14 +1,12 @@
 extends RefCounted
-## WHAT ONE TRADER OF THE GOBLINS' MARKET SELLS AND BUYS (goblin_market.gd: who trades there and when they come). One of these for each
-## of them; their screen is ui/stall.gd. Everybody pays the same and it never changes: the market is no gang's.
+## WHAT ONE TRADER OF THE GOBLINS' MARKET SELLS AND BUYS (goblin_market.gd: a stall for each land, and when somebody has it). One of
+## these for each of them; their screen is ui/stall.gd. Everybody pays the same and it never changes: the market is no gang's.
 ##
-##   kegs      blasting kegs; a bought one stands beside his stall. And the Rusted Warhorn, always: another go at Rattlecrown (his_gate.gd)
-##   maps      marks the nearest place nobody has seen yet on your map
-##   hides     buys hides, meat and gut
-##   barrel    a found weapon part, one a day, another at every dawn: the reason to look in again
-##   trinkets  one of the Highlands' accessories a day, about three times as dear as Pip
-##   peddler   Hollowoak Forest's goods, for the Highlands' (no coins)
-##   brewer    potions
+##   highlands  blasting kegs: a bought one stands beside his stall. The nearest place nobody has seen yet, marked on your map. Buys hides,
+##              meat and gut. Later ("barrel") a found weapon part, one a day, another at every dawn: the reason to look in again; and
+##              ("trinkets") one of the Highlands' accessories a day, about three times as dear as Pip
+##   hollowoak  Hollowoak Forest's goods for the Highlands' (no coins), and potions
+##   each       what calls his land's boss back, once he has fallen (the row's `boss`): the Highlands' is the Rusted Warhorn (his_gate.gd)
 ##
 ## The barrel's part and the trinket go by the world and the day alone, so everybody sees the same. Claude's: every price and swap,
 ## that a keg seller has no more than KEGS standing about, that the first of you to buy the day's one thing has it.
@@ -25,7 +23,7 @@ static var PART_PRICE := {"common": 15, "rare": 35, "epic": 70}
 static var TRINKET_PRICE := 180
 static var POTIONS := {"potion": 30, "swiftfoot": 35, "ironhide": 35, "mending": 35, "night_eye": 35}
 static var PAYS := {"meat": 1, "gut": 2, "hide_small": 2, "hide_large": 5}
-## What the peddler gives (how many), and what for.
+## What the forest's gives (how many), and what for.
 static var SWAPS := {"oak_wood": [5, {"wood": 12}], "coal": [3, {"tin_ore": 5}], "iron_ore": [3, {"copper_ore": 6}], "foxglove": [2, {"thistle": 3}], "fiddlehead": [2, {"bog_cotton": 3}],
 	"sloe": [2, {"hide_small": 2}]}
 const KEGS := 3
@@ -37,14 +35,11 @@ const NAMES := {HORN: "Rusted Warhorn", KEG: "Blasting keg", MARK: "A place on y
 const TEXTS := {HORN: "Blow it at Rattlecrown's gate.", KEG: "Light it and stand well back.", MARK: "He has been somewhere you haven't."}
 ## What each says as you come to him, one after the other. (Claude's; not voiced.)
 const GREETINGS := {
-	"kegs": ["Boom. You want boom?", "Don't drop it. Don't drop it."],
-	"maps": ["I walk far. You pay, I tell.", "I seen a place. You not seen it."],
-	"hides": ["Hide? Meat? I pay.", "Smells good. How much you got?"],
-	"barrel": ["One thing a day. Today it's this.", "Found it. Not stole it. Found it."],
-	"trinkets": ["Pretty, yes? Not cheap.", "One of these. No two."],
-	"peddler": ["From the big trees. You swap?", "No coins. Coins don't burn."],
-	"brewer": ["Drink. You'll live. Mostly.", "Fresh. Don't smell it first."],
+	"highlands": ["Boom. You want boom?", "Hide? Meat? I pay.", "I seen a place. You not seen it.", "Don't drop it. Don't drop it."],
+	"hollowoak": ["From the big trees. You swap?", "Drink. You'll live. Mostly.", "Fresh. Don't smell it first."],
 }
+## ... and the first time he has something more.
+const HAS_MORE := {"barrel": "Found it. Not stole it. Found it.", "trinkets": "Pretty, yes? Not cheap."}
 
 ## What the screen asks of whoever keeps a shop (ui/shop.gd).
 const FACE := "split/trader_portrait.png"
@@ -57,6 +52,8 @@ var id := ""
 var found := {}
 var said_next := ""
 var greeted := 0
+var row: Dictionary:                  # his line of goblin_market.gd TRADERS
+	get: return market.row_of(id)
 var split:
 	get: return market.split
 var game:
@@ -79,43 +76,52 @@ static func of(market_, id_: String) -> RefCounted:
 
 func greeting(_i: int) -> String:
 	greeted += 1
-	var all: Array = GREETINGS.get(id, ["You look. You buy. Good."])
+	var all: Array = row.get("more", []).filter(func(m): return market.came.has(m[0])).map(func(m): return HAS_MORE[m[0]])
+	all.reverse()                    # (the newest first)
+	all += GREETINGS.get(id, ["You look. You buy. Good."])
 	return all[(greeted - 1) % all.size()]
 
 
 ## What lies on his counter.
 func wares() -> Array:
-	match id:
-		"kegs": return ([KEG] if game.quarry != null and game.quarry.ok() else []) + [HORN]
-		"maps": return [MARK] if to_mark() != Vector2.INF else []
-		"barrel", "trinkets": return [] if gone() else [todays()]
-		"peddler": return SWAPS.keys()
-		"brewer": return POTIONS.keys()
-	return []
+	var out: Array = []
+	if id == "highlands":
+		out = ([KEG] if game.quarry != null and game.quarry.ok() else []) + ([MARK] if to_mark() != Vector2.INF else [])
+	elif id == "hollowoak":
+		out = SWAPS.keys() + POTIONS.keys()
+	var boss: Array = row["boss"]
+	if not boss.is_empty() and split.boss_down(boss[1]):
+		out.append(boss[0])
+	return out + row.get("more", []).map(func(m): return m[0]).filter(func(m): return market.came.has(m) and not gone(m)).map(todays)
 
 
-## Has the day's one thing been sold?
-func gone() -> bool:
-	return market.sold.get(id, -1) == split.day()
+## Has the day's part ("barrel") or trinket ("trinkets") been sold?
+func gone(which: String) -> bool:
+	return market.sold.get(which, -1) == split.day()
 
 
-## The day's one thing, sold or not. (Its own dice: the same for everybody.)
-func todays() -> String:
+## The day's one, sold or not. (Its own dice: the same for everybody.)
+func todays(which: String) -> String:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([game.world_seed, id, split.day()])
-	if id == "trinkets":
+	rng.seed = hash([game.world_seed, which, split.day()])
+	if which == "trinkets":
 		return Accessories.POOL[(rng.randi() % Accessories.POOL.size())]
 	return Rarity.part_thing(LootPlan.roll_part("site", [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()]))
 
 
+## Which of the day's two this is, "" neither.
+static func of_the_day(item: String) -> String:
+	return "barrel" if Rarity.is_part(item) else ("trinkets" if Accessories.has(item) else "")
+
+
 ## What he takes for it in things, {} where it is coins.
 func takes(item: String) -> Dictionary:
-	return SWAPS[item][1] if id == "peddler" and SWAPS.has(item) else {}
+	return SWAPS[item][1] if SWAPS.has(item) else {}
 
 
 ## How many of it you get.
 func count(item: String) -> int:
-	return int(SWAPS[item][0]) if id == "peddler" and SWAPS.has(item) else 1
+	return int(SWAPS[item][0]) if SWAPS.has(item) else 1
 
 
 func price(item: String) -> int:
@@ -131,9 +137,14 @@ func pays(item: String) -> int:
 	return int(PAYS.get(item, 0))
 
 
+## Does he buy at all?
+func buys() -> bool:
+	return id == "highlands"
+
+
 ## What player i has that he would buy.
 func offers(i: int) -> Array:
-	return PAYS.keys().filter(func(m): return tools.bag_of(i).count(m) > 0) if id == "hides" else []
+	return PAYS.keys().filter(func(m): return tools.bag_of(i).count(m) > 0) if buys() else []
 
 
 func ware_name(item: String) -> String:
@@ -147,7 +158,7 @@ func ware_text(item: String) -> String:
 ## Player i buys one: "" it is theirs, else why not. (On both computers, on the same tick.)
 func buy(i: int, item: String) -> String:
 	if not item in wares():
-		return "It is gone." if id in ["barrel", "trinkets"] else "He has no more."
+		return "It is gone." if of_the_day(item) != "" else "He has no more."
 	var bag = tools.bag_of(i)
 	var purse = loot.purses[i]
 	var cost := price(item)
@@ -178,8 +189,8 @@ func buy(i: int, item: String) -> String:
 		if bag.room(item) < count(item):
 			return "Your inventory is full."
 		bag.add(item, count(item))
-	if id in ["barrel", "trinkets"]:
-		market.sold[id] = split.day()
+	if of_the_day(item) != "":
+		market.sold[of_the_day(item)] = split.day()
 	for m in need:
 		bag.take(m, int(need[m]))
 	purse.coins = int(purse.coins) - cost
@@ -203,7 +214,7 @@ func _foot() -> Vector2:
 ## Where the next keg stands: before the stall, clear of those that stand there.
 func _keg_spot() -> Vector2:
 	var from := _foot()
-	for d in [Vector2(-30, 34), Vector2(44, 34), Vector2(-30, 58), Vector2(44, 58), Vector2(8, 62)]:
+	for d in [Vector2(-40, 34), Vector2(48, 34), Vector2(-40, 58), Vector2(48, 58), Vector2(4, 62)]:
 		var spot: Vector2 = from + d
 		if split.foes.nav.is_free(Vector2i((spot / market.TILE).floor())) and game.quarry.bought_near(spot, 16.0) == 0:
 			return spot

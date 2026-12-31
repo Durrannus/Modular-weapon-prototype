@@ -101,33 +101,33 @@ func _camp(side: String, feels: Dictionary, mood: String, king := false) -> void
 	print("[%s] felt %s, feel %s" % [role, before, g.split.feels])
 
 
-## Both at the market with every trader there: a keg each, one part for the first who asks, a hide sold, a swap; each at his own stall's screen.
+## Both at the market with every trader there: a keg each, one part for the first who asks, a hide sold, a swap; both at one stall, each with his own screen.
 func _market() -> void:
 	await _order(["test_split_far"])
 	await _rest(90)
 	await _order(["test_split_market"])
 	await _rest(90)
 	var m = g.split.market
-	if m == null or m.stalls.size() < 7:
+	if m == null or m.stalls.size() < 2 or not m.came.has("trinkets"):
 		_count("the market not done")
 		return
 	var said := []
-	var part: String = m.stalls["barrel"]["goods"].wares()[0]      # (both ask for the same one, and only the first gets it)
+	var part: String = m.stalls["highlands"]["goods"].todays("barrel")      # (both ask for the same one, and only the first gets it)
 	var ask := func(what: String, whose: String, item: String):
 		Net.act(g.split, what, me, [whose, item], func(why): said.append(str(why)))
 	await _visit("Trade", 200)
 	var opened: bool = g.split.stall.is_open
 	await _rest(20)
 	g.split.stall.close()
-	ask.call("buy", "kegs", "goblin_keg")
-	ask.call("buy", "barrel", part)
-	ask.call("sell", "hides", "hide_small")
-	ask.call("buy", "peddler", "oak_wood")
-	ask.call("buy", "maps", "goblin_mark")
-	ask.call("buy", "brewer", "potion")
+	ask.call("buy", "highlands", "goblin_keg")
+	ask.call("buy", "highlands", part)
+	ask.call("sell", "highlands", "hide_small")
+	ask.call("buy", "hollowoak", "oak_wood")
+	ask.call("buy", "highlands", "goblin_mark")
+	ask.call("buy", "hollowoak", "potion")
 	await _rest(60)
-	print("[%s] the market: a screen %s, %s; kegs %d, coins %s" % [role, opened, said, g.quarry.bought_near(m.stalls["kegs"]["foot"]), g.loot.purses.map(func(q): return int(q.coins))])
-	_count("the market" if opened and said.size() == 6 and said[0] == "" and said[2] == "" and said[3] == "" and g.quarry.bought_near(m.stalls["kegs"]["foot"]) == 2 and m.stalls["barrel"]["goods"].gone() else "the market not done")
+	print("[%s] the market: a screen %s, %s; kegs %d, coins %s" % [role, opened, said, g.quarry.bought_near(m.stalls["highlands"]["foot"]), g.loot.purses.map(func(q): return int(q.coins))])
+	_count("the market" if opened and said.size() == 6 and said[0] == "" and said[2] == "" and said[3] == "" and g.quarry.bought_near(m.stalls["highlands"]["foot"]) == 2 and m.stalls["highlands"]["goods"].gone("barrel") else "the market not done")
 	await _order(["test_split_none"])
 	await _gate()
 
@@ -137,7 +137,7 @@ func _gate() -> void:
 	await _order(["test_split_gate", 40.0])
 	await _rest(90)
 	if me == 0:
-		Net.act(g.split, "buy", me, ["kegs", "goblin_horn"], func(_why): pass)
+		Net.act(g.split, "buy", me, ["highlands", "goblin_horn"], func(_why): pass)
 	await _rest(30)
 	var had: bool = g.crown.horn
 	if me == 1:
@@ -231,7 +231,7 @@ func _ordered(i: int, cmd: Array) -> bool:
 				g.loot.purses[k].coins = 500
 				g.tools.bag_of(k).add("hide_small", 2)
 				g.tools.bag_of(k).add("wood", 12)
-			_both_to(g.split.market.stalls["maps"]["foot"] + Vector2(4, 60))
+			_both_to(g.split.market.stalls["highlands"]["foot"] + Vector2(4, 60))
 		"test_split_gate":
 			_both_to(g.split.gate.at() + Vector2(0, float(cmd[1])))
 		"test_split_grown":

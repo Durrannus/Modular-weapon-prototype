@@ -145,156 +145,6 @@
    "fps": 7,
    "gang": "trade"
   },
-  "stall_kegs": {
-   "file": "stall_kegs.png",
-   "cell": [
-    100,
-    103
-   ],
-   "foot": [
-    40,
-    92
-   ],
-   "solid": [
-    -37,
-    -12,
-    95,
-    20
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    -26,
-    -38
-   ],
-   "keeper": [
-    6,
-    -1
-   ],
-   "land": "highlands"
-  },
-  "stall_hides": {
-   "file": "stall_hides.png",
-   "cell": [
-    107,
-    104
-   ],
-   "foot": [
-    40,
-    92
-   ],
-   "solid": [
-    -37,
-    -12,
-    103,
-    20
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    -26,
-    -38
-   ],
-   "keeper": [
-    -9,
-    -1
-   ],
-   "land": "highlands"
-  },
-  "stall_maps": {
-   "file": "stall_maps.png",
-   "cell": [
-    83,
-    101
-   ],
-   "foot": [
-    41,
-    89
-   ],
-   "solid": [
-    -37,
-    -12,
-    74,
-    20
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    -26,
-    -38
-   ],
-   "keeper": [
-    -11,
-    -2
-   ],
-   "land": "highlands"
-  },
   "yard_lamp": {
    "file": "yard_lamp.png",
    "cell": [
@@ -476,206 +326,6 @@
     "plain"
    ],
    "frames": 1
-  },
-  "stall_barrel": {
-   "file": "stall_barrel.png",
-   "cell": [
-    81,
-    111
-   ],
-   "foot": [
-    40,
-    92
-   ],
-   "solid": [
-    -37,
-    -12,
-    74,
-    31
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    25,
-    -38
-   ],
-   "keeper": [
-    9,
-    -1
-   ],
-   "land": "highlands"
-  },
-  "stall_trinkets": {
-   "file": "stall_trinkets.png",
-   "cell": [
-    81,
-    102
-   ],
-   "foot": [
-    40,
-    90
-   ],
-   "solid": [
-    -37,
-    -12,
-    74,
-    20
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    -26,
-    -38
-   ],
-   "keeper": [
-    -1,
-    -1
-   ],
-   "land": "highlands"
-  },
-  "stall_peddler": {
-   "file": "stall_peddler.png",
-   "cell": [
-    81,
-    110
-   ],
-   "foot": [
-    40,
-    92
-   ],
-   "solid": [
-    -37,
-    -12,
-    74,
-    31
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    25,
-    -38
-   ],
-   "keeper": [
-    4,
-    -1
-   ],
-   "land": "forest"
-  },
-  "stall_brewer": {
-   "file": "stall_brewer.png",
-   "cell": [
-    81,
-    110
-   ],
-   "foot": [
-    40,
-    91
-   ],
-   "solid": [
-    -37,
-    -12,
-    74,
-    31
-   ],
-   "rows": [
-    "idle",
-    "empty",
-    "idle_snow",
-    "empty_snow",
-    "wave",
-    "wave_snow"
-   ],
-   "frames": [
-    8,
-    8,
-    8,
-    8,
-    6,
-    6
-   ],
-   "fps": [
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
-   ],
-   "light": [
-    -26,
-    -38
-   ],
-   "keeper": [
-    -4,
-    -1
-   ],
-   "land": "forest"
   },
   "rag_tusk_friend": {
    "file": "rag_tusk_friend.png",
@@ -876,6 +526,140 @@
    ],
    "frames": 1,
    "fps": 1
+  },
+  "stall_highlands": {
+   "files": {
+    "open": "stall_highlands_open.png",
+    "barrel": "stall_highlands_barrel.png",
+    "charms": "stall_highlands_charms.png"
+   },
+   "cell": [
+    123,
+    111
+   ],
+   "foot": [
+    56,
+    92
+   ],
+   "solid": [
+    -55,
+    -12,
+    122,
+    26
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    -26,
+    -38
+   ],
+   "keeper": [
+    6,
+    -1
+   ],
+   "land": "highlands"
+  },
+  "stall_hollowoak": {
+   "file": "stall_hollowoak.png",
+   "cell": [
+    81,
+    110
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    31
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    25,
+    -38
+   ],
+   "keeper": [
+    4,
+    -1
+   ],
+   "land": "forest"
+  },
+  "stall_waiting": {
+   "file": "stall_waiting.png",
+   "cell": [
+    84,
+    106
+   ],
+   "foot": [
+    40,
+    91
+   ],
+   "solid": [
+    -37,
+    -12,
+    82,
+    24
+   ],
+   "rows": [
+    "waiting",
+    "waiting_snow"
+   ],
+   "frames": [
+    2,
+    2
+   ],
+   "fps": [
+    0,
+    0
+   ],
+   "land": ""
   }
  },
  "places": {
@@ -884,8 +668,8 @@
    3222
   ],
   "market_sacks": [
-   568,
-   3362
+   505,
+   3352
   ],
   "market_pots": [
    918,
@@ -900,8 +684,8 @@
    3508
   ],
   "market_baskets": [
-   418,
-   3482
+   372,
+   3578
   ],
   "yard_cart": [
    1108,
@@ -1025,9 +809,9 @@
    "over": true,
    "solid": null
   },
-  "bunting_kegs_hides": {
-   "file": "bunting_kegs_hides.png",
-   "shadow": "bunting_kegs_hides_shadow.png",
+  "bunting_highlands_east": {
+   "file": "bunting_highlands_east.png",
+   "shadow": "bunting_highlands_east_shadow.png",
    "cell": [
     200,
     100
@@ -1051,15 +835,15 @@
     ]
    ],
    "needs": [
-    "kegs",
-    "hides"
+    "highlands",
+    "east"
    ],
    "over": true,
    "solid": null
   },
-  "bunting_peddler_kegs": {
-   "file": "bunting_peddler_kegs.png",
-   "shadow": "bunting_peddler_kegs_shadow.png",
+  "bunting_hollowoak_highlands": {
+   "file": "bunting_hollowoak_highlands.png",
+   "shadow": "bunting_hollowoak_highlands_shadow.png",
    "cell": [
     250,
     73
@@ -1083,40 +867,8 @@
     ]
    ],
    "needs": [
-    "peddler",
-    "kegs"
-   ],
-   "over": true,
-   "solid": null
-  },
-  "bunting_brewer_maps": {
-   "file": "bunting_brewer_maps.png",
-   "shadow": "bunting_brewer_maps_shadow.png",
-   "cell": [
-    100,
-    75
-   ],
-   "at": [
-    372,
-    3530
-   ],
-   "frames": 6,
-   "fps": 4,
-   "ends": [
-    [
-     374,
-     3588,
-     63
-    ],
-    [
-     466,
-     3598,
-     60
-    ]
-   ],
-   "needs": [
-    "brewer",
-    "maps"
+    "hollowoak",
+    "highlands"
    ],
    "over": true,
    "solid": null

@@ -38,6 +38,7 @@ static var KING := 3                 # what a would-be king counts
 static var FADE := 3                 # days
 static var AFTER := 5                # days until another has taken a beaten king's place
 static var MORE := 0                 # the lab: so many steps stronger than the world says
+static var SEEN := {}                # the tests: a land -> how many of its places somebody has seen
 const MOST := 6
 
 const TILE := 32.0
@@ -288,9 +289,16 @@ func step() -> int:
 	return clampi((1 if found_in("forest") > 0 else 0) + MORE, 0, 9)
 
 
+## Has this land's story boss fallen? (A later land's says so itself, once there is one.)
+func boss_down(boss: String) -> bool:
+	return on if boss == "rattlecrown" else bool(game.boss_fell(boss)) if game.has_method("boss_fell") else false
+
+
 ## How many places with a name somebody has seen: of the Highlands ("highlands"), or of Hollowoak Forest ("forest": the joined land
 ## counts them itself, 0 until it does). One the market's goblin marked for you counts once somebody has been there.
 func found_in(land: String) -> int:
+	if SEEN.has(land):
+		return int(SEEN[land])
 	if land == "forest":
 		return int(game.forest_places()) if game.has_method("forest_places") else 0
 	return named().filter(func(at): return game.charts != null and game.charts.seen(int(at.x), int(at.y)) and not (market != null and market.told.has(Vector2i(at)))).size()
@@ -524,6 +532,8 @@ func news() -> String:
 	if out == "" and new_face:
 		new_face = false
 		out = NEW_FACE if market != null and market.anybody_new() else ""
+	if out == "" and market != null:
+		out = market.clue()
 	return out
 
 

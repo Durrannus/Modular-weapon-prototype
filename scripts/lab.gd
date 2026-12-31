@@ -1487,7 +1487,7 @@ static func _split_rows(p: String) -> void:
 	_add(p, g, "... one leaves an iron ore", "loot:GROWN_ORE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "... or an iron bar", "loot:GROWN_BAR", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "... more coins from an elite, a step", "loot:GROWN_COINS", "%", 0.05, 0.0, 5.0)
-	_add(p, g, "Market: every trader is there (1)", "goblin_market:EVERYBODY", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Market: every goblin found, all stock (1)", "goblin_market:EVERYBODY", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Market: a blasting keg", "goblin_trade:KEG_PRICE", "", 1.0, 0.0, 999.0)
 	_add(p, g, "Market: a place on your map", "goblin_trade:MARK_PRICE", "", 1.0, 0.0, 999.0)
 	_add(p, g, "Market: the Rusted Warhorn", "goblin_trade:HORN_PRICE", "", 1.0, 0.0, 999.0)

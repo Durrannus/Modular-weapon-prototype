@@ -524,51 +524,86 @@ func _market() -> void:
 	await _frames(20)
 	var s = g.split
 	var m = s.market
-	_check(m != null and m.stalls.keys() == ["kegs", "maps", "hides"] and m.anybody_new(), "three trade there from the start, and nobody has been to them")
+	_check(m != null and m.stalls.keys() == ["highlands"] and m.bare.keys() == ["hollowoak", "east", "front_left", "front_right"] and m.anybody_new(), "five stalls: the Highlands' is open from the start, the other four stand bare")
 	_check(g.crown.yard.is_open("main") and g.crown.gate_up and (m.rags["rags"] as Array).size() >= 1, "  the Scrapyard's front gate is up, a plain rag before it")
-	var out: Vector2i = Vector2i(g.map.mouth)
 	var home: Vector2 = g.crown.gate_feet() + Vector2(0, 40)      # (before the front gate)
-	for id in m.stalls:
-		var spot: Vector2 = m.stalls[id]["foot"] + Vector2(4, 40)
-		_check(g.foes.nav.is_free(Vector2i((spot / TILE).floor())) and g.foes.nav.steps(home, spot) >= 0, "  one can walk up to %s" % id)
+	_walkable(g, home)
+	for id in m.bare:
+		var foot: Vector2 = m.foot_of(Market.row_of(id))
+		_check(not g.interactables.any(func(it): return (it["at"] as Vector2).distance_to(foot) < 70.0) and not g.foes.nav.is_free(Vector2i(((foot + Vector2(2, -2)) / TILE).floor())), "  %s: nothing to press there, and nobody walks through it" % id)
 	g.charts.explored.fill(0)
 	g.charts.clear_round(Deal.market(g.map) * TILE, 6.0)
 	var mark := func(): return g.charts.marks.known().any(func(o): return o[0] == "market_new")
 	_check(mark.call(), "  its mark on the map glints")
-	_stand(g.players[0], m.stalls["kegs"]["foot"] + Vector2(0, 200))
+	var his: Vector2 = m.stalls["highlands"]["foot"]
+	_stand(g.players[0], his + Vector2(0, 200))
 	await _frames(40)
-	_check(m._called.has("kegs") and float(m.stalls["kegs"]["wave"]) > 0.0 and not m.came["kegs"], "  one calls out as you come near")
-	for id in ["kegs", "maps", "hides"]:
-		_stand(g.players[0], m.stalls[id]["foot"] + Vector2(0, 44))
-		await _frames(40)
-	_check(not m.anybody_new() and not mark.call(), "  and once you have been to all three, no glint")
+	_check(m._called.has("highlands") and float(m.stalls["highlands"]["wave"]) > 0.0 and not m.came["highlands"], "  he calls out as you come near")
+	_stand(g.players[0], his + Vector2(0, 44))
+	await _frames(40)
+	_check(not m.anybody_new() and not mark.call(), "  and once you have been to him, no glint")
 	_see(g, 7)
 	await _frames(60)
-	_check(not m.stalls.has("barrel"), "seven places seen: nobody comes while you stand there")
-	_stand(g.players[0], Vector2(out) * TILE + Vector2(0, 60))
+	_check(not m.came.has("barrel") and m.stalls["highlands"]["its"]["file"].ends_with("_open.png"), "seven places seen: nothing changes while you stand there")
+	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
 	await _frames(60)
-	_check(m.stalls.has("barrel") and m.anybody_new() and mark.call(), "  he is there once you are gone, and the map glints again")
+	_check(m.stalls["highlands"]["its"]["file"].ends_with("_barrel.png") and m.is_new("highlands") and mark.call(), "  once you are gone his barrel stands there, and the map glints again")
 	s.said = {"brute": s.mood("brute"), "shaman": s.mood("shaman")}
-	_check(s.news() == s.NEW_FACE and s.news() == "", "  Pip has heard of him, once")
+	_check(s.news() == "", "  (no new face, so Pip has nothing to say)")
+	_stand(g.players[0], his + Vector2(0, 200))
+	await _frames(40)
+	_check(m._called.has("highlands"), "  and he calls out again")
+	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
 	_see(g, 99)
 	await _frames(60)
-	_check(s.found_in("highlands") == s.named().size() and m.stalls.has("trinkets") and not m.stalls.has("peddler"), "every place of the Highlands seen (%d): the trinkets too, nobody from the forest yet" % s.named().size())
-	var kept: Dictionary = s.world_data()
+	_check(s.found_in("highlands") == s.named().size() and m.stalls["highlands"]["its"]["file"].ends_with("_charms.png") and m.stalls.size() == 1, "every place of the Highlands seen (%d): the trinkets too, and nobody else has come" % s.named().size())
+	await _found(g, mark)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.world_data()))
 	var tiles: Array = m.rags["rags"].duplicate()
 	await _end(g)
-	kept = JSON.parse_string(JSON.stringify(kept))
-	Market.EVERYBODY = 1
 	g = _game(_beaten(1, kept))
 	await _frames(20)
 	m = g.split.market
-	_check(m.rags["rags"] == tiles and m.came["kegs"] == true and m.came["barrel"] == false and m.stalls.size() == 7, "loaded again: the same rags, the same new faces; and room for all seven")
-	for id in m.stalls:
-		var spot: Vector2 = m.stalls[id]["foot"] + Vector2(4, 40)
-		_check(g.foes.nav.is_free(Vector2i((spot / TILE).floor())) and g.foes.nav.steps(home, spot) >= 0, "  one can walk up to %s with all of them there" % id)
+	_check(m.rags["rags"] == tiles and m.came == {"highlands": true, "barrel": false, "trinkets": false, "hollowoak": false} and m.stalls.size() == 2 and m.bare.size() == 3, "loaded again: the same rags, stalls and new things")
+	_walkable(g, home)
 	_check(g.foes.nav.steps(home, g.split.gate.at() + Vector2(0, 40)) >= 0, "  and through to his gate")
-	Market.EVERYBODY = 0
 	await _peace(g)
 	await _end(g)
+	# A world of a build in which there were seven traders.
+	kept["split"]["market"] = {"came": {"kegs": true, "maps": true, "hides": false, "barrel": true, "peddler": true}, "sold": {"barrel": 1}, "told": [], "rags": kept["split"]["market"]["rags"]}
+	g = _game(_beaten(1, kept))
+	await _frames(20)
+	m = g.split.market
+	_check(m.stalls.keys() == ["highlands"] and m.came.get("barrel") == true and m.sold == {"barrel": 1}, "a world with the seven older stalls opens with these five")
+	await _end(g)
+
+
+## One can walk up to every stall somebody has.
+func _walkable(g, home: Vector2) -> void:
+	for id in g.split.market.stalls:
+		var spot: Vector2 = g.split.market.stalls[id]["foot"] + Vector2(4, 40)
+		_check(g.foes.nav.is_free(Vector2i((spot / TILE).floor())) and g.foes.nav.steps(home, spot) >= 0, "  one can walk up to %s" % id)
+
+
+## A land's goblin is found: his stall is his from the next time nobody looks. Before that Pip has one word about him.
+func _found(g, mark: Callable) -> void:
+	var s = g.split
+	var m = s.market
+	m.CLUES = {"hollowoak": "a clue", "highlands": "none"}
+	_check(s.news() == "", "of a land nobody has seen a place of, Pip has no clue")
+	Split.SEEN = {"forest": 1}
+	_check(s.news() == "a clue" and s.news() == "", "  and one clue once somebody has")
+	_stand(g.players[0], m.foot_of(Market.row_of("hollowoak")) + Vector2(0, 44))
+	await _frames(10)
+	m.find("hollowoak")
+	await _frames(60)
+	_check(m.bare.has("hollowoak") and not m.stalls.has("hollowoak"), "the forest's goblin found: his stall stays bare while you look at it")
+	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
+	await _frames(60)
+	_check(m.stalls.has("hollowoak") and not m.bare.has("hollowoak") and m.dress.hung.has("bunting_hollowoak_highlands") and mark.call(), "  and is his the next time, with a string of bunting across")
+	_check(s.news() == s.NEW_FACE and s.news() == "", "  Pip has heard of him, once")
+	Split.SEEN = {}
+	m.CLUES = {}
 
 
 ## Nobody is hurt in there, whoever tries.
@@ -606,16 +641,16 @@ func _dress() -> void:
 		var out: Array = m.dress.hung.keys()
 		out.sort()
 		return out
-	_check(hangs.call() == ["bunting_front_left", "bunting_front_right", "bunting_kegs_hides", "bunting_wall_left", "bunting_wall_right"], "with the first three traders the walls and one string between stalls are hung")
+	_check(hangs.call() == ["bunting_front_left", "bunting_front_right", "bunting_wall_left", "bunting_wall_right"], "with the first trader the four strings by the walls are hung")
 	_check(m.dress.hung.values().all(func(n): return n[0].z_index > 20 and n[1].z_index < 0), "  over everybody's head, their shadow on the ground")
-	for row in Market.TRADERS:
+	for row in Market.TRADERS.filter(func(r): return r["stall"] != ""):
 		_check(Camp.things()[row["stall"]]["land"] == row["land"], "%s has the mark of his own land on his roof (%s)" % [row["id"], row["land"]])
 	await _end(g)
 	Market.EVERYBODY = 1
 	g = _game(_beaten(1, {"folk": {"pip": 3}}))
 	await _frames(20)
 	m = g.split.market
-	_check(m.dress.hung.size() == strings.size() and m.dress.stands.size() == 7, "with all seven every string hangs (%d), and seven things stand about" % m.dress.hung.size())
+	_check(m.dress.hung.size() == strings.size() - 1 and m.dress.stands.size() == 7, "with the forest's too there is one from stall to stall (%d strings), and seven things stand about" % m.dress.hung.size())
 	await _ways(g, m)
 	await _safe(g)
 	await _end(g)
@@ -720,9 +755,9 @@ func _gate() -> void:
 	_check(not gate.up and not gate.run, "  without one it stays down")
 	var purse = g.loot.purses[0]
 	purse.coins = 25
-	var goods = g.split.market.stalls["kegs"]["goods"]
-	_check(Trade.HORN in goods.wares() and g.split.buy(0, "kegs", Trade.HORN) == "" and crown.horn and int(purse.coins) == 25 - Trade.HORN_PRICE, "the keg goblin sells one for %d coins" % Trade.HORN_PRICE)
-	_check(g.split.buy(0, "kegs", Trade.HORN) != "" and int(purse.coins) == 25 - Trade.HORN_PRICE, "  one at a time")
+	var goods = g.split.market.stalls["highlands"]["goods"]
+	_check(Trade.HORN in goods.wares() and g.split.buy(0, "highlands", Trade.HORN) == "" and crown.horn and int(purse.coins) == 25 - Trade.HORN_PRICE, "the trader sells one for %d coins" % Trade.HORN_PRICE)
+	_check(g.split.buy(0, "highlands", Trade.HORN) != "" and int(purse.coins) == 25 - Trade.HORN_PRICE, "  one at a time")
 	_check(str(crown.quest(0).get("text", "")).contains("Rattlecrown's gate"), "  and the quest says where to blow it (%s)" % crown.quest(0).get("text", ""))
 	var crane: int = crown.group_of["crane"]
 	for name in ["crane", "furnace"]:
@@ -767,42 +802,45 @@ func _trade() -> void:
 	var m = s.market
 	var bag = g.tools.bag_of(0)
 	var purse = g.loot.purses[0]
-	var said: String = await _use_at(g, m.stalls["kegs"]["foot"] + Vector2(4, 40))
-	_check(said == "Trade" and s.stall.is_open and s.stall.items() == [Trade.KEG, Trade.HORN], "you use his stall and see what he has (%s)" % said)
+	var his = m.stalls["highlands"]["goods"]
+	var part: String = his.todays("barrel")
+	var charm: String = his.todays("trinkets")
+	bag.add("hide_small", 1)
+	var said: String = await _use_at(g, m.stalls["highlands"]["foot"] + Vector2(4, 40))
+	_check(said == "Trade" and s.stall.is_open and s.stall.items() == [Trade.KEG, Trade.MARK, Trade.HORN, part, charm], "you use his stall and see all he has (%s, %s)" % [said, s.stall.items()])
+	s.stall.turn()
+	_check(s.stall.selling and s.stall.items() == ["hide_small"], "  and on the counter's other side what he would buy of you")
+	bag.take("hide_small", 1)
 	s.stall.close()
 	await _frames(2)
 	purse.coins = 5
-	_check(s.buy(0, "kegs", Trade.KEG) != "" and int(purse.coins) == 5, "five coins are not enough for a keg")
+	_check(s.buy(0, "highlands", Trade.KEG) != "" and int(purse.coins) == 5, "five coins are not enough for a keg")
 	purse.coins = 1000
-	var got := range(4).map(func(_k): return s.buy(0, "kegs", Trade.KEG))
-	_check(got.slice(0, 3) == ["", "", ""] and got[3] != "" and g.quarry.bought_near(m.stalls["kegs"]["foot"]) == 3 and int(purse.coins) == 1000 - 3 * Trade.KEG_PRICE, "three kegs stand beside him, a fourth he keeps (%s)" % got[3])
+	var got := range(4).map(func(_k): return s.buy(0, "highlands", Trade.KEG))
+	_check(got.slice(0, 3) == ["", "", ""] and got[3] != "" and g.quarry.bought_near(m.stalls["highlands"]["foot"]) == 3 and int(purse.coins) == 1000 - 3 * Trade.KEG_PRICE, "three kegs stand beside him, a fourth he keeps (%s)" % got[3])
 	var seen: int = s.found_in("highlands")
-	var there: Vector2 = m.stalls["maps"]["goods"].to_mark()
-	_check(s.buy(0, "maps", Trade.MARK) == "" and g.charts.seen(int(there.x), int(there.y)) and m.told == [Vector2i(there)] and s.found_in("highlands") == seen, "a place you had not seen is on your map, and counts for nothing yet")
+	var there: Vector2 = m.stalls["highlands"]["goods"].to_mark()
+	_check(s.buy(0, "highlands", Trade.MARK) == "" and g.charts.seen(int(there.x), int(there.y)) and m.told == [Vector2i(there)] and s.found_in("highlands") == seen, "a place you had not seen is on your map, and counts for nothing yet")
 	_stand(g.players[0], there * TILE)
 	await _frames(40)
 	_check(m.told.is_empty(), "  it does once you have been there")
 	bag.add("hide_small", 2)
 	purse.coins = 0
-	_check(m.stalls["hides"]["goods"].offers(0) == ["hide_small"] and s.sell(0, "hides", "hide_small") == "" and int(purse.coins) == 2 and bag.count("hide_small") == 1 and s.sell(0, "hides", "meat") != "", "he buys a hide, and nothing you have not got")
+	_check(m.stalls["highlands"]["goods"].offers(0) == ["hide_small"] and s.sell(0, "highlands", "hide_small") == "" and int(purse.coins) == 2 and bag.count("hide_small") == 1 and s.sell(0, "highlands", "meat") != "", "he buys a hide, and nothing you have not got")
 	purse.coins = 1000
-	for id in ["barrel", "trinkets"]:
-		var goods = m.stalls[id]["goods"]
-		var it: String = goods.wares()[0]
-		_check(goods.price(it) > 0 and s.buy(0, id, it) == "" and goods.wares().is_empty() and s.buy(0, id, it) != "", "%s: one a day (%s)" % [id, Trade.Bag.name_of(it)])
-	var next: Array = ["barrel", "trinkets"].map(func(id): return m.stalls[id]["goods"].wares())
+	for it in [part, charm]:
+		_check(his.price(it) > 0 and s.buy(0, "highlands", it) == "" and not it in his.wares() and s.buy(0, "highlands", it) == "It is gone.", "one a day (%s)" % Trade.Bag.name_of(it))
 	g.map.age += LandLight.day_len()
-	next = ["barrel", "trinkets"].map(func(id): return m.stalls[id]["goods"].wares().size())
-	_check(next == [1, 1], "  another at dawn")
+	_check(his.wares().size() == 5 and his.todays("barrel") in his.wares() and his.todays("trinkets") in his.wares(), "  another at dawn")
+	_check(not Trade.HORN in m.stalls["hollowoak"]["goods"].wares() and s.boss_down("rattlecrown") and not s.boss_down("stag"), "what calls a boss back is at his own land's stall")
 	bag.add("wood", 12)
 	purse.coins = 50
 	var oak: int = bag.count("oak_wood")
-	_check(s.buy(0, "peddler", "oak_wood") == "" and bag.count("oak_wood") == oak + 5 and bag.count("wood") == 0 and int(purse.coins) == 50 and s.buy(0, "peddler", "oak_wood") != "", "the peddler swaps, and wants no coins")
-	_check(s.buy(0, "brewer", "swiftfoot") == "" and bag.count("swiftfoot") == 1 and int(purse.coins) == 50 - 35, "a potion of the brewer's")
+	_check(s.buy(0, "hollowoak", "oak_wood") == "" and bag.count("oak_wood") == oak + 5 and bag.count("wood") == 0 and int(purse.coins) == 50 and s.buy(0, "hollowoak", "oak_wood") != "", "the forest's swaps, and wants no coins")
+	_check(s.buy(0, "hollowoak", "swiftfoot") == "" and bag.count("swiftfoot") == 1 and int(purse.coins) == 50 - 35, "a potion of his")
 	var fair := range(40).map(func(k):
-		var d = m.stalls["barrel"]["goods"]
 		g.map.age = LandLight.day_len() * (k + 0.5)
-		return [d.todays(), d.price(d.todays())])
+		return [his.todays("barrel"), his.price(his.todays("barrel"))])
 	_check(fair.all(func(f): return f[1] >= 15) and range(1, 40).filter(func(k): return fair[k][0] != fair[k - 1][0]).size() > 30, "forty days of the barrel: seldom the same twice")
 	await _end(g)
 	Market.EVERYBODY = 0
