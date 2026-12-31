@@ -11,13 +11,14 @@ extends RefCounted
 ## which held Claude's stand-ins in versions 97 to 100; the Art builder's bronze-items-v1 since version 101).
 
 const Art := preload("res://scripts/art.gd")
+const MixArt := preload("res://scripts/highlands/mix_art.gd")      # (heather and potions touched by a plant)
 
 ## Things that share a picture: both kinds of blank rune stone are the loot art's one smooth stone (version 55).
 const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune", "blank_stone": "blank_rune", "goat_horn": "horn", "goat_rug": "hide_large"}   # (the rug where only the small picture fits: its own icon is art/items/)
 
 const BOOKS := [["tools/lumps.png", "tools/lumps.json"],      # (version 142: stone and ore in the painted rock's own colours)
 	["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
-	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"],
+	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["items/heather_small.png", "items/heather_small.json"], ["gather/gatherables.png", "gather/gatherables.json"],
 	["loot/gut.png", "loot/gut.json"], ["items/standins.png", "items/standins.json"],
 	["items/twice.png", "items/twice.json"], ["items/den_small.png", "items/den_small.json"], ["items/around_small.png", "items/around_small.json"],
 	["items/potions_small.png", "items/potions_small.json"], ["items/sparks_small.png", "items/sparks_small.json"], ["items/finds_small.png", "items/finds_small.json"],
@@ -26,6 +27,8 @@ const BOOKS := [["tools/lumps.png", "tools/lumps.json"],      # (version 142: st
 
 ## [the sheet, what its book says about the picture], or [] if neither sheet has it.
 static func find(name: String) -> Array:
+	if MixArt.Traces.MARK in name:
+		return MixArt.book(name)
 	for id in SAME:
 		if name.ends_with("_" + str(id)):
 			name = name.trim_suffix(str(id)) + str(SAME[id])
@@ -75,6 +78,8 @@ static func draw(ci: CanvasItem, name: String, at: Vector2, px := 1.0, tint := C
 ## The 24 by 24 icon of something you carry that has its own icon (version 70: the Art builder's equipment icons,
 ## art/items/<name>_icon.png, the healing potion first), or null.
 static func icon(name: String) -> Texture2D:
+	if MixArt.Traces.MARK in name:
+		return MixArt.icon(name)
 	var tex := Art.texture("items/%s_icon.png" % name)
 	# (The newer ones are 40 by 40 and drawn half size, as the weapon parts' are.)
 	return Art.half("items/%s_icon.png" % name) if tex != null and tex.get_width() >= 40 else tex

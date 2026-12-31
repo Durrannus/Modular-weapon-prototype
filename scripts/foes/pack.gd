@@ -57,7 +57,7 @@ func _shy() -> void:
 			return
 		for p in _up:
 			var d: float = e.global_position.distance_to(p.global_position)
-			if d < near and (nav == null or nav.sees(e.global_position, p.global_position)):
+			if d < near * float(p.get("seen_wild") if p.get("seen_wild") != null else 1.0) and (nav == null or nav.sees(e.global_position, p.global_position)):
 				wake()
 				return
 
@@ -146,7 +146,7 @@ func tick(delta: float, players: Array) -> void:
 			continue
 		var s: float = share * (e.wary() if e.has_method("wary") else 1.0)
 		for p in up:
-			var d: float = e.global_position.distance_to(p.global_position)
+			var d: float = e.global_position.distance_to(p.global_position) / maxf(float(p.get("seen_foes") if p.get("seen_foes") != null else 1.0), 0.01)
 			if d < HEAR * s or (d < SIGHT * s and (nav == null or nav.sees(e.global_position, p.global_position))):
 				wake()
 				return

@@ -1,0 +1,328 @@
+{
+ "note": "Touched heather on the ground: STAND-INS. Two frames, the second with the glint.",
+ "sprites": {
+  "drop_heather": {
+   "box": [
+    1,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_harebell": {
+   "box": [
+    26,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_yarrow": {
+   "box": [
+    51,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_thrift": {
+   "box": [
+    76,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_tormentil": {
+   "box": [
+    101,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_scabious": {
+   "box": [
+    1,
+    14,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_eyebright": {
+   "box": [
+    26,
+    14,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_moor_moss": {
+   "box": [
+    51,
+    14,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_thistle": {
+   "box": [
+    76,
+    14,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_toadstool": {
+   "box": [
+    101,
+    14,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_bog_cotton": {
+   "box": [
+    1,
+    27,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_bracken": {
+   "box": [
+    26,
+    27,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_reeds": {
+   "box": [
+    51,
+    27,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_wood_sorrel": {
+   "box": [
+    76,
+    27,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_fiddlehead": {
+   "box": [
+    101,
+    27,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_bog_myrtle": {
+   "box": [
+    1,
+    40,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_sloe": {
+   "box": [
+    26,
+    40,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_foxglove": {
+   "box": [
+    51,
+    40,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "drop_heather_coltsfoot": {
+   "box": [
+    76,
+    40,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

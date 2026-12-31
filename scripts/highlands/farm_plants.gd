@@ -70,6 +70,11 @@ static func name_of(id: String) -> String:
 	return str(TREES[plant][0] if is_tree(plant) else PLANTS[plant][0])
 
 
+## One of a plant, by its short name, as its seeds have it: "Reed", "Bog cotton".
+static func called(plant: String) -> String:
+	return str(PLANTS[plant][0]).rsplit(" ", true, 1)[0]
+
+
 static func text_of(id: String) -> String:
 	var plant := of_seed(id)
 	return "A young tree." if is_tree(plant) else "Grows on the moor." if PLANTS[plant][1] == MOOR else "Grows in the forest."

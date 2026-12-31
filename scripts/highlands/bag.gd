@@ -24,6 +24,7 @@ extends RefCounted
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
+const Traces := preload("res://scripts/highlands/traces.gd")      # (heather and potions touched by a plant: "heather~harebell")
 
 const COLS := 6
 const SLOTS := 24                 # with no backpack: four rows
@@ -199,7 +200,8 @@ static func now(id: String) -> String:
 static func saved(s) -> Array:
 	if not (s is Array) or (s as Array).size() != 2 or not (s[0] is String) or s[0] == "" or not (s[1] is int or s[1] is float) or int(s[1]) <= 0:
 		return []
-	return [now(s[0]), int(s[1])]
+	var id := now(s[0])
+	return [id if Traces.makes_sense(id) else Traces.base(id), int(s[1])]
 
 
 ## What a thing is called.
@@ -208,6 +210,10 @@ static func name_of(id: String) -> String:
 		return Armour.name_of(id)
 	if FarmPlants.is_seed(id):
 		return FarmPlants.name_of(id)
+	if Traces.MARK in id:
+		# (A potion keeps its name, whatever is in it; heather is called by what touched it.)
+		var plain := Traces.base(id)
+		return FarmPlants.called(Traces.key(id)) + " heather" if plain == Traces.HEATHER and FarmPlants.PLANTS.has(Traces.key(id)) else name_of(plain)
 	return str(NAMES[id]) if NAMES.has(id) else Accessories.name_of(id)
 
 
@@ -217,11 +223,15 @@ static func text_of(id: String) -> String:
 		return Armour.text_of(id)
 	if FarmPlants.is_seed(id):
 		return FarmPlants.text_of(id)
+	if Traces.MARK in id:
+		var does := " ".join(PackedStringArray(Traces.lines(Traces.plants(id))))
+		return "In a potion: " + does.left(1).to_lower() + does.substr(1) if Traces.base(id) == Traces.HEATHER else text_of(Traces.base(id)) + " " + does
 	return str(TEXTS[id]).replace("{way}", PAGE_WAY) if TEXTS.has(id) else Accessories.text_of(id)
 
 
 ## How many of it lie in one slot: an accessory, a piece of armour and a boss thing have a slot to themselves.
 static func stack_of(id: String) -> int:
+	id = Traces.base(id)
 	if id.begins_with("part:"):
 		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
 	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id in ["wanderer_boots", "feathered_boots", "mossweave_boots", "iron_hoe", "watering_can"] else (POTIONS if id in USED else STACK)
@@ -249,6 +259,33 @@ func count(id: String) -> int:
 		if s[0] == id:
 			n += int(s[1])
 	return n
+
+
+## The kinds here with something mixed in, by the alphabet (traces.gd: a touched heather, a potion).
+func mixes() -> Array:
+	var out: Array = []
+	for s in slots:
+		if Traces.MARK in str(s[0]) and not s[0] in out:
+			out.append(s[0])
+	out.sort()
+	return out
+
+
+## What of ORDER lies in it, in that order; each touched one after its plain one.
+func listed() -> Array:
+	var here := {}
+	for s in slots:
+		var plain := Traces.base(str(s[0]))
+		if not here.has(plain):
+			here[plain] = {}
+		here[plain][str(s[0])] = true
+	var out: Array = []
+	for id in ORDER:
+		if here.has(id):
+			var mixes: Array = here[id].keys()
+			mixes.sort()
+			out += mixes
+	return out
 
 
 ## How many more of it would fit: the room left in its stacks, and every empty slot.
@@ -288,6 +325,7 @@ func add(id: String, n: int) -> int:
 	var stack := stack_of(id)
 	if n > 0:
 		seen[id] = true
+		seen[Traces.base(id)] = true      # (touched heather is heather: what it goes into shows)
 	for s in slots:
 		if left <= 0:
 			break

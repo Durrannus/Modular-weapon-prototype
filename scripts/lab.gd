@@ -77,7 +77,7 @@ const SCRIPTS := {
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
-	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "near": "res://scripts/highlands/near_chests.gd",
+	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "traces": "res://scripts/highlands/traces.gd", "near": "res://scripts/highlands/near_chests.gd",
 	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
@@ -1162,6 +1162,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A ripe plant gives", "farm:GIVES", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "... and a second seed", "farm:SEED_AGAIN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A wild plant drops its seed", "farm:WILD_SEED", "%", 0.05, 0.0, 1.0)
+	_traces(p)
 	g = "Base building"
 	_add(p, g, "Everybody gets a building kit (1)", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Test stations (0 none; next world)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 2.0)
@@ -1409,6 +1410,27 @@ static func _build_rows() -> void:
 
 ## Iron, the step after bronze (31 December 2026): what it takes, how much it stops, what its helms give. How hard it hits
 ## is with the other metals, what a blow of its tools is worth with the other tools.
+## What each plant does in a potion (traces.gd), numbered as the kit's row asks for them.
+static func _traces(p: String) -> void:
+	var g := "The ground remembers"
+	_add(p, g, "Heather of plant (1 to 18; 0 none)", "traces:LAB_GIVE", "n", 1.0, 0.0, 18.0)
+	var n := 0
+	for row in [["harebell", "faster, nothing near", "%", 0.01, 0.5], ["yarrow", "healing potions give", "%", 0.05, 1.0], ["thrift", "coins from an enemy", "n", 1.0, 50.0],
+			["tormentil", "a second hide", "%", 0.05, 1.0], ["scabious", "less Memory lost", "%", 0.05, 1.0], ["eyebright", "map clears farther", "%", 0.05, 2.0],
+			["moor_moss", "heals a second, calm", "%", 0.002, 0.2], ["thistle", "pricks for", "", 1.0, 100.0], ["", "", "", 0.0, 0.0],
+			["bog_cotton", "animals later by", "%", 0.05, 1.0], ["bracken", "enemies later by", "%", 0.05, 1.0], ["reeds", "bottle kept", "%", 0.05, 1.0],
+			["wood_sorrel", "dodge sooner by", "s", 0.25, 6.0], ["fiddlehead", "lasts longer by", "s", 5.0, 600.0], ["bog_myrtle", "poison shorter by", "%", 0.05, 1.0],
+			["sloe", "more health", "n", 5.0, 200.0], ["foxglove", "stronger by", "%", 0.05, 3.0], ["coltsfoot", "rock quicker by", "%", 0.05, 2.0]]:
+		n += 1
+		if row[0] != "":      # (9, the toadstool, turns into another)
+			_add(p, g, "%d %s: %s" % [n, str(row[0]).replace("_", " ").capitalize().to_lower(), row[1]], "traces:MUCH/" + str(row[0]), row[2], row[3], 0.0, row[4])
+	_add(p, g, "Sloe, thistle: pushed back by", "traces:PUSH", "", 20.0, 0.0, 900.0)
+	_add(p, g, "Moss, yarrow: healing times", "traces:QUICK_HEAL", "", 0.25, 1.0, 10.0)
+	_add(p, g, "Scabious, thrift: full purses", "traces:PURSE_CHANCE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... with coins", "traces:PURSE", "n", 5.0, 0.0, 200.0)
+	_add(p, g, "Eyebright, foxglove: Sparks times", "traces:SPARK_FAR", "", 0.25, 1.0, 5.0)
+
+
 static func _iron_rows(p: String) -> void:
 	var g := "Iron"
 	_add(p, g, "Iron ore for a bar", "stations:NEEDS/iron_bar/iron_ore", "n", 1.0, 1.0, 20.0)

@@ -1368,7 +1368,7 @@ func flip(i: int, to := -1) -> void:
 
 ## Is it something that goes on the hotbar?
 func _for_hotbar(id: String) -> bool:
-	return tools != null and id in tools.USABLE
+	return tools != null and tools.usable(id)
 
 
 ## A number key on something for the bar: into that slot.
