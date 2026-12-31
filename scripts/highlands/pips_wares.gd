@@ -21,6 +21,7 @@ static var TAKES := {"pack_hide": {"hide_small": 6, "gut": 2}, "satchel_hide": {
 
 const ORDER := ["pack_hide", "satchel_hide", "wanderer_boots", "bottle", "cache_map"]
 const BOOTS := ["wanderer_boots", "feathered_boots"]      # one pair, made better stage by stage (stations.gd, the workbench)
+const MOSSWEAVE := "mossweave_boots"                      # a pair of their own, the forest woodcutter's: no faster, but the bog and the thorns do half as much (ills.gd)
 const SEWN := {
 	"pack_hide": {"name": "Hide Pack", "level": 1, "text": "A backpack Pip sews from hides: one more row of slots in your inventory."},
 	"satchel_hide": {"name": "Hide Satchel", "level": 1, "text": "Pip sews it from hides: your Accessory Satchel grows to 3 by 4."},
@@ -32,7 +33,7 @@ static func has(item: String) -> bool:
 
 
 static func is_boots(item: String) -> bool:
-	return item in BOOTS
+	return item in BOOTS or item == MOSSWEAVE
 
 
 ## How much faster a pair of boots makes you walk, as a share.

@@ -13,9 +13,12 @@ extends Node
 
 const Art := preload("res://scripts/art.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const Net := preload("res://scripts/net/net.gd")
 const Tools := preload("res://scripts/forest/forest_tools.gd")
 const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const Ills := preload("res://scripts/forest/foes/ills.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sounds := preload("res://scripts/sounds.gd")
@@ -50,7 +53,7 @@ var solid
 var tools: Tools
 var ui
 var players: Array = []
-var its: Array = []                   # what can be used: [{at, radius, text, lift, can, use}]
+var its: Array = []                   # what can be used, as the Highlands' interactables: [{at, radius, text, lift, can, use}]
 var hits := {}                        # which roots -> the blows they have taken
 var good: Array = []                  # each player's seconds of quick feet left ...
 var ill: Array = []                   # ... and of poison
@@ -83,7 +86,7 @@ func setup() -> void:
 
 
 func _offer(at: Vector2, text: String, lift: float, can: Callable, use: Callable) -> void:
-	its.append({"at": at * TILE, "radius": REACH, "text": text, "lift": lift, "can": can, "use": use})
+	its.append({"at": at * TILE, "radius": REACH, "text": text, "lift": lift, "can": func(_i): return can.call(), "use": use})
 
 
 func tick(delta: float, busy: bool) -> void:
@@ -219,6 +222,8 @@ func _feel(i: int, delta: float) -> void:
 	p.burden = 1.0 + (MUSH_PACE if good[i] > 0.0 else 0.0)
 	if p.is_down:
 		return
+	if Ills.of(p).proof > 0.0:
+		ill[i] = 0.0                  # (the herbalist's cure is good for this, too)
 	if good[i] > 0.0:
 		p.hp = minf(p.hp + p.max_hp * MUSH_MENDS * delta, p.max_hp)
 	if ill[i] > 0.0:
@@ -230,9 +235,16 @@ func _feel(i: int, delta: float) -> void:
 func _draw_how_you_feel() -> void:
 	var i: int = mini(tools.Hud.lead(), players.size() - 1)
 	var s: float = maxf(good[i], ill[i])
-	if s <= 0.0 or players[i].is_down:
+	if players[i].is_down:
 		return
 	var at: Vector2 = tools.bar_plate(i).position + Vector2(-24, 2)
+	var proof: float = Ills.of(players[i]).proof
+	if proof > 0.0:
+		ItemArt.draw_small(tools.panel, "poison_cure", Rect2(at, Vector2(18, 16)))
+		Plain.text(tools.panel, at + Vector2(-3, 17), "%d:%02d" % [ceili(proof) / 60, ceili(proof) % 60], "small", Plain.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 24.0)
+		at.x -= 26.0
+	if s <= 0.0:
+		return
 	var r: Array = land.looks.book["mush_great"]["rect"]
 	tools.panel.draw_texture_rect_region(Art.texture("forest/trees.png"), Rect2(at, Vector2(r[2], r[3]) * 0.4), Rect2(r[0], r[1], r[2], r[3]), Color.WHITE if good[i] > 0.0 else SICK)
 	Plain.text(tools.panel, at + Vector2(-3, 17), "%d:%02d" % [ceili(s) / 60, ceili(s) % 60], "small", Plain.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 24.0)
@@ -244,13 +256,13 @@ func _use_what_is_near() -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
-		if p.is_down or p.input.menu:
+		if p.is_down or p.frozen or p.input.menu:
 			continue
 		var best := {}
 		var near := INF
 		for it in its:
 			var d: float = p.global_position.distance_to(it["at"])
-			if d < it["radius"] and d < near and it["can"].call():
+			if d < it["radius"] and d < near and it["can"].call(i):
 				best = it
 				near = d
 		if best.is_empty():
@@ -258,11 +270,13 @@ func _use_what_is_near() -> void:
 		var pad: bool = p.input.using_pad
 		p.interact_ready = true
 		p.use_on_dodge = true
-		if not shown.has(best["at"]):
+		if not shown.has(best["at"]) and (not Net.online() or i == Net.me()):
 			shown[best["at"]] = true
 			ui.prompts.append({"at": best["at"] - Vector2(0, best["lift"]), "text": best["text"], "pad": pad, "side": 0})
 		if p.input.interact_pressed or pad and p.input.dash_pressed:
+			Net.doing = i
 			best["use"].call(i)
+			Net.doing = -1
 
 
 ## For two computers that play together: what must be the same on both.

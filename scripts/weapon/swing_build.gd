@@ -562,7 +562,7 @@ static var CRYSTALS := {
 	"tin_crystal": {"name": "Tin-bound Crystal", "metal": "tin", "type": "point", "color": Color("#d0dcd8"),
 		"desc": "A crystal in a tin setting: a harder hit."},
 	"iron_crystal": {"name": "Iron-bound Crystal", "metal": "iron", "type": "point", "color": Color("#ffec98"),
-		"desc": "A crystal in an iron setting: the hardest hit so far."},
+		"desc": "A crystal in an iron setting: harder than bronze."},
 	# The test arena's cuts (version 101). The 9 December plan keeps crystals plain, so the Highlands make only Point
 	# crystals.
 	"iron_cluster": {"name": "Iron Cluster Crystal", "metal": "iron", "type": "cluster", "color": Color("#ffec98")},

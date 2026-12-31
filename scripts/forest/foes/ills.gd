@@ -5,6 +5,7 @@ extends RefCounted
 ##   slowed     each root grabber on their feet takes a quarter of their pace
 ##   held       three grabbers at once: a second on the spot, or until fewer than three are left on them. NEVER HELD TWICE RUNNING: once free, nothing holds them again
 ##              for 4 seconds
+##   (the herbalist's cure stops poison at once, and for a minute nothing poisons them: `cure`)
 ##   shoved     thrown at the bog or the thorns: bog mires them, thorns hurt ("Bog slows you, thorns hurt")
 ##
 ## Claude's: how long the bog holds on and how much, what thorns take, that poison goes through a dodge and can finish you,
@@ -18,6 +19,7 @@ const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const TILE := 32.0
 static var POISON := 2.0             # health a second ...
 static var POISON_FOR := 4.0         # ... for this long
+static var CURE_FOR := 60.0          # the cure keeps poison off for this long
 static var GRAB_SLOW := 0.25         # each grabber on you takes this share of your pace ...
 static var GRAB_MOST := 3            # ... this many of them count
 static var HOLD_AT := 3              # so many at once hold you still ...
@@ -26,6 +28,7 @@ static var HOLD_AGAIN := 4.0         # and nothing holds you again until you hav
 static var MIRE := 0.5               # shoved into the bog: this much slower ...
 static var MIRE_FOR := 2.0           # ... for this long
 static var THORNS := 6.0             # shoved into the thorns: this much health
+static var MOSS := 0.5               # in Mossweave Boots, this share of what bog and thorns do (the Bible: "soften ... but don't switch them off")
 const DRIP := 0.5                    # poison takes its health this often
 const FLIGHT := 0.55                 # a shove is watched for this long
 const TOUCH := 3.0                   # their body this near it (world units), the bog or the thorns have them
@@ -37,10 +40,12 @@ const MUD := Color("2e3a2c")
 const MUD_WET := Color("6d7a4c")
 
 var poison := 0.0                    # seconds of it left
+var proof := 0.0                     # seconds nothing poisons them yet: the cure
 var held := 0.0
 var free := 0.0                      # seconds nothing may hold them yet
 var mired := 0.0
 var clinging: Array = []             # the grabbers on them
+var mossy := false                   # Mossweave Boots are on their feet (forest_foes.gd says so)
 var elves_due := 0.0                 # no elf raises its knives at them before this (their own game_time)
 var _drip := 0.0
 var _flight := 0.0
@@ -56,9 +61,20 @@ static func of(p):
 
 
 func poisoned(_p) -> void:
+	if proof > 0.0:
+		return
 	if poison <= 0.0:
 		_drip = DRIP
 	poison = float(POISON_FOR)
+
+
+## They drink the herbalist's cure: "" and it is drunk, else why not (it still works, and no poison is in them).
+func cure() -> String:
+	if poison <= 0.0 and proof > float(CURE_FOR) * 0.5:
+		return "Still working"
+	poison = 0.0
+	proof = float(CURE_FOR)
+	return ""
 
 
 ## A blow has thrown them this way: whatever ground they are thrown into has its say.
@@ -80,11 +96,16 @@ func pace() -> float:
 	if held > 0.0:
 		return 0.0
 	var much := 1.0 - minf(float(GRAB_SLOW) * mini(clinging.size(), int(GRAB_MOST)), 0.9)
-	return much * (1.0 - float(MIRE) if mired > 0.0 else 1.0)
+	return much * (1.0 - float(MIRE) * _bears() if mired > 0.0 else 1.0)
+
+
+func _bears() -> float:
+	return float(MOSS) if mossy else 1.0
 
 
 func clear() -> void:
 	poison = 0.0
+	proof = 0.0
 	held = 0.0
 	free = 0.0
 	mired = 0.0
@@ -114,6 +135,7 @@ func tick(p, map, delta: float) -> void:
 		if clinging.size() >= int(HOLD_AT) and hold(float(HOLD_FOR)):
 			Sfx.play(p, "thud", -10.0, 0.7)
 	mired = maxf(mired - delta, 0.0)
+	proof = maxf(proof - delta, 0.0)
 	if poison > 0.0:
 		poison = maxf(poison - delta, 0.0)
 		_drip -= delta
@@ -136,7 +158,7 @@ func _fly(p, map, delta: float) -> void:
 			_flight = 0.0
 			p.hurt_vel = Vector2.ZERO
 			p.shake = maxf(p.shake, 5.0)
-			p.take_share(float(THORNS))
+			p.take_share(float(THORNS) * _bears())
 			Sfx.play(p, "hit", -8.0, 0.7)
 			Bits.burst(p, p.global_position + _way * 16.0, 14, Bits.THORN)
 		BOGGED:
@@ -210,4 +232,4 @@ func _bubble(at: Vector2, r: int, col: Color, seen: float) -> void:
 
 
 func net_state() -> Array:
-	return [poison, held, free, mired, clinging.size(), elves_due, _flight]
+	return [poison, proof, held, free, mired, mossy, clinging.size(), elves_due, _flight]

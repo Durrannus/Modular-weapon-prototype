@@ -106,6 +106,7 @@ const RECIPES := {
 		# Version 137, the Bible's goat-hide rug: Pip teaches bronze for it (folk.gd). Shown once he has asked for it.
 		# "One pair, kept and upgraded through the game ... at the workbench": the pair you have, worn or not, becomes these.
 		{"key": "feathered_boots", "gives": "boots", "id": "feathered_boots", "n": 1},
+		{"key": "mossweave_boots", "gives": "item", "id": "mossweave_boots", "n": 1, "learn": "mossweave", "shown": "learned"},      # (woodcutter.gd)
 		{"key": "goat_rug", "gives": "item", "id": "goat_rug", "n": 1, "asked": "rug"},
 	],
 	"anvil": [
@@ -180,7 +181,7 @@ static var NEEDS := {
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
 	"chest": {"wood": 8, "tin_bar": 1}, "smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
-	"gut_string": {"gut": 2}, "feathered_boots": {"wanderer_boots": 1, "feather": 5},
+	"gut_string": {"gut": 2}, "feathered_boots": {"wanderer_boots": 1, "feather": 5}, "mossweave_boots": {"hide_large": 2, "moor_moss": 4, "bog_myrtle": 3},
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
@@ -221,7 +222,7 @@ const OF_THE_FOREST := {"wood": "oak_wood"}
 ## What a locked recipe waits for, by what it needs taught (version 137: Pip teaches bronze for a goat-hide rug).
 const BLUEPRINTS := {"bronze": "Bring Pip a goat-hide rug first: he teaches bronze for it."}
 ## What a recipe waits for in this world ("after"), and what its station says until then.
-const AFTER := {"twice": "Not until the forge has Rattlecrown's rings."}
+const AFTER := {"twice": "Not until the forge has Rattlecrown's Twice thread."}
 ## And the thing that opens it: its picture stands first on the card in what the recipe takes, "0 / 1", so it is seen and not only read
 ## (Darren, 31 December: "Make all these new systems intuitive").
 const OPENS := {"twice": "twice_thread"}
@@ -490,7 +491,7 @@ func keys_for(kind: String, i: int, page := "") -> Array:
 	# (Only what player i has held everything for: near_chests.gd.)
 	var bag: Bag = tools.bag_of(i)
 	var near := chests_by(i)
-	return out.filter(func(key): return recipe(key).has("asked") or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
+	return out.filter(func(key): return recipe(key).has("asked") or recipe(key).has("shown") or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
 
 
 func _loot():
@@ -529,7 +530,7 @@ func all_keys(kind: String, i: int, page := "") -> Array:
 		return made_keys(page)
 	var out: Array = []
 	for r in RECIPES.get(kind, []):
-		if r.has("asked") and not _asked_for(str(r["asked"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
+		if r.has("asked") and not _asked_for(str(r["asked"])) or r.has("shown") and not knows(i, str(r["key"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
 			continue
 		out.append(str(r["key"]))
 	if kind == "anvil" and tools != null and i >= 0:
@@ -551,6 +552,14 @@ func _asked_for(what: String) -> bool:
 	if folk == null or what != "rug":
 		return false
 	return folk.found.has("rug_asked") and not folk.found.has("rug")
+
+
+## The station a thing is made at, in words ("" if none makes it).
+static func made_at(key: String) -> String:
+	for kind in RECIPES:
+		if RECIPES[kind].any(func(r): return str(r["key"]) == key):
+			return str(NAMES.get(kind, NAMES["workbench"]))
+	return ""
 
 
 ## Does player i know what a recipe needs to be taught first (a blueprint)? True for a recipe that needs none.
@@ -729,7 +738,7 @@ func why_not(i: int, key: String) -> String:
 				return "It needs fuel: %d wood." % int(needs[item])      # (base building: the smelter burns wood)
 			var what := Bag.name_of(str(item)).to_lower()
 			return "You need %d %s." % [int(needs[item]), what + "s" if what.ends_with(" bar") and int(needs[item]) > 1 else what]
-	if str(r["gives"]) in ["item", "bars"]:
+	if str(r["gives"]) in ["item", "bars"] or str(r["gives"]) == "boots" and not _on_feet(i, r, needs):
 		# Room for it once what it takes has come out.
 		var after := Bag.new()
 		after.pack = bag.pack
@@ -740,6 +749,11 @@ func why_not(i: int, key: String) -> String:
 		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
 	return ""
+
+
+## Is the pair it is made out of the one on player i's feet? (Another pair there is left alone.)
+func _on_feet(i: int, r: Dictionary, needs: Dictionary) -> bool:
+	return str(r["gives"]) == "boots" and gear != null and needs.has(str(gear.boots_of(i)))
 
 
 ## Player i makes one: what it takes comes out of their inventory and what it makes is theirs. "" if it was made,
@@ -754,9 +768,9 @@ func make(i: int, key: String) -> String:
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	var near := chests_by(i)
-	var worn: bool = str(r["gives"]) == "boots" and Wares.is_boots(str(gear.boots_of(i)))
+	var worn := _on_feet(i, r, needs)
 	for item in needs:
-		if not (worn and Wares.is_boots(str(item))):      # (the pair on your feet)
+		if not (worn and str(item) == str(gear.boots_of(i))):      # (the pair on your feet)
 			Near.take(_loot(), near, bag, str(item), int(needs[item]))
 	var id := str(r["id"])
 	match str(r["gives"]):

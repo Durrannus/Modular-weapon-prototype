@@ -1,7 +1,8 @@
 extends "res://scripts/game_base.gd"
 ## HOLLOWOAK FOREST, A FIRST LOOK (Darren, 28 December 2026: "Can we start building the hollow oak area so we can see where
 ## things are placed"): the second biome's land and places, to walk round in. Opened from the lab as a test world by its
-## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. No quests yet, and three
+## number (scripts/boot.gd `_walk_forest`), never saved, and nothing comes out of it. One quest so far, the herbalist's
+## (herbalist.gd, 31 December: her words, her satchel, her shop), paid from a purse that is the lab's own, and three
 ## of its twelve kinds of enemy (scripts/forest/foes/): pegs with a strip of cloth stand where the rest will be (forest_things.gd).
 ## Since 30 December its trees are felled, its iron hills dug and its plants gathered (forest_tools.gd), and its ancient roots, small sites and chests do something (forest_finds.gd).
 ##
@@ -17,6 +18,9 @@ const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
 const ForestFoes := preload("res://scripts/forest/foes/forest_foes.gd")
 const ForestYard := preload("res://scripts/forest/forest_yard.gd")
+const Herbalist := preload("res://scripts/forest/herbalist.gd")
+const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
+const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const LandSolid := preload("res://scripts/highlands/land_solid.gd")
@@ -24,6 +28,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 
 const TELL_NEAR := 70.0              # world units: this near a peg, a chest or a place's door its name shows
 const FALLING := 26                  # flakes of ash on the screen over scorched ground
+static var LAB_COINS := 100          # everybody has at least so many coins to spend here; none go home with them
 
 var number := 1                      # which forest
 var map: ForestMap
@@ -38,7 +43,10 @@ var yard: ForestYard                  # iron, to try out by the way in
 var yard_at: Array = []               # (where its things stand)
 var owned: Array = []                 # per player: the part ids they can use there
 var done_here := ["twice"]            # what counts as done in this world, for its smelter (stations.gd `done_here`)
-var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack}, or {}
+var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack, coins}, or {}
+var herbalist: Herbalist
+var woodcutter: Woodcutter
+var purse: Purse                     # the lab's, in the place of the Highlands' loot.gd
 var ash: CPUParticles2D
 var words: Label
 
@@ -49,7 +57,8 @@ func bring(from) -> void:
 		var who: Dictionary = from.looks_of(i)
 		given_looks.append(who)
 		brought.append({"weapon": from.builds[i].get_data(), "stowed": (from.builds[i].stowed as Dictionary).duplicate(true),
-			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {}, "owned": from.owned[i] if "owned" in from else null})
+			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {}, "owned": from.owned[i] if "owned" in from else null,
+			"coins": int(from.loot.purses[i].coins) if from.get("loot") != null else 0})
 
 
 func look_of(i: int) -> Dictionary:
@@ -124,7 +133,7 @@ func _make_tools() -> void:
 	ui = CaveUi.new()
 	add_child(ui)
 	ui.cam = rig.camera
-	ui.covered = func(): return build_menu.is_open or charts.is_open or pause_menu.is_open() or screen_open()
+	ui.covered = func(): return screen_open() or pause_menu.is_open()
 	tools = ForestTools.new()
 	tools.game = self
 	tools.map = map
@@ -147,6 +156,7 @@ func _make_tools() -> void:
 	add_child(finds)
 	finds.setup()
 	_make_foes()
+	_make_folk()
 	_make_yard()
 
 
@@ -163,18 +173,6 @@ func _make_yard() -> void:
 	yard.setup(yard_at)
 
 
-## Is a screen of the yard's open? (session.gd: whoever has it stands still.)
-func screen_open() -> bool:
-	return yard != null and yard.open()
-
-
-func net_command(i: int, cmd: Array) -> bool:
-	if str(cmd[0]) == "act" and cmd.size() == 4 and cmd[3] is Array and str(cmd[1]) == "stations" and i >= 0 and i < players.size():
-		Net.acted(yard.stations, i, str(cmd[2]), cmd[3])
-		return true
-	return super(i, cmd)
-
-
 ## Who lives here (scripts/forest/foes/). A player who falls wakes at the way in: nothing is lost, the forest is the lab's.
 func _make_foes() -> void:
 	foes.game = self
@@ -183,6 +181,34 @@ func _make_foes() -> void:
 	add_child(foes)
 	foes.setup()
 	foes.nav.looks = land.looks
+
+
+## The herbalist and the woodcutter, and the lab's coins.
+func _make_folk() -> void:
+	purse = Purse.new()
+	purse.game = self
+	for i in players.size():
+		purse.purses.append({"coins": maxi(int(brought[i].get("coins", 0)) if i < brought.size() else 0, int(LAB_COINS))})
+	herbalist = Herbalist.new()
+	woodcutter = Woodcutter.new()
+	woodcutter.land = land
+	woodcutter.foes = foes
+	for one in [herbalist, woodcutter]:
+		one.game = self
+		one.map = map
+		one.world = world
+		one.players = players
+		one.tools = tools
+		one.ui = ui
+		one.loot = purse
+		add_child(one)
+		one.setup()
+		finds.its.append_array(one.uses)
+
+
+## Is a screen open over the game on this computer? (net.gd `screen_up`)
+func screen_open() -> bool:
+	return build_menu.is_open or charts != null and charts.is_open or herbalist != null and herbalist.shop.is_open or yard != null and yard.open()
 
 
 ## The weapon swapped to is in the hand (as in the Highlands).
@@ -248,22 +274,40 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	solid.tick()
-	ui.advance(false, delta)
+	_tick_speech(delta)
 	_tick_players()
 	# (Online nothing waits for one player's screen, or the two games would part: session.gd holds its owner still.)
-	var busy: bool = not Net.online() and (charts.is_open or build_menu.is_open or screen_open())
+	var busy: bool = not Net.online() and (charts.is_open or build_menu.is_open or screen_open()) or ui.busy() and ui.whose < 0
 	map.age += delta
 	tools.tick(delta, busy)
 	finds.tick(delta, busy)
 	foes.tick(delta)
+	herbalist.tick(delta)
+	woodcutter.tick(delta)
 	yard.tick(delta)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
-	charts.allowed = not build_menu.is_open and not screen_open()
-	if busy:
+	charts.allowed = not build_menu.is_open and not ui.busy_for(Net.me()) and not herbalist.shop.is_open and not yard.open()
+	if not Net.online() and screen_open():
 		return
 	if Input.is_physical_key_pressed(KEY_B) and Input.is_action_just_pressed("swap_weapon"):
 		swap_weapon(0)
+
+
+## A line of speech is put away by a press, and whoever it is said to stands still for it; that press does nothing else (as
+## in the Highlands: highlands.gd).
+func _tick_speech(delta: float) -> void:
+	var pressed := false
+	for i in players.size():
+		var inp = players[i].input
+		if (ui.whose < 0 or ui.whose == i) and (inp.attack_pressed or inp.interact_pressed or inp.using_pad and inp.dash_pressed):
+			pressed = true
+	var had: Array = range(players.size()).map(func(i): return ui.busy_for(i))
+	ui.advance(pressed, delta)
+	for i in players.size():
+		players[i].frozen = ui.busy_for(i) or had[i]
+		if had[i] and not ui.busy_for(i):
+			players[i].need_release = true
 
 
 func _process(_delta: float) -> void:
@@ -302,7 +346,19 @@ func dug_at(tile: Vector2i) -> void:
 
 
 func net_state() -> Array:
-	return super() + finds.net_state() + foes.net_state() + yard.net_state() + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+	return super() + finds.net_state() + foes.net_state() + yard.net_state() + herbalist.net_state() + woodcutter.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+
+
+func net_command(i: int, cmd: Array) -> bool:
+	if str(cmd[0]) == "act" and cmd.size() == 4 and cmd[3] is Array and i >= 0 and i < players.size():
+		Net.acted(net_system(str(cmd[1])), i, str(cmd[2]), cmd[3])
+		return true
+	return super(i, cmd)
+
+
+## The systems a screen may ask something of, by their NET_NAME.
+func net_system(what: String) -> Object:
+	return herbalist if what == "herbalist" else yard.stations if what == "stations" else null
 
 
 ## A tap of a controller's right stick: that player's other weapon.
@@ -312,3 +368,12 @@ func _stick_tapped(device: int) -> void:
 		if (inp.kind == "pad" and inp.device == device) or inp.kind == "any":
 			swap_weapon(i)
 			return
+
+
+## What the Highlands' loot.gd is to somebody who sells: everybody's coins, and a line at the top of the screen.
+class Purse extends RefCounted:
+	var game
+	var purses: Array = []               # [{coins}], one a player
+
+	func say(line: String) -> void:
+		game.finds.say(line)

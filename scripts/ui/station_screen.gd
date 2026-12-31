@@ -35,6 +35,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught once, per character)
 
@@ -435,6 +436,8 @@ func sort_of(key: String) -> String:
 		return "Armour, worn on the %s" % str(Armour.slot_of(id))
 	if id in Bag.USED:
 		return "Potion, drunk from the bar"
+	if Wares.is_boots(id):
+		return "Boots"
 	if page_key() == "build" or kind == "hand":
 		return "Building"
 	return "Material"

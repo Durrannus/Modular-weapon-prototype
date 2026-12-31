@@ -40,7 +40,7 @@ const PACKS := [
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "iron_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
 	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone",
-	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot"]
+	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot", "herb_satchel", "mossweave_boots"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar", "iron_bar": "Iron bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "blank_stone": "Blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -62,7 +62,10 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"foxglove": "Foxglove", "coltsfoot": "Coltsfoot",
 	# Potions (brews.gd).
 	"water_bottle": "Bottle of water", "hare_foot": "Hare's foot", "moor_moss": "Moor moss", "brewing_stand": "Brewing stand", "well": "Well",
-	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion"}
+	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion",
+	# The herbalist's (scripts/forest/herbalist.gd).
+	"herb_satchel": "Herbalist's satchel", "poison_cure": "Poison cure",
+	"mossweave_boots": "Mossweave Boots"}
 ## (30 December, Darren: "Items don't need to say anything when u pick them up unless it's quest like item ... Obviously
 ## they have a tiny description in inventory like. Heather 'plant grown, in the moor'"; "I want the player to have to use
 ## the wiki like terraria". A plain thing says in a few words what it IS, never what it is for. Quest things, rules nobody
@@ -138,6 +141,7 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"hound_fang": "A cliff hound's fang.",
 	"wanderer_boots": "You walk 3% faster. Five feathers better them.",
 	"feathered_boots": "You walk 5% faster.",
+	"mossweave_boots": "Bog and thorns do half as much to you.",
 	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",
 	"water_bottle": "A bottle of fresh water.",
 	"hare_foot": "A rock hare's foot.",
@@ -147,14 +151,16 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"swiftfoot": "You walk a little faster for a few minutes.",
 	"ironhide": "Hits hurt a little less for a few minutes.",
 	"mending": "Your health comes back slowly for a few minutes.",
-	"night_eye": "For a few minutes you clear more of the map and see Forge Sparks from farther."}
+	"night_eye": "For a few minutes you clear more of the map and see Forge Sparks from farther.",
+	"herb_satchel": "Full of forest plants. The herbalist in Hollowoak Forest wants it back.",
+	"poison_cure": "Stops poison at once, and keeps it off for a minute."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.
-const USED := ["potion", "swiftfoot", "ironhide", "mending", "night_eye"]
+const USED := ["potion", "swiftfoot", "ironhide", "mending", "night_eye", "poison_cure"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body", "forge_spark", "keepers_tongs"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body", "forge_spark", "keepers_tongs", "herb_satchel"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.
@@ -208,7 +214,7 @@ static func text_of(id: String) -> String:
 static func stack_of(id: String) -> int:
 	if id.begins_with("part:"):
 		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
-	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id in ["wanderer_boots", "feathered_boots"] else (POTIONS if id in USED else STACK)
+	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id in ["wanderer_boots", "feathered_boots", "mossweave_boots"] else (POTIONS if id in USED else STACK)
 
 
 ## Is it a boss thing (drawn with the double gold edge)?

@@ -75,6 +75,8 @@ var foot: Array = []             # ... and the foot's buttons (Plain.foot)
 var root: Control
 var selling := false             # turned to what he buys from you: spare weapon parts (pips_trade.gd)
 var sure := ""                   # an epic part pressed once: the second press sells it
+var keeper := "Pip"              # whose shop it is (the herbalist's: scripts/forest/herb_shop.gd) ...
+var signs := ["He sells", "He buys"]         # ... and what the two tabs of the counter say
 
 
 func _ready() -> void:
@@ -86,6 +88,11 @@ func _ready() -> void:
 	root.visible = false
 	add_child(root)
 	root.draw.connect(_draw_screen)
+
+
+## Does whoever keeps this shop buy of player `who`, too?
+func buys() -> bool:
+	return Trade.open_for(folk, who)
 
 
 ## What he sells, first first: the bars, the healing potion, the piece of scrap armour you have not got (version 71),
@@ -117,6 +124,8 @@ func open(i: int) -> void:
 	# (Online this runs on both computers: what he says is worked out on both, whatever is open here; the screen opens
 	# on its own player's.)
 	var said: String = folk.greeting(i) if folk.has_method("greeting") else folk.SHOP_LINE
+	if folk.has_method("gifts_shown"):
+		folk.gifts_shown(i)
 	if is_open or Net.away(i):
 		return
 	who = i
@@ -339,7 +348,7 @@ func _bought(item: String, cost: int, why: String) -> void:
 
 ## Turns the shop round: from what he sells to what he buys of you, and back.
 func turn() -> void:
-	if not Trade.open_for(folk, who):
+	if not buys():
 		return
 	selling = not selling
 	row = 0
@@ -441,11 +450,31 @@ func have_it(item: String) -> bool:
 	return false
 
 
-## Is it bronze, still locked: no goat-hide rug on his floor and none in the inventory (version 137)?
+## THE GIFT A THING WAITS FOR (31 December 2026; Darren: "make the recipe in shops clearly shown so it's like a wee objective"), "" if it
+## waits for none or you carry it. Any keeper's: his GIFTS say which. What the gift is made of, and where, is stations.gd's to say.
+func gift_of(item: String) -> String:
+	return str(_waits_for(item)["gift"]) if locked(item) else ""
+
+
+## Its line of the keeper's GIFTS, {} once he has had it (and for all that waits for none).
+func _waits_for(item: String) -> Dictionary:
+	var gift: Dictionary = folk.GIFTS.get(item, {}) if folk != null else {}
+	return {} if gift.is_empty() or have_it(item) or folk.found.has(str(gift["given"])) else gift
+
+
+## What the gift is made of: [[thing, how many you have, how many it takes], ...], counted as a station counts (the chests nearby, too).
+func gift_needs(gift: String) -> Array:
+	var stations = folk.game.stations if folk.game != null and "stations" in folk.game else null
+	if stations == null:
+		return []
+	var needs: Dictionary = stations.needs_of(gift)
+	return needs.keys().map(func(m): return [str(m), stations.have(who, str(m)), int(needs[m])])
+
+
+## Does it wait for a gift he has not had, and you don't carry (Pip's bronze, version 137)?
 func locked(item: String) -> bool:
-	if folk == null or not folk.BLUEPRINTS.has(item) or have_it(item) or folk.found.has("rug"):
-		return false
-	return folk.tools == null or folk.tools.bag_of(who).count(folk.RUG) < 1
+	var gift := _waits_for(item)
+	return not gift.is_empty() and (folk.tools == null or folk.tools.bag_of(who).count(str(gift["gift"])) < 1)
 
 
 ## The words of its price: what it costs, or that you have it.
@@ -454,8 +483,11 @@ func price_words(item: String) -> String:
 		return "%d coins" % Trade.price(folk, item)
 	if have_it(item):
 		return "you know it" if folk.BLUEPRINTS.has(item) else "you have it"
+	var gift := _waits_for(item)
+	if not gift.is_empty():
+		return "for a %s" % name_of(str(gift["gift"])).to_lower() if locked(item) else str(gift["give"])
 	if folk.BLUEPRINTS.has(item):
-		return "for a goat-hide rug" if locked(item) else ("taught free" if folk.found.has("rug") else "give your rug")
+		return "taught free"
 	if Wares.SEWN.has(item):
 		return Wares.price_words(item, Bag)
 	return "%d coins" % int(folk.price(item))
@@ -467,9 +499,9 @@ func prompts() -> Array:
 	var out: Array = []
 	if not items().is_empty():
 		out.append(["pad_a" if pad else "e", "sell" if selling else "buy"])
-	if pad and Trade.open_for(folk, who):        # (with a mouse his two tabs are clicked; T and Tab turn him too)
+	if pad and buys():        # (with a mouse his two tabs are clicked; T and Tab turn him too)
 		out.append(["pad_x", "see his stock" if selling else "sell him spare parts"])
-	out.append(["pad_y" if pad else "q", "ask him" if Trade.open_for(folk, who) else "ask about the Scrap Crown"])
+	out.append(["pad_y" if pad else "q", "ask him" if buys() else "ask about the Scrap Crown"])
 	out.append(["pad_b" if pad else "esc", "leave"])
 	return out
 
@@ -514,8 +546,9 @@ func name_ink(item: String) -> Color:
 func price_things(item: String) -> Array:
 	if selling or have_it(item):
 		return []
-	if folk.BLUEPRINTS.has(item):
-		return [] if folk.found.has("rug") else [[folk.RUG, 1]]
+	var gift := _waits_for(item)
+	if not gift.is_empty():
+		return [[str(gift["gift"]), 1]]
 	if Wares.SEWN.has(item):
 		var need: Dictionary = Wares.takes(item)
 		return need.keys().map(func(m): return [str(m), int(need[m])])
@@ -526,8 +559,10 @@ func price_things(item: String) -> Array:
 func can_pay(item: String) -> bool:
 	if selling:
 		return true
-	if folk.BLUEPRINTS.has(item):
+	if not _waits_for(item).is_empty():
 		return not locked(item)
+	if folk.BLUEPRINTS.has(item):
+		return true
 	if Wares.SEWN.has(item):
 		return Wares.lacks(folk.tools.bag_of(who), item) == ""
 	return int(folk.price(item)) <= int(folk.loot.purses[who].coins)
@@ -550,7 +585,7 @@ func _draw_screen() -> void:
 	if face != null:
 		root.draw_texture(face, (FRAME.get_center() - face.get_size() * 0.5).floor())
 	Crafted.piece(root, "speech", SPEECH)
-	Crafted.ink(root, SPEECH.position + Vector2(SAYS_IN, 9), "Pip", "caps", Crafted.INK2)
+	Crafted.ink(root, SPEECH.position + Vector2(SAYS_IN, 9), keeper, "caps", Crafted.INK2)
 	Crafted.whose(root, SPEECH.position + Vector2(SAYS_IN, 9), folk.players, who, line_width(), HORIZONTAL_ALIGNMENT_RIGHT)
 	var said := Plain.lines("\"" + line + "\"", "text", line_width())
 	for m in mini(said.size(), 4):
@@ -559,7 +594,7 @@ func _draw_screen() -> void:
 	# His counter, its cloth and tabs, and your coins.
 	Crafted.piece(root, "counter", COUNTER)
 	Crafted.piece(root, "cloth", CLOTH)
-	var names := ["He sells", "He buys"] if Trade.open_for(folk, who) else ["He sells"]
+	var names := signs if buys() else signs.slice(0, 1)
 	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, names, 1 if selling else 0, pad, false)
 	var more: int = Trade.offers(folk, who).size() - sold.size() if selling else 0
 	if more > 0:        # (he looks at Trade.SHOWN of them at a time)
@@ -620,6 +655,11 @@ func _draw_card(item: String) -> void:
 		Crafted.ink(root, Vector2(x, y), str(said), "bold", name_ink(item), HORIZONTAL_ALIGNMENT_CENTER, w)
 		y += 13.0
 	y += 1.0
+	var gift := gift_of(item)
+	if gift != "":
+		_draw_gift(gift, Vector2(x, y), w)
+		_draw_news(w)
+		return
 	for said in Plain.lines(text_of(item), "text", w):
 		Crafted.ink(root, Vector2(x, y), str(said))
 		y += 12.0
@@ -630,13 +670,33 @@ func _draw_card(item: String) -> void:
 	for said in Plain.lines(price_words(item).trim_prefix("for "), "text", room):
 		Crafted.ink(root, Vector2(x + w - room, y), str(said), "text", Crafted.INK2 if have_it(item) else (Crafted.GOOD if can_pay(item) else Crafted.BAD), HORIZONTAL_ALIGNMENT_RIGHT, room)
 		y += 12.0
-	# At its foot: news of the last press, else how many you carry.
+	if not _draw_news(w) and carries(item) >= 0:
+		Crafted.ink(root, Vector2(x, CARD.end.y - 22.0), "You carry %d" % carries(item), "text", Crafted.INK2)
+
+
+## At the card's foot: news of the last press. False if there is none.
+func _draw_news(w: float) -> bool:
 	var news: Array = Plain.lines(note, "text", w) if t < note_until and note != "" else []
 	var ny := CARD.end.y - 10.0 - 12.0 * float(news.size())
 	for n in news.size():
-		Crafted.ink(root, Vector2(x, ny + 12.0 * float(n)), str(news[n]), "text", Crafted.BAD if note_bad else Crafted.GOOD)
-	if news.is_empty() and carries(item) >= 0:
-		Crafted.ink(root, Vector2(x, CARD.end.y - 22.0), "You carry %d" % carries(item), "text", Crafted.INK2)
+		Crafted.ink(root, Vector2(CARD.position.x + CARD_IN, ny + 12.0 * float(n)), str(news[n]), "text", Crafted.BAD if note_bad else Crafted.GOOD)
+	return not news.is_empty()
+
+
+## The gift it waits for: its picture, its name and where it is made; under it what it takes, each with how many you have of
+## how many, ticked once you have them.
+func _draw_gift(gift: String, at: Vector2, w: float) -> void:
+	Crafted.small(root, ItemArt, gift, Rect2(at.x, at.y + 5.0, 32, 26))
+	Crafted.ink(root, at + Vector2(40, 5), name_of(gift), "text")
+	Crafted.ink(root, at + Vector2(40, 18), str(folk.game.stations.made_at(gift)), "caps", Crafted.INK2)
+	var y := at.y + 40.0
+	for need in gift_needs(gift):
+		var all: bool = int(need[1]) >= int(need[2])
+		Crafted.small(root, ItemArt, str(need[0]), Rect2(at.x + 7.0, y - 2.0, 18, 18))
+		Crafted.ink(root, Vector2(at.x + 40.0, y + 1.0), "%d / %d" % [mini(int(need[1]), int(need[2])), int(need[2])], "text", Crafted.GOOD if all else Crafted.INK)
+		if all:
+			Crafted.tick(root, Vector2(at.x + w - 14.0, y + 3.0))
+		y += 19.0
 
 
 ## How many of a thing that stacks you carry (-1: not such a thing).
