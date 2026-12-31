@@ -1049,7 +1049,7 @@ Until now the forest was a test land with rules of its own: a borrowed iron axe,
 
 **Its enemies** (walking stumps, root grabbers, wood elves) live at their spots, come back after a day and a night, see further and hit harder in the dark, and give Memory when they fall, as the Highlands' do. If you fall there, you wake at your cave.
 
-**Building.** Torches and lanterns can be put down in the forest, nothing else yet: "The roots run too deep here."
+**Building.** Torches and lanterns can be put down in the forest, and a hoe turns its ground (see "A wee farm"); nothing else yet: "The roots run too deep here."
 
 **Seen and done, not explained** (Darren: "Make all these new systems intuitive"):
 
@@ -1065,7 +1065,7 @@ Until now the forest was a test land with rules of its own: a borrowed iron axe,
 
 **Two players** see and do all of it together, online too.
 
-**New check:** `tests/forest_life.gd`; for two players `tests/online_biomes.sh`.
+**New checks:** `tests/forest_life.gd` and, for beds on the forest's ground, `tests/forest_farm.gd`; for two players `tests/online_biomes.sh`.
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): the crates, wood, hides and herbs at the bare spots, how many and what is in them; what the chests hold; how many Forge Sparks, and that the forest has any; the Memory each enemy and each piece of ore, coal and oak gives; that the moor's hunters and events stay out; that only torches and lanterns can be put down there; the places' names on the map; where the goal line says what the forest's two people want.
 
@@ -1225,6 +1225,8 @@ Darren, 31 December: "Yes can we also get a hoe and the ability to craft a water
 **What is Claude's here**, confirmed by nobody: every number above; that wild plants drop seeds only from when somebody in the world has had a hoe, so nobody collects seeds they can't use; one slot for all the seeds; the frame on the tile and its cross; that nothing dies; that a felled tree gives no sapling (he sells them); who sells what and for how much; the foxglove favour; that a sapling wants the eight tiles round it free of other trees; all of the words. The numbers are in the lab: "The wee farm". The rocking chair and the rest of the woodcutter's best stock wait until ancient wood can be had. All of the pictures are STAND-INS: the art thread's beds, seeds, half-grown plants, hoe, can and grips; Claude's six flower colours.
 
 **How it is built.** `scripts/highlands/farm.gd` has the rules, for the Highlands and the forest alike; its head explains how growing is kept without counting from tick to tick. `farm_plants.gd` is the table, a row a plant; `farm_look.gd` draws; `farm_work.gd` has the moves. Shops: `scripts/ui/shop.gd` (tabs, and a locked thing's card), `scripts/forest/herb_shop.gd`, `wood_shop.gd`. Pictures: `tools/new_art/make_moor_flowers.py`, `make_looks.py --given`. Checks: `tests/highlands_farm.gd`; two computers: `TEST=online_farm tests/online_highlands.sh <godot> minutes=6`.
+
+**In Hollowoak Forest, where it is part of your world,** a farm works just the same (Claude's choice; walls and floors still can't go there). The forest keeps its own ground, so `farm.gd` asks whose tile it is first: `map_at` (what is known of it), `land_at` (who draws it), `tools_at` (who knows what grows wild there). Check: `tests/forest_farm.gd`; two computers: the line above with `minutes=9 forest seed=7`, where the field lies over the line at which the tiles' numbers go below zero.
 
 ## The ground remembers (the first builder, 31 December, version 177)
 
@@ -5333,7 +5335,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The rival who takes your dropped Memory (31 December).** Darren's: that there is one, and that he never gets stronger. Claude's: every number and name, the minute and a half, the rune of your weapon, the quarter more, that a spoilt rune is only spoilt once, the light and the marks on the map. The whole list is in "Your rival".
 
-**Joining the forest to the world, step four, its life (31 December).** All Claude's: a crate (2 to 4 coins and one small thing), cut wood (3 to 5 oak), a rack (1 or 2 small hides) or herbs at every bare spot; the Highlands' chests there, with iron for their ore; five Forge Sparks or so; Memory: 12 for a walking stump, 9 for a wood elf, 2 for a root grabber, 1 for a piece of iron ore, coal or oak; the moor's hunting hounds, bats, rockslides and embers stay out of the forest; only torches and lanterns can be put down there ("The roots run too deep here"); its places on the map once seen, the elves' hideout only once found; the two people's wishes on the goal line only in the forest, and the woodcutter's room also within 40 tiles of your cave.
+**Joining the forest to the world, step four, its life (31 December).** All Claude's: a crate (2 to 4 coins and one small thing), cut wood (3 to 5 oak), a rack (1 or 2 small hides) or herbs at every bare spot; the Highlands' chests there, with iron for their ore; five Forge Sparks or so; Memory: 12 for a walking stump, 9 for a wood elf, 2 for a root grabber, 1 for a piece of iron ore, coal or oak; the moor's hunting hounds, bats, rockslides and embers stay out of the forest; only torches and lanterns can be put down there ("The roots run too deep here"), though a hoe turns its ground; its places on the map once seen, the elves' hideout only once found; the two people's wishes on the goal line only in the forest, and the woodcutter's room also within 40 tiles of your cave.
 
 **Joining the forest to the world, step four, the land (31 December).** Darren's: exactly opposite the market, and a corner for each biome. Claude's: that the line runs from the Scrapyard's gate through the cave; the way in within 10 tiles of it, or as near as can be where something stands there; that the forest is never turned, and which of its ends the main way enters; how much plain rock lies between the two lands; that long ways (up to 102 tiles) stay as they are; that ways go round hidden rooms, Forge Sparks and stashes; two or three ways in, and where the others come out; the forge's light now standing by the main way, and shining once more in a world where it was followed to the Scrapyard's wall; what lies along them (scouts, hounds, creatures, heaths, ore, chests, tarns, cairns), how often and how much; three rows of boulders that shut them until the forest is there, and stir while somebody waits; oaks on the rock beside the ways, fallen and drifting leaves, ferns, mushrooms and shade, thicker toward the forest (from 85 tiles off), and at least one oak where a way begins; the forest's colours on the map, its ragged edges there and the title "Hollowoak Forest"; the whole map opening on you at the size the Highlands alone have and moving at its edges, with small arrows; ways that keep 12 tiles from what players built, even if only one is left; that a world keeps its ways once somebody was within 40 tiles of one.
 

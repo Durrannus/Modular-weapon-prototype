@@ -4,15 +4,27 @@ extends "res://tests/online_highlands.gd"
 ## out, turn earth back to grass, and turn to the next kind of seed; they sow heather where something else was picked, brew with
 ## what comes up, and drink it. What each asks the tile is what both games must do. Run as the others are:
 ##   TEST=online_farm OUT=/tmp/online_farm tests/online_highlands.sh /path/to/godot minutes=4
+## With "forest seed=7" the farm lies in Hollowoak Forest where it is part of the world, over the line where the numbers go below zero.
 
 const Plants := preload("res://scripts/highlands/farm_plants.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
+const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const W := 6
 const H := 3
 const SEEDS := ["harebell_seed", "heather_seed", "harebell_seed", "yarrow_seed", "harebell_seed", "foxglove_seed"]
 
-var field := Vector2i(-1, -1)
+var field := LandMap.NOWHERE
+var forest := false
 var met := {}                  # how many are at a meeting: its number -> {player: true}
 var _meeting := 0
+
+
+func _initialize() -> void:
+	forest = "forest" in OS.get_cmdline_user_args()
+	if forest:
+		Biomes.ON = true
+		ForestLife.FOES = 0
+	super()
 
 
 func _ordered(i: int, cmd: Array) -> bool:
@@ -40,13 +52,33 @@ func _meet() -> void:
 
 
 func _find_field() -> Vector2i:
+	var fits := func(x: int, y: int) -> bool: return range(W * H).all(func(k): return g.farm.why_hoe(Vector2i(x + k % W, y + k / W)) == "")
+	if forest:
+		var box: Rect2i = g.biomes.all[0]["box"]
+		for y in range(box.position.y, box.end.y):
+			for x in range(1 - W, 0):
+				if fits.call(x, y):
+					return Vector2i(x, y)
+		return LandMap.NOWHERE
 	var c := Nav.tile_of(_me().global_position)
 	for r in range(6, 60):
 		for y in range(c.y - r, c.y + r + 1):
 			for x in range(c.x - r, c.x + r + 1):
-				if maxi(absi(x - c.x), absi(y - c.y)) == r and range(W * H).all(func(k): return g.farm.why_hoe(Vector2i(x + k % W, y + k / W)) == ""):
+				if maxi(absi(x - c.x), absi(y - c.y)) == r and fits.call(x, y):
 					return Vector2i(x, y)
-	return Vector2i(-1, -1)
+	return LandMap.NOWHERE
+
+
+## Both go there, and it is laid.
+func _to_the_forest() -> void:
+	var b: Dictionary = g.biomes.all[0]
+	var box: Rect2i = b["box"]
+	var near := Vector2(box.get_center().x, box.position.y - 100 if box.position.y > LandMap.MID else box.end.y + 100)
+	if me == 1:
+		Net.command(["test_go", near.x * TILE, near.y * TILE])
+	while not over and b["state"] != "here":
+		await _step()
+	await _meet()
 
 
 ## This player's six tiles, either side of the column it walks in; the other's with `of`.
@@ -125,11 +157,19 @@ func _grown(t: Vector2i) -> bool:
 
 func _life() -> void:
 	await _rest(60)
+	if forest:
+		await _to_the_forest()
 	if me == 0:
 		var at := _find_field()
 		Net.command(["test_field", at.x, at.y])
-	while not over and field.x < 0:
+	while not over and field == LandMap.NOWHERE:
 		await _step()
+	if forest:
+		var its = g.map.own_map(field.x, field.y)
+		_count("a field over the line" if its != null and its == g.map.own_map(field.x + W - 1, field.y) and field.x < 0 and field.x + W > 0 else "NOT a field over the line")
+		var to := Nav.middle_of(field + Vector2i(1 + me * 3, 1))
+		Net.command(["test_go", to.x, to.y])
+		await _rest(20)
 	for it in [["iron_hoe", 1], ["watering_can", 1], ["harebell_seed", 3], ["heather_seed", 1], ["yarrow_seed", 1], ["foxglove_seed", 1], ["pine_sapling", 1]]:
 		Net.command(["test_give"] + it)
 		await _rest(2)

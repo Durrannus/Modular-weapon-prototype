@@ -47,6 +47,7 @@ func setup(game_, map_: ForestMap, view_, favour := {}, kept = null) -> void:
 	tools.map = map
 	tools.land = view
 	tools.serve(game.tools)
+	tools.farm = game.farm
 	add_child(tools)
 	finds = Finds.new()
 	finds.name = "ForestFinds"

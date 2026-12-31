@@ -161,23 +161,49 @@ func _settle(b: Dictionary) -> void:
 	b["at"] = snappedf(map.age, 0.1)
 
 
+## Whose ground this tile is, and who draws it (null while nobody does): the Highlands, or a biome that has been laid (biomes.gd).
+func map_at(t: Vector2i) -> LandMap:
+	var its = map.own_map(t.x, t.y)
+	return its if its != null else map
+
+
+func land_at(t: Vector2i):
+	return land if map.own_map(t.x, t.y) == null else game.biomes.view_at(t) if game.biomes != null else null
+
+
+## The tools that work on this tile's ground (tools.gd `guests`): they know what grows wild there.
+func tools_at(t: Vector2i):
+	var its := map_at(t)
+	for by in tools.guests:
+		if by.map == its:
+			return by
+	return tools
+
+
 func _put(t: Vector2i, b) -> void:
 	if b == null:
 		beds.erase(t)
 	else:
 		beds[t] = b
-	var now := map.tilled.duplicate()   # (a new dictionary: a painter may be reading the old one)
+	var its := map_at(t)
+	var now := its.tilled.duplicate()   # (a new dictionary: a painter may be reading the old one)
 	if earth(t):
 		now[t] = true
 	else:
 		now.erase(t)
-	if now.has(t) != map.tilled.has(t):
-		map.tilled = now
-		land.changed(t)
-		if land.has_method("on_bed"):
-			land.on_bed(t)
+	if now.has(t) != its.tilled.has(t):
+		its.tilled = now
+		_land_changed(t)
 	_stop_at(t)
 	look.changed(t)
+
+
+func _land_changed(t: Vector2i) -> void:
+	var its = land_at(t)
+	if its != null:
+		its.changed(t)
+		if its.has_method("on_bed"):
+			its.on_bed(t)
 
 
 # --- What the thing in your hand would do ------------------------------------------------------------------------------------
@@ -226,7 +252,7 @@ func why_hoe(t: Vector2i) -> String:
 	if beds.has(t):
 		return "Something grows here" if beds[t]["p"] != "" else "Dug already"
 	var homes = _homes()
-	var zone: String = homes._zone(t) if homes != null else ""
+	var zone: String = homes._zone(t, false, true) if homes != null else ""
 	if zone != "":
 		return zone
 	if not map.kind(t.x, t.y) in SOIL:
@@ -250,9 +276,10 @@ func _in_the_way(t: Vector2i) -> bool:
 	var box := Rect2(Vector2(t) * TILE, Vector2(TILE, TILE)).grow(-4.0)
 	if _things_round(t).any(func(th): return tools.thing_class(th) != "" and tools.thing_foot(th).intersects(box)):
 		return true
-	if "spots" in map and map.spots.any(func(s): return Vector2i(s["at"]) == t and s["kind"] != "gather"):
+	var its := map_at(t)
+	if "spots" in its and its.spots.any(func(s): return Vector2i(s["at"]) == t and s["kind"] != "gather"):
 		return true
-	return "stood" in map and map.stood.any(func(s): return (s["at"] - Vector2(t) - Vector2(0.5, 0.5)).length() < 1.2)
+	return "stood" in its and its.stood.any(func(s): return (s["at"] - Vector2(t) - Vector2(0.5, 0.5)).length() < 1.2)
 
 
 func _nav():
@@ -264,7 +291,8 @@ func _things_round(t: Vector2i) -> Array:
 	var out: Array = []
 	var c := Vector2i((Vector2(t) / LandMap.CHUNK).floor())
 	for k in 9:
-		out.append_array(map.things_in(c.x + k % 3 - 1, c.y + k / 3 - 1))
+		var o := c + Vector2i(k % 3 - 1, k / 3 - 1)
+		out.append_array(map_at(o * LandMap.CHUNK).things_in(o.x, o.y))
 	return out
 
 
@@ -312,9 +340,10 @@ func hoe(i: int, t: Vector2i) -> bool:
 	if why_hoe(t) != "":
 		return false
 	var mid := (Vector2(t) + Vector2(0.5, 0.5)) * TILE
-	for g in tools.plants_near(mid):
+	var its = tools_at(t)
+	for g in its.plants_near(mid):
 		if not g.has("bed") and tile_of(Vector2(g["x"], g["y"]) * Art.PIXEL) == t:
-			tools._gather(i, {"plant": g, "class": g["class"], "at": mid})
+			its._gather(i, {"plant": g, "class": g["class"], "at": mid})
 	_put(t, {"p": "", "g": 0.0, "at": snappedf(map.age, 0.1), "wet": 0.0, "v": 0, "up": 0, "left": "", "touch": ""})
 	return true
 
@@ -333,10 +362,10 @@ func turn_back(i: int, t: Vector2i) -> void:
 	else:
 		_put(t, null)
 		# (What grew here before the hoe is not there again at once.)
-		for g in tools.plants_near(foot(t)):
+		for g in tools_at(t).plants_near(foot(t)):
 			if tile_of(Vector2(g["x"], g["y"]) * Art.PIXEL) == t:
-				map.pick(g["x"], g["y"], tools.REGROW)
-		land.changed(t)
+				map_at(t).pick(g["x"], g["y"], tools.REGROW)
+		_land_changed(t)
 	tools._burst(foot(t), 7, EARTH)
 	Sfx.play(game, "thud", -9.0, 1.35)
 

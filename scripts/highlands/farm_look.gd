@@ -157,7 +157,7 @@ func _earth_is(t: Vector2i) -> String:
 
 
 func _snowy(t: Vector2i) -> bool:
-	return Snow.depth(farm.map, float(t.x) + 0.5, float(t.y) + 0.5) > 0.0
+	return Snow.depth(farm.map_at(t), float(t.x) + 0.5, float(t.y) + 0.5) > 0.0
 
 
 func size_of(t: Vector2i) -> Vector2:
@@ -268,9 +268,10 @@ func _lip(n: Sprite2D, its: Dictionary, wet: String, snow: bool, flip: bool) -> 
 
 ## The ground's own green over a trunk's foot, as over every tree's (painted_land.gd `feet_for`; the forest's is cut ready).
 func _grass_over(n: Sprite2D, t: Vector2i, name: String, its: Dictionary, flip: bool) -> void:
-	if farm.land.get("looks") != null:
-		var book: Dictionary = farm.land.looks.book.get(name, {})
-		var feet: Array = book.get("feet", {}).get(farm.land.looks._soil_under(farm.foot(t) / TILE), [])
+	var its_land = farm.land_at(t)
+	if its_land != null and its_land.get("looks") != null:
+		var book: Dictionary = its_land.looks.book.get(name, {})
+		var feet: Array = book.get("feet", {}).get(its_land.looks._soil_under(farm.foot(t) / TILE), [])
 		if not feet.is_empty():
 			var s := Sprite2D.new()
 			s.name = "Feet"
@@ -291,7 +292,7 @@ func _grass_over(n: Sprite2D, t: Vector2i, name: String, its: Dictionary, flip: 
 	if flip:
 		img.flip_x()
 	var foot := Vector2i(int(its["size"].x - 1.0 - its["at"].x if flip else its["at"].x), int(its["at"].y))
-	GrownFoot.over(n, Painted.feet_for(img, foot, (t.x * 7 + t.y * 13) & 0xffff, _snowy(t), farm.map, farm.foot(t) / PX), Vector2(0, SORT / PX), 1.0)
+	GrownFoot.over(n, Painted.feet_for(img, foot, (t.x * 7 + t.y * 13) & 0xffff, _snowy(t), farm.map_at(t), farm.foot(t) / PX), Vector2(0, SORT / PX), 1.0)
 
 
 ## What was put in is not seen until the hand has set it down (put_move.gd).
@@ -393,9 +394,10 @@ func _corners(t: Vector2i) -> Array:
 
 
 func _light(at: Vector2) -> Color:
-	if farm.land.has_method("light_at"):
-		return farm.land.light_at(at) if LandLight.on else Color.WHITE
-	var k: float = 1.0 - 0.3 * farm.land.looks.shade_at(at / TILE)       # (the forest: under its trees)
+	var its = farm.land_at(farm.tile_of(at))
+	if its == null or its.has_method("light_at"):
+		return its.light_at(at) if LandLight.on and its != null else Color.WHITE
+	var k: float = 1.0 - 0.3 * its.looks.shade_at(at / TILE)       # (the forest: under its trees)
 	return Color(k, k, k)
 
 
@@ -432,7 +434,7 @@ func _draw_soil(ci: CanvasItem) -> void:
 		over.append(t)
 	for t in over:
 		for q in shown[t]["over"]:
-			if not farm.map.is_picked(q["x"], q["y"]):
+			if not farm.map_at(t).is_picked(q["x"], q["y"]):
 				_draw_over(ci, t, q)
 
 
@@ -459,8 +461,9 @@ func _shadow(ci: CanvasItem, t: Vector2i) -> void:
 
 ## Which of the three grounds a bed lies in.
 func ground_of(t: Vector2i) -> String:
-	if "grounds" in farm.map:
-		return "forest" if farm.map.ground(t.x, t.y) != farm.map.MOOR else "moor"
+	var its = farm.map_at(t)
+	if "grounds" in its:
+		return "forest" if its.ground(t.x, t.y) != its.MOOR else "moor"
 	return "snow" if _snowy(t) else "moor"
 
 
@@ -533,7 +536,7 @@ static func _strip(ground: String, how: String) -> Image:
 ## world), flip, x, y (their foot in the map's pixels)}]. Asked once a bed: where they grow never changes.
 func _hangs_over(t: Vector2i) -> Array:
 	var out: Array = []
-	var m: LandMap = farm.map
+	var m: LandMap = farm.map_at(t)
 	if "grounds" in m or not Painted.ON or Painted.pieces.is_empty():
 		return out                    # (the forest's stand by themselves)
 	for k in 20:
@@ -558,7 +561,7 @@ func _hang(out: Array, t: Vector2i, name: String, at: Vector2, flip: bool, x: in
 	var stands := Vector2i(x >> 4, y >> 4)
 	if Painted.VARIED.has(name) or stands == t:
 		return
-	if Snow.snowy_px(farm.map, Vector2(x, y)):
+	if Snow.snowy_px(farm.map_at(t), Vector2(x, y)):
 		name += SNOWY
 	var its := piece(name) if Painted.pieces.has(name) else {}
 	if its.is_empty():

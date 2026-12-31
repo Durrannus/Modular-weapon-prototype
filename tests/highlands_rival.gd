@@ -3,7 +3,7 @@ extends SceneTree
 ## goblin of a hostile band comes for it at his own pace, whoever is first has it, what he is once he has it, each rune a goblin's
 ## size, what beating him gives and to whom, where nobody comes, what the map shows and what a world keeps.
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_rival.gd [-- only=night|first|takes|runes|fair|two|turns|kept|split]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_rival.gd [-- only=night|first|takes|runes|fair|wood|two|turns|kept|split]
 
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -13,6 +13,7 @@ const Rival := preload("res://scripts/highlands/memory_rival.gd")
 const Goblin := preload("res://scripts/foes/memory_goblin.gd")
 const Runes := preload("res://scripts/foes/goblin_runes.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Save := preload("res://scripts/save.gd")
@@ -81,7 +82,7 @@ func _dark(on: bool) -> void:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["night", _night], ["first", _first], ["takes", _takes], ["runes", _runes], ["fair", _fair], ["two", _two], ["turns", _turns], ["kept", _kept], ["split", _split]]:
+	for part in [["night", _night], ["first", _first], ["takes", _takes], ["runes", _runes], ["fair", _fair], ["wood", _wood], ["two", _two], ["turns", _turns], ["kept", _kept], ["split", _split]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -359,8 +360,6 @@ func _fair() -> void:
 			if floor_ == Vector2.INF and g.map.kind(x, y) == LandMap.FLOOR and Vector2(x, y).distance_to(Vector2(g.map.mouth)) > 45.0:
 				floor_ = Nav.middle_of(Vector2i(x, y))
 	var places := [["by the cave", p.spawn_point + Vector2(0, 300)], ["in the Scrapyard", yard], ["under the ground", floor_]]
-	if g.map.has_method("own_map") and g.has_method("forest_mouth"):      # (once Hollowoak is joined to the land)
-		places.append(["in Hollowoak Forest", _in_the_forest(g)])
 	for where in places:
 		_fall(g, 0, where[1])
 		r._smell()
@@ -390,14 +389,28 @@ func _fair() -> void:
 	await _end(g)
 
 
-## Open ground of Hollowoak, where a goblin could walk to.
-func _in_the_forest(g) -> Vector2:
-	for y in range(-600, 600, 5):
-		for x in range(-600, 600, 5):
-			if g.map.own_map(x, y) != null and g.foes.nav.is_free(Vector2i(x, y)):
-				return Nav.middle_of(Vector2i(x, y))
-	_check(false, "there is open ground in Hollowoak")
-	return Vector2.ZERO
+## In Hollowoak Forest, once it lies there, nobody comes for it yet.
+func _wood() -> void:
+	var was := Biomes.ON
+	Biomes.ON = true
+	var g = _game()
+	var b: Dictionary = g.biomes.all[0]
+	var box: Rect2i = b["box"]
+	g.foes.on = false
+	g.players[0].unhurt = true
+	_stand(g.players[0], Vector2(Vector2(box.get_center()).clamp(Vector2(g.map.region.position), Vector2(g.map.region.end))) * TILE)
+	_check(await _until(func(): return b["state"] == "here", 600.0) >= 0.0, "Hollowoak Forest is laid")
+	var at := Vector2.INF
+	for y in range(box.position.y, box.end.y, 5):
+		for x in range(box.position.x, box.end.x, 5):
+			if at == Vector2.INF and g.map.own_map(x, y) != null and g.foes.nav.is_free(Vector2i(x, y)):
+				at = Nav.middle_of(Vector2i(x, y))
+	_check(at != Vector2.INF and g.map.own_map(Nav.tile_of(at).x, Nav.tile_of(at).y) != null, "there is open ground in it: %s" % Nav.tile_of(at))
+	_fall(g, 0, at)
+	g.rival._smell()
+	_check(g.rival.out.is_empty() and g.levels.markers.size() == 1, "in Hollowoak Forest nobody comes for it")
+	await _end(g)
+	Biomes.ON = was
 
 
 func _two() -> void:

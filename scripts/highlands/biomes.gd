@@ -377,6 +377,15 @@ func enliven() -> void:
 			b["life"].setup(game, b["own"], b["view"], b["favour"], b["folk"])
 
 
+## Who draws the biome this tile lies in (null: nobody yet, or it is the Highlands).
+func view_at(t: Vector2i):
+	var its = game.map.own_map(t.x, t.y)
+	for b: Dictionary in all if its != null else []:
+		if b["own"] == its:
+			return b["view"]
+	return null
+
+
 ## A tile has been dug (highlands.gd `dug_at`).
 func dug(tile: Vector2i) -> void:
 	for b: Dictionary in all:
