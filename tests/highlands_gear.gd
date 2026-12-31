@@ -1424,7 +1424,7 @@ func _equipment() -> void:
 	# Damage is what a blow really does here: in the Highlands a share of the weapon's own number, and the forge
 	# says the same (the Overseer's ruling on the mock-up).
 	var own: Dictionary = g.builds[0].compute()
-	_check(SwingBuild.DAMAGE_SHARE < 1.0 and packs.stat(0, "Damage") == PackScreen._plain(float(own["damage"])) and packs.stat(0, "Damage") == "4.9",
+	_check(SwingBuild.DAMAGE_SHARE < 1.0 and packs.stat(0, "Damage") == PackScreen._plain(float(own["damage"])) and packs.stat(0, "Damage") == "6.2",
 		"Damage is what a hit really does in the Highlands: %s (the share is %.2f)" % [packs.stat(0, "Damage"), SwingBuild.DAMAGE_SHARE])
 	_check(is_equal_approx(float(Forge.stat_values(own)["damage"]), float(own["damage"])) and is_equal_approx(float(p.weapon["damage"]), float(own["damage"])), "and the forge's Damage is the same number (%.2f)" % float(Forge.stat_values(own)["damage"]))
 	_check(packs.stat(0, "Crit") == "%d%%, hits x%s" % [roundi(float(own["crit"]) * 100.0), PackScreen._plain(float(own["crit_damage"]))], "(crit: how often, and how hard: %s)" % packs.stat(0, "Crit"))

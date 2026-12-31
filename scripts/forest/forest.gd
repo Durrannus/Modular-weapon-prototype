@@ -18,6 +18,7 @@ const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
 const ForestFoes := preload("res://scripts/forest/foes/forest_foes.gd")
 const Farm := preload("res://scripts/highlands/farm.gd")
+const ForestYard := preload("res://scripts/forest/forest_yard.gd")
 const Herbalist := preload("res://scripts/forest/herbalist.gd")
 const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
@@ -40,10 +41,14 @@ var tools: ForestTools
 var finds: ForestFinds
 var foes: ForestFoes
 var farm: Farm                       # the wee farm, as in the Highlands (scripts/highlands/farm.gd); not kept, like the rest here
+var yard: ForestYard                  # iron, to try out by the way in
+var yard_at: Array = []               # (where its things stand)
+var owned: Array = []                 # per player: the part ids they can use there
+var done_here := ["twice"]            # what counts as done in this world, for its smelter (stations.gd `done_here`)
+var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack, coins}, or {}
 var herbalist: Herbalist
 var woodcutter: Woodcutter
 var purse: Purse                     # the lab's, in the place of the Highlands' loot.gd
-var brought: Array = []              # what each player came with: {weapon, stowed, hand: their tools and pack, coins}, or {}
 var ash: CPUParticles2D
 var words: Label
 
@@ -54,7 +59,7 @@ func bring(from) -> void:
 		var who: Dictionary = from.looks_of(i)
 		given_looks.append(who)
 		brought.append({"weapon": from.builds[i].get_data(), "stowed": (from.builds[i].stowed as Dictionary).duplicate(true),
-			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {},
+			"hand": from.tools.hand_data(i).duplicate(true) if from.get("tools") != null else {}, "owned": from.owned[i] if "owned" in from else null,
 			"coins": int(from.loot.purses[i].coins) if from.get("loot") != null else 0})
 
 
@@ -64,6 +69,7 @@ func look_of(i: int) -> Dictionary:
 
 func lay_land() -> void:
 	map = ForestGen.make(number)
+	yard_at = ForestYard.lay(map)
 
 
 func _ready() -> void:
@@ -117,6 +123,10 @@ func _arm(i: int) -> void:
 		builds[i].stowed = its["stowed"]
 		builds[i].set_data(its["weapon"])
 		builds[i].changed.emit()
+	var parts = its.get("owned")
+	var kit: Dictionary = (builds[i].stowed as Dictionary).duplicate()
+	kit[builds[i].weapon()] = builds[i].get_data()
+	owned.append((parts as Array).duplicate() if parts is Array else SwingBuild.kit_owned(kit))
 	ahead_all.call_deferred(i)
 
 
@@ -159,6 +169,20 @@ func _make_tools() -> void:
 	farm.setup()
 	tools.farm = farm
 	_make_folk()
+	_make_yard()
+
+
+## Iron, to try out (scripts/forest/forest_yard.gd).
+func _make_yard() -> void:
+	build_menu.sandbox = false
+	yard = ForestYard.new()
+	yard.game = self
+	yard.map = map
+	yard.land = land
+	yard.tools = tools
+	yard.players = players
+	add_child(yard)
+	yard.setup(yard_at)
 
 
 ## Who lives here (scripts/forest/foes/). A player who falls wakes at the way in: nothing is lost, the forest is the lab's.
@@ -199,8 +223,9 @@ func screen_open() -> bool:
 	return build_menu.is_open or charts != null and charts.is_open or _in_a_shop()
 
 
+## At the herbalist's, the woodcutter's, or one of the yard's screens.
 func _in_a_shop() -> bool:
-	return herbalist != null and herbalist.shop.is_open or woodcutter != null and woodcutter.shop.is_open
+	return herbalist != null and herbalist.shop.is_open or woodcutter != null and woodcutter.shop.is_open or yard != null and yard.open()
 
 
 ## The weapon swapped to is in the hand (as in the Highlands).
@@ -268,7 +293,8 @@ func _physics_process(delta: float) -> void:
 	solid.tick()
 	_tick_speech(delta)
 	_tick_players()
-	var busy: bool = charts.is_open or build_menu.is_open or ui.busy() and ui.whose < 0
+	# (Online nothing waits for one player's screen, or the two games would part: session.gd holds its owner still.)
+	var busy: bool = not Net.online() and (charts.is_open or build_menu.is_open or screen_open()) or ui.busy() and ui.whose < 0
 	map.age += delta
 	tools.tick(delta, busy)
 	farm.tick(delta)
@@ -276,10 +302,11 @@ func _physics_process(delta: float) -> void:
 	foes.tick(delta)
 	herbalist.tick(delta)
 	woodcutter.tick(delta)
+	yard.tick(delta)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
 	charts.allowed = not build_menu.is_open and not ui.busy_for(Net.me()) and not _in_a_shop()
-	if charts.is_open or build_menu.is_open:
+	if not Net.online() and screen_open():
 		return
 	if Input.is_physical_key_pressed(KEY_B) and Input.is_action_just_pressed("swap_weapon"):
 		swap_weapon(0)
@@ -337,7 +364,7 @@ func dug_at(tile: Vector2i) -> void:
 
 
 func net_state() -> Array:
-	return super() + finds.net_state() + farm.net_state() + foes.net_state() + herbalist.net_state() + woodcutter.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+	return super() + finds.net_state() + farm.net_state() + foes.net_state() + yard.net_state() + herbalist.net_state() + woodcutter.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
 
 
 func net_command(i: int, cmd: Array) -> bool:
@@ -349,7 +376,7 @@ func net_command(i: int, cmd: Array) -> bool:
 
 ## The systems a screen may ask something of, by their NET_NAME.
 func net_system(what: String) -> Object:
-	return {"herbalist": herbalist, "woodcutter": woodcutter}.get(what)
+	return {"herbalist": herbalist, "woodcutter": woodcutter, "stations": yard.stations}.get(what)
 
 
 ## A tap of a controller's right stick: that player's other weapon.

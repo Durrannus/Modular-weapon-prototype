@@ -187,6 +187,7 @@ func _all_stations() -> void:
 	var bag: Bag = g.tools.bag_of(0)
 	g.owned[0] = []
 	g.loot.purses[0].learned = ["bronze"]
+	g.loot.forge_twice = true      # (iron)
 	g.loot.store_by_cave([["wood", 1]])
 	var k: int = g.loot.chests.size() - 1
 	_put_at(g, 0, _chest_at(g, k) + Vector2((Near.TILES - 0.5) * T, 0))

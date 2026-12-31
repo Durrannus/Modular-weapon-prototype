@@ -1996,12 +1996,9 @@ func _physics_process(delta: float) -> void:
 		charts.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling(Net.me())) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
-	if homes != null:
-		homes.tick(delta)
-	if farm != null:
-		farm.tick(delta)
-	if brews != null:
-		brews.tick(delta)
+	for it in [homes, farm, brews]:
+		if it != null:
+			it.tick(delta)
 	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),
 	# and felled trees too, out of everybody's sight (version 133).
 	map.age += delta

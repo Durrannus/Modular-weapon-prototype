@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The pictures of the new opening (scripts/cave/boat_intro.gd; the Bible, World doc, "Opening and tutorial cave"): the
-dream, waking at sea, steering for a glow, the storm and the cliff, the wreck, the forge.
+dream, waking at sea, steering for a glow, the storm under the island's cliffs, the wreck, the forge.
 
 ALL STAND-INS made by code (no PixelLab until 3 January 2027). One of their pixels is one dot of the 640 x 360 screen,
 the players' own bodies among them at the same size. Rock, water and the smith come from the approved paintings,
-which are only read; the boat, the sea's waves, the sky, the hilt, the sketch and the chains are drawn here.
+which are only read; the boat, the sea's waves, the sky, the island's peaks and moor, the sketch and the chains are drawn here.
 
   python3 tools/new_art/make_intro.py [--preview DIR]
 then tools/shrink_png.py art/cutscene/boat, and Godot's --import.
@@ -236,11 +236,11 @@ def boat_away():
     return outlined(back), outlined(front)
 
 
-# --- The cliff and the hilt ---------------------------------------------------------------------
+# --- The island: its sea cliffs, the moor on them, the peaks behind, the cave at their foot ---------
 
-def rock(w, h, offs):
+def rock(w, h, offs, face="face_grey"):
     """A wall of the painted rock face, its 64-pixel courses laid over each other a little out of step."""
-    face = load("highlands", "painted", "face_grey.png").crop((0, 3, 512, 58))
+    face = load("highlands", "painted", face + ".png").crop((0, 3, 512, 58))
     im = Image.new("RGBA", (w, h))
     ragged = np.array(face)                                      # (each course's upper edge broken, so no line runs across)
     edge = np.minimum(noise(512, 1, 16, 77, True)[0] * 14 + noise(512, 1, 4, 78, True)[0] * 5, 16).astype(int)
@@ -266,82 +266,232 @@ def shape(points, w, h, ragged, seed):
     return a[np.clip(ys + n.astype(int), 0, h - 1), np.clip(xs + np.roll(n, 31, axis=1).astype(int), 0, w - 1)]
 
 
-def hilt(im, cx, foot, lean):
-    """The giant's sword, standing in the hill to its guard's own depth: blade, guard, grip, pommel."""
-    d = ImageDraw.Draw(im)
-    c, s = math.cos(lean), math.sin(lean)
-
-    def at(x, y):
-        return (cx + x * c + y * s, foot - y * c + x * s)
-
-    def poly(pts, col):
-        d.polygon([at(*p) for p in pts], fill=col)
-    steel = [(58, 68, 76), (90, 102, 108), (128, 140, 142), (168, 176, 172)]
-    gold = [(50, 42, 38), (80, 66, 52), (108, 92, 70), (140, 124, 96)]
-    hide = [(44, 30, 30), (68, 46, 40), (92, 64, 52)]
-    poly([(-17, 0), (17, 0), (17, 34), (-17, 34)], steel[1])
-    poly([(-17, 0), (-6, 0), (-6, 34), (-17, 34)], steel[2])
-    poly([(-3, 0), (4, 0), (4, 34), (-3, 34)], steel[0])
-    poly([(-58, 32), (58, 32), (66, 40), (58, 50), (-58, 50), (-66, 40)], gold[1])
-    poly([(-58, 43), (58, 43), (62, 46), (58, 50), (-58, 50), (-62, 46)], gold[2])
-    poly([(-56, 48), (56, 48), (56, 50), (-56, 50)], gold[3])
-    poly([(-58, 32), (58, 32), (60, 35), (-60, 35)], gold[0])
-    poly([(-15, 29), (15, 29), (20, 41), (12, 54), (-12, 54), (-20, 41)], gold[2])
-    poly([(-6, 36), (6, 36), (6, 47), (-6, 47)], steel[0])
-    poly([(-9, 53), (9, 53), (8, 112), (-8, 112)], hide[1])
-    poly([(-9, 53), (-4, 53), (-4, 112), (-8, 112)], hide[2])
-    poly([(5, 53), (9, 53), (8, 112), (5, 112)], hide[0])
-    for k in range(8):
-        poly([(-9, 57 + k * 7), (9, 61 + k * 7), (9, 63 + k * 7), (-9, 59 + k * 7)], hide[0])
-    poly([(-13, 110), (13, 110), (16, 122), (9, 133), (-9, 133), (-16, 122)], gold[1])
-    poly([(-13, 114), (-3, 110), (0, 133), (-9, 133), (-16, 122)], gold[2])
-    poly([(-7, 126), (3, 126), (3, 132), (-7, 132)], gold[3])
+ISLE_W, ISLE_H = 720, 420
+CAVE_X, CAVE_W, CAVE_H = 360, 64, 50         # the sea cave's middle, how wide and how high its mouth is (at the foot)
 
 
-def cliff():
-    """The hill in the sea with the hilt on it, 420 x 245; and the glow in its seams, by itself."""
-    w, h = 420, 245
-    im = Image.new("RGBA", (w, h))
-    hilt(im, 226, 160, 0.13)
-    a = np.array(im).astype(float)                               # (long weathered: worn in patches, moss on what faces up)
-    worn = fbm(w, h, 14, 91)
-    a[..., :3] *= (0.72 + 0.5 * worn)[..., None]
-    moss = (worn > 0.62) & (noise(w, h, 4, 95) > 0.45) & (np.mgrid[0:h, 0:w][0] > 100)
-    a[moss, :3] = a[moss, :3] * 0.4 + np.array([58, 62, 34]) * 0.6
-    im = outlined(Image.fromarray(a.clip(0, 255).astype(np.uint8)))
-    back = shape([(74, h), (90, 184), (122, 166), (150, 152), (300, 146), (332, 164), (366, 186), (386, h)], w, h, 14, 5)
-    front = shape([(12, h), (26, 212), (74, 196), (122, 184), (176, 190), (250, 180), (322, 192), (384, 208), (408, h)], w, h, 12, 8)
-    top = load("highlands", "painted", "top_grey_joined.png")
-    for m, y, tone, off in ((back, 0, 0.72, (0, 190, 70)), (front, 0, 1.0, (120, 330, 40))):
-        r = np.array(rock(w, h, off)).astype(float)
-        t = np.array(top.crop((40, 60, 40 + w, 60 + h)))
-        ys, xs = np.mgrid[0:h, 0:w]
-        first = np.where(m.any(axis=0), m.argmax(axis=0), h)
-        deep = ys - first[None, :]
-        cap = deep < 11 + (noise(w, 1, 22, 3) * 7)                # the top of it, seen a little from above
-        r[..., :3] = np.where(cap[..., None], t[..., :3] * 1.12, r[..., :3] * (1.0 - np.clip((deep - 40) / 190.0, 0, 0.4))[..., None])
-        r[..., :3] *= tone
-        r[..., 3] = np.where(m, 255, 0)
-        im.alpha_composite(outlined(Image.fromarray(r.clip(0, 255).astype(np.uint8))))
-    # Seams that let the light out: broken lines running up from the foot.
-    glow = np.zeros((h, w))
-    r = np.random.default_rng(12)
-    for x0, y0, tall in ((196, 238, 46), (216, 236, 34), (240, 240, 54), (176, 240, 22), (264, 238, 28)):
-        x = float(x0)
-        for k in range(tall):
-            x += r.choice([-1, 0, 0, 0, 1])
-            wide = 2.6 * (1 - k / tall) + 0.6
-            glow[y0 - k, int(x - wide):int(x + wide) + 1] = 1
-    hot = Image.fromarray((glow * 255).astype(np.uint8))
-    near = np.zeros((h, w))
-    for rad, a in ((4, 0.5), (9, 0.3), (17, 0.16)):
-        k = np.array(hot.resize((w // rad, h // rad), Image.BOX).resize((w, h), Image.BICUBIC)) / 255.0
-        near = np.maximum(near, np.clip(k * 3.0, 0, 1) * a)
+def granite_blocks(w, h, seed, size, tone):
+    """Granite in big blocks: cells drawn out up and down, each one tone with its own tilt to the light (upper left), dark
+    cracks between them, the tops of some catching a little grass. Levels for `toned` (0 to 5) and where the grass is."""
+    r = np.random.default_rng(seed)
+    n = int(w * h / (size * size * 1.8)) + 8
+    px = r.random(n) * (w + 40) - 20
+    py = r.random(n) * (h + 40) - 20
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    best = np.full((h, w), 1e9, np.float32)
+    second = np.full((h, w), 1e9, np.float32)
+    owner = np.zeros((h, w), np.int32)
+    for k in range(n):
+        dd = ((xs - px[k]) * 1.0) ** 2 + ((ys - py[k]) * 0.42) ** 2
+        closer = dd < best
+        second = np.where(closer, best, np.minimum(second, dd))
+        owner = np.where(closer, k, owner)
+        best = np.where(closer, dd, best)
+    edge = np.sqrt(second) - np.sqrt(best)                    # how far from the crack
+    base = r.random(n) * 1.3
+    tx, ty = r.normal(0, 0.012, n), r.normal(0, 0.03, n)       # each block's lean to the light
+    level = tone + base[owner] + (xs - px[owner]) * -tx[owner] + (ys - py[owner]) * -ty[owner]
+    level += np.where(edge < 1.3, -1.3, 0.0) + np.where((edge >= 1.3) & (edge < 2.4), 0.45, 0.0)
+    level += (noise(w, h, 3, seed + 7) - 0.5) * 0.9 + (noise(w, h, 9, seed + 8) - 0.5) * 0.8
+    # (a ledge: the top of a block, where the crack runs across above it)
+    up = np.roll(owner, 2, axis=0) != owner
+    grass = up & (noise(w, h, 5, seed + 3) > 0.55) & (r.random((h, w)) < 0.85)
+    return level, grass, owner, px, py
+
+
+def sea_cave(w, h, cx, cw, ch, seed, rough=1.0):
+    """A sea cave's mouth at the foot (the bottom row) of a picture w x h, its middle at column cx, cw wide and ch high:
+    an arch with a broken edge, dark at its rim, the fire deep in it. [where it is, its colours, how deep each pixel is]"""
+    ys, xs = np.mgrid[0:h, 0:w]
+    dx = (xs - cx) / (cw / 2.0)
+    arch = (h - ys) / float(ch)
+    step = max(int(4 * cw / 64), 2)
+    broken = ((noise(w, h, step, seed) - 0.5) * 0.34 + (noise(w, h, max(step // 2, 2), seed + 1) - 0.5) * 0.16) * rough
+    mouth = (np.abs(dx) <= 1.05) & (arch <= np.clip(1 - dx ** 2, 0, 1) ** 0.55 + broken)
+    depth = np.hypot(dx * 1.1, np.clip(arch - 0.12, 0, 9) * 1.5)
+    fire = np.array([(26, 12, 10), (64, 24, 14), (124, 46, 20), (190, 90, 34), (238, 150, 70), (255, 214, 140)], np.uint8)
+    inside = toned((1.0 - depth) * 7.5 - 1.6 + (noise(w, h, step - 1 if step > 2 else 2, seed + 2) - 0.5) * 0.8, fire)
+    return mouth, inside, depth
+
+
+def cave_glow(w, h, cx, cw, ch, mouth, depth):
+    """The cave's light by itself: its mouth, and its warmth on the rock round it, let down in dithered steps."""
+    ys, xs = np.mgrid[0:h, 0:w]
     d = np.tile(BAYER, (h // 4 + 1, w // 4 + 1))[:h, :w]
-    a = np.clip(np.floor(np.maximum(near, glow) * 8 + d + 0.5) / 8, 0, 1)
-    a[~(front | back)] = 0
-    rgb = np.where(glow[..., None] > 0, np.array([255, 196, 110]), np.array([214, 104, 44]))
-    return im, Image.fromarray(np.dstack([rgb, a * 255]).astype(np.uint8))
+    near = np.clip(1 - np.hypot((xs - cx) / (cw * 1.4), (ys - (h - ch * 0.4)) / (ch * 1.28)), 0, 1) ** 1.8
+    a = np.clip(np.floor(near * 0.5 * 10 + d + 0.5) / 10, 0, 1)
+    a[mouth] = np.clip(0.8 - depth[mouth] * 0.9, 0.0, 1.0)
+    rgb = np.where(mouth[..., None], np.array([255, 206, 130]), np.array([214, 104, 44]))
+    return Image.fromarray(np.dstack([rgb, a * 255]).astype(np.uint8))
+
+
+def fallen(w, h, put, spots, ramp):
+    """Fallen rocks half in the sea at the foot of a picture: (middle, wide, high, seed) each."""
+    ys, xs = np.mgrid[0:h, 0:w]
+    for bx, bw, bh, seed in spots:
+        rr = np.hypot((xs - bx) / (bw / 2.0), (ys - (h - 2)) / float(bh)) + (noise(w, h, 3, seed) - 0.5) * 0.35
+        lv = 2.6 - (xs - bx) / bw * 1.2 - (ys - (h - bh)) / bh * 1.0 + (noise(w, h, 2, seed + 1) - 0.5) * 0.8
+        put(toned(lv, ramp), (rr < 1.0) & (ys < h))
+
+
+def island():
+    """The island from the sea, 720 x 420, its foot (where the sea meets it) the bottom row: granite sea cliffs right
+    across, nearer headlands at both sides running off the top and the sides, the Highlands' moor along the top of the
+    cliffs between them, snowy peaks far behind, and the sea cave at the foot of the middle with fallen rocks before it.
+    Wider and taller than the screen: the camera tilts over it. And the cave's light by itself: [the island, its glow].
+    (Darren, 28 December: no giant sword, the island huge.)"""
+    w, h = ISLE_W, ISLE_H
+    ys, xs = np.mgrid[0:h, 0:w]
+    col = np.arange(w)
+    d = np.tile(BAYER, (h // 4 + 1, w // 4 + 1))[:h, :w]
+    im = Image.new("RGBA", (w, h))
+
+    def ridge(base, amp, step, seed, fine=0.35):
+        return base - (noise(w, 1, step, seed)[0] - 0.5) * amp - (noise(w, 1, max(step // 4, 2), seed + 1)[0] - 0.5) * amp * fine
+
+    def put(rgb, mask):
+        im.alpha_composite(outlined(Image.fromarray(np.dstack([rgb, np.where(mask, 255, 0)]).astype(np.uint8))))
+
+    # The peaks, far off and pale with snow, hazed by the rain. The side toward the left catches what light there is;
+    # the line between light and shade wanders down from each top, and the light side is broken into facets.
+    peaks = np.full(w, float(h))
+    which = np.full(w, -1)
+    tops = ((90, 96, 120), (260, 66, 150), (430, 92, 120), (610, 74, 140))
+    for k, (cx, top, half) in enumerate(tops):
+        y = top + (np.abs(col - cx) / half) ** 1.1 * 120 + (noise(w, 1, 6, cx)[0] - 0.5) * 8 + (noise(w, 1, 2, cx + 1)[0] - 0.5) * 3
+        which = np.where(y < peaks, k, which)
+        peaks = np.minimum(peaks, y)
+    cxs = np.array([t[0] for t in tops])[np.clip(which, 0, 3)]
+    split = cxs[None, :] + (noise(w, h, 5, 45) - 0.5) * 26 + (ys - 60) * 0.25 * (noise(w, h, 13, 46) - 0.5) * 2
+    facets = noise(w, h, 7, 47)
+    lit = np.where(xs < split, 1.0 + (facets > 0.55) * 0.5 - (facets < 0.3) * 0.6, -0.5)
+    far = np.array([(28, 32, 42), (36, 41, 52), (46, 51, 62), (58, 63, 74), (72, 78, 90), (92, 98, 110)], np.uint8)
+    snowy = ys < peaks[None, :] + 26 + (noise(w, h, 5, 41) - 0.5) * 24
+    level = 1.2 + lit * 0.9 + (noise(w, h, 4, 43) - 0.5) * 0.7 + snowy * 2.1
+    put(toned(level, far), ys >= peaks[None, :])
+
+    # The moor along the top of the cliffs, rising toward the peaks: the Highlands' own grass, darkened for the storm,
+    # seen far and flat, with heather in it.
+    moor_top = ridge(174, 30, 50, 51)
+    grass = np.array(load("highlands", "painted", "grass_a.png").convert("RGB").resize((512, 160), Image.NEAREST)).astype(float)
+    g = np.tile(grass, (h // 160 + 1, w // 512 + 1, 1))[:h, :w] * 0.62
+    g *= (1.0 - np.clip((ys - moor_top[None, :]) / 40.0, 0, 1) * 0.35)[..., None]
+    heather = (noise(w, h, 3, 55) > 0.68) & (noise(w, h, 17, 56) > 0.45)
+    g[heather] = np.where((noise(w, h, 2, 57) > 0.5)[heather][:, None], np.array([88, 48, 76]), np.array([54, 30, 50]))
+    put(g.astype(np.uint8), ys >= moor_top[None, :])
+
+    granite = np.array([(15, 17, 23), (23, 26, 33), (33, 36, 45), (45, 49, 59), (60, 64, 75), (78, 83, 93)], np.uint8)
+    moss = np.array([(34, 46, 28), (52, 66, 36)], np.uint8)
+
+    def face(top, tone, seed, size, warm=0.0):
+        """Granite blocks under `top` (a row per column): darker toward the sea, black-wet and scoured low down where the
+        surf reaches, its lip catching the sky, grass on its ledges."""
+        level, ledge, owner, bx, by = granite_blocks(w, h, seed, size, tone)
+        deep = np.clip((ys - top[None, :]) / 340.0, 0, 1)
+        level = level - deep * 1.2 + warm
+        wet = ys > h - 26 - noise(w, h, 6, seed + 4) * 14
+        level = np.where(wet, level - 1.3, level)
+        level = np.where(ys - top[None, :] < 3, level + 1.2, level)
+        rgb = toned(level, granite).copy()
+        green = ledge & ~wet & (ys - top[None, :] > 6)
+        rgb[green] = moss[(noise(w, h, 2, seed + 6) > 0.5).astype(int)][green]
+        return rgb, ys >= top[None, :], owner, bx, by
+
+    wall_top = ridge(194, 24, 36, 61)
+    rgb, m, _, _, _ = face(wall_top, 2.1, 63, 26)
+    mouth, inside, depth = sea_cave(w, h, CAVE_X, CAVE_W, CAVE_H, 67)
+    rgb = np.where(mouth[..., None], inside, rgb)
+    put(rgb, m)
+
+    # The headlands, nearer: bigger blocks, running off the top and the sides, their faces toward the middle turned
+    # away and warmed a little by the cave. Where they meet the middle goes along the cracks between whole blocks, so
+    # it wanders without teeth; the moor runs on behind them.
+    for left, seed in ((True, 71), (False, 75)):
+        top = np.full(w, -60.0)
+        _, _, owner, bx, by = granite_blocks(w, h, seed, 40, 1.6)
+        line = (208 if left else 524) + (noise(1, h + 80, 40, seed + 8)[:, 0] - 0.5) * 50
+        at = line[np.clip(by.astype(int) + 20, 0, h + 79)] + (by - h) * (0.12 if left else -0.12)
+        mine = (bx < at) if left else (bx > at)
+        inside_h = mine[owner]
+        edge_x = np.where(inside_h, xs, -9999 if left else 9999)
+        edge_x = edge_x.max(axis=1) if left else edge_x.min(axis=1)
+        off = np.abs(xs - edge_x[:, None])
+        warm = np.clip(1 - off / 40.0, 0, 1) * (ys > 250) * 0.7
+        rgb, m, _, _, _ = face(top, 1.6, seed, 40, warm)
+        put(rgb, m & inside_h)
+
+    # Fallen rocks before the cave's mouth, either side, half in the sea.
+    fallen(w, h, put, ((CAVE_X - 52, 26, 18, 81), (CAVE_X - 34, 14, 10, 82), (CAVE_X + 44, 30, 20, 83), (CAVE_X + 66, 16, 11, 84)), granite)
+    glow = cave_glow(w, h, CAVE_X, CAVE_W, CAVE_H, mouth, depth)
+    return im, glow
+
+
+def mast_away():
+    """The mast from behind, 96 x 140, its foot (stepped by the front seat) at (48, 139): the yard across it with the sail
+    furled along it, the lamp hung on its right. (The boat from the side has the same.)"""
+    w, h = 96, 140
+    m = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(m)
+    d.rectangle([46, 3, 50, h - 1], fill=WOOD[2])
+    d.line([46, 3, 46, h - 1], fill=WOOD[4])
+    d.line([50, 3, 50, h - 1], fill=WOOD[0])
+    for x in range(5, 92):
+        k = (x - 5) / 86.0
+        y = 16 + 4 * math.sin(k * math.pi) + (x * 7 % 5 == 0)
+        c = [(150, 140, 122), (122, 112, 100), (96, 87, 82)]
+        for j in range(10):
+            d.point((x, y + j), fill=c[0 if j < 3 else 1 if j < 7 else 2])
+        if x % 14 == 6:
+            d.line([x, y - 1, x, y + 10], fill=WOOD[1])
+    d.line([5, 15, 91, 15], fill=WOOD[3])                          # the yard over it
+    d.rectangle([53, 44, 59, 53], fill=(58, 44, 36))              # the lamp
+    d.rectangle([54, 46, 58, 51], fill=(246, 190, 104))
+    d.line([51, 42, 56, 42], fill=WOOD[1])
+    d.point((56, 43), fill=WOOD[1])
+    return outlined(m)
+
+
+NEAR_W, NEAR_H = 720, 170
+NEAR_CAVE = (360, 130, 96)      # the near cliff's cave: its middle, how wide, how high
+
+
+def near_cliff():
+    """The foot of the island's cliffs close to, 720 x 170, the sea at its bottom row: the same granite in bigger blocks
+    and the sea cave much bigger, for the shot of the wreck. [the cliff, its glow]"""
+    w, h = NEAR_W, NEAR_H
+    ys, xs = np.mgrid[0:h, 0:w]
+    im = Image.new("RGBA", (w, h))
+    granite = np.array([(15, 17, 23), (23, 26, 33), (33, 36, 45), (45, 49, 59), (60, 64, 75), (78, 83, 93)], np.uint8)
+    moss = np.array([(34, 46, 28), (52, 66, 36)], np.uint8)
+
+    def put(rgb, mask):
+        im.alpha_composite(outlined(Image.fromarray(np.dstack([rgb, np.where(mask, 255, 0)]).astype(np.uint8))))
+
+    level, ledge, _, _, _ = granite_blocks(w, h, 91, 54, 2.0)
+    level = level - np.clip(ys / 300.0, 0, 1) * 0.6
+    wet = ys > h - 40 - noise(w, h, 8, 94) * 20
+    level = np.where(wet, level - 1.3, level)
+    rgb = toned(level, granite).copy()
+    green = ledge & ~wet
+    rgb[green] = moss[(noise(w, h, 2, 96) > 0.5).astype(int)][green]
+    cx, cw, ch = NEAR_CAVE
+    mouth, inside, depth = sea_cave(w, h, cx, cw, ch, 97, 0.5)
+    rgb = np.where(mouth[..., None], inside, rgb)
+    put(rgb, ys >= 0)
+    fallen(w, h, put, ((cx - 118, 58, 40, 101), (cx - 78, 30, 22, 102), (cx + 100, 64, 44, 103), (cx + 150, 34, 24, 104)), granite)
+    return im, cave_glow(w, h, cx, cw, ch, mouth, depth)
+
+
+def storm_sky():
+    """One heavy sky for the storm, 640 x 360: cloud on cloud, no stars, a little lighter low down."""
+    w, h = W, H
+    ys = np.mgrid[0:h, 0:w][0]
+    n = np.zeros((h, w))
+    for k, (step, a) in enumerate(((60, 0.4), (30, 0.28), (14, 0.18), (6, 0.12))):
+        short = noise(w // 2, h // 2, max(step // 2, 2), 301 + k * 3, True)
+        n += a * np.array(Image.fromarray((short * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)) / 255.0
+    lit = np.roll(n, 4, axis=0) - n
+    return Image.fromarray(toned(1.0 + (n - 0.5) * 3.6 - lit * 10.0 + ys / h * 1.0, SKY))
 
 
 def cave():
@@ -689,11 +839,14 @@ def main():
     pics["sea_storm"] = sea(150, 1.0, 7, 2.5)
     pics["sea_reef"] = sea(-1, 1.0, 9, 2.3)
     pics["sky"] = sky(2)
+    pics["sky_storm"] = storm_sky()
     pics["cloud_a"] = clouds(31, 0.42, 130)
     pics["cloud_b"] = clouds(37, 0.6, 150)
     pics["boat_back"], pics["boat_front"] = boat_side()
     pics["away_back"], pics["away_front"] = boat_away()
-    pics["cliff"], pics["cliff_glow"] = cliff()
+    pics["island"], pics["island_glow"] = island()
+    pics["cliff_near"], pics["cliff_near_glow"] = near_cliff()
+    pics["mast_away"] = mast_away()
     pics["cave"], pics["fall"] = cave()
     pics["reef"] = reef()
     pics["anvil"] = dream_anvil()

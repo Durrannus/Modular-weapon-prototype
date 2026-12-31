@@ -25,6 +25,8 @@ static var OPEN_FOR := 4.0           # hit as it raises its knives, it cannot hi
 static var SPOT_NEAR := 120.0        # you see it for what it is if you look at it from this near ...
 static var SPOT_FOR := 0.45          # ... for this long
 static var REST := 1.2               # under its leaves before it tries again
+static var UP := 0.42               # getting up from under its leaves
+static var HIDE := 0.42             # going down under them
 const REACH := 50.0
 const ARC := 0.75
 const LOCK := 0.12
@@ -46,6 +48,10 @@ var _round_way := 1.0
 var _stir := 0.0
 var _hiding := true                  # under its leaves
 var _slip_to := Vector2.INF
+
+
+func _up_takes() -> float:
+	return UP
 
 
 func _setup() -> void:
@@ -265,7 +271,7 @@ func _slip(delta: float) -> Vector2:
 		if open_t > 0.0:
 			_set_mode("close")
 			return Vector2.ZERO
-		_set_mode("hide", _length("hide"))
+		_set_mode("hide", HIDE)
 		Bits.burst(self, global_position + _feet(), 8, Bits.LEAF, 14.0, 80.0)
 		return Vector2.ZERO
 	var v := _away(from, delta) * RUN
@@ -305,7 +311,7 @@ func _doing() -> Array:
 		"up":
 			return _fit("hide", mode_t / 0.25)
 		"hide":
-			return _fit("hide", 1.0 - mode_t / maxf(_length("hide"), 0.01))
+			return _fit("hide", 1.0 - mode_t / maxf(HIDE, 0.01))
 		"stab_windup", "cuts_windup":
 			return _fit(mode, 1.0 - mode_t / maxf(WINDUP, 0.01))
 		"stab":

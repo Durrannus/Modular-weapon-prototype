@@ -101,10 +101,11 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"} 
 ##   ore         3     2      2       1
 ##   a pine      5     4      3       2
 ##   granite     -     -      -       2
-## Iron (30 December 2026) is Hollowoak Forest's: nobody can make it yet, and the lab gives an axe of it there to cut the
-## ancient roots with (scripts/forest/forest_finds.gd). Until it has pictures of its own it borrows LOOKS_LIKE's.
+## Iron (30 December 2026) is Hollowoak Forest's: the lab gives an axe of it there to cut the
+## ancient roots with (scripts/forest/forest_finds.gd). Since 31 December the anvil makes both of it (its pictures: Claude's
+## stand-ins, tools_iron.png and body/tools/*_iron_*.png). LOOKS_LIKE is for a make with no pictures of its own.
 static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0, "iron": 4.0}
-const LOOKS_LIKE := {"iron": "tin"}
+const LOOKS_LIKE := {}
 ## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
 ## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
 ## counts for as many of the old quick blows as it takes the time of; what a tile, an ore, a tree or a chest costs
@@ -164,7 +165,7 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## How many blows of a basic tool it takes, by name (TILE_NAME names the tiles). Version 58, Darren's "easier to mine"
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
-## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as three: two blows of it (Claude's).
+## Granite (granite.gd) is broken by a bronze pickaxe, whose blow counts as three, or a better one: two blows of it (Claude's).
 static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4, "stump": 4, "oak": 12, "thin": 2, "iron": 4, "coal": 3}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
@@ -297,6 +298,7 @@ var sheet: Texture2D              # the tool pictures (art/tools/tools.png) ...
 var boxes := {}                   # ... and where each one is on it: name -> {box: [x, y, w, h], pivot, strike, foot}
 var metal_sheet: Texture2D        # the tin and copper tools (version 86: art/tools/tools_metal.png; their boxes say "metal")
 var bronze_sheet: Texture2D       # the bronze ones (version 97: Claude's stand-ins, art/tools/tools_bronze.png; "bronze")
+var iron_sheet: Texture2D         # the iron ones (stand-ins: art/tools/tools_iron.png; "iron")
 var fx_sheet: Texture2D           # cracks, bursts, and the pines' shake and fall (art/dig_fx/dig_fx.png) ...
 var fx_rules := {}                # ... what the Art builder says about them (the times, which crack after which blow) ...
 var fx := {}                      # ... and where each one is: name -> {box, origin or foot, frames}
@@ -337,6 +339,11 @@ func _ready() -> void:
 		var info: Dictionary = (bronze[name] as Dictionary).duplicate(true)
 		info["bronze"] = true
 		boxes[name] = info
+	iron_sheet = Art.texture("tools/tools_iron.png")
+	var iron: Dictionary = Art.json("tools/tools_iron.json").get("sprites", {})
+	for name in iron:
+		boxes[name] = (iron[name] as Dictionary).duplicate(true)
+		boxes[name]["iron"] = true
 	# (Version 142: in the painted look the same pictures in the painted rock's own colours, tools/new_art/recolour_dig.py.)
 	fx_sheet = Art.texture("dig_fx/dig_fx_painted.png" if Painter.Painted.ON else "dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
@@ -607,17 +614,7 @@ func tick(delta: float, busy: bool) -> void:
 		# A thing of the bar's own in the hand: the attack button uses it, once a press.
 		if h.slot >= FIRST_ITEM:
 			_stop(p, h)
-			var held := slot_of(i, h.slot)
-			if FarmWork.takes(held):
-				if FarmPlants.is_seed(held) and not p.need_release and (inp.ability_pressed[0] or inp.ability_pressed[2]):
-					_turn_seed(i, 1)
-				elif inp.attack_held:
-					h.work.button(self, i, held, inp.attack_pressed)
-			elif held == Shovel.ID:
-				if inp.attack_held and not p.need_release and p.current_step < 0 and p.dodge_timer <= 0.0 and h.put.t < 0.0:
-					h.shovel.start(p, p.aim_dir)
-			elif inp.attack_pressed and not p.need_release:
-				use(i)
+			_item_button(i, p, h, inp)
 			continue
 		# A tool in the hand: the attack button works it, blow after blow while it is held. Not through a dodge or a
 		# rune (a rune's button brings the weapon back), nor before the click that closed a menu has come up.
@@ -656,6 +653,21 @@ func tick(delta: float, busy: bool) -> void:
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
 			wear.erase(key)
+
+
+## The attack button with one of the bar's things in the hand. The farm's things and the shovel are worked while it is held.
+func _item_button(i: int, p, h: Hand, inp) -> void:
+	var held := slot_of(i, h.slot)
+	if FarmWork.takes(held):
+		if FarmPlants.is_seed(held) and not p.need_release and (inp.ability_pressed[0] or inp.ability_pressed[2]):
+			_turn_seed(i, 1)
+		elif inp.attack_held:
+			h.work.button(self, i, held, inp.attack_pressed)
+	elif held == Shovel.ID:
+		if inp.attack_held and not p.need_release and p.current_step < 0 and p.dodge_timer <= 0.0 and h.put.t < 0.0:
+			h.shovel.start(p, p.aim_dir)
+	elif inp.attack_pressed and not p.need_release:
+		use(i)
 
 
 func _begin(p, h: Hand) -> void:
@@ -2149,12 +2161,12 @@ func _draw() -> void:
 		_draw_corners(_mark(live[key][0]), live[key][1], share, 0.9)
 
 
-## Marks a struck tile as granite, and as too hard for any pickaxe but bronze (granite.gd).
+## Marks a struck tile as granite, and as too hard for any pickaxe under bronze (granite.gd).
 func _granite(t: Dictionary, h: Hand) -> void:
 	var tile: Vector2i = t["tile"]
 	if map.is_granite(tile.x, tile.y):
 		t["granite"] = true
-		if not Granite.breaks(str(h.belt.get("pickaxe", ""))):
+		if not Granite.breaks(str(h.belt.get("pickaxe", "")), POWER):
 			t["fixed"] = true
 
 
@@ -2303,6 +2315,8 @@ func _sprite(ci: CanvasItem, name: String, at: Vector2, px: float, tint := Color
 func _tex(info: Dictionary) -> Texture2D:
 	if bool(info.get("bronze", false)):
 		return bronze_sheet
+	if bool(info.get("iron", false)):
+		return iron_sheet
 	return metal_sheet if bool(info.get("metal", false)) else sheet
 
 

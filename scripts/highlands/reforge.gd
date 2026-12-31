@@ -13,9 +13,13 @@ extends Node
 ##
 ## Claude's choices: it is done by walking up to the smith (not a row of the forge's screen); a crafted part costs the
 ## bars the anvil would ask for it, and no wood or feathers; a found part's Memory (`MEMORY`, times the metal's step:
-## copper 1, bronze 2); a part is only listed in a metal it comes out stronger in; the old part is used up, and every
+## copper 1, bronze 2, iron 3); a part is only listed in a metal it comes out stronger in; the old part is used up, and every
 ## weapon and preset that had it has the new one; a third less is rounded, and never under one bar. Uniques wait (the
 ## Bible: "later ... with a rare material from a later boss"). A gut string has no metal, so there is nothing to remake.
+##
+## IRON (31 December 2026): listed once the forge has Rattlecrown's rings (the Bible: "then iron"), and once the player has
+## held iron. A found part gets the seats an iron one has (swing_build.gd HEAD_SEATS_LATE, GRIP_SEATS_LATE), so a rare head
+## and a heavy grip gain one; what was threaded stays where it was.
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
@@ -33,7 +37,7 @@ const WHAT := {KIND: "a better metal for a part you have"}
 const PAGES := {KIND: ["sword", "bow", "hammer", "staff"]}
 const PAGE_NAMES := {"sword": "Swords", "bow": "Bows", "hammer": "Hammers", "staff": "Staffs"}
 const BREAK := "break:"                      # (no such rows here)
-const STEP := {"copper": 1, "bronze": 2}     # what a found part's Memory is multiplied by
+const STEP := {"copper": 1, "bronze": 2, "iron": 3}     # what a found part's Memory is multiplied by
 
 static var MEMORY := {"common": 40, "rare": 80, "epic": 120}
 static var LESS := 0.33                      # with the tongs: this much less of everything
@@ -159,6 +163,8 @@ func keys_for(_kind: String, i: int, page := "") -> Array:
 	var mine: Array = game.owned[i]
 	for found in [false, true]:
 		for metal in STEP:
+			if not _works(i, metal):
+				continue
 			for id in mine:
 				if str(id).contains("~") != found or (part_place(str(id)) + ["", ""])[1] != page:
 					continue
@@ -166,6 +172,13 @@ func keys_for(_kind: String, i: int, page := "") -> Array:
 				if new != "" and not (new in mine):
 					out.append("%s>%s" % [id, metal])
 	return out
+
+
+## Does he work this metal for player i yet? Iron not before the forge has the rings, or before they have held any (a row in
+## a metal nobody has seen would say nothing). What waits for a lesson, bronze, is listed as "not taught".
+func _works(i: int, metal: String) -> bool:
+	return not Stations.LATER.has(metal) or Stations.done_here(str(Stations.LATER[metal]), game) \
+		and Near.shows("", {metal + "_bar": 1}, game.tools.bag_of(i), game.loot, chests_by(i))
 
 
 func recipe(key: String) -> Dictionary:
@@ -213,6 +226,19 @@ func has_it(_i: int, _key: String) -> bool:
 	return false                 # (what would give nothing is not listed)
 
 
+## Nothing listed here waits for something else to be done in the world (stations.gd): `_works` leaves it out.
+func waits(_key: String) -> String:
+	return ""
+
+
+func opener(_key: String) -> String:
+	return ""
+
+
+func later(_key: String) -> bool:
+	return false
+
+
 ## Bronze waits for Pip's lesson, here as at the anvil.
 func locked(i: int, key: String) -> bool:
 	return str(_split(key)[1]) == "bronze" and not game.loot.knows(i, "bronze")
@@ -248,7 +274,7 @@ func from_chests(i: int, key: String) -> Dictionary:
 
 
 func why_not(i: int, key: String) -> String:
-	if recipe(key).is_empty():
+	if recipe(key).is_empty() or Stations.LATER.has(_split(key)[1]) and not Stations.done_here(str(Stations.LATER[_split(key)[1]]), game):
 		return "There is nothing to remake."
 	if locked(i, key):
 		return "Pip teaches bronze, for a rug."
@@ -268,7 +294,8 @@ func text_of(key: String) -> String:
 	var from := str(r["from"])
 	if not from.contains("~"):
 		return "Your %s, remade. Every weapon that has it keeps its runes." % str(SwingBuild.part_entry(from).get("name", "part"))
-	var words := "Your %s keeps its kind and its seats." % str(SwingBuild.part_entry(from).get("name", "part"))
+	var more := int(SwingBuild.part_entry(str(r["id"])).get("slots", 0)) - int(SwingBuild.part_entry(from).get("slots", 0))
+	var words := "Your %s keeps its kind%s." % [str(SwingBuild.part_entry(from).get("name", "part")), " and gains a seat" if more > 0 else " and its seats"]
 	var adds := SwingBuild.mod_words(SwingBuild.found_mods(SwingBuild.part_entry(str(r["id"]))))
 	if adds != "":
 		return "%s It adds %s. Before: %s." % [words, adds, SwingBuild.mod_words(SwingBuild.found_mods(SwingBuild.part_entry(from)))]

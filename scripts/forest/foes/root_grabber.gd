@@ -23,6 +23,7 @@ static var DAZED := 1.0              # ... and this long getting its roots under
 static var LEAD := 0.6               # it leaps this share of the way to where you will be (walk another way and it misses)
 static var REST := 0.9               # after a leap that missed
 static var TURNS := 0.35             # between one's crouch and the next one's at the same player
+static var UP := 0.49               # getting up when it stirs
 const FEET := 10.0                   # how far from the middle of you it clings (world units: the picture is drawn for it)
 const LANDS_ON := 26.0               # its leap takes hold if your feet are this near where it comes down
 const WIDE := 100.0                  # a swing of at least this many degrees sweeps them all off
@@ -36,6 +37,10 @@ var _to := Vector2.ZERO
 var _wait := 0.0
 var _round_way := 0.0                     # which way round it comes at you
 var _seen_blow := -9.0
+
+
+func _up_takes() -> float:
+	return UP
 
 
 func _setup() -> void:

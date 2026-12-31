@@ -25,6 +25,7 @@ var fails := 0
 
 
 func _init() -> void:
+	SwingBuild.METALS["iron"] = 7.0      # (the numbers here were worked out with the arena's iron of before 31 December 2026; what iron is now: tests/weapon_types.gd)
 	Meters.FOCUS_PACE = 0.0      # what a weapon does by itself (tests/weapon_meters.gd has the meters)
 	m = load("res://scripts/main.gd").new()
 	root.add_child(m)

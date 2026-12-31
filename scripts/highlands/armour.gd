@@ -56,14 +56,23 @@ const PIECES := {
 	"bronze_guard_helm": {"name": "Bronze guard helm", "slot": "head", "make": "bronze", "text": "More defence than the other helms, whatever you fight with."},
 	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate."},
 	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze thigh, knee and shin plates."},
+	# Iron (31 December 2026): the same seven, no new choices.
+	"iron_sword_helm": {"name": "Iron sword helm", "slot": "head", "make": "iron", "text": "Crit, with a sword."},
+	"iron_hammer_helm": {"name": "Iron hammer helm", "slot": "head", "make": "iron", "text": "Harder shoves, with a hammer."},
+	"iron_bow_helm": {"name": "Iron bow helm", "slot": "head", "make": "iron", "text": "Faster reloads, with a bow."},
+	"iron_staff_helm": {"name": "Iron staff helm", "slot": "head", "make": "iron", "text": "Faster mana, with a staff."},
+	"iron_guard_helm": {"name": "Iron guard helm", "slot": "head", "make": "iron", "text": "The thickest of the five."},
+	"iron_cuirass": {"name": "Iron cuirass", "slot": "body", "make": "iron", "text": "Heavy iron plate."},
+	"iron_legplates": {"name": "Iron legplates", "slot": "legs", "make": "iron", "text": "Iron thigh, knee and shin plates."},
 }
 ## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
 ## list, so it stays as it is: the anvil's pieces are MADE.)
 const ORDER := ["scrap_helm", "scrap_jerkin", "scrap_boots"]
-## The pieces made at the anvil (version 86), tin, copper, then bronze.
+## The pieces made at the anvil (version 86), tin, copper, bronze, then iron.
 const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots",
 	"bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
-	"bronze_cuirass", "bronze_legplates"]
+	"bronze_cuirass", "bronze_legplates",
+	"iron_sword_helm", "iron_hammer_helm", "iron_bow_helm", "iron_staff_helm", "iron_guard_helm", "iron_cuirass", "iron_legplates"]
 
 ## The numbers (the lab's page "Inventory"), IN THIRDS OF A POINT since version 173 (so copper beats tin on every piece).
 ## Head, body, legs: scrap 3, 6, 3; tin 6, 9, 3; copper 7, 10, 4; bronze helms 14 (the guard helm 20), cuirass 18, legplates
@@ -72,12 +81,17 @@ const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail"
 static var DEFENCE := {"scrap_helm": 3, "scrap_jerkin": 6, "scrap_boots": 3,
 	"tin_helm": 6, "tin_mail": 9, "tin_boots": 3, "copper_helm": 7, "copper_mail": 10, "copper_boots": 4,
 	"bronze_sword_helm": 14, "bronze_hammer_helm": 14, "bronze_bow_helm": 14, "bronze_staff_helm": 14, "bronze_guard_helm": 20,
-	"bronze_cuirass": 18, "bronze_legplates": 10}
+	"bronze_cuirass": 18, "bronze_legplates": 10,
+	"iron_sword_helm": 18, "iron_hammer_helm": 18, "iron_bow_helm": 18, "iron_staff_helm": 18, "iron_guard_helm": 25,
+	"iron_cuirass": 23, "iron_legplates": 13}
+## IRON (31 December 2026, Claude's): a set of 54 (61 with the guard helm). Fifteen sets climb from 12 to 225, and bronze is
+## the fourth, so from there a set is some 16 more than the last; iron is 12 more, because steel follows it in the same
+## biome. It takes 26% off a hit where bronze takes 22%, and the Highlands' bosses stay fights (docs/code-notes.md "Iron").
 ## (Whole sets of 12, 18, 21 and, with a weapon's helm, 42; 48 with the guard helm. Darren, 30 December: "How does copper
 ## armour stack against bronze? I think copper might be too defensive for how easy it is to get", and his thumbs up to
 ## copper 9 to 7, bronze 12 to 14 and 14 to 16 in the old points; tin as it was. Claude's: the thirds, and each piece.)
 ## WHAT DEFENCE DOES: of every hit DEFENCE_HALF / (DEFENCE_HALF + defence) gets through. So a whole set takes 7% off a hit
-## in scrap, 11% in tin, 12% in copper and 22% in bronze (24% with the guard helm), and some fifteen sets climb slowly to
+## in scrap, 11% in tin, 12% in copper 22% in bronze (24% with the guard helm) and 26% in iron (29%), and some fifteen sets climb slowly to
 ## about 225 (75 in the old points), 60%. Darren, 24 December: "And 45% seems a lot for the 3rd armour set", "Still seems a
 ## lot, let's say there's going to be about 15 amour sets. How does other games do it? Without making early armour
 ## basically half all damage in the game". (3% a point until version 158.)
@@ -103,7 +117,7 @@ static func slot_of(id: String) -> String:
 	return str(PIECES[id]["slot"]) if PIECES.has(id) else ""
 
 
-## Its metal: "scrap", "tin", "copper" or "bronze" ("" if it is not armour).
+## Its metal: "scrap", "tin", "copper", "bronze" or "iron" ("" if it is not armour).
 static func make_of(id: String) -> String:
 	return str(PIECES[id]["make"]) if PIECES.has(id) else ""
 

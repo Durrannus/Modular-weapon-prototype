@@ -547,15 +547,13 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			var px := gtx * T + 8 + h % 24
 			var py := gty * T + 10 + (h >> 5) % 22
 			var ri := (py - oy + PL) * RW + px - ox + PL
-			if py - oy + PL < 0 or py - oy + PL >= RH or px - ox + PL < 0 or px - ox + PL >= RW or O[ri] == 0:
-				continue
+			if py - oy + PL < 0 or py - oy + PL >= RH or px - ox + PL < 0 or px - ox + PL >= RW or O[ri] == 0 or m.tilled.has(Vector2i(gtx, gty)):
+				continue          # (nor on a bed of earth: farm.gd)
 			if px - ox >= 0 and px - ox < PX and py - oy >= 0 and py - oy < PX:
 				if snowy and SN[(py - oy) * PX + px - ox] == 1:
 					continue      # (no moor dressing on snow)
 			elif not snow.is_empty() and snow_px(m, px, py):
 				continue          # (the same test for a neighbour's dressing that reaches in: no seam at the chunk's edge)
-			if m.tilled.has(Vector2i(gtx, gty)):
-				continue          # (a bed of earth: farm.gd)
 			var near_foot := int(FY0[ri]) < 30
 			if k == LandMap.SCRUB and not m.tidy.has(Vector2i(gtx, gty)):
 				_put(out, O, FL, "gorse", h >> 9, px - ox, py - oy, ox, oy)
