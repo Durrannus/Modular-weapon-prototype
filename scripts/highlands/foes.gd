@@ -108,6 +108,8 @@ func _wake(i: int) -> Pack:
 	pack.reach = float(g["r"]) * TILE
 	pack.neutral = str(g["what"]) in ["creatures", "wildlife", "mites"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
 	pack.cover = _cover(pack.home, pack.reach + 128.0)
+	if g.has("side"):
+		pack.turn(str(g["side"]))        # (since the goblins split: goblin_split.gd)
 	if g.has("room"):
 		pack.inside = within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)
 	packs[i] = pack
@@ -303,6 +305,8 @@ func credit(e) -> void:
 				best = p
 	if best != null and best.has_method("on_kill"):
 		best.on_kill(e.global_position)
+	if game != null and "split" in game and game.split != null:
+		game.split.fell(e)               # (whose goblin it was: the two gangs' count)
 
 
 ## The dead come back, at home, when their time is up and nobody is near.

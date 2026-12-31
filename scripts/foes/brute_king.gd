@@ -3,6 +3,7 @@ extends "res://scripts/foes/scrap_brute.gd"
 ## 31 December 2026: "elite fights, not bosses": he is the elite Scrap Brute in every way, only more of him, in his own
 ## camp, with no boss's bar and nothing new to learn. Every number is Claude's, in the lab.
 
+var king := true                      # (goblin_split.gd asks)
 static var KING_HP := 340.0          # (the elite brute has 200)
 static var KING_HIT := 1.15          # his swing and his bash against the elite brute's
 static var KING_SHIELD := 16         # blows on his shield that break it (12)

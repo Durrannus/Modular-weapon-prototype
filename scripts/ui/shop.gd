@@ -76,6 +76,7 @@ var root: Control
 var selling := false             # turned to what he buys from you: spare weapon parts (pips_trade.gd)
 var sure := ""                   # an epic part pressed once: the second press sells it
 var keeper := "Pip"              # whose shop it is (the herbalist's: scripts/forest/herb_shop.gd) ...
+var nothing := "He buys weapon parts you find and do not use. You have none to spare."
 var signs := ["He sells", "He buys"]         # ... and what the two tabs of the counter say
 
 
@@ -95,11 +96,20 @@ func buys() -> bool:
 	return Trade.open_for(folk, who)
 
 
+## What he would buy of player `who`, and what he pays for one.
+func offers() -> Array:
+	return Trade.offers(folk, who)
+
+
+func pays(item: String) -> int:
+	return Trade.price(folk, item)
+
+
 ## What he sells, first first: the bars, the healing potion, the piece of scrap armour you have not got (version 71),
 ## his accessory if he has one, and the blueprints you have not bought (version 97).
 func items() -> Array:
 	if selling:
-		return Trade.offers(folk, who).slice(0, Trade.SHOWN)
+		return offers().slice(0, Trade.SHOWN)
 	var out: Array = BARS.duplicate() + SIPS
 	var piece: String = folk.armour_for(who) if folk != null and folk.has_method("armour_for") else ""
 	if piece != "":
@@ -480,7 +490,7 @@ func locked(item: String) -> bool:
 ## The words of its price: what it costs, or that you have it.
 func price_words(item: String) -> String:
 	if selling:
-		return "%d coins" % Trade.price(folk, item)
+		return "%d coin%s" % [pays(item), "" if pays(item) == 1 else "s"]
 	if have_it(item):
 		return "you know it" if folk.BLUEPRINTS.has(item) else "you have it"
 	var gift := _waits_for(item)
@@ -596,7 +606,7 @@ func _draw_screen() -> void:
 	Crafted.piece(root, "cloth", CLOTH)
 	var names := signs if buys() else signs.slice(0, 1)
 	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, names, 1 if selling else 0, pad, false)
-	var more: int = Trade.offers(folk, who).size() - sold.size() if selling else 0
+	var more: int = offers().size() - sold.size() if selling else 0
 	if more > 0:        # (he looks at Trade.SHOWN of them at a time)
 		Plain.text(root, Vector2(tab_rects[-1].end.x + 10.0, CLOTH.position.y - 15.0), "and %d more" % more, "text", Crafted.PALE2)
 	var coins := "%d coin%s" % [int(folk.loot.purses[who].coins), "" if int(folk.loot.purses[who].coins) == 1 else "s"]
@@ -615,7 +625,7 @@ func _draw_screen() -> void:
 	if (top + ROWS_MOST) * COLS < sold.size():
 		Crafted.mark(root, "more_below", Vector2(mid, WARE_AT.y + PITCH.y * float(ROWS_MOST) - 2.0))
 	if selling and sold.is_empty():
-		var none := Plain.lines("He buys weapon parts you find and do not use. You have none to spare.", "text", CLOTH.size.x - 60.0)
+		var none := Plain.lines(nothing, "text", CLOTH.size.x - 60.0)
 		for m in none.size():
 			Crafted.ink(root, Vector2(CLOTH.position.x, CLOTH.position.y + 60.0 + 13.0 * float(m)), str(none[m]), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, CLOTH.size.x)
 	if not sold.is_empty():

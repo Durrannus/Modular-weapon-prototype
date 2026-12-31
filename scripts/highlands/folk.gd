@@ -937,7 +937,10 @@ func talk(i: int) -> void:
 			Sfx.play(game, "pickup", -8.0, 1.0)
 			game.save_now(), i)
 	elif pip >= 3 and (Net.online() or not shop.is_open):
-		if _shaft_seen():
+		if "split" in game and game.split != null and game.split.on and not found.has("split_told"):
+			found["split_told"] = true
+			_say([SPLIT_LINE], [], func(): game.save_now(), i)
+		elif _shaft_seen():
 			found["shaft_warned"] = true
 			_say(SHAFT_LINES, [], func(): game.save_now(), i)
 		elif not shop_open():
@@ -966,6 +969,7 @@ func _bronze_first(i: int) -> Array:
 
 ## The Old Quarry's boarded shaft (deep_quarry.gd). The Bible: "Pip warns about it": once, the first time he is spoken to
 ## after somebody has seen it, while what lives down there is still there. (Claude's words, not voiced.)
+const SPLIT_LINE := "Told you that crown was all he had. Now his lot'll tear each other apart over it."      # (once a world, after Rattlecrown: goblin_split.gd; the Bible's)
 const SHAFT_LINES := ["You saw the boarded shaft at the old quarry? Leave it boarded. Something long lives under there, and it goes through stone like I go through soup.",
 	"If you must go down, go with bronze in your hands. Nothing less breaks that rock. Nothing less hurts what's behind it."]
 

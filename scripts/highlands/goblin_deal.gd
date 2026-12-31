@@ -76,8 +76,8 @@ static func deal(map: LandMap, plan: Array, clear: Callable) -> Dictionary:
 			continue
 		camps.append({"band": -1, "pocket": seat, "side": side, "king": true, "leans": ""})
 		_spread(map, camps, away, its.filter(func(k): return k != seat), gang - 1, side)
-	_settle(map, plan, camps, left)
-	return {"camps": camps, "moved": _moved(map, plan, camps)}
+	settle(map, plan, camps, left)
+	return {"camps": camps, "moved": moved(map, plan, camps)}
 
 
 ## Is the land to the left the big brute's?
@@ -181,9 +181,17 @@ static func _nearest(at: Vector2, of: Array) -> float:
 
 
 ## Which band goes to which camp: whoever lives there already stays, the others go to the nearest one still empty.
-static func _settle(map: LandMap, plan: Array, camps: Array, of: Array) -> void:
+static func settle(map: LandMap, plan: Array, camps: Array, of: Array) -> void:
 	var left := of.duplicate()
+	# (The old shaman is the elite shaman of the moor: his band is the one that goes to that king's camp.)
 	for c in camps:
+		var his: Array = left.filter(func(i): return (plan[i]["members"] as Array).any(func(m): return str(m[0]) == "shaman" and bool(m[1])))
+		if c["king"] and c["side"] == "shaman" and not his.is_empty():
+			c["band"] = his[0]
+			left.erase(his[0])
+	for c in camps:
+		if c["band"] >= 0:
+			continue
 		for i in left:
 			if int(plan[i]["pocket"]) == c["pocket"]:
 				c["band"] = i
@@ -202,7 +210,7 @@ static func _settle(map: LandMap, plan: Array, camps: Array, of: Array) -> void:
 
 
 ## The moor's creatures out of the camps' places, to those the goblins left (the nearest first).
-static func _moved(map: LandMap, plan: Array, camps: Array) -> Array:
+static func moved(map: LandMap, plan: Array, camps: Array) -> Array:
 	var taken := camps.map(func(c): return c["pocket"])
 	var empty: Array = bands(plan).map(func(i): return int(plan[i]["pocket"])).filter(func(k): return not k in taken)
 	var out: Array = []

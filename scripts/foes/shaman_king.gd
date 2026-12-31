@@ -3,6 +3,7 @@ extends "res://scripts/foes/shaman.gd"
 ## 31 December 2026: "elite fights, not bosses": he is the elite shaman in every way, only tougher and quicker with his
 ## wards, in his own camp, with no boss's bar and nothing new to learn. Every number is Claude's, in the lab.
 
+var king := true                      # (goblin_split.gd asks)
 static var KING_HP := 150.0          # (the elite shaman has 70)
 static var KING_WARD := 6.0          # seconds between two of his wards (9)
 

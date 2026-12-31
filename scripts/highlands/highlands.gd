@@ -66,6 +66,7 @@ const Charts := preload("res://scripts/highlands/charts.gd")
 const Night := preload("res://scripts/highlands/night.gd")
 const Events := preload("res://scripts/highlands/events.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
+const GoblinSplit := preload("res://scripts/highlands/goblin_split.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
@@ -216,6 +217,7 @@ var delver                      # the Delver's perks (delver.gd)
 var sparks                      # the Forge Sparks (forge_sparks.gd)
 var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
+var split                       # the goblins after he has fallen: their camps, traders and two would-be kings (goblin_split.gd)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd)
 var crown_plan := {}            # where his Throne Room, the way to it and the gate are on this land (crown_plan.gd)
 var ui
@@ -710,9 +712,27 @@ func _add_fillers() -> void:
 
 
 func _tick_fillers(delta: float) -> void:
+	if split != null:
+		split.tick(delta)
 	for n in [streams, beacons, cracks, scenes]:
 		if n != null:
 			n.tick(delta)
+
+
+## The goblins after Rattlecrown (goblin_split.gd): last of all, for it asks everything else whose ground is whose.
+func _add_split() -> void:
+	if crown == null or not crown.ok():
+		return
+	split = GoblinSplit.new()
+	split.name = "Split"
+	for k in ["map", "world", "players", "foes", "crown"]:
+		split.set(k, get(k))
+	split.game = self
+	add_child(split)
+	split.setup(world_save.get("split"), relaid)
+	split.stall.closed.connect(func(_i):
+		_swallow_presses()
+		save_after_screen())
 
 
 ## What is out in the open: the Forge Sparks, and the embers that fall by night.
@@ -1169,6 +1189,7 @@ func _ready() -> void:
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	_who_has_what()
 	_add_open_things()
+	_add_split()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_after_screen)
@@ -1177,7 +1198,7 @@ func _ready() -> void:
 	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
 	build_menu.closed.connect(screens_changed)
 	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
 		if s != null:
 			s.root.visibility_changed.connect(screens_changed)      # (nor under the menus made of their own station: version 160)
 	charts.screen.visibility_changed.connect(screens_changed)       # (nor under the whole map)
@@ -1524,6 +1545,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(sites.world_data(), true)
 	if errands != null:
 		world_save.merge(errands.world_data(), true)
+	if split != null:
+		world_save.merge(split.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1713,7 +1736,7 @@ func _left_stick_down() -> bool:
 func _covered() -> bool:
 	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
-		or (errands != null and errands.smith.screen.is_open) \
+		or (errands != null and errands.smith.screen.is_open) or (split != null and split.stall.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
@@ -1722,7 +1745,7 @@ func _covered() -> bool:
 func screen_open() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
-		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
+		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open) or (split != null and split.stall.is_open)
 
 
 ## The game goes on behind an open chest, and online behind every screen. Whoever is hurt, or taken hold of, with one of
@@ -1749,7 +1772,7 @@ func _shut_screens(i: int) -> void:
 	if charts != null and charts.is_open:
 		charts.close()
 	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
 		if s != null and s.is_open:
 			s.close()
 
@@ -1776,7 +1799,7 @@ const DARK_FROM := 0.3
 ## Is one of the menus made of its own station open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
 func crafted_open() -> bool:
 	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
 		if s != null and s.is_open:
 			return true
 	return charts != null and charts.is_open
@@ -2189,6 +2212,7 @@ func net_system(name: String) -> Object:
 		"stations": return stations
 		"smith": return errands.smith if errands != null else null
 		"folk": return folk
+		"split": return split
 		"hall": return hall
 		"waystones": return waystones
 		"trees_wait": return levels.trees_wait if levels != null else null

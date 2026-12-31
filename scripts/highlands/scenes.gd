@@ -16,12 +16,15 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Sim := preload("res://scripts/sim.gd")
+const Deal := preload("res://scripts/highlands/goblin_deal.gd")
 const KINDS := {
 	"rivals": preload("res://scripts/highlands/scenes/rivals.gd"),
 	"kill": preload("res://scripts/highlands/scenes/kill.gd"),
 	"thief": preload("res://scripts/highlands/scenes/thief.gd"),
+	"gangs": preload("res://scripts/highlands/scenes/gangs.gd"),
 }
 
+const GANGS_FIRST := 0.75            # how often it is the gangs' fight, where it could be
 static var FIRST := 60.0             # seconds in a world before the first
 static var EVERY := 120.0            # and between the end of one and the next
 static var A_DAY := 2                # how often each may come in a day
@@ -81,13 +84,32 @@ func tick(delta: float) -> void:
 		return
 	# (What it is to be comes first, so that one that suits few places comes as often as the others. A goat shut in by fallen stones
 	# was the fourth until Darren, 30 December: "The goat trapped by rocks I don't like".)
-	var may := KINDS.keys().filter(func(k): return k != last and int(today.get(k, 0)) < A_DAY)
+	var may := _may_be()
 	if may.is_empty():
 		return
 	var kind: String = may[mini(int(Sim.chance() * may.size()), may.size() - 1)]
+	if "gangs" in may and Sim.chance() < GANGS_FIRST:
+		kind = "gangs"
 	var t := _ahead_of(players[mini(int(Sim.chance() * players.size()), players.size() - 1)], kind)
 	if t.x >= 0:
 		begin(kind, t)
+
+
+## What it could be now. The two gangs of the goblins' split meet once a day while both would-be kings live, when somebody is
+## about in the strip between their lands; goblins who have all made peace fight nobody (goblin_split.gd).
+func _may_be() -> Array:
+	var war: bool = game.split != null and game.split.at_war() and int(today.get("gangs", 0)) < 1 and players.any(_between)
+	var of := KINDS.keys().filter(func(k): return k != "gangs" and int(today.get(k, 0)) < A_DAY and not (k == "rivals" and at_peace()))
+	var other := of.filter(func(k): return k != last)
+	return (other if not other.is_empty() or not at_peace() else of) + (["gangs"] if war else [])
+
+
+func at_peace() -> bool:
+	return game.split != null and game.split.kings.size() == 2
+
+
+func _between(p) -> bool:
+	return is_instance_valid(p) and absf(p.global_position.x / TILE - Deal.cave().x) < Deal.STRIP + 14.0
 
 
 ## Which way everybody has been going: looked at every few seconds.
@@ -166,14 +188,19 @@ func lonely(t: Vector2i) -> bool:
 	for name in map.sites:
 		if (map.sites[name]["at"] as Vector2).distance_to(c) < OF_PLACE:
 			return false
-	for f in game.foe_groups:
+	for f in _groups():
 		if str(f["what"]) in ["goblins", "hounds"] and (f["home"] as Vector2).distance_to(c) < OF_CAMP:
 			return false
-	for name in ["stashes", "sparks", "sites", "streams", "beacons", "cracks", "pages", "errands"]:
+	for name in ["stashes", "sparks", "sites", "streams", "beacons", "cracks", "pages", "errands", "split"]:
 		var o = game.get(name)
 		if o != null and o.has_method("holds") and o.holds(t):
 			return false
 	return not by_a_base(c)
+
+
+## Who lives where: as the land was made, and since the goblins split as it is now (goblin_split.gd).
+func _groups() -> Array:
+	return game.foes.plan if game.split != null and game.split.on else game.foe_groups
 
 
 ## Is anything somebody has built near tile `c`: a wall, a floor, a torch, a station, a thing put down?
@@ -205,8 +232,8 @@ func open_round(t: Vector2i, r: int) -> bool:
 func camp_for(t: Vector2i) -> Vector2:
 	var best := Vector2.INF
 	var best_d := 80.0
-	for f in game.foe_groups:
-		if str(f["what"]) == "goblins" and not f.has("room"):
+	for f in _groups():
+		if str(f["what"]) == "goblins" and not f.has("room") and str(f.get("side", "")) != "trade":
 			var d := (f["home"] as Vector2).distance_to(Vector2(t))
 			var past: bool = players.any(func(p): return (p.global_position / TILE).distance_to(f["home"]) < d + 3.0)
 			if d >= 18.0 and d < best_d and not past:

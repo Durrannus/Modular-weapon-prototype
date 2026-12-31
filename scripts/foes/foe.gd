@@ -57,10 +57,11 @@ static var DOZE_SIGHT := 0.6         # how far one busy, sitting or asleep sees 
 static var NIGHT_SIT := 8.0           # how much likelier a goblin with a camp fire sits down at it in the dark (2 by day)
 static var fires: Array = []         # the land's camp fires (world units): a group with one near its home sits round it
 const TILE := 32.0
+const WAVE_TIME := 2.2
 const FIRE_NEAR := 300.0             # a fire this near its home is its group's (world units)
 const FIRE_SIT := 90.0               # and they sit about this far from its middle, on its near side (its smoke goes up behind)
 const DOZING := ["busy", "sit", "sleep"]       # (what it does with its eyes elsewhere)
-const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff"]
+const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff", "wave"]
 
 var pack = null                # the group it belongs to, or null (the test arena)
 var home := Vector2.INF        # where it stands when nothing is happening
@@ -505,6 +506,12 @@ func wary() -> float:
 	return clampf(float(DOZE_SIGHT), 0.0, 1.0) if life in DOZING and not fighting() else 1.0
 
 
+## A trader waves at somebody there (pack.gd, `_greet`). One with no picture for it stands and looks at them.
+func wave_at(at: Vector2) -> void:
+	_face_to(at)
+	_set_life("wave", WAVE_TIME)
+
+
 ## Its group has just noticed somebody (pack.gd's wake). Busy, sitting or asleep it is startled first, unless it is
 ## the one that was hit.
 func noticed(was_hit: bool) -> void:
@@ -770,7 +777,15 @@ func art_name() -> String:
 	var name: String = ART_NAMES.get(kind, kind)
 	if elite and actors_of(BOOK, "enemies").has(name + "_elite"):
 		return name + "_elite"
-	return name
+	return dressed(name)
+
+
+## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue").
+func dressed(name: String) -> String:
+	if pack == null or pack.cloth == "":
+		return name
+	var other: String = name + "_" + pack.cloth
+	return other if actors_of(BOOK, "enemies").has(other) else name
 
 
 func _art_info() -> Dictionary:

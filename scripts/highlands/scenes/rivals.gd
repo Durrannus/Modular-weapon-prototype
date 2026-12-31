@@ -36,12 +36,16 @@ class Rival extends RefCounted:
 
 
 static func fits(g, t: Vector2i) -> bool:
-	return g.open_round(t, 3)
+	return g.open_round(t, 3) and not g.at_peace()      # (goblins who trade fight nobody's hounds: goblin_split.gd)
 
 
 func start() -> void:
 	goblins = _band(["goblin", "goblin", "goblin"], at + Vector2(-60, 0), "goblins")
 	hounds = _band(["hound", "hound", "hound"], at + Vector2(60, 10), "hounds")
+	_set_on_each_other()
+
+
+func _set_on_each_other() -> void:
 	# (One Rival for each foe, the same for all who are after it: goblins and hounds take turns at whoever they share.)
 	var them := [_stand_ins(goblins), _stand_ins(hounds)]
 	for k in 2:

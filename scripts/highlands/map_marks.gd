@@ -17,6 +17,7 @@ const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const EDGE := Color("#2a2030")
 const RED := Color("#a8483a")
+const BLUE := Color("#5f7fb4")
 const SIDE := 9                      # a mark's picture, its dark edge with it, in dots
 const REACH := 4.0                   # how near the cursor must be
 const FROM_ICON := 12.5              # dots between a small mark's middle and a place's icon's ...
@@ -24,12 +25,15 @@ const FROM_MARK := 9.0               # ... a waystone's or another small mark's
 const ASIDE := 10.0                  # how far one may be moved from where it is
 const CAMP_APART := 26.0            # goblins' camps nearer than this to one another (tiles) are one camp on the map
 const TARN_LEAST := 5                # tiles of still water that make a tarn
+const PEACEFUL := ["outpost", "traders"]
 const TEXTS := {
 	"bothy": "Bothy", "shelter": "Woodcutter's shelter", "cart": "Broken cart", "hide": "Hunter's hide", "fall": "Waterfall",
 	"tarn": "Tarn", "camp": "Goblin camp", "cleared": "Goblin camp (cleared)", "stash": "Stash (opened)",
+	"outpost": "Goblin traders' outpost", "traders": "Goblin traders", "red": "Red goblins", "blue": "Blue goblins",
+	"red_king": "Red goblins: the big brute", "blue_king": "Blue goblins: the old shaman",
 	"beacon": "Keepers' beacon (unlit)", "burning": "Keepers' beacon (burning)", "grotto": "Grotto",
 }
-## `#` the pale ink, `+` the dimmer, `x` red.
+## `#` the pale ink, `+` the dimmer, `x` red, `b` blue.
 const LETTERS := {
 	"bothy": ["...#...", "..###..", ".#####.", "#######", ".#+++#.", ".#+.+#.", ".#+.+#."],
 	"shelter": [".....#.", "....##.", "...#+#.", "..#++#.", ".#+++#.", "#++++#.", "......."],
@@ -39,6 +43,13 @@ const LETTERS := {
 	"tarn": [".......", ".##..##", "#..##..", ".......", ".##..##", "#..##..", "......."],
 	"camp": ["...#...", "...#...", "..###..", "..#+#..", ".##+##.", ".#+.+#.", "##+.+##"],
 	"cleared": ["x..#..x", ".x.#.x.", "..x+x..", "..+x+..", ".+x.x+.", ".x+.+x.", "x+...+x"],
+	# (Since the goblins split, goblin_split.gd: a rag in the gang's colour, a king's with his mark over it, and the traders' awning.)
+	"red": ["#......", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......", "#......", "#......"],
+	"blue": ["#......", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......", "#......", "#......"],
+	"red_king": ["#..#.#.", "#..###.", "#xxxxxx", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......"],
+	"blue_king": ["#..#.#.", "#..###.", "#bbbbbb", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......"],
+	"traders": ["#......", "#++++++", "#+++++.", "#++++++", "#......", "#......", "#......"],
+	"outpost": [".#####.", "#######", "#+#+#+#", "#.....#", "#######", "#.....#", "#.....#"],
 	"beacon": ["#.#.#.#", ".#####.", "..+++..", "..###..", "..#+#..", "..###..", ".#####."],
 	"burning": ["...#...", "..#.#..", "..###..", ".#####.", "..+++..", "..###..", ".#####."],
 	"grotto": ["..###..", ".#...#.", "#..+..#", "#.+++.#", "#+.+.+#", "#..+..#", "##...##"],
@@ -67,7 +78,7 @@ func picture(what: String) -> Texture2D:
 		var rows: Array = LETTERS[what]
 		for y in rows.size():
 			for x in str(rows[y]).length():
-				var ink = {"#": INK, "+": DIM, "x": RED}.get(rows[y][x])
+				var ink = {"#": INK, "+": DIM, "x": RED, "b": BLUE}.get(rows[y][x])
 				if ink != null:
 					dots[Vector2i(x + 1, y + 1)] = ink
 		for at: Vector2i in dots:
@@ -96,11 +107,28 @@ func _make() -> void:
 		for i in foes.plan.size():
 			var g: Dictionary = foes.plan[i]
 			if str(g["what"]) == "goblins" and not g.has("room") and str(g.get("site", "")) == "" and not (g["members"] as Array).is_empty():
-				var by: Array = _camps.filter(func(c): return (c[1] as Vector2).distance_to(g["home"]) < CAMP_APART)
+				var what := _whose(i)
+				var by: Array = _camps.filter(func(c): return c[2] == "camp" and what == "camp" and (c[1] as Vector2).distance_to(g["home"]) < CAMP_APART)
 				if by.is_empty():
-					_camps.append([[i], g["home"]])
+					_camps.append([[i], g["home"], what])
 				else:
 					by[0][0].append(i)
+
+
+## What the mark of band i is: a goblin camp, or since they split whose it is (goblin_split.gd).
+func _whose(i: int) -> String:
+	var split = game.split if game != null and "split" in game else null
+	var said: String = split.mark_of(i) if split != null else ""
+	return said if said != "" else "camp"
+
+
+## Who lives where has changed: everything is looked up again.
+func afresh() -> void:
+	_made = false
+	_still.clear()
+	_camps.clear()
+	_down.clear()
+	_key = []
 
 
 ## The middle of each piece of still water (tiles).
@@ -143,7 +171,7 @@ func tick() -> void:
 		return
 	for c in _camps:
 		var home := Vector2i(c[1])
-		if cleared.has(home):
+		if cleared.has(home) or c[2] in PEACEFUL:
 			continue
 		for i in c[0]:
 			if not _down.has(i) and foes.fallen.has(i) and (foes.fallen[i] as Dictionary).size() >= (foes.plan[i]["members"] as Array).size():
@@ -175,7 +203,7 @@ func known() -> Array:
 		_make()
 	var out: Array = _still.duplicate()
 	for c in _camps:
-		out.append(["cleared" if cleared.has(Vector2i(c[1])) else "camp", c[1]])
+		out.append(["cleared" if cleared.has(Vector2i(c[1])) and not c[2] in PEACEFUL else c[2], c[1]])
 	var stashes = game.stashes if game != null and "stashes" in game else null
 	if stashes != null:
 		for k in stashes.plan.size():

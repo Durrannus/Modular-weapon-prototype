@@ -38,7 +38,7 @@ static func able(g: Dictionary) -> Array:
 
 ## Can this group have one? Goblins or hounds of no named place, far from the cave, with no elite of their own.
 static func fits(g: Dictionary, mouth: Vector2) -> bool:
-	return str(g.get("what", "")) in ["goblins", "hounds"] and str(g.get("site", "")) == "" and not g.has("room") and not g.has("horn") \
+	return str(g.get("what", "")) in ["goblins", "hounds"] and str(g.get("site", "")) == "" and not g.has("room") and not g.has("horn") and str(g.get("side", "")) != "trade" \
 		and (g["home"] as Vector2).distance_to(mouth) >= FoePlan.ELITE_FAR and not (g["members"] as Array).any(func(m): return bool(m[1])) and not able(g).is_empty()
 
 

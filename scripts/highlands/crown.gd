@@ -366,6 +366,9 @@ func setup(plan_: Dictionary) -> void:
 	var its: Array = game.interactables if game != null and "interactables" in game else []
 	its.append({"at": gate_feet() + Vector2(0, 22), "radius": REACH, "lift": 112.0, "text": "The Scrapyard gate",
 		"words": func(_i): return gate_words(), "can": func(_i): return not gate_up and gate_in < 0.0, "use": func(i): use_gate(i)})
+	its.append({"at": inner_feet() + Vector2(0, 22), "radius": REACH, "lift": 112.0, "text": "Rattlecrown's door",
+		"words": func(_i): return "Blow the Rusted Warhorn" if horn else "Rattlecrown's door: only the Rusted Warhorn opens it",
+		"can": func(_i): return emptied, "use": func(_i): _call_him()})
 	_stand_gate_wall()
 	var th: Dictionary = book["throne"]
 	var rc: Dictionary = Art.json(Rattlecrown.RC_BOOK)
@@ -556,7 +559,7 @@ func _show(at_once := false) -> void:
 	if not ok() or yard == null:
 		return
 	yard.set_gate("main", gate_up, at_once, false)
-	var door_open: bool = (yard.all_pulled() or lab_door) and not shut_in
+	var door_open: bool = (yard.all_pulled() or lab_door) and not shut_in and not emptied
 	yard.set_gate("throne", door_open, at_once, false)
 	var home: bool = stage == "wait" and (beaten == 0 or horn)
 	seated.visible = home or stage in ["call", "elites", "leap"]
@@ -654,9 +657,9 @@ func _near(at: Vector2, far: float) -> bool:
 
 # --- The rooms' rules (yard.gd asks) -----------------------------------------------------------
 
-## Is every one of a group of the enemies' plan down?
+## Is every one of a group of the enemies' plan down? (Or has it made peace: goblin_split.gd.)
 func beaten_all(g: int) -> bool:
-	if foes == null or g < 0 or g >= foes.plan.size():
+	if foes == null or g < 0 or g >= foes.plan.size() or str(foes.plan[g].get("side", "")) == "trade":
 		return true
 	return (foes.fallen.get(g, {}) as Dictionary).size() >= (foes.plan[g]["members"] as Array).size()
 
@@ -721,6 +724,14 @@ func _shot_at() -> bool:
 ## opens it from either side, without the horn: whoever fell and comes back, a friend who joins late and a world loaded
 ## with somebody inside all get through.
 func _tick_gate(delta: float) -> void:
+	if peace():
+		# (They have made peace: the bars stay up, and whoever comes sees them in there.)
+		if foes != null:
+			foes.gate_watch = _near(gate_feet(), GATE_WATCH)
+		if not gate_up:
+			gate_open = true
+			_raise()
+		return
 	if foes != null:
 		foes.gate_watch = not gate_up and (horn or gate_open) and _near(gate_feet(), GATE_WATCH)
 	if gate_in >= 0.0:
@@ -775,6 +786,33 @@ func use_gate(_i: int) -> bool:
 	return true
 
 
+## Have the Scrapyard's own made peace with everybody (goblin_split.gd)?
+func peace() -> bool:
+	return game != null and "split" in game and game.split != null and game.split.on
+
+
+## His door shuts for good once nothing of his is left in there: the hoard is empty, his rings are picked up, and nobody is inside.
+func _tick_door() -> void:
+	if emptied or not peace() or not stage in ["wait", "won"] or beaten == 0 or hoard != "" or horn or thread_in > 0.0 or standing_in_room() > 0 \
+			or loot == null or loot.thread_about() == "ground":
+		return
+	emptied = true
+	lab_door = false
+	_show()
+	keep()
+
+
+## The horn is blown at his door: he is back on his throne, and it opens.
+func _call_him() -> void:
+	if not horn:
+		Sfx.play(game, "click", -8.0, 0.6)
+		return
+	emptied = false
+	_blare()
+	_show()
+	keep()
+
+
 ## The horn's voice: a stand-in made of the game's own sounds, until it has one.
 func _blare() -> void:
 	Sfx.play(game, "warn", -4.0, 0.35)
@@ -792,6 +830,7 @@ static var CHAMPION_HIT := 0.65
 const SEAT_KIND := {"brute": "scrap_brute", "slinger": "slinger", "hound": "hound"}
 const BARS_STEP := 0.09            # seconds a frame of the hoard's bars lifting
 
+var emptied := false               # beaten, and nothing of his left in there: his door is shut until a new horn is blown at it (goblin_split.gd)
 var lab_door := false              # the lab started a fight with the levers unpulled: his door stands open afterwards (this visit only)
 var called_out := false            # phase 1: "Get 'em, boys!" has been shouted
 var landed := false                # the leap has landed
@@ -855,6 +894,7 @@ func start() -> bool:
 		return false
 	if not yard.all_pulled():
 		lab_door = true
+	emptied = false
 	stage = "call"
 	stage_t = 0.0
 	empty_t = 0.0
@@ -1252,6 +1292,7 @@ func tick(delta: float) -> void:
 	Art.busy_ground = busy_view()
 	yard.tick(delta)
 	_tick_gate(delta)
+	_tick_door()
 	var ended: bool = seated.visible and _seat_step(delta)
 	if ended and seat_move == "seat_shout":
 		_seat_play("seat_idle")
@@ -1484,7 +1525,7 @@ func quest(pieces: int) -> Dictionary:
 			var pulled: int = yard.pulled.size() if yard != null else 0
 			text = "Beat each room of the Scrapyard to open the next, and pull the three levers that open Rattlecrown's door: %d of 3." % pulled
 			if yard != null and yard.all_pulled():
-				text = "Rattlecrown's door is open. Walk in on him."
+				text = "Blow the Rusted Warhorn at Rattlecrown's door." if emptied else "Rattlecrown's door is open. Walk in on him."
 		return {"id": "horn", "name": "Blow the Horn", "text": text}
 	if pieces >= 3:
 		return {"id": "mend", "name": "Make the Horn", "text": "Take the three pieces to the forge. It joins them for %d tin bars and %d copper bars." % [int(MEND_TIN), int(MEND_COPPER)]}
@@ -1521,7 +1562,7 @@ func _anyone_inside() -> bool:
 # --- What is saved (with the world) ---------------------------------------------------------
 
 func world_data() -> Dictionary:
-	return {"crown": {"horn": horn, "gate": gate_open, "beaten": beaten, "found": found, "hoard": hoard, "twice": twice_out,
+	return {"crown": {"horn": horn, "gate": gate_open, "beaten": beaten, "found": found, "hoard": hoard, "twice": twice_out, "emptied": emptied,
 		"yard": yard.data() if yard != null else {}}}
 
 
@@ -1535,6 +1576,7 @@ func set_world_data(d) -> void:
 	beaten = 0
 	found = false
 	hoard = ""
+	emptied = c is Dictionary and c.get("emptied") is bool and c["emptied"]
 	if c is Dictionary:
 		horn = c.get("horn") is bool and bool(c["horn"])
 		gate_open = c.get("gate") is bool and bool(c["gate"])
