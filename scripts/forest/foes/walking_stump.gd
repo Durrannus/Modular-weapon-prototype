@@ -19,6 +19,7 @@ static var OFF := 1.0                # off balance after a shove
 static var REST := 0.9               # after a smack
 static var PATIENCE := 2.5           # walking round this long with you in reach, it smacks instead
 static var REACH := 66.0             # a shove or a smack reaches so far from its middle
+static var UP := 0.72               # getting up when it stirs
 const ARC := 0.9
 const LOCK := 0.15                   # its aim stops following you this long before the blow
 const STOP := 56.0                   # it stands this far from you to strike
@@ -32,6 +33,10 @@ var _behind := Vector2.ZERO          # the way from you to the bog or the thorns
 var _look_t := 0.0
 var _round := 0.0                    # how long it has been walking round you
 var _wait := 0.0
+
+
+func _up_takes() -> float:
+	return UP
 
 
 func _setup() -> void:

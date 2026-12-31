@@ -226,7 +226,7 @@ func _draw_cut() -> void:
 		var widest := 0.0
 		for l in rows:
 			widest = maxf(widest, _line_w(l))
-		var top := 326.0 - rows.size() * 14.0
+		var top := float(cut.get("caption_bottom", 326.0)) - rows.size() * 14.0     # (the new opening: in its lower bar)
 		var back := Rect2(roundf(320.0 - widest * 0.5) - 10, top - 4, widest + 20, rows.size() * 14.0 + 9)
 		if not Art.draw_nine(root, "cave/ui/hint_plate.png", back, 4, Color(1, 1, 1, a)):
 			root.draw_rect(back, Color(PLATE.r, PLATE.g, PLATE.b, 0.8 * a))

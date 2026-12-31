@@ -32,8 +32,8 @@ const POCKET_R := [1.7, 3.4]       # a lump's least and most half-width, in tile
 const SITE_ROOM := 9.0             # tiles past a named place's own half-width that stay plain rock
 static var RICH_COINS := 1.5       # a chest behind granite holds this many times the coins and Memory
 const CRACK_ROOM := 14.0           # tiles from the Fault's crack that stay plain rock
-const MAKE := "bronze"             # the pickaxe that breaks it
-const WORDS := "Granite. Only a bronze pickaxe breaks it."
+const MAKE := "bronze"             # the least pickaxe that breaks it (`breaks`)
+const WORDS := "Granite. Only a bronze pickaxe or better breaks it."
 
 
 ## Works out the granite of land `m` (as it was made and stamped, not yet dug again) and makes the chests behind it
@@ -185,6 +185,7 @@ static func _hash(m: LandMap, id: int, salt: int) -> float:
 	return float(WorldGen._mix(int(m.seed_value) & 0xffffffff, id, 7700 + salt) & 0xffff) / 65536.0
 
 
-## May a pickaxe of this make break it?
-static func breaks(make: String) -> bool:
-	return make == MAKE
+## May a pickaxe of this make break it? One whose blow is worth at least a bronze one's (tools.gd POWER, which it is
+## handed): iron does, and whatever comes after it.
+static func breaks(make: String, power: Dictionary) -> bool:
+	return power.has(make) and float(power[make]) >= float(power[MAKE])

@@ -26,10 +26,12 @@
   "tin_pickaxe",
   "copper_pickaxe",
   "bronze_pickaxe",
+  "iron_pickaxe",
   "basic_axe",
   "tin_axe",
   "copper_axe",
   "bronze_axe",
+  "iron_axe",
   "basic_mallet",
   "basic_shovel"
  ]

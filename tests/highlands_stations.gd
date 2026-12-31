@@ -126,7 +126,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 26, "the three stations make 26 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159; the Mossweave Boots since version 176)" % n)
+	_check(n == 36, "the three stations make 36 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159; ten of iron since 31 December)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
@@ -576,7 +576,7 @@ func _screen() -> void:
 	await _press(g.player, "dash_pressed")
 	_check(sc.is_open and sc.kind == "anvil", "A on a controller opens the anvil beside you")
 	# (Version 160: its list is a board of paper slips, five to a row and three rows at a time, and there is no way-out row.)
-	_check(sc.keys().size() == 19 and sc.rows().size() == 19, "a slip for each of its nineteen things, seven of them bronze armour (%d)" % sc.rows().size())
+	_check(sc.keys().size() == 28 and sc.rows().size() == 28, "a slip for each of its twenty-eight things, fourteen of them bronze and iron armour (%d)" % sc.rows().size())
 	await _frames(2)
 	var seen: Rect2 = sc.board_rect()
 	_check(sc.lines_shown() == 3 and sc.rects.size() == 15 and seen.end.y + 4.0 <= StationScreen.FOOT.y and seen.end.x + 8.0 <= StationScreen.TAG.position.x, "three rows of five on its board, clear of the buttons and of the card (%s)" % str(seen))
@@ -589,7 +589,7 @@ func _screen() -> void:
 	pad.button_index = JOY_BUTTON_DPAD_UP
 	pad.pressed = true
 	sc._input(pad)
-	_check(sc.row == 15, "the d-pad moves the cursor (up from the top goes round to the last row)")
+	_check(sc.row == 25, "the d-pad moves the cursor (up from the top goes round to the last row)")
 	await _frames(2)
 	_check(sc.top == sc.lines_all() - 3 and sc.top > 0 and seen.encloses(sc.slip_rect(sc.row)), "and the board scrolls down to it (top row %d of %d)" % [sc.top, sc.lines_all()])
 	pad = InputEventJoypadButton.new()
@@ -631,13 +631,13 @@ func _screen() -> void:
 		bag.add(id, 1)
 	st.open(0, "anvil")
 	var many: int = sc.rows().size()
-	_check(many == 23 and str(sc.keys()[19]).begins_with(Stations.BREAK) and str(sc.rows()[19]) == Armour.name_of(str(sc.keys()[19]).trim_prefix(Stations.BREAK)), "four kinds of armour carried: four slips more to break them down (%d)" % many)
+	_check(many == 32 and str(sc.keys()[28]).begins_with(Stations.BREAK) and str(sc.rows()[28]) == Armour.name_of(str(sc.keys()[28]).trim_prefix(Stations.BREAK)), "four kinds of armour carried: four slips more to break them down (%d)" % many)
 	# (What you carry is said without naming a bag: "satchel" is the accessories' own word, version 165.)
 	_check(sc.carried_words("tin_pick", 3) == "You carry 3" and sc.carried_words(Stations.BREAK + "tin_helm", 1) == "You carry 1 tin bar" and sc.carried_words(Stations.BREAK + "tin_helm", 4) == "You carry 4 tin bars", "how many you carry, in plain words (\"%s\")" % sc.carried_words(Stations.BREAK + "tin_helm", 4))
 	sc.step(0, -1)
 	sc.root.queue_redraw()
 	await _frames(2)
-	_check(sc.row == 20 and sc.top == sc.lines_all() - 3, "up from the top goes to the last row, and the board scrolls down to it (top row %d)" % sc.top)
+	_check(sc.row == 30 and sc.top == sc.lines_all() - 3, "up from the top goes to the last row, and the board scrolls down to it (top row %d)" % sc.top)
 	sc.step(0, 1)
 	await _frames(2)
 	_check(sc.row == 0 and sc.top == 0, "and back round to the top")
@@ -722,11 +722,11 @@ func _anvil_pages() -> void:
 	var pages: Array = Stations.PAGES["anvil"]
 	_check(pages == ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"], "the anvil has seven pages: armour and tools, then swords, bows, arrows, hammers, staffs and crystals")
 	# (Version 121: each weapon's three middle types and its one grip and one pommel-type part, less the bow's string,
-	# in three metals; plain arrows and point crystals only.)
-	var sizes := {"sword": 15, "bow": 12, "arrows": 3, "hammer": 15, "staff": 15, "crystals": 3}
+	# in four metals; plain arrows and point crystals only.)
+	var sizes := {"sword": 20, "bow": 16, "arrows": 4, "hammer": 20, "staff": 20, "crystals": 4}
 	for page in sizes:
 		var keys: Array = Stations.made_keys(page)
-		_check(keys.size() == sizes[page], "the %s page makes %d things: what the anvil makes of it in tin, copper and bronze (%d)" % [page, sizes[page], keys.size()])
+		_check(keys.size() == sizes[page], "the %s page makes %d things: what the anvil makes of it in tin, copper, bronze and iron (%d)" % [page, sizes[page], keys.size()])
 		var bad: Array = []
 		for k in keys:
 			var r: Dictionary = Stations.recipe(k)
@@ -738,13 +738,15 @@ func _anvil_pages() -> void:
 				bad.append(k)
 		_check(bad.is_empty(), "each is a weapon part with its tray picture, made of its metal's bars, bronze only with Pip's blueprint %s" % str(bad))
 	_check(Stations.made_keys("sword") == ["tin_sabre", "tin_blade", "tin_falchion", "tin_grip", "tin_knob", "copper_sabre", "copper_broadsword", "copper_falchion", "copper_grip", "copper_knob",
-		"bronze_sabre", "bronze_broadsword", "bronze_falchion", "bronze_grip", "bronze_knob"], "tin first, bronze last, each metal's blades then its grip and its knob; the tin broadsword is the cave's tin blade: %s" % [Stations.made_keys("sword")])
-	_check(Stations.made_keys("bow") == ["tin_shortbow", "tin_flatbow", "tin_warbow", "tin_bow_grip", "copper_shortbow", "copper_flatbow", "copper_warbow", "copper_bow_grip", "bronze_shortbow", "bronze_flatbow", "bronze_warbow", "bronze_bow_grip"],
+		"bronze_sabre", "bronze_broadsword", "bronze_falchion", "bronze_grip", "bronze_knob",
+		"wrought_sabre", "wrought_broadsword", "wrought_falchion", "iron_grip", "iron_knob"], "tin first, iron last, each metal's blades then its grip and its knob; the tin broadsword is the cave's tin blade: %s" % [Stations.made_keys("sword")])
+	_check(Stations.made_keys("bow") == ["tin_shortbow", "tin_flatbow", "tin_warbow", "tin_bow_grip", "copper_shortbow", "copper_flatbow", "copper_warbow", "copper_bow_grip", "bronze_shortbow", "bronze_flatbow", "bronze_warbow", "bronze_bow_grip",
+		"wrought_shortbow", "wrought_flatbow", "wrought_warbow", "iron_bow_grip"],
 		"the bows: a shortbow, a flatbow, a warbow and a grip in each metal (the string is the workbench's)")
-	_check(Stations.made_keys("arrows") == ["tin_arrows", "copper_arrows", "bronze_arrows"] and Stations.made_keys("crystals") == ["tin_crystal", "copper_crystal", "bronze_crystal"], "plain arrows and point crystals in every metal, and no arrowhead or cut")
+	_check(Stations.made_keys("arrows") == ["tin_arrows", "copper_arrows", "bronze_arrows", "iron_arrows"] and Stations.made_keys("crystals") == ["tin_crystal", "copper_crystal", "bronze_crystal", "iron_crystal"], "plain arrows and point crystals in every metal, and no arrowhead or cut")
 	_check(Stations.needs_of("tin_flatbow") == {"tin_bar": 2, "wood": 2} and Stations.needs_of("copper_arrows") == {"copper_bar": 1, "feather": 2, "wood": 1}, "a bow takes bars and wood, arrows bars, feathers and wood")
 	_check(Stations.needs_of("tin_grip") == {"tin_bar": 1, "wood": 1} and Stations.needs_of("copper_haft") == {"copper_bar": 1, "wood": 1} and Stations.needs_of("bronze_knob") == {"bronze_bar": 1} and Stations.needs_of("tin_cap") == {"tin_bar": 1}, "a grip-type part takes a bar and wood, a pommel-type part a bar")
-	_check(not Stations.made_recipes().has("tin_storm") and not Stations.made_recipes().has("iron_dagger"), "no storm head (the lab's) and nothing of iron (the test kit's)")
+	_check(not Stations.made_recipes().has("tin_storm") and not Stations.made_recipes().has("iron_dagger"), "no storm head (the lab's) and none of the test kit's two-seat iron")
 	var found_made: Array = []
 	for id in ["tin_dagger", "copper_rapier", "bronze_greatsword", "tin_longbow", "copper_recurve", "bronze_hunters", "tin_sledge", "copper_wand", "bronze_rod", "tin_orb", "copper_broadhead", "tin_ring"]:
 		if Stations.made_recipes().has(id) or not Stations.recipe(id).is_empty():
@@ -776,7 +778,7 @@ func _anvil_pages() -> void:
 	await _frames(6)
 	st.open(0, "anvil")
 	await _frames(12)
-	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 19, "the anvil opens on its first page: armour and tools (%d slips)" % sc.rows().size())
+	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 28, "the anvil opens on its first page: armour and tools (%d slips)" % sc.rows().size())
 	_check(sc.need_mark("copper_sabre") == "need 3" and sc.need_mark("bronze_crystal") == "" and sc.need_mark(Stations.BREAK + "scrap_helm") == "", "a slip you are short for says how many it needs (\"%s\"); one you can make says nothing" % sc.need_mark("copper_sabre"))
 	sc.root.queue_redraw()
 	await _frames(2)
@@ -789,7 +791,7 @@ func _anvil_pages() -> void:
 	key.physical_keycode = KEY_C
 	key.pressed = true
 	sc._input(key)
-	_check(sc.page == 1 and sc.page_key() == "sword" and sc.rows().size() == 15 and sc.keys()[0] == "tin_sabre", "C turns to the swords: nine blades, three grips and three knobs (%d slips)" % sc.rows().size())
+	_check(sc.page == 1 and sc.page_key() == "sword" and sc.rows().size() == 20 and sc.keys()[0] == "tin_sabre", "C turns to the swords: twelve blades, four grips and four knobs (%d slips)" % sc.rows().size())
 	sc.step(0, 1)
 	sc.step(1, 0)
 	_check(sc.row == 6 and sc.page == 1, "(the cursor walks the page)")

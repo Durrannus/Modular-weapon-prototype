@@ -216,7 +216,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Tin", "build:METALS/tin", "", 0.5, 0.5, 500.0)
 	_add(p, g, "Copper", "build:METALS/copper", "", 0.25, 0.25, 500.0)
 	_add(p, g, "Bronze", "build:METALS/bronze", "", 0.25, 0.25, 500.0)
-	_add(p, g, "Iron", "build:METALS/iron", "", 0.5, 0.5, 500.0)
+	_add(p, g, "Iron", "build:METALS/iron", "", 0.1, 0.1, 500.0)
 	g = "The chain of three"
 	_add(p, g, "The third hit, against a normal hit", _moves("power", 1.1), "%", 0.05, 0.5, 5.0, "chain_finisher")
 	_add(p, g, "A quick attack takes", _moves("time", 0.36), "s", 0.01, 0.26, 1.0, "chain_light")
@@ -1239,6 +1239,7 @@ static func _build_rows() -> void:
 		"stations:NEEDS/bronze_staff_helm/bronze_bar", "stations:NEEDS/bronze_guard_helm/bronze_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a cuirass", "stations:NEEDS/bronze_cuirass/bronze_bar", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for legplates", "stations:NEEDS/bronze_legplates/bronze_bar", "n", 1.0, 1.0, 20.0)
+	_iron_rows(p)
 	g = "Finding accessories"
 	_add(p, g, "An ordinary chest holds one", "loot_plan:GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)
@@ -1401,6 +1402,27 @@ static func _build_rows() -> void:
 		_add("Sounds", str(book[name]["group"]), str(book[name]["name"]), "sounds:BOOK/%s/db" % name, "db")
 
 
+## Iron, the step after bronze (31 December 2026): what it takes, how much it stops, what its helms give. How hard it hits
+## is with the other metals, what a blow of its tools is worth with the other tools.
+static func _iron_rows(p: String) -> void:
+	var g := "Iron"
+	_add(p, g, "Iron ore for a bar", "stations:NEEDS/iron_bar/iron_ore", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Wood to smelt it", "stations:NEEDS/iron_bar/wood", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Iron bars for a pickaxe or an axe", ["stations:NEEDS/iron_pickaxe/iron_bar", "stations:NEEDS/iron_axe/iron_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "... and oak wood", ["stations:NEEDS/iron_pickaxe/oak_wood", "stations:NEEDS/iron_axe/oak_wood"], "n", 1.0, 0.0, 20.0)
+	for piece in [["Sword helm", "sword_helm"], ["Hammer helm", "hammer_helm"], ["Bow helm", "bow_helm"], ["Staff helm", "staff_helm"], ["Guard helm", "guard_helm"],
+			["Cuirass", "cuirass"], ["Legplates", "legplates"]]:
+		_add(p, g, "%s: defence" % piece[0], "armour:DEFENCE/iron_%s" % piece[1], "n", 1.0, 0.0, 90.0)
+	_add(p, g, "Sword helm: more crit chance", "armour_gifts:MUCH/iron_sword_helm", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hammer helm: more knockback", "armour_gifts:MUCH/iron_hammer_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Bow helm: faster reload", "armour_gifts:MUCH/iron_bow_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Staff helm: faster mana", "armour_gifts:MUCH/iron_staff_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Bars for a helm", ["stations:NEEDS/iron_sword_helm/iron_bar", "stations:NEEDS/iron_hammer_helm/iron_bar", "stations:NEEDS/iron_bow_helm/iron_bar",
+		"stations:NEEDS/iron_staff_helm/iron_bar", "stations:NEEDS/iron_guard_helm/iron_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a cuirass", "stations:NEEDS/iron_cuirass/iron_bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for legplates", "stations:NEEDS/iron_legplates/iron_bar", "n", 1.0, 1.0, 20.0)
+
+
 ## Hollowoak Forest's enemies, on the Highlands' page beside the forest's other numbers.
 static func _forest_foe_rows(p: String) -> void:
 	var g := "Hollowoak Forest: what its enemies do to you"
@@ -1435,6 +1457,7 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "Health", "walking_stump:HP", "n", 5.0, 5.0, 900.0)
 	_add(p, g, "Walks at", "walking_stump:SPEED", "n", 5.0, 10.0, 300.0)
 	_add(p, g, "Stirs with you this near", "walking_stump:NEAR", "n", 6.0, 30.0, 300.0)
+	_add(p, g, "... and is up after", "walking_stump:UP", "s", 0.06, 0.06, 3.0)
 	_add(p, g, "Its shove hits for", "walking_stump:SHOVE", "n", 1.0, 0.0, 100.0)
 	_add(p, g, "... and throws you this many tiles", "walking_stump:SHOVE_TILES", "", 0.5, 0.0, 8.0)
 	_add(p, g, "Its smack hits for", "walking_stump:SMACK", "n", 1.0, 0.0, 100.0)
@@ -1447,6 +1470,7 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "Health", "root_grabber:HP", "n", 1.0, 1.0, 200.0)
 	_add(p, g, "Run at", "root_grabber:SPEED", "n", 5.0, 10.0, 300.0)
 	_add(p, g, "Stir with you this near", "root_grabber:NEAR", "n", 6.0, 30.0, 300.0)
+	_add(p, g, "... and are up after", "root_grabber:UP", "s", 0.07, 0.07, 3.0)
 	_add(p, g, "A leap hits for", "root_grabber:JUMP", "n", 1.0, 0.0, 60.0)
 	_add(p, g, "They leap from", "root_grabber:FROM", "n", 4.0, 30.0, 200.0)
 	_add(p, g, "The warning before a leap", "root_grabber:CROUCH", "s", 0.05, 0.15, 2.0)
@@ -1471,6 +1495,8 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "You find it out from this near", "wood_elf:SPOT_NEAR", "n", 10.0, 0.0, 300.0)
 	_add(p, g, "... looking at it for", "wood_elf:SPOT_FOR", "s", 0.05, 0.05, 3.0)
 	_add(p, g, "Under its leaves between tries", "wood_elf:REST", "s", 0.1, 0.1, 8.0)
+	_add(p, g, "Going down under them takes", "wood_elf:HIDE", "s", 0.06, 0.06, 3.0)
+	_add(p, g, "... and getting up again", "wood_elf:UP", "s", 0.06, 0.06, 3.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

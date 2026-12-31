@@ -165,6 +165,7 @@ func _run() -> void:
 			continue
 		var near: bool = w["kind"] in ["sword", "hammer"]
 		var sets := {"bronze": ["bronze_%s_helm" % w["kind"], "bronze_cuirass", "bronze_legplates"],
+			"iron": ["iron_%s_helm" % w["kind"], "iron_cuirass", "iron_legplates"],
 			"copper": ["copper_helm", "copper_mail", "copper_boots"], "tin": ["tin_helm", "tin_mail", "tin_boots"],
 			"scrap": ["scrap_helm", "scrap_jerkin", "scrap_boots"], "none": []}
 		for slot in ["head", "body", "legs"]:

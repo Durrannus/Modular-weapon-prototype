@@ -609,6 +609,20 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The opening redone: the island's cliffs, the boat from behind (the intro thread, 31 December, for version 177)
+
+Darren asked on 31 December for "a cutscene for the beginning", in the game, with no AI video. The 34 second opening keeps its shots, times, captions, sounds, skipping and the hand-over into the cave (two players online too), and changes where he said it was wrong:
+
+- **No giant sword, and the island is huge.** The storm shot is new: the camera starts high on the island (snowy peaks, the Highlands' green moor with heather, granite in big cracked blocks with green on the ledges) and tilts down the cliffs to a small cave mouth glowing at their foot. The cliffs run off the top and both sides. While the boat is still steering, the island sits low and dark on the horizon under the glow.
+- **The boat is seen from behind**, stern to us, the riders' backs to us, going into the picture towards the cave, never side-on. It keeps its mast, furled sail and lamp, whose small warm light falls on the riders; in the storm the mast leans with the swells. Big swells with dark faces and white crests pass between the boat and the cave, and the boat pitches on them. The riders sit low on the two seats, braced, only heads and shoulders over the seat. The wreck is from behind too: a closer shot, the foot of the cliffs and the big glowing cave right ahead, its light on the water between the rocks; the boat has nearly made it when it runs onto them, and the mast snaps.
+- **Letterbox bars** slide in at the start and out at the end; the captions sit in the lower bar, and the skip words are drawn over them as before.
+- One size of dot throughout and the camera moves in whole dots; the cave glow, its streak on the water and the lightning fade softly.
+
+`tools/film_opening.gd` films it with its sounds (`--write-movie`), or plays it at real speed and prints the slowest frame (`real`).
+
+### Choices made here that nobody has confirmed
+All of this is Claude's, from Darren's "the boat facing the wrong way", "the island looks tiny" and "no sword": the tilt down the cliffs and its 4 seconds; the far island while steering; the swells (three, their size and speed); the riders sitting braced on the seats; the mast snapping at the wreck; the bars 34 dots tall; the caption in the lower bar; the island's look. Every picture is a stand-in drawn by `tools/new_art/make_intro.py` (the island 720 x 420 with its foot on the bottom row and the cave at x 360, its glow; the near cliff 720 x 170, foot on its bottom row, cave at x 360, 130 wide, and its glow; the mast from behind 96 x 140, its foot at 48, 139; the storm sky 640 x 360), to be made again in PixelLab; the old `cliff.png` and `cliff_glow.png` are gone.
+
 ## Nothing is lost by saving (version 174, 31 December)
 
 - **A weapon part in a chest you put down is there when you play again.** Until now it was gone: it went in, the world's save held it, and it was thrown away when the world was opened. So it had been, by all signs, since parts came into the inventory with version 137. Parts at the forge, in the inventory, on the ground and in the land's own chests were never touched. What was lost before cannot be brought back: the save that would hold it has been written over since.
@@ -1172,6 +1186,33 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): which six plants, their names and their words (the Bible says only that the herbalist sells the forest's plants); how many there are and where; how much iron and coal there is (about 750 and 400 tiles a forest, a little over half of it near enough to open ground to be seen); that coal is quicker to dig than iron; how fast a dug way darkens; what cannot be dug; that oak wood is a thing of its own; every number. ALL the new pictures are STAND-INS (the plants, and the icons for iron ore, coal and oak wood); the iron and coal in the rock are the art thread's.
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
+
+## Iron, the step after bronze (the second builder, 31 December, for the version after 175)
+
+Darren, 31 December: "Ok can we keep building ?". Iron is Hollowoak Forest's metal: dug in its iron hills, smelted and worked at the Highlands' own stations once the forge has Rattlecrown's rings. In a world where that is not done yet the smelter says so in a few words, and nothing else speaks of iron.
+
+- **A bar** is 2 iron ore and 1 wood at the plain smelter. While it can't be made yet its card shows what opens it, a picture of Rattlecrown's rings with 0 / 1, first in what it takes (`stations.gd` `OPENS`, `opener`; Darren, 31 December: "Make all these new systems intuitive").
+- **An iron pickaxe or axe** is 2 iron bars and 1 oak wood (the forest's own wood) at the plain anvil, a blow worth 4 of a shoddy one's (bronze 3). The axe goes through the forest's ancient roots. **Granite breaks for any pickaxe from bronze up**: it asked for the word "bronze", so an iron one would have bounced off. A check now tries every make there is.
+- **Weapon parts:** the same three heads, grips, pommels, arrows and crystals for all four weapons as in bronze, 23% stronger metal (8.9 against 7.25). Oak wood goes in where bronze takes wood. Found parts of iron have the extra seat the seats plan gives them (a rare head two, a heavy grip one more).
+- **The smith remakes a part in iron**, once the rings are on the forge and you have held some. A part that has a seat more in iron opens it empty; every rune stays in the seat it was in, in the hand, put away and in your presets.
+- **Armour:** a cuirass, legplates and five helms, as in bronze. A whole set takes 26% off a hit (bronze 22%), 29% with the guard helm (24%). Each weapon's helm gives 8% of what bronze's gives 5%.
+- **The boss bot in bronze and in iron** (`tests/bot/`, no healing, a whole set of armour and tools of the same metal, 104 fights in all). It fights far worse than a person, so only the difference between the two counts.
+  - The Shale Wyrm, 8 fights with each weapon and metal, middle time: sabre 150 s in bronze, 119 s in iron (6 of 8 won in both); maul 84 s and 78 s (3 and 1 won); shortbow 55 s and 54 s, crook 44 s and 53 s (none won: it falls to the third blow either way). One of its blows costs 29 in bronze, 28 in iron.
+  - Rattlecrown, five fights with each weapon and metal, each its own dice: the bot never beat him. In bronze it fell to his three champions in 8 of 20 and reached his third part in 4; in iron 2 of 20 and 9. It took 82 of his 750 health on average in bronze, 140 in iron.
+  - So iron is a fair step, and neither boss of the Highlands becomes a walkover in it.
+- **The pictures are stand-ins**: bronze's own shapes in a dark, plain grey (the art thread's iron, `/mnt/project-files/art/iron-set-v1/`; the arena's older iron parts were put in the same grey). On the list of what needs proper art.
+
+**Seen, done, answered** (his rule of 31 December, for every new system): you see grey-brown ore in the forest's hills and dig it like any other; you bring it to the smelter you know, and Iron bar lies there among the slips; it is ready to press, or its card shows the rings it still wants. The bars then open iron slips at the anvil and the smith by themselves.
+
+**To try it: the work yard in the forest** (Pause > Lab > Hollowoak Forest). A small open place in the rock beside the way in has a chest of everything iron takes, as often as you like; a smelter and an anvil; a bench for your weapons; and two racks that dress you from head to foot in bronze or in iron (all four weapons with your runes in them, the tools, the armour with the helm for the weapon in your hand), so the step between them can be felt on the same enemies. You no longer start there with an iron axe (the lab has the switch). There is no inventory screen in the forest yet, so armour made at its anvil is put on at once. What you came in wearing is not brought along, as before. The yard is never saved and goes when the forest joins the real world.
+
+**Two numbers in the lab** that came from the pictures before, with the values they had: how long each of the forest's three enemies takes to get up, and how long the wood elf takes to go down under its leaves.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number but the tools' cost (the Overseer's, told to Darren); oak in iron's weapon parts; that the smelter shows its iron recipe, waiting, to whoever carries iron ore before the rings; the yard and everything in it.
+
+**Old saves.** Nothing is saved in a new shape. The test arena's iron heads (two seats) keep their ids and stay what they are for a character from before version 103 who holds one; the anvil's have ids of their own ("wrought_sabre").
+
+**How it is built.** `swing_build.gd` `made_head`, `METALS`, `swap_part` (`_reseated`), `stations.gd` (`AFTER`, `LATER`, `waits`, `later`, `done_here`, `OF_THE_FOREST`), `reforge.gd` `_works`, `granite.gd` `breaks`, `armour.gd`, `armour_gifts.gd`, `scripts/forest/forest_yard.gd`; pictures `tools/new_art/make_iron.py`. Everything is in the lab: "Iron", and with the other metals' and tools' rows. Checks: `tests/highlands_iron.gd` (`only=gate|made|granite|armour|smith|old`), `tests/forest_yard.gd` (`seeds=40`, `shot=`), `tests/highlands_kept.gd` (one of everything, saved twice).
 
 ## Hollowoak Forest's first three enemies (the second builder, 30 December, for version 175)
 
@@ -5137,6 +5178,8 @@ These are Claude's, and Darren can overturn any of them.
 **Joining the forest to the world, step two (31 December).** All Claude's: a land of 1,536 tiles each way, with 384 to spare on every side of the Highlands; that an older copy of the game can't open a world this version has saved; the older file kept in `saves/older/worlds/`, and nothing saved if it can't be put there; the words for that.
 
 **Joining the forest to the world, step one (31 December).** All Claude's: doing it in four steps, the numbers of the tiles first and alone; the names of the two sums; a check that refuses the sum written by hand. Nothing in the game changes.
+
+**Iron (31 December).** The Overseer's, told to Darren: 2 bars and 1 oak wood for a tool, any pickaxe for iron ore, bronze or better for granite. Claude's: every other number of iron (bars, armour, 23% over bronze, 8% helms), oak in its weapon parts, what the smelter says before the rings, and the forest's work yard. The whole list is in "Iron, the step after bronze".
 
 **Hollowoak Forest's woodcutter (31 December).** Darren's: that he teaches steel tools and the Mossweave Boots, his look ("Ok fine for now"). Claude's: his words, the blows his hut takes, how many root grabbers come and when, that he stays in his door until they are gone, that his room needs what Pip's does, what the boots take and that they halve the bog and the thorns, that the recipe is everybody's. The whole list is in "Hollowoak Forest's woodcutter".
 

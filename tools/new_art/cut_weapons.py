@@ -47,7 +47,7 @@ INK = (11, 10, 9)
 BLOCK = 14                            # 8x, then blocks of 14: 0.57 (handsize.hand)
 METALS = ["tin", "copper", "bronze"]
 TIN = ["4a473d", "545344", "80705e", "8e8e84", "a8987c", "b4b8bc", "d8dad6"]
-IRON = ["26282c", "3a3e44", "50565c", "60666c", "767c82", "8e969c", "c0c6ca"]    # (Claude's stand-in ramp)
+IRON = ["201e1b", "383531", "4f4c46", "605d56", "7a766d", "a19c91", "d0cabd"]    # (Claude's stand-in ramp)
 sys.path.insert(0, ART + "sword-parts-40/code")
 from rotsprite import scale2x        # the Art builder's own
 

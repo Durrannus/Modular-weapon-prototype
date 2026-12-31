@@ -84,6 +84,7 @@ func _open(told := {}) -> void:
 	g.foes.plan = g.foes.plan.filter(func(q): return q["what"] == "grabbers" and q["site"] == "woodcutter")      # (only who comes to him)
 	p = g.players[0]
 	his = g.woodcutter
+	g.tools.hands[0].belt["axe"] = "iron"      # (made at the anvil, or taken from the yard's rack)
 
 
 func _put(at: Vector2) -> void:

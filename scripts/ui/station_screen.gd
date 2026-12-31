@@ -18,7 +18,7 @@ extends CanvasLayer
 ## still while it is open.
 ##
 ## What a slip says: "ready", "need 3" (what it takes of the first thing you are short of, version 105), "have it", or
-## "not taught" (it waits for one of Pip's blueprints: bronze). At the anvil each kind of armour you carry has a slip to
+## "not taught" (it waits for one of Pip's blueprints: bronze), or "not yet" (for something done in this world: iron). At the anvil each kind of armour you carry has a slip to
 ## break it down (stations.gd `keys_for`). Recipes nobody has held everything for yet are not shown; one last, dim slip
 ## says how many ("2 more").
 ##
@@ -368,9 +368,10 @@ static func list_words(what: Dictionary) -> String:
 	return out[0] if out.size() == 1 else ", ".join(out.slice(0, -1)) + " and " + str(out[-1])
 
 
-## How many of this page's recipes are not shown yet (something they take was never held).
+## How many of this page's recipes are not shown yet (something they take was never held). A later biome's are not told of.
 func unseen() -> int:
-	return stations.all_keys(kind, who, page_key()).size() - keys().size()
+	var shown := keys()
+	return stations.all_keys(kind, who, page_key()).filter(func(key): return not key in shown and not stations.later(key)).size()
 
 
 # --- Drawing ------------------------------------------------------------------------------
@@ -463,13 +464,13 @@ func slip_name(key: String) -> String:
 	return str(stations.name_of(key)) + (" x%d" % int(r["n"]) if int(r.get("n", 1)) > 1 else "")
 
 
-## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red],
+## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red], ["not yet", red],
 ## ["not here", red].
 func mark_of(key: String) -> Array:
 	if stations.has_it(who, key):
 		return ["have it", Crafted.INK2]
 	if stations.locked(who, key):
-		return ["not taught", Crafted.BAD]
+		return ["not yet" if stations.waits(key) != "" else "not taught", Crafted.BAD]
 	if stations.why_not(who, key) == "":
 		return ["ready", Crafted.GOOD]
 	if stations.recipe(key).has("perk"):      # (the Field Anvil costs nothing: it is the place, or something after you)
@@ -637,7 +638,9 @@ static func against_words(n: Dictionary) -> String:
 ## needs: [[item, want]]}.
 func card_of(key: String) -> Dictionary:
 	var w := TAG.size.x - TAG_IN * 2.0
-	var needs: Dictionary = stations.needs_of(key)
+	var needs: Dictionary = stations.needs_of(key).duplicate()
+	if stations.opener(key) != "":      # (what opens it, before what it takes; making it never takes that)
+		needs = {stations.opener(key): 1}.merged(needs)
 	var n := numbers_of(key)
 	return {"numbers": n.get("rows", []), "against": Plain.lines(against_words(n), "small", w) if not n.is_empty() else [],
 		"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),

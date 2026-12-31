@@ -15,6 +15,7 @@ var checks := 0
 
 
 func _init() -> void:
+	SwingBuild.METALS["iron"] = 7.0      # (the numbers here were worked out with the arena's iron of before 31 December 2026; what iron is now: tests/weapon_types.gd)
 	test_band_boosts_rune_above()
 	test_order_swap()
 	test_band_with_no_rune_does_nothing()

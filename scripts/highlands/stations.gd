@@ -39,6 +39,11 @@ extends Node
 ## Claude's: what bronze takes, two bars at a time, the tools' bars. The bronze tools' pictures are the Art builder's
 ## (bronze-items-v1, version 101; Claude's stand-ins in versions 97 to 100).
 ##
+## IRON (31 December 2026; the Bible's Gating, Crafting and Armour tabs): two iron ore and a wood make a bar, but only in a
+## world whose forge has Rattlecrown's rings ("after": "twice"); tools, armour and weapon parts of it are plain recipes,
+## shown once you have held the ore, like tin's. "after" and `waits` are where a recipe waits for something that was done
+## in the WORLD ("learn" is what a character was taught); a station's own step will be asked in the same place.
+##
 ## BREAKING ARMOUR DOWN (version 97; fix list item 31): at the anvil, any piece of armour in your inventory can be
 ## broken down for half the bars it took, rounded down, and at least one. Claude's: a scrap piece (found, never made)
 ## gives SCRAP_BARS tin bar; a worn piece must be taken off first (only what is in the inventory is listed). Each
@@ -91,6 +96,7 @@ const RECIPES := {
 		{"key": "tin_bar", "gives": "item", "id": "tin_bar", "n": 1},
 		{"key": "copper_bar", "gives": "item", "id": "copper_bar", "n": 1},
 		{"key": "bronze_bar", "gives": "item", "id": "bronze_bar", "n": 2, "learn": "bronze"},
+		{"key": "iron_bar", "gives": "item", "id": "iron_bar", "n": 1, "after": "twice"},
 	],
 	"workbench": [
 		# (The Hide Pack and the Hide Satchel are sewn by Pip now, in his shop: pips_wares.gd.)
@@ -118,12 +124,21 @@ const RECIPES := {
 		{"key": "bronze_guard_helm", "gives": "item", "id": "bronze_guard_helm", "n": 1, "learn": "bronze"},
 		{"key": "bronze_cuirass", "gives": "item", "id": "bronze_cuirass", "n": 1, "learn": "bronze"},
 		{"key": "bronze_legplates", "gives": "item", "id": "bronze_legplates", "n": 1, "learn": "bronze"},
+		{"key": "iron_sword_helm", "gives": "item", "id": "iron_sword_helm", "n": 1},
+		{"key": "iron_hammer_helm", "gives": "item", "id": "iron_hammer_helm", "n": 1},
+		{"key": "iron_bow_helm", "gives": "item", "id": "iron_bow_helm", "n": 1},
+		{"key": "iron_staff_helm", "gives": "item", "id": "iron_staff_helm", "n": 1},
+		{"key": "iron_guard_helm", "gives": "item", "id": "iron_guard_helm", "n": 1},
+		{"key": "iron_cuirass", "gives": "item", "id": "iron_cuirass", "n": 1},
+		{"key": "iron_legplates", "gives": "item", "id": "iron_legplates", "n": 1},
 		{"key": "tin_pickaxe", "gives": "tool", "id": "pickaxe", "make": "tin"},
 		{"key": "tin_axe", "gives": "tool", "id": "axe", "make": "tin"},
 		{"key": "copper_pickaxe", "gives": "tool", "id": "pickaxe", "make": "copper"},
 		{"key": "copper_axe", "gives": "tool", "id": "axe", "make": "copper"},
 		{"key": "bronze_pickaxe", "gives": "tool", "id": "pickaxe", "make": "bronze"},
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
+		{"key": "iron_pickaxe", "gives": "tool", "id": "pickaxe", "make": "iron"},
+		{"key": "iron_axe", "gives": "tool", "id": "axe", "make": "iron"},
 	],
 	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
 	# that are placed from the bar; "hand" is what is made with the Builder's Tool in hand and no station (the first
@@ -161,7 +176,7 @@ const RECIPES := {
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
 static var NEEDS := {
 	# (Base building: the smelter burns wood, a piece for each smelting. The Bible's "Crafting": wood as its fuel.)
-	"tin_bar": {"tin_ore": 2, "wood": 1}, "copper_bar": {"copper_ore": 2, "wood": 1}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1, "wood": 1},
+	"tin_bar": {"tin_ore": 2, "wood": 1}, "copper_bar": {"copper_ore": 2, "wood": 1}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1, "wood": 1}, "iron_bar": {"iron_ore": 2, "wood": 1},
 	"wall_wood": {"wood": 2}, "wall_stone": {"stone": 4}, "floor_plank": {"wood": 1}, "floor_stone": {"stone": 2}, "door_wood": {"wood": 6},
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
@@ -175,9 +190,15 @@ static var NEEDS := {
 	"bronze_bow_helm": {"bronze_bar": 4, "hide_large": 1}, "bronze_staff_helm": {"bronze_bar": 4, "hide_large": 1},
 	"bronze_guard_helm": {"bronze_bar": 4, "goat_horn": 1},
 	"bronze_cuirass": {"bronze_bar": 6, "goat_horn": 1}, "bronze_legplates": {"bronze_bar": 4, "goat_horn": 1},
+	# (Iron: as bronze.)
+	"iron_sword_helm": {"iron_bar": 4, "goat_horn": 1}, "iron_hammer_helm": {"iron_bar": 4, "goat_horn": 1},
+	"iron_bow_helm": {"iron_bar": 4, "hide_large": 1}, "iron_staff_helm": {"iron_bar": 4, "hide_large": 1},
+	"iron_guard_helm": {"iron_bar": 4, "goat_horn": 1},
+	"iron_cuirass": {"iron_bar": 6, "goat_horn": 1}, "iron_legplates": {"iron_bar": 4, "goat_horn": 1},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
+	"iron_pickaxe": {"iron_bar": 2, "oak_wood": 1}, "iron_axe": {"iron_bar": 2, "oak_wood": 1},      # (oak: the Overseer's, 31 December)
 	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
 	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
 	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
@@ -195,8 +216,19 @@ static var PART_NEEDS := {
 	"grip": {"bar": 1, "wood": 1}, "butt": {"bar": 1},
 }
 
+## What an iron part takes in place of it (Claude's: as the iron tools).
+const OF_THE_FOREST := {"wood": "oak_wood"}
+
 ## What a locked recipe waits for, by what it needs taught (version 137: Pip teaches bronze for a goat-hide rug).
 const BLUEPRINTS := {"bronze": "Bring Pip a goat-hide rug first: he teaches bronze for it."}
+## What a recipe waits for in this world ("after"), and what its station says until then.
+const AFTER := {"twice": "Not until the forge has Rattlecrown's Twice thread."}
+## And the thing that opens it: its picture stands first on the card in what the recipe takes, "0 / 1", so it is seen and not only read
+## (Darren, 31 December: "Make all these new systems intuitive").
+const OPENS := {"twice": "twice_thread"}
+## A metal of a later biome, and what is done in the world before anybody goes there. Until then a station does not count
+## its recipes among the ones still to be found ("9 more"), and the smith says nothing of it (reforge.gd).
+const LATER := {"iron": "twice"}
 static var SCRAP_BARS := 1        # tin bars a piece of scrap armour breaks down into (it was never made from bars)
 const BREAK := "break:"           # a break-down row's key: "break:tin_mail"
 
@@ -434,7 +466,7 @@ static func needs_of(key: String) -> Dictionary:
 		var out := {}
 		var want: Dictionary = PART_NEEDS.get(str(r.get("needs", r["page"])), {})
 		for item in want:
-			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(item)] = int(want[item])
+			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(OF_THE_FOREST.get(str(item), item)) if str(r["metal"]) == "iron" else str(item)] = int(want[item])
 		return out
 	return NEEDS.get(key, {})
 
@@ -538,9 +570,37 @@ func knows(i: int, key: String) -> bool:
 	return game != null and "loot" in game and game.loot != null and game.loot.knows(i, learn)
 
 
-## Is a recipe waiting for a blueprint player i has not bought?
+## What has to be done in this world before anybody can make it, in words ("" for nothing, or once it is).
+func waits(key: String) -> String:
+	var after := str(recipe(key).get("after", ""))
+	return "" if after == "" or done_here(after, game) else str(AFTER[after])
+
+
+## The thing that opens what still waits ("" for nothing, or once it is done), for its picture on the card.
+func opener(key: String) -> String:
+	return str(OPENS[str(recipe(key)["after"])]) if waits(key) != "" else ""
+
+
+## Has this been done in the world? "twice": its forge has Rattlecrown's rings (loot.gd). The forest's test yard, which
+## has no forge, says what counts there (forest_yard.gd, the scene's `done_here`).
+static func done_here(what: String, scene) -> bool:
+	if scene != null and "done_here" in scene:
+		return what in scene.done_here
+	return what == "twice" and scene != null and "loot" in scene and scene.loot != null and scene.loot.forge_twice
+
+
+## Is this of a biome nobody in this world can have come to yet (LATER)?
+func later(key: String) -> bool:
+	var needs := needs_of(key)
+	for metal in LATER:
+		if (needs.has(metal + "_bar") or needs.has(metal + "_ore")) and not done_here(str(LATER[metal]), game):
+			return true
+	return false
+
+
+## Is a recipe waiting for a blueprint player i has not bought, or for something not yet done in this world?
 func locked(i: int, key: String) -> bool:
-	return not knows(i, key)
+	return not knows(i, key) or waits(key) != ""
 
 
 ## The table of weapon parts a part is in: [the place it takes, the weapon], or [] if it is not a part.
@@ -663,8 +723,10 @@ func why_not(i: int, key: String) -> String:
 		if str(r["gives"]) == "part" and not (game.owned[i] is Array):
 			return "This character can use every part already."
 		return "You have a better one already." if str(r["gives"]) == "tool" else "You have it already."
-	if locked(i, key):
+	if not knows(i, key):
 		return str(BLUEPRINTS.get(str(r["learn"]), "Somebody has to teach you this first."))
+	if waits(key) != "":
+		return waits(key)
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
