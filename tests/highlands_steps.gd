@@ -1,8 +1,8 @@
 extends SceneTree
 ## Checks for the crafting stations' STEPS (scripts/highlands/station_steps.gd): made better where they stand, the ready-made ones
 ## and the built ones, for what they cost and no other way; the new pictures, in the snow too; what they make then; coal;
-## taken up, carried, put down again, saved; and nobody shut in by the anvil's tub.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_steps.gd [-- only=table|cave|built|coal|stand|tub|saved]
+## taken up, carried, put down again, saved; what the better workbench builds (oak walls and doors, fences, gates, the big chest); and nobody shut in by the anvil's tub.
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_steps.gd [-- only=table|cave|built|coal|stand|tub|oak|fence|chest|saved]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -15,7 +15,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
-const PARTS := ["table", "cave", "built", "coal", "stand", "tub", "saved"]
+const PARTS := ["table", "cave", "built", "coal", "stand", "tub", "oak", "fence", "chest", "saved"]
 
 var fails := 0
 var checks := 0
@@ -257,6 +257,142 @@ func _tub() -> void:
 		_check(hit == null, "and can walk off %s" % way)
 	var into = p.move_and_collide(Vector2(0, -30), true)
 	_check(into != null, "but not back through the tub")
+
+
+## Open ground for a building of w by h tiles near the cave, cleared (tests/highlands_build.gd's way).
+func _ground(w: int, h: int) -> Vector2i:
+	var help = load("res://tests/highlands_build.gd").new()
+	var out: Vector2i = help._site(g, w, h)
+	help.free()
+	return out
+
+
+## Walls and doors of oak: made only at the better workbench, put in the place of wooden ones, saved.
+func _oak() -> void:
+	var place := await _to("workbench")
+	if st.step_at("workbench", place) < 2:
+		_check(not "wall_oak" in st.all_keys("workbench", 0, "build", 1), "a plain workbench knows nothing of oak walls")
+		st.better(place, "workbench_2")
+		await _to("workbench")
+	bag.set_data([])
+	bag.add("oak_wood", 40)
+	bag.add("iron_bar", 6)
+	_check(["wall_oak", "door_oak", "fence_oak", "gate_oak", "chest_oak"].all(func(k): return k in st.keys_for("workbench", 0, "build", 2)), "the better one has all five")
+	_check(st.make(0, "wall_oak") != "" and st.make(0, "wall_oak", place) == "" and bag.count("wall_oak") == 4, "four oak walls, made there and nowhere else (%s, %s)" % [st.why_not(0, "wall_oak"), st.why_not(0, "wall_oak", [], place)])
+	bag.set_data([])
+	var b = g.homes
+	var at := await _ground(8, 5)
+	p.global_position = (Vector2(at) + Vector2(4.5, 4.5)) * Build.TILE
+	for x in 5:
+		if x != 2:
+			b.put("wall_wood", at + Vector2i(x, 1))
+	b.put("door_wood", at + Vector2i(2, 1))
+	var one := Build.key(at + Vector2i(1, 1))
+	b.put("wall_torch", at + Vector2i(1, 1), at + Vector2i(1, 2))
+	_check(b.why_not("wall_wood", at + Vector2i(1, 1)) != "" and b.why_not("wall_oak", at + Vector2i(1, 1)) == "", "an oak wall goes where a wooden one stands")
+	_check(b.put("wall_oak", at + Vector2i(1, 1), Vector2i(-1, -1), 0, 0) == "" and int(b.walls[one]["mat"]) == Pieces.OAK and bag.count("wall_wood") == 1 and b.torches.has(one * 4 + 2), "... the wooden one comes back, and its torch hangs on")
+	b.put("wall_oak", at + Vector2i(3, 1))
+	var door := Build.key(at + Vector2i(2, 1))
+	b.use_door(door)
+	_check(b.why_not("door_wood", at + Vector2i(2, 1)) != "" and b.put("door_oak", at + Vector2i(2, 1), Vector2i(-1, -1), 0, 0) == "" and bag.count("door_wood") == 1 and bool(b.doors[door]["open"]) and b.clear(at + Vector2i(2, 1)), "a door the same way, open as it stood")
+	b.use_door(door)
+	await _frames(20)
+	_check(not b.clear(at + Vector2i(2, 1)) and (b.doors[door]["leaf"] as Sprite2D).texture == b.BuildArt.pic("oak_door_front"), "it shuts, and is an oak one to look at")
+	var img: Image = b.BuildArt.tile_image(g.map.walled, at.x + 1, at.y + 1, false)
+	var wood: Image = b.BuildArt.tile_image(g.map.walled, at.x, at.y + 1, false)
+	_check(img != null and wood != null and img.get_pixel(20, 80) != wood.get_pixel(20, 80) and Pieces.mat_of(g.map.walled, at.x + 2, at.y + 1) == Pieces.OAK, "the wall is drawn in oak, and so is the beam over the door")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(b.data()))
+	_check(kept["walls"].any(func(r): return int(r[0]) == at.x + 1 and int(r[2]) == Pieces.OAK) and kept["doors"].any(func(r): return r.size() == 5 and r[4] == "door_oak"), "both are in the save")
+	_check(b.take_down({"what": "door", "k": door, "tile": at + Vector2i(2, 1)}, 0) and bag.count("door_oak") == 1 and b.take_down({"what": "wall", "k": one, "tile": at + Vector2i(1, 1)}, 0) and bag.count("wall_oak") == 1, "taken down they come back as what they are")
+
+
+## A fence joins by itself and stops people; its gate opens.
+func _fence() -> void:
+	var Fence = load("res://scripts/highlands/build_fence.gd")
+	var b = g.homes
+	bag.set_data([])
+	var at := await _ground(7, 6)
+	p.global_position = (Vector2(at) + Vector2(5.5, 4.5)) * Build.TILE
+	for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(2, 1), Vector2i(0, 2), Vector2i(2, 2)]:
+		_check(b.put("fence_oak", at + d) == "", "a fence on %s" % d) if b.why_not("fence_oak", at + d) != "" else b.put("fence_oak", at + d)
+	var gate := Build.key(at + Vector2i(1, 2))
+	_check(b.put("gate_oak", at + Vector2i(1, 2)) == "" and b.things.size() >= 8, "seven of them and a gate")
+	var pics := func(d: Vector2i) -> Texture2D: return (b.things[Build.key(at + d)]["node"] as Sprite2D).texture
+	_check(pics.call(Vector2i(0, 0)) == b.BuildArt.pic("fence_oak_1") and pics.call(Vector2i(1, 0)) == b.BuildArt.pic("fence_oak_3") and pics.call(Vector2i(2, 2)) == b.BuildArt.pic("fence_oak_6") and pics.call(Vector2i(0, 1)) == b.BuildArt.pic("fence_oak_4"),
+		"each post has rails to the ones beside it, whichever was put down first")
+	await _frames(3)
+	var inside := (Vector2(at) + Vector2(1.5, 1.5)) * Build.TILE
+	var out: Array = []
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		p.global_position = inside
+		for n in 40:
+			p.velocity = way * 200.0
+			p.move_and_slide()
+			await physics_frame
+		out.append(p.global_position.distance_to(inside) < Build.TILE)
+	_check(out.all(func(x): return x), "nobody walks out of it %s" % [out])
+	p.global_position = inside
+	await _frames(4)
+	_check(str(b.uses[0].get("words", "")) == "Open the gate", "the gate is what the button would use (%s)" % b.uses[0])
+	b.use(0)
+	await _frames(4)
+	_check(int(b.things[gate]["v"]) == 1 and pics.call(Vector2i(1, 2)) == b.BuildArt.pic("gate_oak_open"), "it opens")
+	var in_it := 0
+	for n in 90:
+		p.velocity = Vector2.DOWN * 200.0
+		p.move_and_slide()
+		await physics_frame
+		if in_it == 0 and Build.tile_of(p.global_position) == at + Vector2i(1, 2):
+			in_it = 1 if not Fence.use(b, gate) else -1
+	_check(in_it == 1, "it does not shut on somebody in it")
+	_check(p.global_position.y > (float(at.y) + 3.0) * Build.TILE, "and you walk out")
+	if int(b.things[gate]["v"]) == 0:
+		Fence.use(b, gate)
+	var nav = b._nav()
+	if nav != null:
+		_check(not nav.blocked.has(gate) and nav.blocked.has(Build.key(at)), "enemies know the way through, and that there is none through the fence")
+	_check(b.data()["things"].has(["gate_oak", at.x + 1, at.y + 2, 1]), "the save says it stands open")
+	b.take_down({"what": "thing", "k": Build.key(at + Vector2i(1, 0)), "tile": at + Vector2i(1, 0)}, 0)
+	_check(bag.count("fence_oak") == 1 and pics.call(Vector2i(0, 0)) == b.BuildArt.pic("fence_oak_0"), "one taken down, its neighbours let go of it")
+
+
+## The big chest: 7 by 5, put down from the bar, saved, and taken up again as itself.
+func _chest() -> void:
+	var loot = g.loot
+	bag.set_data([])
+	bag.add("chest_oak", 1)
+	var at := Vector2i(-1, -1)
+	for r in range(4, 16):
+		for dx in range(-r, r + 1):
+			var t: Vector2i = g.map.mouth + Vector2i(dx, r)
+			if at.x < 0 and loot.no_store(t) == "" and loot.no_store(t + Vector2i(0, 1)) == "" and g.map.walkable(t.x, t.y + 2):
+				at = t - Vector2i(1, 1)
+	p.global_position = (Vector2(at) + Vector2(1.5, 2.4)) * Build.TILE
+	b_aim(at + Vector2i(1, 1))
+	var was: int = loot.chests.size()
+	_check(loot.put_down(0, "chest_oak") == "" and loot.chests.size() == was + 1 and loot.is_big(was) and loot.grid_of(was) == Vector2i(7, 5), "a big chest stands there (%s)" % loot.no_store(at + Vector2i(1, 1)))
+	bag.set_data([])
+	for n in 36:
+		bag.slots.append(["stone", 1])
+	var went := 0
+	for n in 34:
+		loot.chests[was]["slots"].append(["wood", 40])
+	went = loot.put_in(was, 0, 0) + loot.put_in(was, 0, 0)
+	_check(loot.chests[was]["slots"].size() == 35 and went >= 1, "it holds thirty-five stacks and no more (%d)" % loot.chests[was]["slots"].size())
+	var saved: Array = JSON.parse_string(JSON.stringify(loot.stores_data()))
+	_check(saved[-1].get("big") == true and saved[-1]["slots"].size() == 35, "the save has all of them")
+	var layout: Dictionary = Art.json("ui/chest/layout.json")["chests"]["7x5"]
+	_check(layout["pockets"].size() == 35 and Art.texture("ui/chest/chest_7x5.png").get_width() == int(layout["w"]), "its screen has a pocket for each")
+	loot.set_stores(saved)
+	_check(loot.is_big(loot.chests.size() - 1) and loot.chests[-1]["slots"].size() == 35, "and it is as it was when the world is opened again")
+	loot._gone(loot.chests.size() - 1)
+	bag.set_data([])
+	loot.chests[was]["slots"] = []
+	_check(loot.take_up(was, 0) and bag.count("chest_oak") == 1 and bag.count("chest") == 0, "taken up, it is the big one")
+
+
+func b_aim(t: Vector2i) -> void:
+	g.homes.aim_at[0] = t
 
 
 ## The world remembers: the ready-made ones' steps, the built ones and the coal.

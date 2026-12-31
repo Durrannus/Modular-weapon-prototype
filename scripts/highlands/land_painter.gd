@@ -207,11 +207,8 @@ static func load_kit() -> void:
 		LandGrow.extra_marks["stations_marks"] = sheets["stations_marks"]
 		var book: Dictionary = Art.json("highlands/stations.json").get("things", {})
 		for name in book:
-			var info: Dictionary = (book[name] as Dictionary).duplicate(true)
-			info["sheet"] = "stations"
-			info["shadow_sheet"] = "stations"
-			info["marks_sheet"] = "stations_marks"
-			things[name] = info
+			things[name] = (book[name] as Dictionary).duplicate(true)
+			things[name].merge({"sheet": "stations", "shadow_sheet": "stations", "marks_sheet": "stations_marks"}, true)
 		_better_stations()
 	# What a gathered heather bush or flower leaves in the ground (version 84: the Art builder's gatherables-v1, drawn
 	# into the ground like the plants; one sheet for the moor and the snow, whose heather is the same picture).

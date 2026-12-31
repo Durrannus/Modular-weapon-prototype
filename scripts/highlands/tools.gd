@@ -84,7 +84,7 @@ const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inven
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
 const FULL_AGAIN := 4.0             # seconds between two lines that say the inventory is full
 const BY_HAND := ["stone"] + FarmPlants.SEEDS      # goes on the hotbar too, but only when somebody puts it there (version 172; the first seeds: `_seeds_on_bar`)
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure", FarmWork.HOE, FarmWork.CAN] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const USABLE := ["potion", "chest", "chest_oak"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure", FarmWork.HOE, FarmWork.CAN] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -1010,9 +1010,9 @@ func use(i: int) -> bool:
 			Sounds.say(p, "drink")
 			h.gained[id] = clock
 			return true
-		"chest":
+		"chest", "chest_oak":
 			# Put down in front of you, at the base (version 97: loot.gd's storage).
-			var why: String = game.loot.put_down(i) if game != null and "loot" in game and game.loot != null else "Nowhere to put it"
+			var why: String = game.loot.put_down(i, id) if game != null and "loot" in game and game.loot != null else "Nowhere to put it"
 			if why != "":
 				_tell(p, h, why)
 				Sfx.play(game, "click", -10.0, 0.6)
@@ -1037,7 +1037,7 @@ func use(i: int) -> bool:
 			h.bag.take(id, 1)
 			h.gained[id] = clock
 			game.homes.built_by(i)
-			if str(game.homes.put_kind) in PutMove.KINDS:
+			if str(game.homes.put_kind) in PutMove.KINDS and not BuildPieces.runs(id):
 				h.put.start(p, (Vector2(game.homes.aim_tile(i)) + Vector2(0.5, 0.5)) * TILE - p.global_position)
 			return true
 	return false

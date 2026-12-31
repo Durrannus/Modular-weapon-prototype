@@ -55,7 +55,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
 	"wall_torch": "Torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
 	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil", "workbench_2": "Hollowoak workbench", "smelter_2": "Hollowoak smelter", "anvil_2": "Hollowoak anvil",
-	"brewing_stand_2": "Hollowoak brewing stand",
+	"brewing_stand_2": "Hollowoak brewing stand", "wall_oak": "Oak wall", "door_oak": "Oak door", "fence_oak": "Oak fence", "gate_oak": "Oak gate", "chest_oak": "Big oak chest",
 	# Getting around: granite, and what Pip sells besides.
 	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
 	"cache_map": "Buried-cache map",
@@ -156,6 +156,8 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"moor_moss": "Damp moss from the moor.",
 	"brewing_stand": "A stand for brewing potions.",
 	"workbench_2": "A bench of oak and iron.", "smelter_2": "A smelter bound in iron.", "anvil_2": "An anvil with a quenching tub.", "brewing_stand_2": "A stand with an iron rack.",
+	"wall_oak": "Oak bound in iron.", "door_oak": "Enemies cannot open it.", "fence_oak": "Joins the fence beside it.", "gate_oak": "Opens and shuts.",
+	"chest_oak": "Holds 35 stacks.",
 	"well": "A stone well.",
 	"swiftfoot": "You walk a little faster for a few minutes.",
 	"ironhide": "Hits hurt a little less for a few minutes.",

@@ -235,6 +235,10 @@ func opener(_key: String) -> String:
 	return ""
 
 
+func short_of(_key: String, _step: int) -> String:
+	return ""
+
+
 func later(_key: String) -> bool:
 	return false
 

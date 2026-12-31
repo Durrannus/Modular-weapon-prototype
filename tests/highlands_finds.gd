@@ -201,11 +201,12 @@ func _other_pairs(st, g, key: String) -> void:
 	_check(st.make(1, key) == "" and gear.boots_of(1) == key and bag.count("mossweave_boots") == 1 and bag.count(key) == 0, "and the other way round the worn pair is made better and the Mossweave Boots stay in the bag")
 	none.call()
 	g.loot.learn(1, "mossweave")
+	var bench := _better_bench(g, 1)
 	var needs: Dictionary = st.needs_of("mossweave_boots")
 	for item in needs:
 		bag.add(str(item), int(needs[item]))
 	gear.kits[1].boots = "wanderer_boots"
-	_check(st.make(1, "mossweave_boots") == "" and gear.boots_of(1) == "wanderer_boots" and bag.count("mossweave_boots") == 1, "making Mossweave Boots takes no pair off your feet")
+	_check(st.make(1, "mossweave_boots", bench) == "" and gear.boots_of(1) == "wanderer_boots" and bag.count("mossweave_boots") == 1, "making Mossweave Boots takes no pair off your feet")
 	none.call()
 	bag.add("stone", 999999)
 	var full: bool = bag.room("mossweave_boots") == 0
@@ -213,7 +214,7 @@ func _other_pairs(st, g, key: String) -> void:
 	bag.slots[0] = ["hide_large", 40]
 	bag.slots[1] = ["moor_moss", 40]
 	bag.slots[2] = ["bog_myrtle", 40]
-	_check(full and st.make(1, "mossweave_boots") == "There is no room in your inventory." and bag.count("hide_large") == 40, "with no room for the new pair it is not made, and nothing is taken (\"%s\")" % st.why_not(1, "mossweave_boots"))
+	_check(full and st.make(1, "mossweave_boots", bench) == "There is no room in your inventory." and bag.count("hide_large") == 40, "with no room for the new pair it is not made, and nothing is taken (\"%s\")" % st.why_not(1, "mossweave_boots", [], bench))
 	none.call()
 
 
@@ -755,3 +756,12 @@ func _saved() -> void:
 	await _frames(4)
 	_check(g.stash_plan.size() >= 3 and not g.stash_plan.any(func(o): return o["tile"] == there) and g.stashes.undone.is_empty(), "an older world gets its own, all tied, none where the players have been digging")
 	await _end(g)
+
+
+## The workbench by the cave made better, with player i beside it: its place.
+func _better_bench(g, i: int) -> int:
+	var spot: Dictionary = g.stations.spot_of("workbench")
+	var place: int = g.stations.place_of(spot["tile"])
+	g.stations.better(place, "workbench_2")
+	g.players[i].global_position = (spot["foot"] as Vector2) * Art.PIXEL + Vector2(0, 26)
+	return place

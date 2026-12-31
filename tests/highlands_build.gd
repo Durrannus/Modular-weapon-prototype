@@ -26,6 +26,7 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const Front := preload("res://scripts/highlands/build_front.gd")
+const Steps := preload("res://scripts/highlands/station_steps.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
@@ -76,13 +77,16 @@ func _run() -> void:
 # --- The table -------------------------------------------------------------------------------
 
 func _table() -> void:
-	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() - 3 and not "ground_torch" in Pieces.ITEMS and Pieces.ITEMS.size() == 17 and not "field_anvil" in Pieces.ITEMS and not "stone" in Pieces.ITEMS, "seventeen pieces, each listed once; the Delver's Field Anvil, raw stone and the torch as it stands in the ground are no items of their own (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
+	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() - 3 and not "ground_torch" in Pieces.ITEMS and Pieces.ITEMS.size() == 25 and not "field_anvil" in Pieces.ITEMS and not "stone" in Pieces.ITEMS, "twenty-five pieces, each listed once; the Delver's Field Anvil, raw stone and the torch as it stands in the ground are no items of their own (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
 	for id in Pieces.ITEMS:
 		_check(Pieces.PIECES.has(id), "%s: a piece" % id)
 		_check(Bag.NAMES.has(id) and Bag.TEXTS.has(id), "%s: its name and its words in the inventory (none for a plain piece since 30 December)" % id)
 		_check(ItemArt.icon(id) != null, "%s: its icon (art/items/%s_icon.png)" % [id, id])
 		_check(id in Tools.USABLE, "%s: goes on the bar" % id)
-		var r: Dictionary = Stations.recipe(id)
+		var r: Dictionary = Stations.recipe(id if Steps.step_of(id) < 2 else Steps.UP + id)
+		if Steps.step_of(id) > 1:      # (a better station: made where the plain one stands, tests/highlands_steps.gd)
+			_check(str(r["gives"]) == "station" and Steps.NEEDS.has(id), "%s: a station made better" % id)
+			continue
 		_check(not r.is_empty() and str(r.get("gives", "")) == "item" and str(r.get("id", "")) == id and int(r.get("n", 0)) >= 1 and Stations.NEEDS.has(id) and not (Stations.NEEDS[id] as Dictionary).is_empty(),
 			"%s: it can be made, and takes something" % id)
 		var info: Dictionary = Pieces.PIECES.get(id, {})

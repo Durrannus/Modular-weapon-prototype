@@ -431,10 +431,21 @@ func _his_tick() -> void:
 func _makes() -> void:
 	var needs: Dictionary = g.stations.needs_of("mossweave_boots")
 	check("made from hide, moor moss and bog myrtle (%s)" % [needs], needs.keys().all(func(id): return Bag.name_of(id) != "") and needs.size() == 3)
-	check("not without them", g.stations.make(0, "mossweave_boots") != "")
+	var spot: Dictionary = g.stations.spot_of("workbench")
+	var bench: int = g.stations.place_of(spot["tile"])
+	var stood: Vector2 = p.global_position
+	p.global_position = (spot["foot"] as Vector2) * Art.PIXEL + Vector2(0, 26)
+	g.stations.screen.kind = "workbench"
+	g.stations.screen.place = bench
+	var plain: Array = g.stations.screen.card_of("mossweave_boots")["needs"]
+	check("a plain workbench shows them with the better one's picture first (%s)" % [plain], plain[0] == ["workbench_2", 1] and plain.size() == 4 and g.stations.screen.mark_of("mossweave_boots")[0] == "not here"
+		and g.stations.make(0, "mossweave_boots", bench) == "You need a better workbench first.")
+	g.stations.better(bench, "workbench_2")
+	check("not without them", g.stations.make(0, "mossweave_boots", bench) != "")
 	for id in needs:
 		g.tools.bag_of(0).add(id, needs[id])
-	check("with them, a pair is made", g.stations.make(0, "mossweave_boots") == "" and g.tools.bag_of(0).count("mossweave_boots") == 1)
+	check("with them, a pair is made", g.stations.make(0, "mossweave_boots", bench) == "" and g.tools.bag_of(0).count("mossweave_boots") == 1)
+	p.global_position = stood
 	check("worn, they are the pair on your feet, and you are no faster", g.gear.boots_on(0, "mossweave_boots") and g.gear.boots_of(0) == "mossweave_boots" and is_equal_approx(g.gear.pace(p), 1.0))
 	var purse: Dictionary = g.loot.purse_data(0)
 	g.loot.purses[0].learned = []

@@ -520,6 +520,8 @@ func slip_name(key: String) -> String:
 func mark_of(key: String) -> Array:
 	if stations.has_it(who, key):
 		return ["have it", Crafted.INK2]
+	if stations.short_of(key, step_here()) != "":
+		return ["not here", Crafted.BAD]
 	if stations.locked(who, key):
 		return ["not yet" if stations.waits(key) != "" else "not taught", Crafted.BAD]
 	if why_not(key) == "":
@@ -659,7 +661,7 @@ func slip_under(_key: String) -> String:
 
 ## One paper slip: what it makes, its name on two lines at most, and how you stand with it.
 func _draw_slip(key: String, r: Rect2, picked: bool, pointed := true) -> void:
-	var untaught: bool = stations.locked(who, key)
+	var untaught: bool = stations.locked(who, key) or stations.short_of(key, step_here()) != ""
 	r = Crafted.slip(root, r, picked, untaught)
 	var better := key.begins_with(Steps.UP)
 	var breaking := key.begins_with(stations.BREAK) or better
@@ -720,6 +722,8 @@ static func against_words(n: Dictionary) -> String:
 func card_of(key: String) -> Dictionary:
 	var w := TAG.size.x - TAG_IN * 2.0
 	var needs := needs_for(key).duplicate()
+	if stations.short_of(key, step_here()) != "":
+		needs = {stations.short_of(key, step_here()): 1}.merged(needs)
 	if stations.opener(key) != "":      # (what opens it, before what it takes; making it never takes that)
 		needs = {stations.opener(key): 1}.merged(needs)
 	var n := numbers_of(key)

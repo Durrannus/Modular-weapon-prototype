@@ -23,6 +23,8 @@ const WOOD := 1                   # a wooden wall
 const STONE := 2                  # a stone wall
 const DOOR := 3                   # the wooden door in a wall running left to right (its tile keeps the wall's top as a lintel)
 const SIDE_DOOR := 4              # the wooden door in a wall running up the screen (seen end on)
+const OAK := 5                    # an oak wall bound in iron (the better workbench's, 31 December 2026)
+const MATS := [WOOD, STONE, OAK]  # what a wall is made of
 # What a tile's entry in `laid` (floors) and `clad` (walls on standing rock) says: WOOD or STONE.
 
 ## Every piece: the item's id -> what it is. "kind": wall (on open ground, or on standing rock beside it), floor,
@@ -63,10 +65,16 @@ const PIECES := {
 	"smelter_2": {"kind": "station"},
 	"anvil_2": {"kind": "station"},
 	"brewing_stand_2": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand_2", "snowy": "brewing_stand_2_snow", "foot": [20, 34], "at": [25, 78], "solid": [44, 16], "block": true},
+	# What the better workbench builds: oak bound in iron (the fence and its gate: build_fence.gd).
+	"wall_oak": {"kind": "wall", "mat": OAK},
+	"door_oak": {"kind": "door"},
+	"fence_oak": {"kind": "thing", "size": [1, 1], "pic": "fence_oak_0", "foot": [20, 30], "at": [20, 65], "shade": 9, "block": true, "fence": "fence"},
+	"gate_oak": {"kind": "thing", "size": [1, 1], "pic": "gate_oak", "foot": [20, 30], "at": [20, 65], "shade": 9, "block": true, "fence": "gate"},
 }
 ## The same ids, in the order the workbench lists them (then the stations, and the goat-hide rug for Pip).
 const ITEMS := ["wall_wood", "wall_stone", "floor_plank", "floor_stone", "door_wood", "wall_torch", "tin_lantern", "table", "chair", "bed", "bedroll",
-	"workbench", "smelter", "anvil", "goat_rug", "brewing_stand", "well", "workbench_2", "smelter_2", "anvil_2", "brewing_stand_2"]
+	"workbench", "smelter", "anvil", "goat_rug", "brewing_stand", "well", "workbench_2", "smelter_2", "anvil_2", "brewing_stand_2",
+	"wall_oak", "door_oak", "fence_oak", "gate_oak"]
 
 
 static func has(id: String) -> bool:
@@ -77,9 +85,14 @@ static func kind_of(id: String) -> String:
 	return str((PIECES.get(id, {}) as Dictionary).get("kind", ""))
 
 
+## Is it built in a row, one beside another (the held button goes on, and nobody bends to put each one down)?
+static func runs(id: String) -> bool:
+	return kind_of(id) in ["wall", "floor", "rock"] or str((PIECES.get(id, {}) as Dictionary).get("fence", "")) == "fence"
+
+
 ## The item a wall (on open ground or on rock) or a floor of this material gives back.
 static func wall_item(mat: int) -> String:
-	return "wall_stone" if mat == STONE else "wall_wood"
+	return "wall_stone" if mat == STONE else ("wall_oak" if mat == OAK else "wall_wood")
 
 
 static func floor_item(mat: int) -> String:
@@ -108,7 +121,7 @@ static func code(walled: Dictionary, x: int, y: int) -> int:
 	return int(walled.get(y * SIZE + x, 0))
 
 
-## The piece itself: 0 nothing, WOOD, STONE, DOOR or SIDE_DOOR.
+## The piece itself: 0 nothing, WOOD, STONE, OAK, DOOR or SIDE_DOOR.
 static func piece(walled: Dictionary, x: int, y: int) -> int:
 	return int(walled.get(y * SIZE + x, 0)) & 7
 
@@ -193,11 +206,11 @@ static func upright(walled: Dictionary, x: int, y: int) -> bool:
 ## A wall's or a door's material: its own, else the wall's beside it, else wood.
 static func mat_of(walled: Dictionary, x: int, y: int) -> int:
 	var c := piece(walled, x, y)
-	if c == WOOD or c == STONE:
+	if c in MATS:
 		return c
 	for d in [[-1, 0], [1, 0], [0, -1], [0, 1]]:
 		var o := piece(walled, x + int(d[0]), y + int(d[1]))
-		if o == WOOD or o == STONE:
+		if o in MATS:
 			return o
 	return WOOD
 

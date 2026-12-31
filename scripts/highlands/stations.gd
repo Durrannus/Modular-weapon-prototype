@@ -112,7 +112,7 @@ const RECIPES := {
 		# Version 137, the Bible's goat-hide rug: Pip teaches bronze for it (folk.gd). Shown once he has asked for it.
 		# "One pair, kept and upgraded through the game ... at the workbench": the pair you have, worn or not, becomes these.
 		{"key": "feathered_boots", "gives": "boots", "id": "feathered_boots", "n": 1},
-		{"key": "mossweave_boots", "gives": "item", "id": "mossweave_boots", "n": 1, "learn": "mossweave", "shown": "learned"},      # (woodcutter.gd)
+		{"key": "mossweave_boots", "gives": "item", "id": "mossweave_boots", "n": 1, "learn": "mossweave", "shown": "learned", "step": 2},      # (woodcutter.gd)
 		{"key": "goat_rug", "gives": "item", "id": "goat_rug", "n": 1, "asked": "rug"},
 	],
 	"anvil": [
@@ -167,6 +167,12 @@ const RECIPES := {
 		{"key": "chest", "gives": "item", "id": "chest", "n": 1},
 		{"key": "brewing_stand", "gives": "item", "id": "brewing_stand", "n": 1},
 		{"key": "well", "gives": "item", "id": "well", "n": 1},
+		# ("step": only at the better one, station_steps.gd)
+		{"key": "wall_oak", "gives": "item", "id": "wall_oak", "n": 4, "step": 2},
+		{"key": "door_oak", "gives": "item", "id": "door_oak", "n": 1, "step": 2},
+		{"key": "fence_oak", "gives": "item", "id": "fence_oak", "n": 4, "step": 2},
+		{"key": "gate_oak", "gives": "item", "id": "gate_oak", "n": 1, "step": 2},
+		{"key": "chest_oak", "gives": "item", "id": "chest_oak", "n": 1, "step": 2},
 	],
 	"hand": [
 		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
@@ -207,6 +213,8 @@ static var NEEDS := {
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
 	"iron_pickaxe": {"iron_bar": 2, "oak_wood": 1}, "iron_axe": {"iron_bar": 2, "oak_wood": 1},      # (oak: the Overseer's, 31 December)
 	"watering_can": {"iron_bar": 2, "oak_wood": 1},      # (the Bible's, 31 December)
+	"wall_oak": {"oak_wood": 2, "iron_bar": 1}, "door_oak": {"oak_wood": 4, "iron_bar": 1}, "fence_oak": {"oak_wood": 2}, "gate_oak": {"oak_wood": 3},
+	"chest_oak": {"oak_wood": 8, "iron_bar": 2},      # (Claude's: as the wooden ones, in oak, bound in iron)
 	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
 	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
 	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
@@ -645,7 +653,7 @@ func all_keys(kind: String, i: int, page := "", step := 1) -> Array:
 		return made_keys(page)
 	var out: Array = first
 	for r in RECIPES.get(kind, []):
-		if int(r.get("step", 1)) > step or r.has("asked") and not _asked_for(str(r["asked"])) or r.has("shown") and not knows(i, str(r["key"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
+		if int(r.get("step", 1)) > step and not (r.has("learn") and knows(i, str(r["key"]))) or r.has("asked") and not _asked_for(str(r["asked"])) or r.has("shown") and not knows(i, str(r["key"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
 			continue
 		out.append(str(r["key"]))
 	if kind == "anvil" and tools != null and i >= 0:
@@ -699,6 +707,13 @@ func waits(key: String) -> String:
 ## The thing that opens what still waits ("" for nothing, or once it is done), for its picture on the card.
 func opener(key: String) -> String:
 	return str(OPENS[str(recipe(key)["after"])]) if waits(key) != "" else ""
+
+
+## The better station a recipe waits for, at one of this step ("" for none). Only what somebody has taught you shows before you have that
+## station (`all_keys`): so nobody looks for it in vain, and the card has that station's picture first in what it takes.
+func short_of(key: String, step: int) -> String:
+	var r := recipe(key)
+	return Steps.id_at(_place_kind(key), int(r["step"])) if int(r.get("step", 1)) > step and str(r["gives"]) != "station" else ""
 
 
 ## Has this been done in the world? "twice": its forge has Rattlecrown's rings (loot.gd). The forest's test yard, which
@@ -843,9 +858,10 @@ func why_not(i: int, key: String, mix: Array = [], place := -1) -> String:
 		return "That cannot be made here."
 	if r.has("perk"):
 		return _delver().why_no_anvil(i) if _delver() != null else "That cannot be made here."
-	if str(r["gives"]) == "station" and (Steps.after(id_at(place)) != str(r["id"]) or not _beside(i, place)) \
-			or int(r.get("step", 1)) > 1 and str(r["gives"]) != "station" and (step_at(_place_kind(key), place) < int(r["step"]) or not _beside(i, place)):
+	if (str(r["gives"]) == "station" or int(r.get("step", 1)) > 1) and not _beside(i, place) or str(r["gives"]) == "station" and Steps.after(id_at(place)) != str(r["id"]):
 		return "That cannot be made here."
+	if short_of(key, step_at(_place_kind(key), place)) != "":
+		return "You need a better %s first." % str(NAMES[_place_kind(key)]).to_lower()
 	if has_it(i, key):
 		if str(r["gives"]) == "part" and not (game.owned[i] is Array):
 			return "This character can use every part already."
