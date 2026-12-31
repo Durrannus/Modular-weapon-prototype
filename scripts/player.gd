@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const FoeHarm := preload("res://scripts/foes/foe_harm.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
+const SteelHelms := preload("res://scripts/highlands/steel_helms.gd")
 const WeaponBuild := preload("res://scripts/weapon/weapon_build.gd")
 ## The player: movement, dodge, aiming, and running the combo the weapon build
 ## produced. Each combo step is one move (slash, stab, lunge, spin, overhead).
@@ -1468,6 +1469,7 @@ func spark_each(most := -1) -> int:
 
 
 var quiver_of := 0          # ... out of this many (another bow's quiver holds another number: the same share is left)
+var arrows_gone := 0        # plain arrows since the last free one (steel_helms.gd)
 var quiver := -1            # shots left (-1: full, worked out from QUIVER when first asked)
 var reload_t := 0.0         # seconds of the reload still to go (0: not reloading)
 var reload_queued := false  # the reload button pressed mid-shot: it starts when the shot ends
@@ -1496,7 +1498,7 @@ func _reloading_bow() -> bool:
 
 ## A plain shot takes one from the quiver; the last one starts the reload.
 func _spend_arrow() -> void:
-	if quiver_most() <= 0:
+	if quiver_most() <= 0 or SteelHelms.spared(self):
 		return
 	quiver = maxi(quiver_left() - 1, 0)
 	if quiver == 0 and reload_t <= 0.0:
@@ -2481,7 +2483,7 @@ func _add_stagger(e, points: float) -> void:
 	var power := maxf(float(stagger_rune["power"]), 1.0)
 	var size := float(stagger_rune["size"])
 	var col: Color = SwingBuild.FITTINGS["stagger"]["color"]
-	var time := SwingBuild.STAGGER_STUN * power
+	var time := SwingBuild.STAGGER_STUN * power * SteelHelms.stun(self)
 	var at: Vector2 = e.global_position
 	for i in stagger_rune["effects"]:
 		_flash_effect(i)
@@ -4002,6 +4004,8 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 		roles.worked_p(self, "punish")      # (it is Punish that made this one a crit)
 	var final := dmg * (crit_times if crit else 1.0)
 	e.take_hit(final, kdir, knock, crit, GHOST_COLOR if ghost else weapon.get("hit_color", Color.WHITE), stun, freeze)
+	if crit and shot == null and not ghost:
+		SteelHelms.crit(self)
 	# (Hot Streak, Achilles Heel and Execution, once it has landed.)
 	if mine:
 		roles.landed(self, e, crit, fin, was_hp)
@@ -4116,6 +4120,7 @@ func lab_changed() -> void:
 
 func on_kill(where: Vector2 = Vector2.INF) -> void:
 	last_kill_pos = where if where != Vector2.INF else global_position
+	SteelHelms.kill(self)
 	_trigger("kill", [])
 
 

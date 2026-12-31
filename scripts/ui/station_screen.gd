@@ -337,23 +337,23 @@ func confirm() -> void:
 	var key := str(made[row])
 	var words := _made_words(key)
 	var lent := lent_of(key)
-	if kind == "brew" and not key.begins_with(Steps.UP):
-		Net.act(stations, "brew", who, [key, shelf.mix, place], func(why): _answer(key, words, lent, str(why)))
+	if not shelf.into(key).is_empty():
+		Net.act(stations, "brew", who, [key, shelf.into(key), place], func(why): _answer(key, words, lent, str(why)))
 	else:
 		Net.act(stations, "make", who, [key, place], func(why): _answer(key, words, lent, str(why)))
 
 
 ## What it takes, what of that comes out of a chest, and why it cannot be made: at the brewing stand with the heather that is in.
 func needs_for(key: String) -> Dictionary:
-	return stations.needs_at(who, key, shelf.mix if kind == "brew" else [], place)
+	return stations.needs_at(who, key, shelf.into(key), place)
 
 
 func lent_of(key: String) -> Dictionary:
-	return stations.from_chests(who, key, shelf.mix if kind == "brew" else [], place)
+	return stations.from_chests(who, key, shelf.into(key), place)
 
 
 func why_not(key: String) -> String:
-	return stations.why_not(who, key, shelf.mix if kind == "brew" else [], place)
+	return stations.why_not(who, key, shelf.into(key), place)
 
 
 ## What came of it ("" it is made, else why not).
@@ -729,12 +729,12 @@ func card_of(key: String) -> Dictionary:
 	var n := numbers_of(key)
 	return {"numbers": n.get("rows", []), "against": Plain.lines(against_words(n), "small", w) if not n.is_empty() else [],
 		"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),
-		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w) + (_more_lines(w) if kind == "brew" else []), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])]), "lit": lit_for(key)}
+		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w) + (_more_lines(w) if not shelf.into(key).is_empty() else []), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])]), "lit": lit_for(key)}
 
 
 ## How many smeltings the coal in the fire still lasts, for a thing the fire is needed for (0: it has to be fed first).
 func lit_for(key: String) -> int:
-	return int(stations.fires.get(place, 0)) if kind == "smelter" and not key.begins_with(Steps.UP) else 0
+	return int(stations.fires.get(place, 0)) if kind == "smelter" and stations.needs_of(key).has("wood") else 0
 
 
 ## What the plants in the heather do besides, for the card.

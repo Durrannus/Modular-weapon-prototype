@@ -44,7 +44,7 @@ const WORLD := 424242
 const TILE := 32.0
 const ROOT := "user://test_kept_saves"
 ## Words that stand beside a number in the game's scripts and are no things: a new one is either one of these or a mistake.
-const WORDS := {"delver.gd": ["tin"], "den_maze.gd": ["arch", "early", "camp", "late", "side", "hole", "deep", "lake"],
+const WORDS := {"goblin_market.gd": ["barrel"], "delver.gd": ["tin"], "den_maze.gd": ["arch", "early", "camp", "late", "side", "hole", "deep", "lake"],
 	"land_painter.gd": ["barrel", "pine_stump"], "waystone_plan.gd": ["quarry"], "forest_places.gd": ["ember_a"], "forest_finds.gd": ["where", "stands"], "forest_plan.gd": ["where"], "world_gen.gd": ["roost", "den", "scrapyard"]}
 
 var fails := 0

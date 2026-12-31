@@ -198,6 +198,8 @@ func _all_stations() -> void:
 			continue
 		for page in Stations.PAGES.get(kind, [""]):
 			for key in st.all_keys(kind, 0, page):
+				if int(Stations.recipe(key).get("step", 1)) > 1 or Stations.recipe(key)["gives"] == "station":
+					continue      # (only at a better station, where it stands: tests/highlands_steps.gd, highlands_steel.gd)
 				if Stations.recipe(key).has("asked") or Stations.recipe(key)["gives"] == "tool":
 					continue
 				bag.set_data([])

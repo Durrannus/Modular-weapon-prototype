@@ -62,8 +62,8 @@ const MOVE_NAMES := {"slash": "slash", "overhead": "overhead",
 ## Copper and bronze are Claude's: a fifth and nearly a half over tin (version 158; a tenth and a quarter from version
 ## 103, 5.5 and 6.25), because Darren wants a boss very hard in tin, hard in copper and tricky in bronze, through what
 ## you wear and wield. Iron is Hollowoak Forest's: 23% over bronze (31 December 2026; the Parts tab's "20 to 25% a
-## metal"; the test arena's 7 until then).
-static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 6.0, "bronze": 7.25, "iron": 8.9}
+## metal"; the test arena's 7 until then), and steel, of the same land, 22% over iron.
+static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 6.0, "bronze": 7.25, "iron": 8.9, "steel": 10.9}
 
 ## In the prototype every iron shape has two slots: slots come from a blade's
 ## tier, never from its shape.
@@ -96,6 +96,9 @@ static var BLADES := {
 	"wrought_sabre": {"name": "Iron Sabre", "shape": "sabre", "metal": "iron", "slots": 1, "element": "", "art": "iron_sabre"},
 	"wrought_broadsword": {"name": "Iron Broadsword", "shape": "broadsword", "metal": "iron", "slots": 1, "element": "", "art": "iron_broadsword"},
 	"wrought_falchion": {"name": "Iron Falchion", "shape": "falchion", "metal": "iron", "slots": 1, "element": "", "art": "iron_falchion"},
+	"steel_sabre": {"name": "Steel Sabre", "shape": "sabre", "metal": "steel", "slots": 1, "element": ""},
+	"steel_broadsword": {"name": "Steel Broadsword", "shape": "broadsword", "metal": "steel", "slots": 1, "element": ""},
+	"steel_falchion": {"name": "Steel Falchion", "shape": "falchion", "metal": "steel", "slots": 1, "element": ""},
 	# A Highlands unique (legendary; the art thread's of 11 December). What the four do: weapon/unique_fx.gd.
 	"faultline_blade": {"name": "Faultline Blade", "shape": "falchion", "metal": "bronze", "slots": 2, "element": "",
 		"found": "legendary", "art": "faultline_blade@legendary",
@@ -223,6 +226,9 @@ static var LIMBS := {
 	"wrought_shortbow": {"name": "Iron Shortbow", "shape": "shortbow", "metal": "iron", "slots": 1, "art": "iron_shortbow"},
 	"wrought_flatbow": {"name": "Iron Flatbow", "shape": "flatbow", "metal": "iron", "slots": 1, "art": "iron_flatbow"},
 	"wrought_warbow": {"name": "Iron Warbow", "shape": "warbow", "metal": "iron", "slots": 1, "art": "iron_warbow"},
+	"steel_shortbow": {"name": "Steel Shortbow", "shape": "shortbow", "metal": "steel", "slots": 1},
+	"steel_flatbow": {"name": "Steel Flatbow", "shape": "flatbow", "metal": "steel", "slots": 1},
+	"steel_warbow": {"name": "Steel Warbow", "shape": "warbow", "metal": "steel", "slots": 1},
 	# A Highlands unique (legendary).
 	"cliffstone_limbs": {"name": "Cliffstone Limbs", "metal": "bronze", "shape": "recurve", "slots": 2, "found": "legendary",
 		"art": "cliffstone_limbs@legendary",
@@ -240,6 +246,7 @@ static var BOW_GRIPS := {
 	"copper_bow_grip": {"name": "Copper Wrapped Grip", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_bow_grip": {"name": "Bronze Wrapped Grip", "slots": 1, "metal": "bronze", "made": "grip"},
 	"iron_bow_grip": {"name": "Iron Wrapped Grip", "slots": 1, "metal": "iron", "made": "grip"},
+	"steel_bow_grip": {"name": "Steel Wrapped Grip", "slots": 1, "metal": "steel", "made": "grip"},
 }
 const BOW_GRIP_ORDER := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
 
@@ -269,6 +276,7 @@ static var ARROWS := {
 	"iron_barbed": {"name": "Iron Barbed Arrows", "metal": "iron", "type": "barbed"},
 	"copper_arrows": {"name": "Copper Arrows", "metal": "copper", "type": "plain"},
 	"bronze_arrows": {"name": "Bronze Arrows", "metal": "bronze", "type": "plain"},
+	"steel_arrows": {"name": "Steel Arrows", "metal": "steel", "type": "plain"},
 }
 ## (What the arena offers: since version 101 the iron ones, plain and the four heads. The forge lists every kind as ALL_ARROWS.)
 const ARROW_ORDER := ["iron_arrows", "iron_broadhead", "iron_bodkin", "iron_fletched", "iron_barbed"]
@@ -360,6 +368,9 @@ static var HEADS := {
 	"wrought_maul": {"name": "Iron Maul", "shape": "maul", "metal": "iron", "slots": 1, "art": "iron_maul"},
 	"wrought_warhammer": {"name": "Iron Warhammer", "shape": "warhammer", "metal": "iron", "slots": 1, "art": "iron_warhammer"},
 	"wrought_spiked": {"name": "Iron Spiked Hammer", "shape": "spiked", "metal": "iron", "slots": 1, "art": "iron_spiked"},
+	"steel_maul": {"name": "Steel Maul", "shape": "maul", "metal": "steel", "slots": 1},
+	"steel_warhammer": {"name": "Steel Warhammer", "shape": "warhammer", "metal": "steel", "slots": 1},
+	"steel_spiked": {"name": "Steel Spiked Hammer", "shape": "spiked", "metal": "steel", "slots": 1},
 	# A Highlands unique (legendary).
 	"cairn_head": {"name": "Cairn Head", "shape": "maul", "metal": "bronze", "slots": 2, "found": "legendary", "art": "cairn_head@legendary",
 		"desc": "Swing, swing, slam: what Bulwark blocks goes back at whoever dealt it. Two seats.",
@@ -376,6 +387,7 @@ static var HAFTS := {
 	"copper_haft": {"name": "Copper Plain Haft", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_haft": {"name": "Bronze Plain Haft", "slots": 1, "metal": "bronze", "made": "grip"},
 	"iron_haft": {"name": "Iron Plain Haft", "slots": 1, "metal": "iron", "made": "grip"},
+	"steel_haft": {"name": "Steel Plain Haft", "slots": 1, "metal": "steel", "made": "grip"},
 }
 const HAFT_ORDER := ["wooden_haft", "bound_haft", "studded_haft"]
 
@@ -390,6 +402,7 @@ static var WEIGHTS := {
 	"copper_weight": {"name": "Copper Plain Weight", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_weight": {"name": "Bronze Plain Weight", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
 	"iron_weight": {"name": "Iron Plain Weight", "metal": "iron", "made": "butt", "color": Color("#87837a")},
+	"steel_weight": {"name": "Steel Plain Weight", "metal": "steel", "made": "butt", "color": Color("#93a7b9")},
 }
 const WEIGHT_ORDER := ["plain_weight", "keen_weight", "heavy_weight", "light_weight"]
 
@@ -520,6 +533,9 @@ static var STAFF_HEADS := {
 	"wrought_apprentice": {"name": "Iron Crook", "shape": "apprentice", "metal": "iron", "slots": 1, "art": "iron_apprentice"},
 	"wrought_fork": {"name": "Iron Fork", "shape": "fork", "metal": "iron", "slots": 1, "art": "iron_fork"},
 	"wrought_knot": {"name": "Iron Knot", "shape": "knot", "metal": "iron", "slots": 1, "art": "iron_knot"},
+	"steel_apprentice": {"name": "Steel Crook", "shape": "apprentice", "metal": "steel", "slots": 1},
+	"steel_fork": {"name": "Steel Fork", "shape": "fork", "metal": "steel", "slots": 1},
+	"steel_knot": {"name": "Steel Knot", "shape": "knot", "metal": "steel", "slots": 1},
 }
 ## (The storm head is not in it: it is in the lab only, version 101.)
 const STAFF_HEAD_ORDER := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
@@ -533,6 +549,7 @@ static var SHAFTS := {
 	"copper_shaft": {"name": "Copper Plain Shaft", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_shaft": {"name": "Bronze Plain Shaft", "slots": 1, "metal": "bronze", "made": "grip"},
 	"iron_shaft": {"name": "Iron Plain Shaft", "slots": 1, "metal": "iron", "made": "grip"},
+	"steel_shaft": {"name": "Steel Plain Shaft", "slots": 1, "metal": "steel", "made": "grip"},
 }
 const SHAFT_ORDER := ["wooden_shaft", "carved_shaft", "twisted_shaft"]
 
@@ -547,6 +564,7 @@ static var CAPS := {
 	"copper_cap": {"name": "Copper End Cap", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_cap": {"name": "Bronze End Cap", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
 	"iron_cap": {"name": "Iron End Cap", "metal": "iron", "made": "butt", "color": Color("#87837a")},
+	"steel_cap": {"name": "Steel End Cap", "metal": "steel", "made": "butt", "color": Color("#93a7b9")},
 }
 const CAP_ORDER := ["plain_cap", "keen_cap", "heavy_cap", "light_cap"]
 
@@ -571,6 +589,7 @@ static var CRYSTALS := {
 	"iron_ring": {"name": "Iron Ring Crystal", "metal": "iron", "type": "ring", "color": Color("#ffec98")},
 	"copper_crystal": {"name": "Copper-bound Crystal", "metal": "copper", "type": "point", "color": Color("#ffec98")},
 	"bronze_crystal": {"name": "Bronze-bound Crystal", "metal": "bronze", "type": "point", "color": Color("#ffec98")},
+	"steel_crystal": {"name": "Steel-bound Crystal", "metal": "steel", "type": "point", "color": Color("#d0dcd8")},
 	# A Highlands unique (legendary). Its two seats are the staff's head's: with it a head gives at least two.
 	"geode_crystal": {"name": "Geode Crystal", "metal": "bronze", "type": "point", "color": Color("#c8a0e8"), "found": "legendary",
 		"head_seats": 2,
@@ -682,9 +701,9 @@ static func kit_owned(kit: Dictionary) -> Array:
 
 ## What the anvil makes (the 9 December plan, version 121; it was every type in every metal since version 103): each
 ## weapon's three middle head types, its one grip-type part and its one pommel-type part in each of the Highlands'
-## metals and in iron, and a bow's plain arrows and a staff's plain crystal. Bronze waits for Pip's blueprint (stations.gd). The
+## metals, in iron and in steel, and a bow's plain arrows and a staff's plain crystal. Bronze waits for Pip's blueprint (stations.gd). The
 ## other three head types of each weapon, and every other grip and pommel-type part, are found (BASES).
-const CRAFT_METALS := ["tin", "copper", "bronze", "iron"]
+const CRAFT_METALS := ["tin", "copper", "bronze", "iron", "steel"]
 const CRAFT_HEADS := {"sword": ["sabre", "broadsword", "falchion"], "bow": ["shortbow", "flatbow", "warbow"],
 	"hammer": ["maul", "warhammer", "spiked"], "staff": ["apprentice", "fork", "knot"]}
 ## (The ids' endings: tin_grip, copper_knob, bronze_bow_grip. A bow's string is the workbench's gut string.)
@@ -840,12 +859,12 @@ static var STAT := {"crit": 0.05, "crit_damage": 0.15, "speed": 0.05, "reach": 0
 	"flight": 0.1, "reload": 0.15, "mana_regen": 0.15, "max_mana": 0.1, "size": 0.1, "impact": 0.1, "knock": 0.15}
 ## What a crafted grip-type part gives in each metal (attack speed) and a crafted pommel-type part (crit chance): the
 ## Bible's "a fixed bonus that grows with the metal".
-static var FIT_SPEED := {"tin": 0.0, "copper": 0.02, "bronze": 0.04, "iron": 0.06}
-static var FIT_CRIT := {"tin": 0.0, "copper": 0.01, "bronze": 0.02, "iron": 0.03}
+static var FIT_SPEED := {"tin": 0.0, "copper": 0.02, "bronze": 0.04, "iron": 0.06, "steel": 0.08}
+static var FIT_CRIT := {"tin": 0.0, "copper": 0.01, "bronze": 0.02, "iron": 0.03, "steel": 0.04}
 ## How much of a lean or a stat a found part of each hidden metal gives. (The metals' damage against bronze's until
-## version 158; kept as it was then, so harder-hitting bronze did not make tin and copper finds give less. Iron is one
-## step more; only the smith makes a find of it so far: reforge.gd.)
-const FOUND_SHARE := {"tin": 0.8, "copper": 0.88, "bronze": 1.0, "iron": 1.12}
+## version 158; kept as it was then, so harder-hitting bronze did not make tin and copper finds give less. Iron and
+## steel are one step more each; only the smith makes a find of it so far: reforge.gd.)
+const FOUND_SHARE := {"tin": 0.8, "copper": 0.88, "bronze": 1.0, "iron": 1.12, "steel": 1.24}
 ## An epic's suffix (Darren's: Stone, Wind, Might, Haste, the Anchor, Restlessness, Grit, Plenty, Precision, Fury,
 ## Swiftness; the rest Claude's).
 const EFFECT_NAMES := {"earth": "of Stone", "wind": "of Wind", "damage": "of Might",
@@ -1502,6 +1521,7 @@ static var GRIPS := {
 	"copper_grip": {"name": "Copper Rope-Wrapped Grip", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_grip": {"name": "Bronze Rope-Wrapped Grip", "slots": 1, "metal": "bronze", "made": "grip"},
 	"iron_grip": {"name": "Iron Rope-Wrapped Grip", "slots": 1, "metal": "iron", "made": "grip"},
+	"steel_grip": {"name": "Steel Rope-Wrapped Grip", "slots": 1, "metal": "steel", "made": "grip"},
 }
 const GRIP_ORDER := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
 
@@ -1517,6 +1537,7 @@ static var POMMELS := {
 	"copper_knob": {"name": "Copper Knob", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_knob": {"name": "Bronze Knob", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
 	"iron_knob": {"name": "Iron Knob", "metal": "iron", "made": "butt", "color": Color("#87837a")},
+	"steel_knob": {"name": "Steel Knob", "metal": "steel", "made": "butt", "color": Color("#93a7b9")},
 }
 const POMMEL_ORDER := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel"]
 

@@ -1012,10 +1012,10 @@ func _whole() -> void:
 			if Pieces.kind_of(o) in ["floor", "torch"]:
 				continue
 			var may: bool = b.why_not(o, at, me) == ""
-			if may != (a == "table" and o == "tin_lantern"):
+			if may != (a == "table" and o == "tin_lantern" or Pieces.kind_of(a) == "wall" and Pieces.kind_of(o) == "wall" and a != o):
 				over.append("%s on %s" % [o, a])
 		b.take_down(b._built_on(at, me))
-	_check(over.is_empty(), "nothing goes on top of anything else, but a lantern on a table (%s)" % str(over))
+	_check(over.is_empty(), "nothing goes on top of anything else, but a lantern on a table, and one kind of wall in another's place (%s)" % str(over))
 	b.put("wall_wood", at)
 	_check(b.put("wall_torch", at, at + Vector2i(1, 0)) == "" and b.why_not("wall_wood", at + Vector2i(1, 0)) == "A torch hangs here", "no wall is built over a torch")
 	await _leave(g)

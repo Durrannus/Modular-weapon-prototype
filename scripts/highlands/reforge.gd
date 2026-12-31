@@ -37,7 +37,7 @@ const WHAT := {KIND: "a better metal for a part you have"}
 const PAGES := {KIND: ["sword", "bow", "hammer", "staff"]}
 const PAGE_NAMES := {"sword": "Swords", "bow": "Bows", "hammer": "Hammers", "staff": "Staffs"}
 const BREAK := "break:"                      # (no such rows here)
-const STEP := {"copper": 1, "bronze": 2, "iron": 3}     # what a found part's Memory is multiplied by
+const STEP := {"copper": 1, "bronze": 2, "iron": 3, "steel": 4}     # what a found part's Memory is multiplied by
 
 static var MEMORY := {"common": 40, "rare": 80, "epic": 120}
 static var LESS := 0.33                      # with the tongs: this much less of everything

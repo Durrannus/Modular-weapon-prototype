@@ -103,6 +103,7 @@ const RECIPES := {
 		{"key": "copper_bar", "gives": "item", "id": "copper_bar", "n": 1},
 		{"key": "bronze_bar", "gives": "item", "id": "bronze_bar", "n": 2, "learn": "bronze"},
 		{"key": "iron_bar", "gives": "item", "id": "iron_bar", "n": 1, "after": "twice"},
+		{"key": "steel_bar", "gives": "item", "id": "steel_bar", "n": 1, "step": 2},
 	],
 	"workbench": [
 		# (The Hide Pack and the Hide Satchel are sewn by Pip now, in his shop: pips_wares.gd.)
@@ -137,6 +138,13 @@ const RECIPES := {
 		{"key": "iron_guard_helm", "gives": "item", "id": "iron_guard_helm", "n": 1},
 		{"key": "iron_cuirass", "gives": "item", "id": "iron_cuirass", "n": 1},
 		{"key": "iron_legplates", "gives": "item", "id": "iron_legplates", "n": 1},
+		{"key": "steel_sword_helm", "gives": "item", "id": "steel_sword_helm", "n": 1, "step": 2},
+		{"key": "steel_hammer_helm", "gives": "item", "id": "steel_hammer_helm", "n": 1, "step": 2},
+		{"key": "steel_bow_helm", "gives": "item", "id": "steel_bow_helm", "n": 1, "step": 2},
+		{"key": "steel_staff_helm", "gives": "item", "id": "steel_staff_helm", "n": 1, "step": 2},
+		{"key": "steel_guard_helm", "gives": "item", "id": "steel_guard_helm", "n": 1, "step": 2},
+		{"key": "steel_cuirass", "gives": "item", "id": "steel_cuirass", "n": 1, "step": 2},
+		{"key": "steel_legplates", "gives": "item", "id": "steel_legplates", "n": 1, "step": 2},
 		{"key": "tin_pickaxe", "gives": "tool", "id": "pickaxe", "make": "tin"},
 		{"key": "tin_axe", "gives": "tool", "id": "axe", "make": "tin"},
 		{"key": "copper_pickaxe", "gives": "tool", "id": "pickaxe", "make": "copper"},
@@ -145,6 +153,8 @@ const RECIPES := {
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
 		{"key": "iron_pickaxe", "gives": "tool", "id": "pickaxe", "make": "iron"},
 		{"key": "iron_axe", "gives": "tool", "id": "axe", "make": "iron"},
+		{"key": "steel_pickaxe", "gives": "tool", "id": "pickaxe", "make": "steel", "learn": "steel_tools", "shown": "learned", "step": 2},      # (steel_lesson.gd)
+		{"key": "steel_axe", "gives": "tool", "id": "axe", "make": "steel", "learn": "steel_tools", "shown": "learned", "step": 2},
 		{"key": "watering_can", "gives": "item", "id": "watering_can", "n": 1, "learn": "watering_can", "shown": "learned"},      # (woodcutter.gd; what is done with it: farm.gd)
 	],
 	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
@@ -184,12 +194,14 @@ const RECIPES := {
 		{"key": "ironhide", "gives": "item", "id": "ironhide", "n": 1},
 		{"key": "mending", "gives": "item", "id": "mending", "n": 1},
 		{"key": "night_eye", "gives": "item", "id": "night_eye", "n": 1},
+		{"key": "poison_cure", "gives": "item", "id": "poison_cure", "n": 1, "step": 2},      # (as the herbalist's)
 	],
 }
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
 static var NEEDS := {
 	# (Base building: the smelter burns wood, a piece for each smelting. The Bible's "Crafting": wood as its fuel.)
 	"tin_bar": {"tin_ore": 2, "wood": 1}, "copper_bar": {"copper_ore": 2, "wood": 1}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1, "wood": 1}, "iron_bar": {"iron_ore": 2, "wood": 1},
+	"steel_bar": {"iron_bar": 1, "coal": 2},      # (the coal that goes into it burns too: no other fuel)
 	"wall_wood": {"wood": 2}, "wall_stone": {"stone": 4}, "floor_plank": {"wood": 1}, "floor_stone": {"stone": 2}, "door_wood": {"wood": 6},
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
@@ -208,16 +220,23 @@ static var NEEDS := {
 	"iron_bow_helm": {"iron_bar": 4, "hide_large": 1}, "iron_staff_helm": {"iron_bar": 4, "hide_large": 1},
 	"iron_guard_helm": {"iron_bar": 4, "goat_horn": 1},
 	"iron_cuirass": {"iron_bar": 6, "goat_horn": 1}, "iron_legplates": {"iron_bar": 4, "goat_horn": 1},
+	# (Steel: the same again.)
+	"steel_sword_helm": {"steel_bar": 4, "goat_horn": 1}, "steel_hammer_helm": {"steel_bar": 4, "goat_horn": 1},
+	"steel_bow_helm": {"steel_bar": 4, "hide_large": 1}, "steel_staff_helm": {"steel_bar": 4, "hide_large": 1},
+	"steel_guard_helm": {"steel_bar": 4, "goat_horn": 1},
+	"steel_cuirass": {"steel_bar": 6, "goat_horn": 1}, "steel_legplates": {"steel_bar": 4, "goat_horn": 1},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
 	"iron_pickaxe": {"iron_bar": 2, "oak_wood": 1}, "iron_axe": {"iron_bar": 2, "oak_wood": 1},      # (oak: the Overseer's, 31 December)
+	"steel_pickaxe": {"steel_bar": 2, "oak_wood": 1}, "steel_axe": {"steel_bar": 2, "oak_wood": 1},      # (Darren, 31 December: "just keep as now")
 	"watering_can": {"iron_bar": 2, "oak_wood": 1},      # (the Bible's, 31 December)
 	"wall_oak": {"oak_wood": 2, "iron_bar": 1}, "door_oak": {"oak_wood": 4, "iron_bar": 1}, "fence_oak": {"oak_wood": 2}, "gate_oak": {"oak_wood": 3},
 	"chest_oak": {"oak_wood": 8, "iron_bar": 2},      # (Claude's: as the wooden ones, in oak, bound in iron)
 	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
 	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
 	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
+	"poison_cure": {"water_bottle": 1, "bog_myrtle": 2, "coltsfoot": 1},      # (Claude's: forest plants, no heather)
 }
 ## The anvil's pages (version 103): "" is its armour and tools (and breaking armour down); the rest are weapon parts in
 ## every metal, by what they are (`made_keys`). Other stations have one page.
@@ -232,7 +251,7 @@ static var PART_NEEDS := {
 	"grip": {"bar": 1, "wood": 1}, "butt": {"bar": 1},
 }
 
-## What an iron part takes in place of it (Claude's: as the iron tools).
+## What an iron or a steel part takes in place of it (Claude's: as their tools).
 const OF_THE_FOREST := {"wood": "oak_wood"}
 
 ## What a locked recipe waits for, by what it needs taught (version 137: Pip teaches bronze for a goat-hide rug).
@@ -247,7 +266,7 @@ const COAL_FROM := 2              # the smelter's step from which it burns coal
 static var COAL_LASTS := 4        # how many smeltings a piece of coal lasts (a piece of wood: one)
 ## A metal of a later biome, and what is done in the world before anybody goes there. Until then a station does not count
 ## its recipes among the ones still to be found ("9 more"), and the smith says nothing of it (reforge.gd).
-const LATER := {"iron": "twice"}
+const LATER := {"iron": "twice", "steel": "twice"}
 static var SCRAP_BARS := 1        # tin bars a piece of scrap armour breaks down into (it was never made from bars)
 const BREAK := "break:"           # a break-down row's key: "break:tin_mail"
 
@@ -495,17 +514,19 @@ static func _add_made(id: String, page: String, metal: String) -> void:
 	var r := {"key": id, "gives": "part", "id": id, "page": page, "metal": metal}
 	if metal == "bronze":
 		r["learn"] = "bronze"
+	elif metal == "steel":
+		r["step"] = 2                # (at the better anvil)
 	_made[id] = r
 
 
 ## The keys one of the anvil's weapon pages lists, top first: tin, then copper, then bronze, each in the order of
-## its types.
-static func made_keys(page: String) -> Array:
+## its types. `step`: only what an anvil of that step makes.
+static func made_keys(page: String, step := 99) -> Array:
 	var out: Array = []
 	for metal in SwingBuild.CRAFT_METALS:
 		for id in made_recipes():
 			var r: Dictionary = _made[id]
-			if str(r["page"]) == page and str(r["metal"]) == metal:
+			if str(r["page"]) == page and str(r["metal"]) == metal and int(r.get("step", 1)) <= step:
 				out.append(id)
 	return out
 
@@ -535,7 +556,7 @@ static func needs_of(key: String) -> Dictionary:
 		var out := {}
 		var want: Dictionary = PART_NEEDS.get(str(r.get("needs", r["page"])), {})
 		for item in want:
-			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(OF_THE_FOREST.get(str(item), item)) if str(r["metal"]) == "iron" else str(item)] = int(want[item])
+			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(OF_THE_FOREST.get(str(item), item)) if LATER.has(str(r["metal"])) else str(item)] = int(want[item])
 		return out
 	return NEEDS.get(key, {})
 
@@ -650,7 +671,7 @@ func all_keys(kind: String, i: int, page := "", step := 1) -> Array:
 	if RECIPES.has(page):
 		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
 	elif page != "":
-		return made_keys(page)
+		return made_keys(page, step)
 	var out: Array = first
 	for r in RECIPES.get(kind, []):
 		if int(r.get("step", 1)) > step and not (r.has("learn") and knows(i, str(r["key"]))) or r.has("asked") and not _asked_for(str(r["asked"])) or r.has("shown") and not knows(i, str(r["key"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):

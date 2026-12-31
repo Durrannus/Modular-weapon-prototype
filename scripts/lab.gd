@@ -75,7 +75,7 @@ const SCRIPTS := {
 	"charts": "res://scripts/highlands/charts.gd",
 	"packs": "res://scripts/ui/pack_screen.gd",
 	"tools": "res://scripts/highlands/tools.gd",
-	"stations": "res://scripts/highlands/stations.gd",
+	"stations": "res://scripts/highlands/stations.gd", "station_steps": "res://scripts/highlands/station_steps.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
 	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "traces": "res://scripts/highlands/traces.gd", "near": "res://scripts/highlands/near_chests.gd",
 	"settle": "res://scripts/highlands/settle.gd",
@@ -216,6 +216,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Copper", "build:METALS/copper", "", 0.25, 0.25, 500.0)
 	_add(p, g, "Bronze", "build:METALS/bronze", "", 0.25, 0.25, 500.0)
 	_add(p, g, "Iron", "build:METALS/iron", "", 0.1, 0.1, 500.0)
+	_add(p, g, "Steel", "build:METALS/steel", "", 0.1, 0.1, 500.0)
 	g = "The chain of three"
 	_add(p, g, "The third hit, against a normal hit", _moves("power", 1.1), "%", 0.05, 0.5, 5.0, "chain_finisher")
 	_add(p, g, "A quick attack takes", _moves("time", 0.36), "s", 0.01, 0.26, 1.0, "chain_light")
@@ -650,6 +651,7 @@ static func _build_rows() -> void:
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of an iron tool counts as", "tools:POWER/iron", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a steel tool counts as", "tools:POWER/steel", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)
@@ -1246,6 +1248,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Bars for a cuirass", "stations:NEEDS/bronze_cuirass/bronze_bar", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for legplates", "stations:NEEDS/bronze_legplates/bronze_bar", "n", 1.0, 1.0, 20.0)
 	_iron_rows(p)
+	_steel_rows(p)
+	_step_rows(p)
 	_split_rows(p)
 	_rival_rows(p)
 	g = "Finding accessories"
@@ -1450,6 +1454,49 @@ static func _iron_rows(p: String) -> void:
 		"stations:NEEDS/iron_staff_helm/iron_bar", "stations:NEEDS/iron_guard_helm/iron_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a cuirass", "stations:NEEDS/iron_cuirass/iron_bar", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for legplates", "stations:NEEDS/iron_legplates/iron_bar", "n", 1.0, 1.0, 20.0)
+
+
+## Steel (31 December 2026): as iron's, and the one thing more each helm does (steel_helms.gd).
+static func _steel_rows(p: String) -> void:
+	var g := "Steel"
+	_add(p, g, "Iron bars for a bar", "stations:NEEDS/steel_bar/iron_bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Coal for a bar", "stations:NEEDS/steel_bar/coal", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Steel bars for a pickaxe or an axe", ["stations:NEEDS/steel_pickaxe/steel_bar", "stations:NEEDS/steel_axe/steel_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "... and oak wood", ["stations:NEEDS/steel_pickaxe/oak_wood", "stations:NEEDS/steel_axe/oak_wood"], "n", 1.0, 0.0, 20.0)
+	for piece in [["Sword helm", "sword_helm"], ["Hammer helm", "hammer_helm"], ["Bow helm", "bow_helm"], ["Staff helm", "staff_helm"], ["Guard helm", "guard_helm"],
+			["Cuirass", "cuirass"], ["Legplates", "legplates"]]:
+		_add(p, g, "%s: defence" % piece[0], "armour:DEFENCE/steel_%s" % piece[1], "n", 1.0, 0.0, 90.0)
+	_add(p, g, "Sword helm: more crit chance", "armour_gifts:MUCH/steel_sword_helm", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "... a crit fills this much of Focus", "armour_gifts:MORE_MUCH/steel_sword_helm", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hammer helm: more knockback", "armour_gifts:MUCH/steel_hammer_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "... stuns last longer by", "armour_gifts:MORE_MUCH/steel_hammer_helm", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "Bow helm: faster reload", "armour_gifts:MUCH/steel_bow_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "... one arrow free in every", "armour_gifts:MORE_MUCH/steel_bow_helm", "n", 1.0, 0.0, 50.0)
+	_add(p, g, "Staff helm: faster mana", "armour_gifts:MUCH/steel_staff_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "... a kill gives back this much mana", "armour_gifts:MORE_MUCH/steel_staff_helm", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Guard helm: poison and roots wear off, times as fast", "armour_gifts:MORE_MUCH/steel_guard_helm", "", 0.25, 1.0, 10.0)
+	_add(p, g, "Bars for a helm", ["stations:NEEDS/steel_sword_helm/steel_bar", "stations:NEEDS/steel_hammer_helm/steel_bar", "stations:NEEDS/steel_bow_helm/steel_bar",
+		"stations:NEEDS/steel_staff_helm/steel_bar", "stations:NEEDS/steel_guard_helm/steel_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a cuirass", "stations:NEEDS/steel_cuirass/steel_bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for legplates", "stations:NEEDS/steel_legplates/steel_bar", "n", 1.0, 1.0, 20.0)
+
+
+## What each better station takes (station_steps.gd), and what only they make.
+static func _step_rows(p: String) -> void:
+	var g := "Better stations"
+	for r in [["Workbench", "workbench_2", [["iron bars", "iron_bar"], ["oak wood", "oak_wood"]]], ["Smelter", "smelter_2", [["iron bars", "iron_bar"], ["stone", "stone"], ["coal", "coal"]]],
+			["Anvil", "anvil_2", [["iron bars", "iron_bar"], ["oak wood", "oak_wood"]]], ["Brewing stand", "brewing_stand_2", [["iron bars", "iron_bar"], ["oak wood", "oak_wood"]]]]:
+		for item in r[2]:
+			_add(p, g, "%s: %s" % [r[0], item[0]], "station_steps:NEEDS/%s/%s" % [r[1], item[1]], "n", 1.0, 0.0, 99.0)
+	_add(p, g, "A piece of coal lasts so many smeltings", "stations:COAL_LASTS", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Four oak walls: oak wood", "stations:NEEDS/wall_oak/oak_wood", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Oak door: oak wood", "stations:NEEDS/door_oak/oak_wood", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Four oak fences: oak wood", "stations:NEEDS/fence_oak/oak_wood", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Oak gate: oak wood", "stations:NEEDS/gate_oak/oak_wood", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Big oak chest: oak wood", "stations:NEEDS/chest_oak/oak_wood", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "... and iron bars", "stations:NEEDS/chest_oak/iron_bar", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Poison cure: bog myrtle", "stations:NEEDS/poison_cure/bog_myrtle", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "... and coltsfoot", "stations:NEEDS/poison_cure/coltsfoot", "n", 1.0, 0.0, 20.0)
 
 
 ## The goblin who takes the Memory you dropped (memory_rival.gd).

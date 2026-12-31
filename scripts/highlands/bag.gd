@@ -39,12 +39,12 @@ const PACKS := [
 ]
 
 ## What can be carried in stacks so far, in the order the screen lists it.
-const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "iron_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
+const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "iron_bar", "steel_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
 	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone",
 	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot", "herb_satchel", "mossweave_boots",
 	"iron_hoe", "watering_can"] + FarmPlants.SEEDS
-const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar", "iron_bar": "Iron bar",
+const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar", "iron_bar": "Iron bar", "steel_bar": "Steel bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "blank_stone": "Blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
@@ -81,7 +81,7 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"tin_bar": "A bar of smelted tin.", "copper_bar": "A bar of smelted copper.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
 	"bronze_bar": "Copper and tin, smelted together.",
-	"iron_bar": "A bar of smelted iron.",
+	"iron_bar": "A bar of smelted iron.", "steel_bar": "Iron and coal, smelted together.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	# Version 124 (Darren, 14 December): the hoard's one stone is carried to the forge and handed in for everybody.
 	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",

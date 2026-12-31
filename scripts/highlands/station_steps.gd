@@ -18,8 +18,8 @@ const UP := "up:"                 # an upgrade's recipe: "up:" and what it becom
 const STEPS := {
 	"workbench": [{"id": "workbench_2", "land": "Hollowoak", "more": "New: oak walls, doors and fences, a big chest."}],
 	"smelter": [{"id": "smelter_2", "land": "Hollowoak", "more": "New: steel. Burns coal, which lasts longer."}],
-	"anvil": [{"id": "anvil_2", "land": "Hollowoak", "more": "New: steel armour and tools."}],
-	"brew": [{"id": "brewing_stand_2", "land": "Hollowoak", "more": "New: the forest's potions."}],
+	"anvil": [{"id": "anvil_2", "land": "Hollowoak", "more": "New: steel weapons and armour."}],
+	"brew": [{"id": "brewing_stand_2", "land": "Hollowoak", "more": "New: a cure for poison."}],
 }
 const PLAIN := {"brew": "brewing_stand"}      # (the id of a station's first step, where it is not the station's own name)
 ## What each step takes (the lab has them; Darren's thumbs up on these, 31 December).

@@ -64,15 +64,24 @@ const PIECES := {
 	"iron_guard_helm": {"name": "Iron guard helm", "slot": "head", "make": "iron", "text": "The thickest of the five."},
 	"iron_cuirass": {"name": "Iron cuirass", "slot": "body", "make": "iron", "text": "Heavy iron plate."},
 	"iron_legplates": {"name": "Iron legplates", "slot": "legs", "make": "iron", "text": "Iron thigh, knee and shin plates."},
+	# Steel (31 December 2026): the same seven; each helm does one thing more (armour_gifts.gd).
+	"steel_sword_helm": {"name": "Steel sword helm", "slot": "head", "make": "steel", "text": "Crit, with a sword. Crits build Focus."},
+	"steel_hammer_helm": {"name": "Steel hammer helm", "slot": "head", "make": "steel", "text": "Harder shoves, with a hammer. Stuns last longer."},
+	"steel_bow_helm": {"name": "Steel bow helm", "slot": "head", "make": "steel", "text": "Faster reloads, with a bow. Every fifth arrow is free."},
+	"steel_staff_helm": {"name": "Steel staff helm", "slot": "head", "make": "steel", "text": "Faster mana, with a staff. A kill gives some back."},
+	"steel_guard_helm": {"name": "Steel guard helm", "slot": "head", "make": "steel", "text": "The thickest of the five. Poison and roots let go sooner."},
+	"steel_cuirass": {"name": "Steel cuirass", "slot": "body", "make": "steel", "text": "Heavy steel plate."},
+	"steel_legplates": {"name": "Steel legplates", "slot": "legs", "make": "steel", "text": "Steel thigh, knee and shin plates."},
 }
 ## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
 ## list, so it stays as it is: the anvil's pieces are MADE.)
 const ORDER := ["scrap_helm", "scrap_jerkin", "scrap_boots"]
-## The pieces made at the anvil (version 86), tin, copper, bronze, then iron.
+## The pieces made at the anvil (version 86), tin, copper, bronze, iron, then steel.
 const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots",
 	"bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
 	"bronze_cuirass", "bronze_legplates",
-	"iron_sword_helm", "iron_hammer_helm", "iron_bow_helm", "iron_staff_helm", "iron_guard_helm", "iron_cuirass", "iron_legplates"]
+	"iron_sword_helm", "iron_hammer_helm", "iron_bow_helm", "iron_staff_helm", "iron_guard_helm", "iron_cuirass", "iron_legplates",
+	"steel_sword_helm", "steel_hammer_helm", "steel_bow_helm", "steel_staff_helm", "steel_guard_helm", "steel_cuirass", "steel_legplates"]
 
 ## The numbers (the lab's page "Inventory"), IN THIRDS OF A POINT since version 173 (so copper beats tin on every piece).
 ## Head, body, legs: scrap 3, 6, 3; tin 6, 9, 3; copper 7, 10, 4; bronze helms 14 (the guard helm 20), cuirass 18, legplates
@@ -83,10 +92,13 @@ static var DEFENCE := {"scrap_helm": 3, "scrap_jerkin": 6, "scrap_boots": 3,
 	"bronze_sword_helm": 14, "bronze_hammer_helm": 14, "bronze_bow_helm": 14, "bronze_staff_helm": 14, "bronze_guard_helm": 20,
 	"bronze_cuirass": 18, "bronze_legplates": 10,
 	"iron_sword_helm": 18, "iron_hammer_helm": 18, "iron_bow_helm": 18, "iron_staff_helm": 18, "iron_guard_helm": 25,
-	"iron_cuirass": 23, "iron_legplates": 13}
+	"iron_cuirass": 23, "iron_legplates": 13,
+	"steel_sword_helm": 23, "steel_hammer_helm": 23, "steel_bow_helm": 23, "steel_staff_helm": 23, "steel_guard_helm": 30,
+	"steel_cuirass": 29, "steel_legplates": 16}
 ## IRON (31 December 2026, Claude's): a set of 54 (61 with the guard helm). Fifteen sets climb from 12 to 225, and bronze is
 ## the fourth, so from there a set is some 16 more than the last; iron is 12 more, because steel follows it in the same
 ## biome. It takes 26% off a hit where bronze takes 22%, and the Highlands' bosses stay fights (docs/code-notes.md "Iron").
+## STEEL (the same day, Claude's): a set of 68 (75 with the guard helm): 31% off a hit (33%).
 ## (Whole sets of 12, 18, 21 and, with a weapon's helm, 42; 48 with the guard helm. Darren, 30 December: "How does copper
 ## armour stack against bronze? I think copper might be too defensive for how easy it is to get", and his thumbs up to
 ## copper 9 to 7, bronze 12 to 14 and 14 to 16 in the old points; tin as it was. Claude's: the thirds, and each piece.)
@@ -117,7 +129,7 @@ static func slot_of(id: String) -> String:
 	return str(PIECES[id]["slot"]) if PIECES.has(id) else ""
 
 
-## Its metal: "scrap", "tin", "copper", "bronze" or "iron" ("" if it is not armour).
+## Its metal: "scrap", "tin", "copper", "bronze", "iron" or "steel" ("" if it is not armour).
 static func make_of(id: String) -> String:
 	return str(PIECES[id]["make"]) if PIECES.has(id) else ""
 

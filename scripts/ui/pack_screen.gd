@@ -2231,6 +2231,8 @@ func card_of(i: int) -> Dictionary:
 			out["kind"] = "worn on the %s" % Armour.slot_of(id)      # (the row says its defence: the line under its name says where it goes)
 		if not ArmourGifts.row_of(id).is_empty():
 			rows.append(ArmourGifts.row_of(id))
+		if not ArmourGifts.more_of(id).is_empty():
+			rows.append(ArmourGifts.more_of(id))
 	out["rows"] = rows
 	return out
 

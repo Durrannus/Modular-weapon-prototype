@@ -15,6 +15,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Bits := preload("res://scripts/forest/foes/bits.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const SteelHelms := preload("res://scripts/highlands/steel_helms.gd")
 
 const TILE := 32.0
 static var POISON := 2.0             # health a second ...
@@ -126,8 +127,9 @@ func tick(p, map, delta: float) -> void:
 	clinging = clinging.filter(func(g): return is_instance_valid(g) and not g.dead)
 	if p.is_down or p.knocked_out_timer > 0.0:
 		clear()
+	var off := delta * SteelHelms.off(p)      # (a steel guard helm: what ails them is over twice as fast)
 	if held > 0.0:
-		held -= delta
+		held -= off
 		if held <= 0.0 or clinging.size() < int(HOLD_AT):      # (swept off or torn out of, they hold nobody any longer)
 			held = 0.0
 			free = float(HOLD_AGAIN)
@@ -135,10 +137,10 @@ func tick(p, map, delta: float) -> void:
 		free = maxf(free - delta, 0.0)
 		if clinging.size() >= int(HOLD_AT) and hold(float(HOLD_FOR)):
 			Sfx.play(p, "thud", -10.0, 0.7)
-	mired = maxf(mired - delta, 0.0)
+	mired = maxf(mired - off, 0.0)
 	proof = maxf(proof - delta, 0.0)
 	if poison > 0.0:
-		poison = maxf(poison - delta, 0.0)
+		poison = maxf(poison - off, 0.0)
 		_drip -= delta
 		if _drip <= 0.0001:
 			_drip += DRIP

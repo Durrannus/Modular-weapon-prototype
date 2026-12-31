@@ -1,0 +1,103 @@
+{
+ "note": "The steel tools: STAND-INS by tools/new_art/make_steel.py (the bronze ones in a steel ramp).",
+ "sprites": {
+  "hand_steel_pickaxe": {
+   "size": [
+    15,
+    20
+   ],
+   "pivot": [
+    7.5,
+    15.0
+   ],
+   "strike": [
+    [
+     0.5,
+     4.0
+    ],
+    [
+     14.5,
+     4.0
+    ]
+   ],
+   "outline": false,
+   "box": [
+    1,
+    1,
+    15,
+    20
+   ]
+  },
+  "hand_steel_axe": {
+   "size": [
+    11,
+    18
+   ],
+   "pivot": [
+    5.5,
+    13.0
+   ],
+   "strike": [
+    [
+     10.5,
+     4.0
+    ]
+   ],
+   "outline": false,
+   "box": [
+    17,
+    1,
+    11,
+    18
+   ]
+  },
+  "belt_steel_pickaxe": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    29,
+    1,
+    16,
+    16
+   ]
+  },
+  "glyph_steel_pickaxe": {
+   "size": [
+    12,
+    12
+   ],
+   "box": [
+    46,
+    1,
+    12,
+    12
+   ]
+  },
+  "belt_steel_axe": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    59,
+    1,
+    16,
+    16
+   ]
+  },
+  "glyph_steel_axe": {
+   "size": [
+    12,
+    12
+   ],
+   "box": [
+    76,
+    1,
+    12,
+    12
+   ]
+  }
+ }
+}

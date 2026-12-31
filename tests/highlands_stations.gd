@@ -126,7 +126,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 37, "the three stations make 37 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159; ten of iron since 31 December)" % n)
+	_check(n == 47, "the three stations make 47 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159; ten of iron and ten of steel since 31 December)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
@@ -400,7 +400,7 @@ func _in_game() -> void:
 	_check(g.tools._pic(g.tools.hands[0], "belt", "pickaxe") == "belt_bronze_pickaxe", "and the bar draws the bronze one")
 	# Breaking armour down (version 97): the rows are the pieces in the inventory, not the worn one.
 	var anvil_keys: Array = st.keys_for("anvil", 0)
-	var its_own: int = Stations.RECIPES["anvil"].filter(func(r): return str(r.get("shown", "")) != "learned").size()      # (the watering can is shown once the woodcutter has taught it)
+	var its_own: int = Stations.RECIPES["anvil"].filter(func(r): return str(r.get("shown", "")) != "learned" and int(r.get("step", 1)) == 1).size()      # (the watering can is shown once the woodcutter has taught it)
 	_check("break:tin_helm" in anvil_keys and not "break:copper_mail" in anvil_keys and not "watering_can" in anvil_keys and anvil_keys.size() == its_own + 1,
 		"the anvil has a row to break down each kind of armour you carry (the tin helms), not the copper mail you wear (%s)" % str(anvil_keys.slice(its_own)))
 	_check(st.why_not(0, "break:copper_mail") == "Not in your inventory. Take a worn one off first.", "a worn piece must be taken off first")
@@ -724,10 +724,10 @@ func _anvil_pages() -> void:
 	_check(pages == ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"], "the anvil has seven pages: armour and tools, then swords, bows, arrows, hammers, staffs and crystals")
 	# (Version 121: each weapon's three middle types and its one grip and one pommel-type part, less the bow's string,
 	# in four metals; plain arrows and point crystals only.)
-	var sizes := {"sword": 20, "bow": 16, "arrows": 4, "hammer": 20, "staff": 20, "crystals": 4}
+	var sizes := {"sword": 25, "bow": 20, "arrows": 5, "hammer": 25, "staff": 25, "crystals": 5}
 	for page in sizes:
 		var keys: Array = Stations.made_keys(page)
-		_check(keys.size() == sizes[page], "the %s page makes %d things: what the anvil makes of it in tin, copper, bronze and iron (%d)" % [page, sizes[page], keys.size()])
+		_check(keys.size() == sizes[page], "the %s page makes %d things: what the anvil makes of it in tin, copper, bronze, iron and steel (%d)" % [page, sizes[page], keys.size()])
 		var bad: Array = []
 		for k in keys:
 			var r: Dictionary = Stations.recipe(k)
@@ -740,11 +740,12 @@ func _anvil_pages() -> void:
 		_check(bad.is_empty(), "each is a weapon part with its tray picture, made of its metal's bars, bronze only with Pip's blueprint %s" % str(bad))
 	_check(Stations.made_keys("sword") == ["tin_sabre", "tin_blade", "tin_falchion", "tin_grip", "tin_knob", "copper_sabre", "copper_broadsword", "copper_falchion", "copper_grip", "copper_knob",
 		"bronze_sabre", "bronze_broadsword", "bronze_falchion", "bronze_grip", "bronze_knob",
-		"wrought_sabre", "wrought_broadsword", "wrought_falchion", "iron_grip", "iron_knob"], "tin first, iron last, each metal's blades then its grip and its knob; the tin broadsword is the cave's tin blade: %s" % [Stations.made_keys("sword")])
+		"wrought_sabre", "wrought_broadsword", "wrought_falchion", "iron_grip", "iron_knob",
+		"steel_sabre", "steel_broadsword", "steel_falchion", "steel_grip", "steel_knob"], "tin first, steel last, each metal's blades then its grip and its knob; the tin broadsword is the cave's tin blade: %s" % [Stations.made_keys("sword")])
 	_check(Stations.made_keys("bow") == ["tin_shortbow", "tin_flatbow", "tin_warbow", "tin_bow_grip", "copper_shortbow", "copper_flatbow", "copper_warbow", "copper_bow_grip", "bronze_shortbow", "bronze_flatbow", "bronze_warbow", "bronze_bow_grip",
-		"wrought_shortbow", "wrought_flatbow", "wrought_warbow", "iron_bow_grip"],
+		"wrought_shortbow", "wrought_flatbow", "wrought_warbow", "iron_bow_grip", "steel_shortbow", "steel_flatbow", "steel_warbow", "steel_bow_grip"],
 		"the bows: a shortbow, a flatbow, a warbow and a grip in each metal (the string is the workbench's)")
-	_check(Stations.made_keys("arrows") == ["tin_arrows", "copper_arrows", "bronze_arrows", "iron_arrows"] and Stations.made_keys("crystals") == ["tin_crystal", "copper_crystal", "bronze_crystal", "iron_crystal"], "plain arrows and point crystals in every metal, and no arrowhead or cut")
+	_check(Stations.made_keys("arrows") == ["tin_arrows", "copper_arrows", "bronze_arrows", "iron_arrows", "steel_arrows"] and Stations.made_keys("crystals") == ["tin_crystal", "copper_crystal", "bronze_crystal", "iron_crystal", "steel_crystal"], "plain arrows and point crystals in every metal, and no arrowhead or cut")
 	_check(Stations.needs_of("tin_flatbow") == {"tin_bar": 2, "wood": 2} and Stations.needs_of("copper_arrows") == {"copper_bar": 1, "feather": 2, "wood": 1}, "a bow takes bars and wood, arrows bars, feathers and wood")
 	_check(Stations.needs_of("tin_grip") == {"tin_bar": 1, "wood": 1} and Stations.needs_of("copper_haft") == {"copper_bar": 1, "wood": 1} and Stations.needs_of("bronze_knob") == {"bronze_bar": 1} and Stations.needs_of("tin_cap") == {"tin_bar": 1}, "a grip-type part takes a bar and wood, a pommel-type part a bar")
 	_check(not Stations.made_recipes().has("tin_storm") and not Stations.made_recipes().has("iron_dagger"), "no storm head (the lab's) and none of the test kit's two-seat iron")
