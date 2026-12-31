@@ -90,6 +90,11 @@ func spares() -> bool:
 	return mood == "friendly" and (feud or not alert)
 
 
+## How far off player p seems to it: farther than they are with bracken in them (brews.gd).
+func _off(e, p) -> float:
+	return e.global_position.distance_to(p.global_position) / maxf(float(p.get("seen_foes") if p.get("seen_foes") != null else 1.0), 0.01)
+
+
 ## Wary: whoever comes near is stared at, and near enough, gone for.
 func _guard() -> void:
 	for e in members:
@@ -98,7 +103,7 @@ func _guard() -> void:
 		var near := INF
 		var who = null
 		for p in _up:
-			var d: float = e.global_position.distance_to(p.global_position)
+			var d: float = _off(e, p)
 			if d < near:
 				near = d
 				who = p
@@ -252,7 +257,7 @@ func tick(delta: float, players: Array) -> void:
 			continue
 		var s: float = share * (e.wary() if e.has_method("wary") else 1.0)
 		for p in up:
-			var d: float = e.global_position.distance_to(p.global_position) / maxf(float(p.get("seen_foes") if p.get("seen_foes") != null else 1.0), 0.01)
+			var d: float = _off(e, p)
 			if d < HEAR * s or (d < SIGHT * s and (nav == null or nav.sees(e.global_position, p.global_position))):
 				wake()
 				return

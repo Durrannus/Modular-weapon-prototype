@@ -501,7 +501,7 @@ func _foes() -> void:
 	_drink(["bog_cotton"])
 	_check(is_equal_approx(p.seen_wild, 1.0 - Traces.MUCH["bog_cotton"]) and p.seen_foes == 1.0 and not p.unheard, "bog cotton: an animal does from %.0f%%" % (p.seen_wild * 100.0))
 	# A group of each, somebody walking up.
-	for row in [["hound", Pack.SIGHT, "bracken"], ["goat", 0.0, "bog_cotton"]]:
+	for row in [["hound", Pack.SIGHT, "bracken", "hostile"], ["goat", 0.0, "bog_cotton", "hostile"], ["goblin", Pack.WARY_NEAR, "bracken", "wary"]]:
 		for by in [[], [row[2], row[2]]]:
 			var pack = Pack.new()
 			var one = Make.make(row[0])
@@ -509,6 +509,7 @@ func _foes() -> void:
 			one.global_position = p.global_position + Vector2(3000, 0)
 			pack.members = [one]
 			pack.neutral = row[1] <= 0.0
+			pack.mood = row[3]
 			await _frames(1)
 			_drink(by)
 			var sees: float = row[1] if row[1] > 0.0 else float(one.shy)
@@ -521,7 +522,7 @@ func _foes() -> void:
 				pack.tick(0.01, [p])
 				if pack.alert:
 					far = float(k) / 100.0
-			_check(far > 0.95 if by.is_empty() else far < 0.75 and far > 0.0 if row[1] > 0.0 else far <= 0.5, "%s with %d of it in you: noticed from %.0f%% as far" % [row[0], by.size(), far * 100.0])
+			_check(far > 0.95 if by.is_empty() else far < 0.75 and far > 0.0 if row[1] > 0.0 else far <= 0.5, "%s%s with %d of it in you: noticed from %.0f%% as far" % ["a wary " if row[3] == "wary" else "", row[0], by.size(), far * 100.0])
 			one.queue_free()
 	await _shut()
 
