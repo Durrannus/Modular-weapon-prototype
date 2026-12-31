@@ -32,7 +32,8 @@ const HUB := 30.0                    # nor to the market or a way into the fores
 const ROOMY := 4.3                   # how wide a camp's place is at least; a king's:
 const ROOMY_KING := 5.0
 const DEEP := 135.0                  # how far from the line a king would like to be (tiles)
-const NEAR := 58.0                   # nobody camps nearer to the cave than this
+const NEAR := 58.0                   # nobody camps nearer to the cave than this, and a king would like to be so far from it:
+const FAR_KING := 110.0
 const BRUTE_CAMP := [["brute_king", true], ["goblin", false], ["goblin", false], ["slinger", false], ["slinger", false]]
 const SHAMAN_CAMP := [["shaman_king", true], ["scrap_brute", false], ["goblin", false], ["goblin", false], ["slinger", false]]
 const MARKET := [["scrap_brute", false], ["goblin", false], ["goblin", false], ["slinger", false], ["slinger", false], ["shaman", false]]
@@ -140,7 +141,7 @@ static func _seat(map: LandMap, of: Array, away: Array) -> int:
 	for k in of:
 		var p: Dictionary = map.pockets[k]
 		var bad := absf(absf(aside(map, p["at"])) - DEEP) + absf((p["at"] - cave()).dot(along(map))) * 0.6 + (0.0 if minf(float(p["rx"]), float(p["ry"])) >= ROOMY_KING else 40.0) \
-			+ maxf(0.0, APART * 1.5 - _nearest(p["at"], away)) * 3.0
+			+ maxf(0.0, APART * 1.5 - _nearest(p["at"], away)) * 3.0 + maxf(0.0, FAR_KING - (p["at"] as Vector2).distance_to(cave())) * 1.5
 		if bad < least:
 			least = bad
 			best = k

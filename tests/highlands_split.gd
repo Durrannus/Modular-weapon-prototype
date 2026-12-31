@@ -284,9 +284,9 @@ func _moods() -> void:
 	one.Threat.dealer = null
 	await _frames(20)
 	_check(pack.alert and one.hp < one.max_hp and one.players().has(p), "hit one and that band fights")
-	var hub: Dictionary = s.camps[0]
-	pack = await _go(g, hub, Vector2(0, 40))
-	await _frames(120)
+	_stand(p, g.crown.at(Vector2(775, 3560)))
+	await _frames(160)
+	pack = g.foes.packs.get(g.crown.group_of["gatehouse"])
 	_check(pack != null and pack.side == "trade" and pack._hello and not pack.alert and pack.living().any(func(e): return e.art_name().ends_with("_trade")), "at the market they wave")
 	await _end(g)
 
@@ -365,7 +365,7 @@ func _gangs(which: int) -> void:
 		for x in range(m.region.position.x + 8, m.region.end.x - 8, 2):
 			var t := Vector2i(x, y)
 			if absf(Deal.aside(m, Vector2(t))) < Deal.STRIP and g.scenes.lonely(t):
-				_stand(p, Nav.middle_of(t) + Vector2(0, 900))
+				_stand(p, Nav.middle_of(t) + Deal.along(g.map) * 900.0)
 				if Scenes.KINDS["gangs"].fits(g.scenes, t):
 					spots.append(t)
 	_check(spots.size() >= 20, "there is ground for them to meet on (%d places)" % spots.size())
@@ -383,20 +383,20 @@ func _gangs(which: int) -> void:
 
 func _one_fight(g, t: Vector2i) -> void:
 	var p = g.players[0]
-	_stand(p, Nav.middle_of(t) + Vector2(0, 900))
+	_stand(p, Nav.middle_of(t) + Deal.along(g.map) * 900.0)
 	g.scenes.on = false
 	g.scenes.begin("gangs", t)
 	var now = g.scenes.now
 	_check(now.goblins.members.size() == 3 and now.hounds.members.size() == 3 and Deal.aside(g.map, now.goblins.home / TILE) < Deal.aside(g.map, now.hounds.home / TILE) and now.goblins.side == "brute" and now.hounds.side == "shaman",
 		"red from its own hand, blue from the other")
-	_stand(p, now.at + Vector2(0, 430))
+	_stand(p, now.at + Deal.along(g.map) * 430.0)
 	await _frames(2)
 	var lying: int = g.loot.drops.lying.size()
 	var feels := str(g.split.feels)
 	var ended := -1
 	for k in 5400:
 		p.hp = p.max_hp
-		_stand(p, now.at + Vector2(0, 520))
+		_stand(p, now.at + Deal.along(g.map) * 520.0)
 		await physics_frame
 		if not now.goblins.feud:
 			ended = k
@@ -405,7 +405,7 @@ func _one_fight(g, t: Vector2i) -> void:
 	_check(str(g.split.feels) == feels and g.loot.drops.lying.size() > lying, "  what the fallen had lies there, and they are nobody's kills")
 	var won = now.goblins if not now.goblins.living().is_empty() else now.hounds
 	var far := func(): return won.living().reduce(func(a, e): return maxf(a, e.global_position.distance_to(now.at)), 0.0)
-	_stand(p, now.at + Vector2(0, 2000))
+	_stand(p, now.at + Deal.along(g.map) * 2000.0)
 	for k in 1500:
 		await physics_frame
 		if g.scenes.now == null or won.living().all(func(e): return not e.fighting()) and far.call() > 400.0:
@@ -418,7 +418,7 @@ func _one_fight(g, t: Vector2i) -> void:
 ## A gang you are friends with, at odds with the other: it fights beside you.
 func _beside(g, t: Vector2i) -> void:
 	var p = g.players[0]
-	_stand(p, Nav.middle_of(t) + Vector2(0, 900))
+	_stand(p, Nav.middle_of(t) + Deal.along(g.map) * 900.0)
 	g.split.feels = {"brute": 4, "shaman": 0}
 	g.scenes.begin("gangs", t)
 	var now = g.scenes.now

@@ -126,6 +126,28 @@ func _market() -> void:
 	print("[%s] the market: a screen %s, %s; kegs %d, coins %s" % [role, opened, said, g.quarry.bought_near(m.stalls["kegs"]["foot"]), g.loot.purses.map(func(q): return int(q.coins))])
 	_count("the market" if opened and said.size() == 6 and said[0] == "" and said[2] == "" and said[3] == "" and g.quarry.bought_near(m.stalls["kegs"]["foot"]) == 2 and m.stalls["barrel"]["goods"].gone() else "the market not done")
 	await _order(["test_split_none"])
+	await _gate()
+
+
+## The horn is bought and blown, both go in, and the bars come down behind them.
+func _gate() -> void:
+	await _order(["test_split_gate", 40.0])
+	await _rest(90)
+	if me == 0:
+		Net.act(g.split, "buy", me, ["kegs", "goblin_horn"], func(_why): pass)
+	await _rest(30)
+	var had: bool = g.crown.horn
+	if me == 1:
+		await _visit("Rattlecrown's gate", 5)
+	await _order(["test_split_none"])
+	await _rest(120)
+	var up: bool = g.split.gate.up and g.split.gate.run
+	await _order(["test_split_gate", -300.0])
+	await _rest(120)
+	print("[%s] his gate: horn %s, up %s, then up %s; inside %s" % [role, had, up, g.split.gate.up, g.foes.inside_yard()])
+	_count("his gate" if had and up and not g.split.gate.up and g.foes.inside_yard() else "his gate not done")
+	await _order(["test_split_far"])
+	await _rest(90)
 
 
 func _gangs(feels: Dictionary) -> void:
@@ -168,7 +190,7 @@ func _ordered(i: int, cmd: Array) -> bool:
 		"test_split_away":                # (far from every camp but the market's, so that they may all change)
 			for side in cmd[1]:
 				g.split.feels[side] = int(cmd[1][side])
-			_both_to(g.split.market_at() * TILE)
+			_both_to(g.crown.gate_feet() + Vector2(0, 60))
 		"test_split_go":
 			at_ = {}
 			for c in g.split.camps:
@@ -195,6 +217,8 @@ func _ordered(i: int, cmd: Array) -> bool:
 				g.tools.bag_of(k).add("hide_small", 2)
 				g.tools.bag_of(k).add("wood", 12)
 			_both_to(g.split.market.stalls["maps"]["foot"] + Vector2(4, 60))
+		"test_split_gate":
+			_both_to(g.split.gate.at() + Vector2(0, float(cmd[1])))
 		"test_split_grown":
 			g.split.MORE = int(cmd[1])
 		"test_split_days":
@@ -211,9 +235,9 @@ func _ordered(i: int, cmd: Array) -> bool:
 func _begin_gangs() -> void:
 	var m: LandMap = g.map
 	for y in range(m.region.position.y + 12, m.region.end.y - 12, 2):
-		for x in range(LandMap.MID - 34, LandMap.MID + 34):
+		for x in range(m.region.position.x + 12, m.region.end.x - 12):
 			var t := Vector2i(x, y)
-			if g.scenes.lonely(t) and Scenes.KINDS["gangs"].fits(g.scenes, t):
+			if absf(g.split.Deal.aside(m, Vector2(t))) < 34.0 and g.scenes.lonely(t) and Scenes.KINDS["gangs"].fits(g.scenes, t):
 				_both_to(Nav.middle_of(t + Vector2i(3, 4)))
 				g.scenes.begin("gangs", t)
 				return
