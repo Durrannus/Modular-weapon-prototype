@@ -1029,11 +1029,19 @@ Hollowoak Forest now lies above the Highlands' northern edge, behind Rattlecrown
 
 **On the map** the forest has its own colours once somebody has seen it, and is blank paper before that. Its moor, rock and ways keep the Highlands' colours, and at the outer edges its woods thin out raggedly into the hills. While you are in it the map's title says "Hollowoak Forest".
 
-**If you are there before it is.** A forest takes about 17 seconds to make and starts when somebody comes within 160 tiles. Whoever gets there first (a slow computer, a waystone) finds the way shut by three rows of fallen boulders, and what lies behind is out of sight. When the forest is there they give way with dust and a rumble, a few tiles in front of you. Nobody can be standing where the land comes in, because until then it is rock that can't be dug. Boulders can be broken as ever: whoever breaks through sees a wall of rock behind, and sees that come down instead.
+**You see the forest coming** (Darren, 31 December: "Make all these new systems intuitive"). Nobody has to be told that there is a forest, or where:
+
+- *What you see that makes you go there.* Where a way leaves the Highlands, great oaks stand on the rock over the gap, and brown leaves lie on the ground and drift out of it. Nothing else on the moor has either.
+- *What you do.* You follow the leaves. At first there is an oak now and then; the nearer the forest, the more trees lean over the rock, the more ferns, mushrooms and leaves, and the deeper the shade under them.
+- *What tells you that you are somewhere new.* The same goes on over the forest's own first strip, until its woods close round you; the paths turn dark and soft, and the map has another colour and another name.
+
+All of that is only to look at: the trees stand on top of the rock where nobody walks, nothing stops you, and a crown over somebody goes thin. Dig out the rock under one and it is gone.
+
+**If you are there before it is.** A forest takes about 17 seconds to make and starts when somebody comes within 160 tiles. Whoever gets there first (a slow computer, a waystone) finds the way shut by three rows of fallen boulders, and what lies behind is out of sight. While somebody stands before them they stir: stones jump, dust runs down, it grumbles, so that it reads as a fall that is about to go and not as a wall. When the forest is there they give way with dust and a rumble, a few tiles in front of you. Nobody can be standing where the land comes in, because until then it is rock that can't be dug. Boulders can be broken as ever: whoever breaks through sees a wall of rock behind, and sees that come down instead.
 
 **It stays where it is.** As soon as somebody has been near one of the ways or the forest, the world keeps where it lies, its ways, and the form it was made in, for good. A later version can make other forests for new worlds and still lay this one as it was. A forest from a newer version, in a form this one doesn't know, stays shut and its part of the save is left alone.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that the forest lies north, over the Scrapyard or, where that lies elsewhere, over the cave; two or three ways and where they come out; what lies along them, how often and how much; the boulders; the colours and the title on the map; that a world keeps its ways from the moment somebody is within 40 tiles of one.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that the forest lies north, over the Scrapyard or, where that lies elsewhere, over the cave; two or three ways and where they come out; what lies along them, how often and how much; the boulders, and that they stir; the oaks, leaves, ferns and shade that come out along the ways; the colours and the title on the map; that a world keeps its ways from the moment somebody is within 40 tiles of one.
 
 ## Joining the forest to the world, step three: a forest laid while you play (the places builder, 31 December)
 
@@ -5038,7 +5046,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**Joining the forest to the world, step four, the land (31 December).** All Claude's: that the forest lies north of the Highlands, over the Scrapyard or, where that lies elsewhere, over the cave; two or three ways in, and where they come out; what lies along them (scouts, hounds, creatures, heaths, ore, chests, tarns, cairns), how often and how much; three rows of boulders that shut them until the forest is there; the forest's colours on the map, its ragged edges there and the title "Hollowoak Forest"; that a world keeps its ways once somebody was within 40 tiles of one.
+**Joining the forest to the world, step four, the land (31 December).** All Claude's: that the forest lies north of the Highlands, over the Scrapyard or, where that lies elsewhere, over the cave; two or three ways in, and where they come out; what lies along them (scouts, hounds, creatures, heaths, ore, chests, tarns, cairns), how often and how much; three rows of boulders that shut them until the forest is there, and stir while somebody waits; oaks on the rock beside the ways, fallen and drifting leaves, ferns, mushrooms and shade, thicker toward the forest (from 85 tiles off), and at least one oak where a way begins; the forest's colours on the map, its ragged edges there and the title "Hollowoak Forest"; that a world keeps its ways once somebody was within 40 tiles of one.
 
 **Joining the forest to the world, step three (31 December).** All Claude's: a forest is made once somebody is within 160 tiles of it, and hurries from 40; it rests twice as long as it works; once begun it is finished whatever anybody does; a world keeps nothing of a forest until somebody has set foot in it, and then where it lies, how it was made and what was done to it; it lies above the Highlands until step four.
 

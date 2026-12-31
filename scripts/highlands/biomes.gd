@@ -22,6 +22,7 @@ const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const ForestView := preload("res://scripts/forest/forest_view.gd")
 const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
+const Edge := preload("res://scripts/highlands/forest_edge.gd")
 const WayThrough := preload("res://scripts/highlands/way_through.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Breath := preload("res://scripts/breath.gd")
@@ -29,6 +30,7 @@ const Net := preload("res://scripts/net/net.gd")
 
 const IN_SIGHT := 40.0                # tiles: whoever is this near a way to a biome may have seen it
 const SEEN_FROM := 700.0              # world units: whoever is this near a fall of rock hears it give way
+const STIR := 34                      # ticks from one stone of it that stirs to the next, while what lies behind is being made
 
 const NET_NAME := "biomes"
 const NET_ACTS := ["ready"]
@@ -175,6 +177,18 @@ func setup(game_, list: Array) -> void:
 			game.rig.set_limits(Rect2(Vector2(ground.position) * TILE, Vector2(ground.size) * TILE), 0.0)
 
 
+## What of a biome can be seen along the ways to it: highlands.gd calls it at the end of `_ready`, once the chests stand.
+func edges() -> void:
+	for b: Dictionary in all:
+		if b["id"] == FOREST and b["ways"] != null and b["state"] != "unknown":
+			b["edge"] = Edge.new()
+			b["edge"].name = "ForestEdge"
+			add_child(b["edge"])
+			b["edge"].setup(game, b["ways"])
+			if b["state"] == "here":
+				b["edge"].came(b["ways"], b["own"])
+
+
 func _exit_tree() -> void:
 	for b: Dictionary in all:
 		if b["job"] != null:
@@ -198,6 +212,7 @@ func tick() -> void:
 					b["state"] = "laying"
 					_start(b, game.world_seed, [], true)
 			"laying":
+				_stir(b)
 				if _nearest(b["box"]) <= AT_IT:
 					Breath.hurry()
 				if not b.has("said") and b["job"].step():
@@ -208,6 +223,26 @@ func tick() -> void:
 			"here":
 				if not b["been"] and _nearest(b["box"]) <= 0.0:
 					b["been"] = true
+
+
+## A fall of rock somebody stands before while the land behind it is made is seen to be giving way: stones jump, dust runs down
+## it, it grumbles. (Looks only: nothing of it goes into the rules.)
+func _stir(b: Dictionary) -> void:
+	b["stir"] = int(b.get("stir", 0)) + 1
+	if b["stir"] % STIR > 0:
+		return
+	var near: Array = b["stones"].filter(func(t): return game.players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(Vector2(t["x"], t["y"]) * 2.0) < SEEN_FROM))
+	if near.is_empty():
+		return
+	var n: int = b["stir"] / STIR
+	var t: Dictionary = near[posmod(hash(n), near.size())]
+	var at := Vector2(t["x"], t["y"]) * 2.0 - Vector2(0, 14)
+	game.tools._shake(t, at + Vector2(20.0 if n % 2 == 0 else -20.0, 0))
+	game.tools._dust(at)
+	game.tools._burst(at, 3, game.tools._cols("stone"))
+	Sfx.play(game, "click", -16.0, 0.5 + 0.1 * (n % 4))
+	if n % 6 == 1:
+		Sfx.play(game, "rumble", -18.0, 1.1)
 
 
 ## Computer (or, at home, the one computer) `i` has laid its own biome `id`.
@@ -266,6 +301,7 @@ func _put_in(b: Dictionary) -> void:
 		game.land.changed(Vector2i(x, box.end.y), true)
 		game.land.changed(Vector2i(x, box.end.y - 1), true)          # (the Highlands' own picture of the last rows: LandMap.elsewhere)
 	_show(b)
+	b["edge"].came(b["ways"], b["own"])
 	_clear(b)
 	came.emit(b["id"])
 
@@ -312,6 +348,13 @@ func _show(b: Dictionary) -> void:
 	game.add_child(v)
 	var ground: Rect2i = game.map.all_ground()
 	game.rig.set_limits(Rect2(Vector2(ground.position) * TILE, Vector2(ground.size) * TILE), 0.0)
+
+
+## A tile has been dug (highlands.gd `dug_at`).
+func dug(tile: Vector2i) -> void:
+	for b: Dictionary in all:
+		if b.get("edge") != null:
+			b["edge"].dug(tile)
 
 
 # --- Saves and the other computer -------------------------------------------------------------------------------------------

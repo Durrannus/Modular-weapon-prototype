@@ -430,9 +430,7 @@ func lay_land() -> void:
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
 	_clear_sight(fits)
-	var on_the_ways := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {})     # (last of all that is cut into the land: the ways to the other biomes)
-	way_groups = on_the_ways["groups"]
-	groups.append_array(way_groups)
+	var on_the_ways := _open_ways(fits, groups)     # (last of all that is cut into the land)
 	_do_again()
 	posts = LandDark.put_out(map, fault_plan, deep_plan, crown_plan)     # (dark under the hill: whatever else is on the land by now)
 	SitesPlan.trample(map, sites_plan)
@@ -445,6 +443,14 @@ func lay_land() -> void:
 	chest_plan.append_array(on_the_ways["chests"])                   # (nor in these)
 	Biomes.finish(biome_plan, map)
 	_laid = map.mark()
+
+
+## The ways to the other biomes, cut into the land after everything else on it (biomes.gd): {groups, chests} of what lies along them.
+func _open_ways(fits: bool, groups: Array) -> Dictionary:
+	var out := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {})
+	way_groups = out["groups"]
+	groups.append_array(way_groups)
+	return out
 
 
 ## The last of the land as it is opened: what is hidden until somebody opens it, and then a save's own changes.
@@ -730,6 +736,13 @@ func _tick_fillers(delta: float) -> void:
 			n.tick(delta)
 
 
+func _add_biomes() -> void:
+	biomes = Biomes.new()
+	biomes.name = "Biomes"
+	add_child(biomes)
+	biomes.setup(self, biome_plan)
+
+
 ## What is out in the open: the Forge Sparks, and the embers that fall by night.
 func _add_open_things() -> void:
 	sparks = ForgeSparks.new()
@@ -978,10 +991,7 @@ func _ready() -> void:
 		folk.chart = charts
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
 	rig.snap()
-	biomes = Biomes.new()
-	biomes.name = "Biomes"
-	add_child(biomes)
-	biomes.setup(self, biome_plan)
+	_add_biomes()
 	# The first view's pictures were painted from the land as `lay_land` left it. If anything since has changed what a
 	# painter reads (nothing does today), they are thrown away and the view paints its own, as it always did.
 	if not land.ready_made.is_empty() and map.mark() != _laid:
@@ -1191,6 +1201,7 @@ func _ready() -> void:
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	_who_has_what()
 	_add_open_things()
+	biomes.edges()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_after_screen)
@@ -1303,6 +1314,8 @@ func dug_at(tile: Vector2i) -> void:
 		sparks.dug(tile)
 	if cracks != null:
 		cracks.dug(tile)
+	if biomes != null:
+		biomes.dug(tile)
 	var v := map.veil_at(tile.x, tile.y)
 	if v >= 0:
 		find_room(v)

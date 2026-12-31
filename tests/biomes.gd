@@ -44,7 +44,7 @@ func _run() -> void:
 	await process_frame
 	Biomes.ON = true
 	Breath.REST = 0.0                   # (but for `_quit`)
-	for part: Array in [["laid", _laid], ["middle", _middle], ["quit", _quit], ["places", _places], ["ways", _ways_there]]:
+	for part: Array in [["laid", _laid], ["middle", _middle], ["quit", _quit], ["places", _places], ["ways", _ways_there], ["edge", _edge]]:
 		if only == "" or part[0] in only.split(","):
 			await (part[1] as Callable).call()
 	Biomes.ON = false
@@ -545,3 +545,39 @@ func _places() -> void:
 			var list := Biomes.plan(m, {"ok": true, "yard": Rect2i(mid - 20, region.position.y, 40, 60)}, {})
 			var box: Rect2i = list[0]["box"]
 			_check(LandMap.WHOLE.encloses(box) and not box.intersects(region) and absi(box.get_center().x - clampi(mid, LandMap.MID - Biomes.ASIDE, LandMap.MID + Biomes.ASIDE)) <= 72 and region.position.y - box.end.y < 16, "Highlands %s, the Scrapyard at %d: the forest lies at %s" % [region, mid, box])
+
+
+# --- The forest seen coming (scripts/highlands/forest_edge.gd) -----------------------------------------------------------------
+
+## Looks only, and never in anybody's way: its trees stand on rock with rock behind them, everything else on open ground; it grows thicker
+## toward the forest and begins with a tree on the rock where a way begins; a tree whose rock is dug goes.
+func _edge() -> void:
+	var g = _game()
+	await _frames(5)
+	var b: Dictionary = g.biomes.all[0]
+	var e = b["edge"]
+	var tile := func(q): return Vector2i((q["at"] / TILE).floor())
+	var trees: Array = e.pieces.values().filter(func(q): return q["kind"] == "tree")
+	var low: Array = e.pieces.values().filter(func(q): return q["kind"] in ["small", "drift"])
+	_check(trees.size() > 20 and trees.all(func(q): return g.map.is_rock(tile.call(q).x, tile.call(q).y)), "%d trees on the rock beside its ways" % trees.size())
+	_check(low.size() > 60 and low.all(func(q): return g.map.walkable(tile.call(q).x, tile.call(q).y)), "%d drifts of leaves and small plants on their ground" % low.size())
+	for w in b["ways"]:
+		var line: Array = w["line"]
+		var near := low.filter(func(q): return Vector2(tile.call(q)).distance_to(line[2]) < 14.0).size()
+		var far := low.filter(func(q): return Vector2(tile.call(q)).distance_to(line[line.size() / 2 + 1]) < 14.0).size()
+		_check(near > far and far > 0, "way %d: more of it at the forest (%d) than half way (%d)" % [w["in"], near, far])
+		var mouth: Vector2 = line[-2]
+		_check(trees.any(func(q): return Vector2(tile.call(q)).distance_to(mouth) < 18.0), "... and a tree where it begins")
+	var kinds := hash(g.map.kinds)
+	var tree: Dictionary = trees[0]
+	var had: int = e.pieces.size()
+	g.map.dig(tile.call(tree).x, tile.call(tree).y)
+	g.dug_at(tile.call(tree))
+	_check(hash(g.map.kinds) != kinds and not e.pieces.values().any(func(q): return is_same(q, tree)) and e.pieces.size() <= had - 2, "the rock under a tree dug: the tree is gone")
+	Biomes.NEAR = 5000.0
+	_check(await _until(b, "here"), "the forest comes")
+	Biomes.NEAR = 160.0
+	var over: Array = e.pieces.values().filter(func(q): return q["at"].y < b["box"].end.y * TILE)
+	_check(over.size() > 20 and over.all(func(q): return q["kind"] in ["tree", "mound"] or g.map.walkable(tile.call(q).x, tile.call(q).y)), "and the same goes on over its first ground (%d)" % over.size())
+	_check(e.pieces.values().all(func(q): return q["kind"] != "tree" or g.map.is_rock(tile.call(q).x, tile.call(q).y)), "with no tree left standing where the rock is open now")
+	_shut(g)
