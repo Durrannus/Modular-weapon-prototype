@@ -7,12 +7,14 @@ extends RefCounted
 const ForestGen := preload("res://scripts/forest/forest_gen.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Ready := preload("res://scripts/forest/forest_ready.gd")
+const OnMap := preload("res://scripts/forest/forest_on_map.gd")
 const Breath := preload("res://scripts/breath.gd")
 
 static var SLOW := 0.0          # (the checks: seconds a computer dawdles before it is done)
 
 var map: ForestMap               # once it is laid (null: not yet, or given up)
 var made: Ready
+var on_map: OnMap                # its colours on the maps
 var took := {}                   # how long each part took, seconds
 var _stop: Array = []            # something in it: nobody wants the land any more
 var _thread: Thread
@@ -20,18 +22,19 @@ var _gently := false             # the game is played meanwhile: it draws breath
 
 
 ## `stop`: whoever holds this list may put something in it, and the land is given up. `gently`: the game is played meanwhile.
-func start(number: int, at: Vector2i, changes, stop: Array = [], gently := false) -> void:
+## `ins`: the ways in that go on into the Highlands (forest_gen.gd). `form`: the form it is laid in (one so far: biomes.gd `FORMS`).
+func start(number: int, at: Vector2i, changes, stop: Array = [], gently := false, ins = null, form := 1) -> void:
 	_stop = stop
 	_gently = gently
 	_thread = Thread.new()
-	_thread.start(_work.bind(number, at, changes), Thread.PRIORITY_LOW)
+	_thread.start(_work.bind(number, at, changes, ins, form), Thread.PRIORITY_LOW)
 
 
-func _work(number: int, at: Vector2i, changes) -> void:
+func _work(number: int, at: Vector2i, changes, ins, _form: int) -> void:
 	if _gently:
 		Breath.begin()
 	var from := Time.get_ticks_usec()
-	var its := ForestGen.make(number, at, _stop)
+	var its := ForestGen.make(number, at, _stop, ins)
 	if its == null:
 		return
 	if changes is Dictionary:
@@ -46,6 +49,7 @@ func _work(number: int, at: Vector2i, changes) -> void:
 	var till := Time.get_ticks_msec() + int(SLOW * 1000.0)
 	while Time.get_ticks_msec() < till and _stop.is_empty():
 		OS.delay_msec(20)
+	on_map = OnMap.lay(its)
 	map = its
 	made = pictures
 	Breath.done()

@@ -6,12 +6,8 @@ extends "res://scripts/highlands/charts.gd"
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Things := preload("res://scripts/forest/forest_things.gd")
 const Signs := preload("res://scripts/forest/forest_signs.gd")
+const OnMap := preload("res://scripts/forest/forest_on_map.gd")
 
-## The ground's colours, by ForestMap's grounds: open, and under close trees. Then what is the same on every ground.
-const OPEN := ["6f8f52", "6d8468", "7a6a4c", "9a8f66", "83a25a", "8fae66", "899266"]
-const SHUT := ["2f4632", "35503f", "3f3a34", "2f4632", "3f5d3f", "48663f", "48663f"]
-enum { WAY = 7, POOL, STONES, IRON, COAL, THORN, SCORCH, WALLS }
-const REST := {WAY: "dcc888", POOL: "35565a", STONES: "6b4f36", IRON: "b8764a", COAL: "24201f", THORN: "6e4a3e", SCORCH: "6b625c", WALLS: "d8cdb4"}
 const KEY_AT := Vector2(34, 60)
 ## Who waits at a fight (forest_plan.gd BANDS), said on this map so that one kind can be picked to try.
 const WHO := {"grabbers": "root grabbers", "pack": "a big pack of root grabbers", "stump": "a walking stump", "stumps": "two walking stumps", "elf": "a wood elf",
@@ -32,16 +28,16 @@ func _ready() -> void:
 		for x in range(map.region.position.x, map.region.end.x):
 			var i := ForestMap.key(x, y)
 			data[i] = _code(i)
-			shut[i] = 255 if data[i] < WAY and map.thick[i] != ForestMap.CLEAR else 0
+			shut[i] = 255 if data[i] < OnMap.WAY and map.thick[i] != ForestMap.CLEAR else 0
 	kinds_img = Image.create_from_data(ForestMap.ROW, ForestMap.ROW, false, Image.FORMAT_R8, data)
 	kinds_tex = ImageTexture.create_from_image(kinds_img)
 	var pal := Image.create(16, 2, false, Image.FORMAT_RGBA8)
 	pal.fill(Color(PLATE, 0.86))
-	for k in WAY:
-		pal.set_pixel(k, 0, Color(OPEN[k]))
-		pal.set_pixel(k, 1, Color(SHUT[k]))
-	for k in REST:
-		pal.set_pixel(k, 0, Color(REST[k]))
+	for k in OnMap.WAY:
+		pal.set_pixel(k, 0, Color(OnMap.OPEN[k]))
+		pal.set_pixel(k, 1, Color(OnMap.SHUT[k]))
+	for k in OnMap.REST:
+		pal.set_pixel(k, 0, Color(OnMap.REST[k]))
 	for m: ShaderMaterial in [mat, corner_mat]:
 		m.set_shader_parameter("palette", ImageTexture.create_from_image(pal))
 		m.set_shader_parameter("snow", ImageTexture.create_from_image(Image.create_from_data(ForestMap.ROW, ForestMap.ROW, false, Image.FORMAT_R8, shut)))
@@ -62,20 +58,7 @@ func _refresh() -> void:
 
 
 func _code(i: int) -> int:
-	var k: int = map.kinds[i]
-	if map.thick[i] in [ForestMap.WALL, ForestMap.TRUNK]:
-		return WALLS
-	if map.ores[i] > 0 and ForestMap.rocky(k):
-		return IRON if map.ores[i] == 1 else COAL
-	if ForestMap.rocky(k):
-		return STONES
-	if k == ForestMap.WATER:
-		return POOL
-	if k == ForestMap.PATH:
-		return WAY
-	if map.thick[i] == ForestMap.BRAMBLES:
-		return THORN
-	return SCORCH if map.burn[i] > 150 else map.grounds[i]
+	return OnMap.of(map, i)
 
 
 func lab_on() -> bool:
@@ -141,9 +124,9 @@ func _draw_over() -> void:
 		Crafted.ink(over, at + Vector2(12, 0), Things.KINDS[k][0], "small", Crafted.INK)
 		at.y += 14.0
 	at.y += 6.0
-	for e in [[WAY, "A worn way"], [IRON, "Iron"], [COAL, "Coal"], [THORN, "Thorns"], [SCORCH, "Scorched, by the Ashen Fields"]]:
+	for e in [[OnMap.WAY, "A worn way"], [OnMap.IRON, "Iron"], [OnMap.COAL, "Coal"], [OnMap.THORN, "Thorns"], [OnMap.SCORCH, "Scorched, by the Ashen Fields"]]:
 		over.draw_rect(Rect2(at + Vector2(0, 3), Vector2(7, 7)), PLATE)
-		over.draw_rect(Rect2(at + Vector2(1, 4), Vector2(5, 5)), Color(REST[e[0]]))
+		over.draw_rect(Rect2(at + Vector2(1, 4), Vector2(5, 5)), Color(OnMap.REST[e[0]]))
 		Crafted.ink(over, at + Vector2(12, 0), e[1], "small", Crafted.INK)
 		at.y += 14.0
 	Crafted.ink(over, Vector2(500, 60), "World %d" % map.seed_value, "small", Crafted.INK)

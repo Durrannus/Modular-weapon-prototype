@@ -34,19 +34,22 @@ var sites: Sites
 var dice: RandomNumberGenerator
 var open := PackedFloat32Array()      # W x H: how far inside a way or a glade a tile is (over 0: open)
 var corner := Vector2i.ZERO            # the tile its top left corner lies on
+var ins = null                         # in a world: which of its three ways in go on into the Highlands (null: a forest of its own, the lab's)
 var _noise := {}
 
 
-static func make(seed_value: int, at := ForestMap.AREA.position, stop: Array = []) -> ForestMap:
-	return new().lay(seed_value, at, stop)
+static func make(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways = null) -> ForestMap:
+	return new().lay(seed_value, at, stop, ways)
 
 
-## `at`: the tile its top left corner lies on. `stop`: an empty list; whoever no longer wants the land puts something in it (from
+## `at`: the tile its top left corner lies on. `ways`: `ins`. `stop`: an empty list; whoever no longer wants the land puts something in it (from
 ## another thread, too), and it is given up at the next step: then there is no map. (No step takes long.)
-func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = []) -> ForestMap:
+func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways = null) -> ForestMap:
 	corner = at
+	ins = ways
 	map = ForestMap.new(true, corner)
 	map.seed_value = seed_value
+	map.joined = ins != null
 	plan = Plan.new(seed_value)
 	fill = Fill.new(plan)
 	dice = plan.dice
@@ -116,10 +119,11 @@ func _lay_grounds() -> void:
 	var mids := _middles()
 	var own := PackedByteArray()
 	own.resize(W * H)
+	var wander := 20.0 if ins != null else 0.0                       # (in a world the woods reach down into the Highlands here and there, and those up into them)
 	for y in H:
 		Breath.take()
 		for x in W:
-			if y > H - Plan.STRIP + noise(x, y, 17.0, 1) * 5.0:
+			if y > H - Plan.STRIP + noise(x, y, 17.0, 1) * 5.0 + (noise(x, y * 0.5, 44.0, 31) - 0.35) * wander:
 				own[y * W + x] = ForestMap.MOOR
 				continue
 			var at := Vector2(x + noise(x, y, 40.0, 2) * 17.0 + noise(x, y, 7.0, 4) * 3.0, y + noise(x, y, 40.0, 3) * 17.0 + noise(x, y, 7.0, 5) * 3.0)
@@ -216,6 +220,18 @@ func _open_up() -> void:
 	for i in plan.nodes.size():
 		var old: bool = fill.holds[i] == "ancient"                  # (its roots leave room to go round them)
 		stamp(plan.nodes[i]["at"], width_of(i), 5.2 if old else sites.core(i))
+	for line in _out():
+		for at: Vector2 in line:
+			stamp(at, WAY[ForestMap.MOOR], CORE + 0.5)
+
+
+## The ways that go on out of it, from the glade at the way in down to the last row.
+func _out() -> Array:
+	var out: Array = []
+	for i: int in ins if ins != null else []:
+		var from: Vector2 = plan.nodes[plan.node_of("in%d" % i)]["at"]
+		out.append(range(int(from.y), H).map(func(y): return Vector2(from.x, y)))
+	return out
 
 
 ## Half the width glade `n` is opened to, tiles: an ancient tree and the bigger small sites take more room.
@@ -351,13 +367,11 @@ func stand_piece(piece: String, foot: Vector2, flip := false) -> void:
 
 ## The main ways are trodden bare down the middle, a mere track here and there.
 func _wear_ways() -> void:
-	for e: Vector2i in plan.links:
-		var l: Dictionary = plan.links[e]
-		if not l["main"]:
-			continue
+	for line in plan.links.values().filter(func(l): return l["main"]).map(func(l): return l["line"]) + _out():
 		Breath.take()
-		for at: Vector2 in l["line"]:
-			var thin := noise(at.x, at.y, 9.0, 10) < -0.55
+		for at: Vector2 in line:
+			var worn := noise(at.x, at.y, 9.0, 10)
+			var thin := worn < (0.35 if ins != null and map.ground(int(at.x) + corner.x, int(at.y) + corner.y) == ForestMap.MOOR else -0.55)    # (narrower toward the Highlands, as their ways are)
 			for off in [Vector2(0, 0)] if thin else [Vector2(0, 0), Vector2(0.7, 0), Vector2(-0.7, 0), Vector2(0, 0.7), Vector2(0, -0.7)]:
 				var t := Vector2i((at + off).round()) + corner
 				if map.walkable(t.x, t.y):
@@ -393,6 +407,8 @@ func _tell() -> void:
 		map.glades.append({"at": Vector2i(n["at"]) + corner, "r": n["r"], "place": n["place"], "entry": n["entry"], "holds": fill.holds[i], "ways": n.get("links", [])})
 		if n["entry"] >= 0:
 			map.entries.append({"at": Vector2i(n["at"]) + corner, "name": "A way in"})
+			if ins != null and not n["entry"] in ins:              # (nobody comes in here: it is a glade at a way's end, with something in it)
+				_spot("chest" if fill._beside(i, "gather") else "gather", n["at"], "glade")
 		elif n["place"] == "" and fill.holds[i] != "stone":
 			var inside: String = hollow.pop_back() if fill.holds[i] == "ancient" and not hollow.is_empty() else ""
 			_spot(fill.holds[i], n["at"], "glade", inside if fill.holds[i] != "site" else sites.kinds[i])

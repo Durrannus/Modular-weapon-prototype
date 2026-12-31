@@ -205,6 +205,7 @@ var long_walks                  # how far it is to the nearest thing worth remem
 var stash_plan: Array = []      # where they lie (StashPlan.make)
 var beacon_plan: Array = []     # the keepers' beacons (BeaconsPlan.make) ...
 var crack_plan: Array = []      # ... and the cracks in the rock with a grotto behind each (CracksPlan.make)
+var way_groups: Array = []      # ... those of them that live along the ways to the other biomes (biomes.gd)
 var foe_groups: Array = []      # who lives where on the land as it was made (foe_plan.gd)
 var chests_moved := {}          # the chests that stepped out from behind something (chests_aside.gd): number -> tile
 var dowsing                     # the Dowsing Rod's glints (dowsing.gd)
@@ -346,7 +347,8 @@ func lay_land() -> void:
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's.
 	crown_plan = CrownPlan.make(map)
 	CrownPlan.stamp(map, crown_plan)
-	biome_plan = Biomes.plan(map, crown_plan, world_save if not new_world else {})     # (the other biomes: room is made for them, and one that somebody has been in is laid beside all this)
+	var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
+	biome_plan = Biomes.plan(map, crown_plan, world_save if fits else {})     # (the other biomes: room is made for them, and one that somebody has been in is laid beside all this)
 	Biomes.begin(biome_plan, world_seed, given_up)
 	if crown_plan.get("ok", false):
 		chest_plan.append_array(crown_plan["chests"])
@@ -385,7 +387,6 @@ func lay_land() -> void:
 		station_spots = Stations.stamp(map, keep, station_rule)
 	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging.
 	var spoken: Array = chest_tiles.duplicate()          # (every tile that is somebody's, for whoever comes after)
-	var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
 	Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
 	DeepPlan.harden(map, deep_plan, FaultPlan.ways(fault_plan))          # (all round the Deep Quarry, and its sealed shaft)
 	# (The waystones stand clear of all that. Nothing on the land changes for them.)
@@ -429,6 +430,9 @@ func lay_land() -> void:
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
 	_clear_sight(fits)
+	var on_the_ways := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {})     # (last of all that is cut into the land: the ways to the other biomes)
+	way_groups = on_the_ways["groups"]
+	groups.append_array(way_groups)
 	_do_again()
 	posts = LandDark.put_out(map, fault_plan, deep_plan, crown_plan)     # (dark under the hill: whatever else is on the land by now)
 	SitesPlan.trample(map, sites_plan)
@@ -438,6 +442,7 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had, Uniques.far_out(map))
 	Uniques.place(chest_plan, uniques)
 	chest_plan.append_array(QuarryPlan.chests(map, quarry_plan))     # (no unique lies in it: it is dealt nothing)
+	chest_plan.append_array(on_the_ways["chests"])                   # (nor in these)
 	Biomes.finish(biome_plan, map)
 	_laid = map.mark()
 
@@ -824,6 +829,9 @@ func _ready() -> void:
 		# The Crane Yard's scrap piles, for its slingers to throw from behind: [their middle (world units), half wide].
 		for c in crown_plan["cover"]:
 			foes.cover_extra.append([((c[0] as Vector2) - Vector2(0, 6)) * Art.PIXEL, float(c[1]) * Art.PIXEL])
+	for g: Dictionary in way_groups:
+		g["id"] = foes.plan.size()
+		foes.plan.append(g)
 	loot = Loot.new()
 	loot.game = self
 	loot.map = map

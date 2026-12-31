@@ -14,6 +14,10 @@ uniform sampler2D ores : filter_linear;          // (the same picture) b: iron, 
 uniform sampler2DArray ground : filter_nearest, repeat_enable;
 uniform sampler2DArray face : filter_nearest, repeat_enable;
 uniform sampler2D noise : filter_nearest, repeat_enable;
+uniform vec2 origin = vec2(0.0);                 // where its corner lies in the 512 px paintings: they go on from the Highlands' without a step
+uniform float seam = 0.0;                        // rows along its foot over which it gives way to the Highlands' own picture of the same ground (0: it lies alone)
+
+uniform vec3 black = vec3(0.0275, 0.0235, 0.0353);  // rock so deep that there is nothing to see
 
 const float T = 40.0;
 const float FACE = 64.0;
@@ -22,7 +26,7 @@ const float BLACK = 2.6;         // tiles into rock past which its top is black:
 const int MOSS = 0, LITTER = 3, FERN = 5, BOG = 6, WATER = 7, THORN = 8, SINGED = 9, SCORCHED = 10, TRACK = 11, MOOR = 12, FLOOR_ = 13, TOP = 14;
 
 vec4 grain(vec2 p) {
-	return (texture(noise, (p + 0.5) / 512.0) * 255.0 - 128.0) / 40.0;
+	return (texture(noise, (p + origin + 0.5) / 512.0) * 255.0 - 128.0) / 40.0;
 }
 
 float rough(vec2 p) {
@@ -31,7 +35,7 @@ float rough(vec2 p) {
 }
 
 vec3 of(int k, vec2 p) {
-	return texture(ground, vec3((p + 0.5) / 512.0, float(k))).rgb;
+	return texture(ground, vec3((p + origin + 0.5) / 512.0, float(k))).rgb;
 }
 
 // A smooth noise, -1 to 1: one number to every `cell` pixels, and between them eased.
@@ -89,6 +93,7 @@ float water_at(vec2 p) {
 void fragment() {
 	vec2 size = tiles * T;
 	vec2 p = floor(UV * size);
+	if (seam > 0.0 && p.y > size.y - seam * T && (p.y - size.y) / T + seam + (rough(p + 440.0) + eased(p, 90.0) * 2.0) * 1.1 > seam * 0.5) { discard; }
 	vec2 at = (p + 0.5) / size;
 	float n = rough(p);
 	vec4 a = texture(soft_a, at);
@@ -105,9 +110,12 @@ void fragment() {
 	if (b.r + n * 0.13 > 0.5) { c = of(MOOR, p); }
 	if (b.g + n * 0.12 > 0.34) { c = of(SINGED, p); }
 	if (b.g + n * 0.12 > 0.62) { c = of(SCORCHED, p); }
-	if (s.r + n * 0.15 > 0.42) {
+	// (On the moor of a world a way is worn as raggedly as the Highlands' that it goes on from.)
+	float worn = seam > 0.0 ? mix(0.15, 0.36, b.r) : 0.15;
+	if (frayed(s.r, n * worn) > 0.42) {
 		c = of(TRACK, p);
-		if (texture(sharp, at - vec2(0.0, 1.0) / size).r + rough(p - vec2(0.0, 1.0)) * 0.15 <= 0.42) { c *= 0.86; }
+		if (frayed(texture(sharp, at - vec2(0.0, 1.0) / size).r, rough(p - vec2(0.0, 1.0)) * worn) <= 0.42) { c *= 0.86; }
+		if (seam > 0.0) { c *= mix(1.0, 1.07, b.r); }    // (and as dry)
 	}
 	// (Of what is not rock, more than half: so the floor goes with the rock's side, however that wanders.)
 	if (s.b > 0.0 && s.b / max(1.0 - s.a, 0.02) + n * 0.16 > 0.5) {
@@ -127,7 +135,7 @@ void fragment() {
 	bool is_rock = s.a > EDGE && (s.a > 1.0 - EDGE || rock_at(p) > 0.5);
 	float in_rock = b.a * 4.0;                       // tiles
 	if (is_rock && in_rock > BLACK) {
-		c = vec3(7.0, 6.0, 9.0) / 255.0;             // (so deep that there is nothing to see)
+		c = black;
 	} else if (is_rock) {
 		// A face where open ground lies less than FACE pixels in front of it, else the top, which goes dark with its depth.
 		float d = -1.0;
@@ -145,7 +153,7 @@ void fragment() {
 			vec2 foot = p + vec2(0.0, d - 16.0);
 			vec2 ore = texture(ores, (foot + 0.5) / size).ba;
 			if (ore.x + ore.y > 0.0) { foot.x += eased(p + 500.0, 19.0) * 8.0; }
-			c = texture(face, vec3((p.x + 0.5) / 512.0, (FACE - d + 0.5) / FACE, kind_at(foot))).rgb;
+			c = texture(face, vec3((p.x + origin.x + 0.5) / 512.0, (FACE - d + 0.5) / FACE, kind_at(foot))).rgb;
 			// Its top eight rows, and as many beside rock that goes on, melt into the top behind (as the Highlands' do).
 			float lip = FACE - d;
 			for (int j = 6; j > 0; j -= 2) {
@@ -159,7 +167,7 @@ void fragment() {
 			c = of(TOP + int(kind_at(p) + 0.5), p);
 			float lit = clamp(1.0 - (in_rock * T - 34.0) / 62.0, 0.0, 1.0);
 			lit = floor(lit * 8.0 + (grain(p).a * 40.0 + 128.0) / 255.0) / 8.0;
-			c = mix(vec3(7.0, 6.0, 9.0) / 255.0, c, clamp(lit, 0.0, 1.0));
+			c = mix(black, c, clamp(lit, 0.0, 1.0));
 		}
 	} else if (texture(sharp, at - vec2(0.0, 6.0) / size).a > EDGE && rock_at(p - vec2(0.0, 6.0)) > 0.5) {
 		c *= 0.66;                                  // (the shade at a rock's foot)

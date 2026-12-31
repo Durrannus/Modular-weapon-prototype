@@ -127,6 +127,20 @@ func row_laid(y: int, x0: int, x1: int) -> void:
 		label[here + x] = left
 
 
+## Its last row lies against ground that was there before: from now on the ways hang together with those.
+func last_row_laid(y: int, x0: int, x1: int) -> void:
+	if not labels_ok:
+		return
+	for x in range(x0, x1):
+		var one := label[_at(Vector2i(x, y))]
+		var under := label[_at(Vector2i(x, y + 1))]
+		if one != 0 and under != 0:
+			var a := _find(one)
+			var b := _find(under)
+			if a != b:
+				parent[maxi(a, b)] = mini(a, b)
+
+
 ## And what stands on it (once every row is laid): each broad thing fills its tile. (Not told to the stretches, as in
 ## `labels`: a boulder or a tree never closes a way.)
 func things_laid(list: Array) -> void:

@@ -23,6 +23,10 @@ const THIN_LOG := 0.0                           # ... and the great log over who
 const TALL := 90                                # picture pixels: what is lower hides nobody
 const THIN_IN := 0.15                           # ... this quickly (seconds), and back
 const THIN_OUT := 0.30
+const SEAM := 13.0                              # rows at its foot over which its picture gives way to the Highlands', where it is part of a world
+const RIM := 4.0                                # tiles from its other edges in over which it goes dark ...
+const RIM_OUT := 40.0                           # ... and as far out all is dark: no crown stands out over nothing
+const BLACK := Color("000001")                  # (as the Highlands' deep rock is once their light has been over it)
 const DARK := 0.16                              # how much darker people are in the deepest shade
 
 var map: ForestMap
@@ -56,9 +60,34 @@ func _ready() -> void:
 	var white := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGB8))
 	ground.texture = white
 	made.material.set_shader_parameter("tiles", Vector2(map.region.size))
+	if map.joined:
+		var px := map.region.position * 40
+		made.material.set_shader_parameter("origin", Vector2(posmod(px.x, 512), posmod(px.y, 512)))
+		made.material.set_shader_parameter("seam", SEAM)
+		made.material.set_shader_parameter("black", Vector3(BLACK.r, BLACK.g, BLACK.b))
+		add_child(_rim(box))
 	ground.material = made.material
 	add_child(ground)
 	stand_round(1 << 30)
+
+
+## Its other three sides go off into the dark, trees and all, so that nobody sees where the land ends.
+func _rim(box: Rect2) -> Node2D:
+	var n := Node2D.new()
+	n.z_index = 20                    # (over the trees: this view lies 10 under the world)
+	n.draw.connect(func() -> void:
+		var inner := Rect2(box.position + Vector2(RIM, RIM) * TILE, box.size - Vector2(RIM * 2.0, RIM) * TILE)
+		var outer := box.grow_individual(RIM_OUT * TILE, RIM_OUT * TILE, RIM_OUT * TILE, 0.0)
+		var foot := box.end.y - CHUNK * TILE
+		var dark := Color(BLACK, 1.0)
+		var none := Color(BLACK, 0.0)
+		var a := [Vector2(inner.position.x, foot), inner.position, Vector2(inner.end.x, inner.position.y), Vector2(inner.end.x, foot)]
+		var b := [Vector2(box.position.x, foot), box.position, Vector2(box.end.x, box.position.y), Vector2(box.end.x, foot)]
+		var c := [Vector2(outer.position.x, foot), outer.position, Vector2(outer.end.x, outer.position.y), Vector2(outer.end.x, foot)]
+		for k in 3:
+			n.draw_polygon([a[k], a[k + 1], b[k + 1], b[k]], [none, none, dark, dark])
+			n.draw_polygon([b[k], b[k + 1], c[k + 1], c[k]], [dark]))
+	return n
 
 
 func _exit_tree() -> void:

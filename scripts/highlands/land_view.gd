@@ -384,6 +384,8 @@ func _ensure(cx: int, cy: int, same = null):
 func _stand_things(c: Dictionary) -> void:
 	var at: Vector2i = c["at"]
 	for t in map.things_in(at.x, at.y):
+		if map.own_map(int(t["x"]) >> 4, int(t["y"]) >> 4) != null:
+			continue              # (another land's, which stands its own: biomes.gd)
 		var name := str(t["n"])
 		var snow := Painter.snowy_thing(map, t) and (Painter.snow_things.has(name) or Painter.painted_snow.has(name))      # (the stations have no snowy picture)
 		# (a painted piece in the snow stops you and stands as it does out of it: version 129)

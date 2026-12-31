@@ -644,6 +644,12 @@ func stamp_lamp(l: Dictionary) -> void:
 	_put_in(_lamps_by_chunk, chunk_of(int(l["x"]), int(l["y"])), l)
 
 
+## A heather or scrub bush put there the same way.
+func stamp_plant(p: Dictionary) -> void:
+	plants.append(p)
+	_put_in(_plants_by_chunk, chunk_of(int(p["x"]), int(p["y"])), p)
+
+
 ## A flat piece painted into the ground, put there the same way (the Hound Den's trodden snow and paw prints: snow.gd).
 func stamp_decal(d: Dictionary) -> void:
 	decals.append(d)
@@ -817,10 +823,11 @@ func make_room(id: String, box: Rect2i) -> void:
 
 ## One row of a biome's own map (`from`, made at the same place) is copied onto this one.
 func lay_row(from: RefCounted, box: Rect2i, y: int) -> void:
-	var i := key(box.position.x, y)
+	if y < from.region.position.y or y >= from.region.end.y:
+		return                           # (the box is whole chunks, and may be a little more than its land: that stays rock)
 	var its: PackedByteArray = from.kinds
 	var shut: PackedByteArray = from.thick
-	for k in range(i, i + box.size.x):
+	for k in range(key(maxi(box.position.x, from.region.position.x), y), key(mini(box.end.x, from.region.end.x), y)):
 		kinds[k] = its[k]
 		thick[k] = shut[k]
 
@@ -834,9 +841,10 @@ func let_in(id: String, its: RefCounted) -> void:
 			l["own"] = its
 
 
-## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'.)
+## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'. But the last row
+## of chunks before the Highlands is moor in both, and both draw it: there the one picture gives way to the other.)
 func elsewhere(cx: int, cy: int) -> bool:
-	return lands.any(func(l): return (l["box"] as Rect2i).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
+	return lands.any(func(l): return (l["box"] as Rect2i).grow_side(SIDE_BOTTOM, -CHUNK).encloses(Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)))
 
 
 ## (No two chunks of the land share a number, below zero either: it is far fewer than 1,024 chunks wide.)

@@ -32,6 +32,7 @@ var small: Array = []                 # the small sites: [{kind, at, stands: the
 var shades: Array = []                # deep shade: [{at, r}]
 var scorched := ""                    # the side that looks to the Ashen Fields: "left", "right" or "top"
 var scrap := Rect2i()                 # the Scrapyard's back, in the strip of the moor
+var joined := false                   # it is part of a world: the Highlands begin at its foot
 var oak_keep := Rect2i()              # the ground kept for the inside of the Hollow Oak
 
 

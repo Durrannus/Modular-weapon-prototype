@@ -130,6 +130,10 @@ uniform float dots = 1.0;
 uniform sampler2D hills : filter_linear;
 uniform bool hilly = false;
 uniform vec4 whole = vec4(0.0);      // (the lab's switch shows it all: the land's own edges, in the picture's tiles, fade then)
+// Another biome's ground (biomes.gd): what colour of its own a tile has there (0: the Highlands' own).
+uniform sampler2D woods : filter_nearest;
+uniform sampler2D woods_colours : filter_nearest;
+uniform vec4 woods_box = vec4(0.0);  // (its corner and size, in the picture's tiles)
 const int FADE = 7;
 const bool rocky[16] = { ROCKY };
 const float GRAIN[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
@@ -158,12 +162,20 @@ void fragment() {
 	if (clear_dark && max(COLOR.r, max(COLOR.g, COLOR.b)) < 70.0 / 255.0) {
 		COLOR.a = 0.0;
 	}
+	int own = 0;
+	if (s && woods_box.z > 0.0) {
+		vec2 at = floor(UV * vec2(textureSize(seen, 0))) - woods_box.xy;
+		if (min(at.x, at.y) >= 0.0 && at.x < woods_box.z && at.y < woods_box.w) {
+			own = int(texelFetch(woods, ivec2(at), 0).r * 255.0 + 0.5);
+			if (own > 0) { COLOR = texelFetch(woods_colours, ivec2(own, 0), 0); }
+		}
+	}
 	if (on_paper) {
 		vec2 size = vec2(textureSize(seen, 0));
 		vec2 dot_at = floor(UV * size * dots);
 		float grain = (GRAIN[(int(dot_at.y) % 4) * 4 + int(dot_at.x) % 4] + 0.5) / 16.0;
 		COLOR.a = s ? min(floor(inland(dot_at, size) * 4.0 + grain) / 4.0, 1.0) : 0.0;
-		if (hilly && s && rocky[k]) {
+		if (hilly && s && rocky[k] && own == 0) {
 			vec2 hill = texture(hills, (dot_at + 0.5) / (size * dots)).rg;
 			bool white = (texture(snow, UV).r - 0.5) * 2.0 > grain;
 			// (Three lights and three shades, a dot wholly one or the other, as everything on the paper is.)
@@ -219,6 +231,10 @@ var _push := {}                    # a controller -> where its left stick is pus
 var marks := MapMarks.new()        # the small marks on the whole map (map_marks.gd)
 var hilly := true                  # (not the forest: its colours and its solid ground are other things)
 var hills := MapHills.new()        # and its rock as hills (map_hills.gd)
+var _woods                         # another biome's colours (forest_on_map.gd; null: none is there) ...
+var _woods_map: LandMap            # ... its map, and how much of it had been dug when they were drawn
+var _woods_dug := 0
+var _woods_tex: ImageTexture
 var nav                            # the enemies' way-finding grid (nav.gd): which tiles can be stood on
 
 
@@ -389,9 +405,41 @@ func seen_count() -> int:
 	return explored.count(255)
 
 
-## Another biome's ground is there now (biomes.gd).
-func land_came() -> void:
+## Another biome's ground is there now (biomes.gd): `its` says what colours it has (forest_on_map.gd), `own` is its map.
+func land_came(its, own: LandMap) -> void:
 	_dug = -1
+	_woods = its
+	_woods_map = own
+	_woods_dug = own.dug.size()
+	var img := Image.create_from_data(its.box.size.x, its.box.size.y, false, Image.FORMAT_R8, its.codes)
+	_woods_tex = ImageTexture.create_from_image(img)
+	var colours := ImageTexture.create_from_image(its.colours())
+	for m: ShaderMaterial in [mat, corner_mat]:
+		m.set_shader_parameter("woods", _woods_tex)
+		m.set_shader_parameter("woods_colours", colours)
+		m.set_shader_parameter("woods_box", Vector4(its.box.position.x - LandMap.LOW, its.box.position.y - LandMap.LOW, its.box.size.x, its.box.size.y))
+
+
+## What has been dug there since has the colour of what it is now.
+func _refresh_woods() -> void:
+	if _woods_map == null or _woods_map.dug.size() == _woods_dug:
+		return
+	_woods_dug = _woods_map.dug.size()
+	_dug = -1
+	for i: int in _woods_map.dug:
+		var at: Vector2i = LandMap.tile(i) - _woods.box.position
+		_woods.codes[at.y * _woods.box.size.x + at.x] = _woods.in_world(_woods_map, i)
+	_woods_tex.update(Image.create_from_data(_woods.box.size.x, _woods.box.size.y, false, Image.FORMAT_R8, _woods.codes))
+
+
+## What every tile is, as the maps draw it.
+func _drawn() -> PackedByteArray:
+	if _woods == null:
+		return map.kinds
+	var out := map.kinds.duplicate()
+	for i: int in _woods.bare:
+		out[i] = LandMap.ROCK
+	return out
 
 
 ## Bring the pictures up to date with what has been seen and dug.
@@ -400,10 +448,11 @@ func _refresh() -> void:
 		_seen_dirty = false
 		seen_img.set_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, explored)
 		seen_tex.update(seen_img)
+	_refresh_woods()
 	if map.dug.size() != _dug or map.opened.size() != _found:
 		_dug = map.dug.size()
 		_found = map.opened.size()
-		kinds_img.set_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, map.kinds)
+		kinds_img.set_data(LandMap.ROW, LandMap.ROW, false, Image.FORMAT_R8, _drawn())
 		kinds_tex.update(kinds_img)
 
 
