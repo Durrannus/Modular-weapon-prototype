@@ -215,10 +215,34 @@ func _asks() -> void:
 	check("the lab says what is not there (%s)" % g.ui.hint, g.ui.hint == Woodcutter.LAB and his.aim() == "")
 	await _frames(20)
 	await _press()
-	check("spoken to again, he gives you a pair to try", (await _hear()) == Woodcutter.TO_TRY and g.tools.bag_of(0).count(Woodcutter.BOOTS) == 1)
+	var bag = g.tools.bag_of(0)
+	var given := func(): return [Woodcutter.BOOTS, "iron_hoe", "watering_can"].all(func(id): return bag.count(id) == 1)
+	check("spoken to again, he gives you a pair, a hoe and a can to try", (await _hear()) == Woodcutter.TO_TRY and given.call())
+	check("... and his shop opens, and the forest waits", his.shop.is_open and paused and his.shop.line == Woodcutter.GREETINGS[0])
+	his.shop.close()
 	await _frames(20)
 	await _press()
-	check("one pair is enough, and he hints at steel", (await _hear()) == [Woodcutter.GREETINGS[0]] and g.tools.bag_of(0).count(Woodcutter.BOOTS) == 1)
+	check("one of each is enough: his shop at once, and he says something else", not g.ui.busy() and his.shop.is_open and given.call() and his.shop.line == Woodcutter.GREETINGS[1])
+	await _shop()
+
+
+func _shop() -> void:
+	var shop = his.shop
+	for k in 20:
+		await process_frame
+	check("he sells three saplings, and there is one tab", shop.items() == ["pine_sapling", "rowan_sapling", "oak_sapling"] and shop.pages().size() == 1 and shop.rects.size() == 3 and shop.prompts().size() == 2)
+	check("none of them waits for anything", shop.items().all(func(id): return not shop.locked(id) and shop.gift_of(id) == ""))
+	var purse = g.purse.purses[0]
+	purse["coins"] = 18
+	shop.confirm()
+	shop.row = 2
+	shop.confirm()
+	check("a pine for 6, an oak for 10", g.tools.bag_of(0).count("pine_sapling") == 1 and g.tools.bag_of(0).count("oak_sapling") == 1 and purse["coins"] == 2)
+	shop.confirm()
+	check("too few coins: he says so", g.tools.bag_of(0).count("oak_sapling") == 1 and shop.note == "That is 10 coins. You have 2.")
+	check("nothing he doesn't have", his.buy(0, "foxglove_seed") != "" and his.buy(4, "oak_sapling") != "")
+	shop.close()
+	await _frames(20)
 
 
 func _boots() -> void:
@@ -381,7 +405,16 @@ func _base() -> void:
 	check("he stands in it, where nothing can be built, and nobody else sleeps in his bed", Rect2i(two, Vector2i(8, 8)).has_point(his.room) and b.standers.size() == 2 and b.standers[b.key(his.room)] == Woodcutter.NAME
 		and b.lived_in == {pips: "Pip", his.bed: Woodcutter.NAME} and his.him.position.distance_to(his._feet() * TILE) < 20.0)
 	his.talk(0)
-	check("there he teaches his boots", (await _hear()) == Woodcutter.TEACHES and g.loot.knows(0, "mossweave") and g.loot.said == Woodcutter.TAUGHT)
+	check("there he teaches his boots and the can", (await _hear()) == Woodcutter.TEACHES and g.loot.knows(0, "mossweave") and g.loot.knows(0, "watering_can") and g.loot.said == Woodcutter.TAUGHT)
+	check("... hands over his hoe, and opens his shop", g.tools.bag_of(0).count("iron_hoe") == 1 and his.shop.is_open)
+	his.shop.close()
+	await _frames(5)
+	g.tools.bag_of(0).take("iron_hoe", 1)
+	his.talk(0)
+	check("lost it? He has another", (await _hear()) == Woodcutter.HOE_TOO and g.tools.bag_of(0).count("iron_hoe") == 1 and his.shop.is_open)
+	his.shop.close()
+	await _frames(5)
+	check("the anvil has the can now", g.stations.keys_for("anvil", 0).has("watering_can"))
 	check("the workbench has them now, before you have seen a bog", g.stations.keys_for("workbench", 0).has("mossweave_boots"))
 	await _makes()
 	_saved_there()
@@ -405,7 +438,7 @@ func _makes() -> void:
 	var purse: Dictionary = g.loot.purse_data(0)
 	g.loot.purses[0].learned = []
 	g.loot.set_purse_data(0, purse)
-	check("what he taught is in the character's save", g.loot.knows(0, "mossweave"))
+	check("what he taught is in the character's save", g.loot.knows(0, "mossweave") and g.loot.knows(0, "watering_can"))
 
 
 ## A world opened again with him in his room, and Pip without one: Pip does not take it.
@@ -427,7 +460,8 @@ func _spoiled(two: Vector2i, pips: int) -> void:
 	b.take_down({"what": "thing", "k": int(b.taken.get(k, k)), "tile": two + Vector2i(3, 2)})
 	await _frames(5)
 	his.talk(0)
-	check("without its table he says so, and stays", (await _hear()) == [Woodcutter.BROKEN % "a table"] and his.bed >= 0)
+	check("without its table he says so, over his counter, and stays", his.shop.is_open and his.shop.line == Woodcutter.BROKEN % "a table" and his.bed >= 0)
+	his.shop.close()
 	b.take_down({"what": "thing", "k": his.bed, "tile": b.tile_at(his.bed)})
 	await _frames(120)
 	check("without his bed he goes back to his hut, and Pip stays where he is", his.bed < 0 and his._feet() == his._spot() and b.lived_in == {pips: "Pip"} and b.standers.size() == 1 and g.folk.room_bed == pips)

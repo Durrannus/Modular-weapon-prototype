@@ -38,8 +38,8 @@ const PLANTS := {
 ## tree: [what its sapling is called, its pictures grown, what is left of each when it is felled, the name tools.gd knows it by
 ## (its kind of tree), the same for its stump, the wood it gives, what stops you at its foot (the map's pixels)]
 const TREES := {
-	"pine": ["Pine sapling", ["pine", "pine_b"], ["stump_pine", "stump_pine_b"], "pine_", "stump_pine", "wood", [8, 4]],
-	"rowan": ["Rowan sapling", ["rowan"], ["stump_rowan"], "rowan_", "stump_rowan", "wood", [8, 4]],
+	"pine": ["Pine sapling", ["pine", "pine_b"], ["stump_pine", "stump_pine_b"], "pine_", "stump_pine", "wood", [6, 4]],
+	"rowan": ["Rowan sapling", ["rowan"], ["stump_rowan"], "rowan_", "stump_rowan", "wood", [6, 4]],
 	"oak": ["Oak sapling", ["oak_a", "oak_b"], ["stump_oak", "stump_oak"], "wood_oak_a", "wood_stump_oak", "oak_wood", [18, 9]],
 }
 ## Everything that is put in the ground, in the order a bar goes through them.
