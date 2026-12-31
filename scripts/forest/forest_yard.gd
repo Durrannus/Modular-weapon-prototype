@@ -135,7 +135,7 @@ func setup(places: Array) -> void:
 	for k in at.size():
 		var it: Array = THINGS[k]
 		_stand(it, at[k])
-		game.finds._offer(at[k] - Vector2(0, 0.2), WORDS[it[0]], it[3], func(): return not open(), _use.bind(str(it[0])))
+		game.finds._offer(at[k] - Vector2(0, 0.2), WORDS[it[0]], it[3], func(): return Net.online() or not open(), _use.bind(str(it[0])))
 
 
 ## It is drawn as every other thing on the forest's ground is, and stops you as a wall does.

@@ -250,7 +250,8 @@ func _physics_process(delta: float) -> void:
 	solid.tick()
 	ui.advance(false, delta)
 	_tick_players()
-	var busy: bool = charts.is_open or build_menu.is_open or screen_open()
+	# (Online nothing waits for one player's screen, or the two games would part: session.gd holds its owner still.)
+	var busy: bool = not Net.online() and (charts.is_open or build_menu.is_open or screen_open())
 	map.age += delta
 	tools.tick(delta, busy)
 	finds.tick(delta, busy)

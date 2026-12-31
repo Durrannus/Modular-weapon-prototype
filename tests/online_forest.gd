@@ -40,11 +40,31 @@ func _busy() -> bool:
 
 
 func _open_now() -> Array:
-	return []
+	return ["station", g.yard.stations.screen] if g.yard.open() else []
+
+
+## At the work yard by the way in: both at its things at once, each in an order of their own, pressing what they like at the
+## smelter and the anvil, so what is made and worn must come out the same on both computers.
+func _yard() -> void:
+	for turn in 2:
+		for what in [["chest", "smelter", "anvil", "iron", "chest", "anvil"], ["chest", "iron", "anvil", "bronze", "smelter", "anvil"]][me]:
+			if over:
+				return
+			var k: int = g.ForestYard.THINGS.find_custom(func(it): return it[0] == what)
+			await _go((g.yard.at[k] + Vector2(0, 0.7)) * TILE)
+			for t in 40:
+				await _step()
+				session.local.interact_pressed = t == 20
+				if g.yard.open():
+					break
+			_count("used the yard's " + what)
+			if what in ["smelter", "anvil"] and not await _fiddle(400):
+				_count("NOT OPENED: " + what)
 
 
 func _life() -> void:
 	await _rest(60)
+	await _yard()
 	var turn := 0
 	while not over:
 		await _rest(30)                                       # (all of them fallen: nothing more to do but walk about)
