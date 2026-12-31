@@ -4,7 +4,7 @@ extends SceneTree
 ## and cools again, what a hostile, a wary and a friendly camp do, the two kings and who comes after them, the fights along the
 ## line, the map's marks and what Pip tells.
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_split.gd [-- only=deal|begin|old|feels|moods|kings|gangs|gangs2|marks|pip|market|gate|trade|grow]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_split.gd [-- only=deal|begin|old|feels|moods|kings|gangs|gangs2|gangs3|marks|pip|market|gate|trade|grow]
 
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -99,7 +99,7 @@ func _use_at(g, at: Vector2) -> String:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["marks", _marks], ["pip", _pip], ["market", _market], ["gate", _gate], ["trade", _trade], ["grow", _grow]]:
+	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["gangs3", _gangs.bind(3)], ["marks", _marks], ["pip", _pip], ["market", _market], ["gate", _gate], ["trade", _trade], ["grow", _grow]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -378,19 +378,33 @@ func _gangs(which: int) -> void:
 		await _one_fight(g, spots[0])
 		await _end(g)
 		return
+	if which == 3:                 # (both gangs grown: one more a side with each step)
+		for step in [1, 2]:
+			g.split.MORE = step
+			await _one_fight(g, spots[0 if step == 1 else -1], step)
+		g.split.MORE = 0
+		await _end(g)
+		return
 	await _one_fight(g, spots[-1])
 	await _beside(g, spots[spots.size() / 3])
 	_check(spots.all(func(t): return Deal.market(m).distance_to(Vector2(t)) > 25.0), "never by the market")
 	await _end(g)
 
 
-func _one_fight(g, t: Vector2i) -> void:
+func _one_fight(g, t: Vector2i, step := 0) -> void:
 	var p = g.players[0]
 	_stand(p, Nav.middle_of(t) + Deal.along(g.map) * 900.0)
 	g.scenes.on = false
 	g.scenes.begin("gangs", t)
 	var now = g.scenes.now
-	_check(now.goblins.members.size() == 3 and now.hounds.members.size() == 3 and Deal.aside(g.map, now.goblins.home / TILE) < Deal.aside(g.map, now.hounds.home / TILE) and now.goblins.side == "brute" and now.hounds.side == "shaman",
+	if now.hounds == null or now.goblins == null:
+		_check(false, "both gangs come, grown by %d" % step)
+		g.scenes.end()
+		return
+	if step > 0:
+		var chief = now.goblins.members.back()
+		_check(now.goblins.step == step and now.hounds.step == step and chief.kind == "goblin" and absf(chief.max_hp - 38.0 * (1.0 + 0.25 * step)) < 0.1, "both gangs grown by %d (%.0f health)" % [step, chief.max_hp])
+	_check(now.goblins.members.size() == 3 + step and now.hounds.members.size() == 3 + step and Deal.aside(g.map, now.goblins.home / TILE) < Deal.aside(g.map, now.hounds.home / TILE) and now.goblins.side == "brute" and now.hounds.side == "shaman",
 		"red from its own hand, blue from the other")
 	_stand(p, now.at + Deal.along(g.map) * 430.0)
 	await _frames(2)

@@ -56,8 +56,9 @@ func start() -> void:
 		var way := Vector2i((Deal.across(map) * 4.0).round())
 		two = [Vector2i((at / TILE).floor()) - way, Vector2i((at / TILE).floor()) + way]
 	var step: int = game.split.step()
-	goblins = _band(BAND + Deal.more(step), Nav.middle_of(two[0]), "goblins")
-	hounds = _band(BAND + Deal.more(step), Nav.middle_of(two[1]), "goblins")
+	var each: Array = BAND + Deal.more(step).map(func(m): return m[0])
+	goblins = _band(each, Nav.middle_of(two[0]), "goblins")
+	hounds = _band(each, Nav.middle_of(two[1]), "goblins")
 	goblins.grow(step)
 	hounds.grow(step)
 	goblins.turn("brute", game.split.mood("brute"))        # (red to the left of the line, blue to the right: goblin_deal.gd)
