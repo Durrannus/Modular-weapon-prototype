@@ -49,7 +49,7 @@ The README is the long, plain-words story for Darren; this file is only for find
 - Online: every new place or system needs `net_state()` (plain values) and must follow the README's "Playing online" rules; `tests/highlands_same.gd` finds the first thing that parts.
 - Every menu takes the mouse as well as the controller and keyboard (version 166): a new screen's buttons and tabs are clickable.
 - Saves: one new top-level key per system, never rename or reuse one. Only the Prototype builder raises `Save.FORMAT`.
-- How land is made: since version 168 a change goes in as a new form in `WorldGen.FORMS`, so every world saved before stays tile for tile with its digging. `WorldGen.GEN` stays as it is unless the Overseer agrees. A check that gives a `world_save` without "form" gets the OLD land.
+- How land is made: since version 168 a change goes in as a new form in `WorldGen.FORMS`, so every world saved before stays tile for tile with its digging. `WorldGen.GEN` stays as it is unless the Overseer agrees. `tests/saving_lands.gd` holds a world of every form to the land on file: if it fails, everybody's worlds change. A check that gives a `world_save` without "form" gets the OLD land.
 - A new named place joins `WholeLand`'s `missing()`, or a new world may be made without it.
 - Before running anything in `tools/new_art/`, read its row in the notes: several overwrite each other's output and have a set order (`cut_hand.py`, then hammer lift, sword edge, bow roll, `cut_stride.py`, new blows, `shrink_png.py`).
 - The repo is public: the Sentry key, and Sentry's and Steam's own files, never go in it. They are given to `tools/make_exe.gd` when a copy is made.
@@ -145,7 +145,7 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/trees_wait.gd` | THE ROLE TREES WAIT FOR THE SMITH'S JOURNAL. Owned by `levels.gd` (`levels.trees_wait`): `shut()` (nothing learnt or forgotten; ask it before any words that call for a point to spend), `why()`, `aim()`, `quest()`; more in the notes. |
 | `scripts/highlands/downed.gd` | A KNOCKED-OUT FRIEND GOT BACK UP (`game.downed`, only with two or more players): `lies(p)`, `near(i)` (who can be helped; `highlands.gd` sets `interact_ready` for it), `UP_TIME`, `UP_HEALTH`, `LIE_TIME`, `GIVE_UP`; `time_of` (Helping Hand). |
 | `scripts/highlands/folk.gd`, `folk_plan.gd` | Pip, his cage, the quests and their list, the waystone. The goal: `aim()` is the one line, `aim_lines`, `aim_rect` its plate under the small map and the day strip, `_draw_aim`; the old list (`track_at`; more in the notes. |
-| `scripts/highlands/bag.gd`, `gear.gd`, `accessories.gd` | The inventory, the Accessory Satchel, what each accessory does. |
+| `scripts/highlands/bag.gd`, `gear.gd`, `accessories.gd` | The inventory, the Accessory Satchel, what each accessory does. Whatever reads slots from a save uses `Bag.saved`; a renamed thing goes into `Bag.RENAMED`. |
 | `scripts/highlands/armour.gd` | Scrap armour: the pieces, where each is worn (`SLOTS`), `DEFENCE`, `cut`. |
 | `scripts/highlands/shovel.gd` | Digging with the shovel from the bar: one for each player, asked by `tools.gd` each tick. |
 | `scripts/highlands/new_on_bar.gd` | A new thing flies to its slot on the bar and the slot stays lit (`add`, `still`, `draw`). |

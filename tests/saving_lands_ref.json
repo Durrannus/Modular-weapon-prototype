@@ -1,0 +1,70 @@
+{
+	"gen": 8,
+	"worlds": {
+		"form 1, world 424242, layout 0": {
+			"made": {
+				"camps": "3a9a0c4cc771",
+				"chests": "bf87e500083c",
+				"rock": "c4457de72f95",
+				"things": "7c30578397c6"
+			},
+			"opened": {
+				"chests": "2d968788709f",
+				"rock": "15c52c9895e6",
+				"things": "f83ea94d0257"
+			}
+		},
+		"form 2, world 300167, layout 1": {
+			"made": {
+				"camps": "a209e67abd8a",
+				"chests": "e27ce701ca2f",
+				"rock": "3ac065e321ce",
+				"things": "6a210cbf6732"
+			},
+			"opened": {
+				"chests": "a42103d8380b",
+				"rock": "f063b1246dc5",
+				"things": "1521f35fbe5a"
+			}
+		},
+		"form 2, world 424242, layout 0": {
+			"made": {
+				"camps": "6b03c8fb219d",
+				"chests": "dd22227c9986",
+				"rock": "556e4eadcb71",
+				"things": "2431710a7544"
+			},
+			"opened": {
+				"chests": "8c61aaa4a4a7",
+				"rock": "b1176e13e70f",
+				"things": "ebb76571a208"
+			}
+		},
+		"form 3, world 300173, layout 0": {
+			"made": {
+				"camps": "e205482b1abd",
+				"chests": "d81d70d54a7f",
+				"rock": "069a64be7065",
+				"things": "ad39de1f245b"
+			},
+			"opened": {
+				"chests": "3a9f89dad866",
+				"rock": "6689ab2ae440",
+				"things": "2fd21740f7d9"
+			}
+		},
+		"form 3, world 424242, layout 0": {
+			"made": {
+				"camps": "6b03c8fb219d",
+				"chests": "dd22227c9986",
+				"rock": "556e4eadcb71",
+				"things": "2431710a7544"
+			},
+			"opened": {
+				"chests": "946d096235ee",
+				"rock": "64642fd9a2fa",
+				"things": "ebb76571a208"
+			}
+		}
+	}
+}

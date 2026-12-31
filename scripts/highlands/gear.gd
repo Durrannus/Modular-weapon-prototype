@@ -532,8 +532,8 @@ func kit_data(i: int) -> Dictionary:
 	return {"satchel": kit.satchel, "worn": worn, "armour": kit.armour.duplicate(), "boots": kit.boots}
 
 
-## And back. Whatever is missing stays as it was; an accessory this game does not know is left out; a piece that
-## does not fit where the save says goes into the inventory.
+## And back. Whatever is missing stays as it was; a piece that does not fit where the save says, or that this game does
+## not know, goes into the inventory.
 func set_kit_data(i: int, d: Dictionary) -> void:
 	var kit: Kit = kits[i]
 	if d.get("satchel") is int or d.get("satchel") is float:
@@ -541,7 +541,9 @@ func set_kit_data(i: int, d: Dictionary) -> void:
 	if d.get("worn") is Array:
 		kit.worn = []
 		for v in d["worn"]:
-			if v is Array and v.size() == 4 and Accessories.has(v[0]) and (v[1] is int or v[1] is float) and (v[2] is int or v[2] is float) and (v[3] is int or v[3] is float):
+			if v is Array and v.size() == 4 and v[0] is String and not Accessories.has(v[0]) and v[0] != "":
+				bag_of(i).put_back(v[0])
+			elif v is Array and v.size() == 4 and Accessories.has(v[0]) and (v[1] is int or v[1] is float) and (v[2] is int or v[2] is float) and (v[3] is int or v[3] is float):
 				kit.worn.append({"id": str(v[0]), "x": int(v[1]), "y": int(v[2]), "rot": posmod(int(v[3]), 4) if Accessories.turns(str(v[0])) else 0})
 	if d.get("armour") is Dictionary:
 		for slot in Armour.SLOTS:
@@ -552,6 +554,8 @@ func set_kit_data(i: int, d: Dictionary) -> void:
 			var id = d["armour"][key]
 			if kit.armour.has(slot) and Armour.has(id) and Armour.slot_of(str(id)) == slot:
 				kit.armour[slot] = str(id)
+			elif id is String and id != "":
+				bag_of(i).put_back(id)
 	if d.has("boots"):
 		kit.boots = str(d["boots"]) if d["boots"] is String and Wares.is_boots(d["boots"]) else ""
 	settle(i)
