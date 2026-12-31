@@ -320,7 +320,19 @@ func _hand() -> void:
 		var stood := _lum(g.land.light_at(p.global_position + Vector2(6, 0)))
 		_check(LandLight.carried.is_empty() and absf(held - stood) < 0.06, "it lights its bearer's ground alike in the hand and down (%.2f, %.2f)" % [held, stood])
 		g.homes.take_down({"what": "thing", "k": Build.key(at), "tile": at})
-		await _frames(4)
+		# A picture still being painted from before it was taken up brings its light no more (one was asked for with it).
+		g.land.settle()
+		g.homes.put(id, at, Vector2i(-1, -1), 0, -1, true)
+		await _frames(1)
+		var asked: int = g.land._asked.size()
+		g.homes.take_down({"what": "thing", "k": Build.key(at), "tile": at})
+		var most := 0.0
+		for k in 400:
+			most = maxf(most, lit.call())
+			if g.land._asked.is_empty() and g.land._dirty.is_empty():
+				break
+			await _frames(1)
+		_check(asked > 0 and most == dark, "taken up again, its light is gone for good (%.2f at the most, %.2f dark)" % [most, dark])
 	# By rock: none of it comes out on the other side.
 	bag.add("wall_torch", 1)
 	g.tools._choose(0, g.tools.hotbar_slot(0, "wall_torch"))

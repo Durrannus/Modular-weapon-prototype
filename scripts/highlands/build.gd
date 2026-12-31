@@ -151,6 +151,7 @@ var front_pics := {}              # a shown chunk -> the picture it had when tho
 var _want := {}                   # wall tiles whose picture is to be made (again)
 var _frame := 0
 var lamps_put: Array = []         # the land's lamps that are ours (LandMap.stamp_lamp): one for each built light
+var _gone: Array = []             # the last few of ours that burn no more: an older picture must not bring them back (_light_kept)
 var _lists := {}                  # chunk key -> the shown picture's light data, as last looked at (_light_kept)
 var _stopped := {}                # chunk key -> the `_shut` its light was last given our walls at
 var _shut := 0                    # goes up with every wall or door built, taken down, opened or shut (they stop light)
@@ -1634,6 +1635,7 @@ func _relight() -> void:
 			keep.append(l)
 		else:
 			map.lamps.erase(l)
+			_gone = _gone.slice(-GONE_KEPT) + [l]
 			LandMap._take_out(map._lamps_by_chunk, LandMap.chunk_key(int(l["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(l["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), l)
 			_lamp_shown(l, false)
 	for w in want:
@@ -1644,6 +1646,7 @@ func _relight() -> void:
 		if not have:
 			map.stamp_lamp(w)
 			keep.append(w)
+			_gone = _gone.filter(func(l): return int(w["x"]) != int(l["x"]) or int(w["y"]) != int(l["y"]) or int(w["r"]) != int(l["r"]))
 			_lamp_shown(w, true)
 	lamps_put = keep
 	if land != null:
@@ -1687,11 +1690,15 @@ static func _lamp_in(c: Dictionary, at: Vector2, r: float, on: bool) -> bool:
 	return false
 
 
+const GONE_KEPT := 24
+
+
 ## A picture asked for before a torch went up (the tile dug a moment earlier) can be shown after it, and brings the
-## list of lamps as it was: ours go back on it the frame it is shown, so the light never blinks out. The same for the
-## walls and doors that stop light (`_stops_in`), which no painter knows of.
+## list of lamps as it was: ours go back on it the frame it is shown, so the light never blinks out. One from before a torch
+## was taken up brings that light back: it comes off again (31 December). The same for the walls and doors that stop light
+## (`_stops_in`), which no painter knows of.
 func _light_kept() -> void:
-	if land == null or (lamps_put.is_empty() and _shut == 0):
+	if land == null or (lamps_put.is_empty() and _gone.is_empty() and _shut == 0):
 		return
 	var any := false
 	for key in land.chunks:
@@ -1707,6 +1714,8 @@ func _light_kept() -> void:
 		_lists[key] = c["light"]
 		for l in lamps_put:
 			any = _lamp_in(c, Vector2(float(l["x"]), float(l["y"])), float(l["r"]), true) or any
+		for l in _gone:
+			any = _lamp_in(c, Vector2(float(l["x"]), float(l["y"])), float(l["r"]), false) or any
 	for key in _lists.keys():
 		if not land.chunks.has(key):
 			_lists.erase(key)
