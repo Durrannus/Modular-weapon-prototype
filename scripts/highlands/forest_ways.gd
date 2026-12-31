@@ -22,6 +22,7 @@ const WAYS_APART := 5              # squares: nearer than this another way is a 
 const STEP := 16.0                 # tiles from one open place to the next ...
 const ASIDE := [2.5, 5.0]          # ... each this far to one side of the way, by turns, so that no way is straight
 const HOME := 14.0                 # tiles from what players built or put down where nothing of a way comes (its middle line CLEAR squares farther off)
+const HIDDEN := 0.0                # ... and from a hidden room, a Forge Spark's pocket, a mites' nest or a stash
 const FALL_AT := 13                # rows from the forest's edge that the fall of rock lies
 const FIRST_AT := 27.0             # ... and the first open place
 const OVER := 160.0                # tiles all round the main way's mouth that are looked over for the others'
@@ -34,17 +35,17 @@ const WIDE := 4                    # tiles a way is wide at its narrowest
 
 ## `from`: forest_side.gd's line, `lies`: its place for the forest. -> [{in: which of the forest's ways in, line: [Vector2: the
 ## forest's edge, the fall of rock, the open places, the Highlands' ground]}], the main way first, which ends at the line's mouth.
-## `used`: tiles that players dug; the ways keep off them unless there would be less than two. `homes`: tiles they built or put
-## something on (deep_quarry_plan.gd `used`); no way ever comes near those: it could open the rock that is a room's back wall.
-static func plan(map: LandMap, crown: Dictionary, from: Dictionary, lies: Dictionary, used := {}, homes := {}) -> Array:
-	var out := _look_for(map, crown, from, lies, used, homes)
+## `used`: tiles that players dug; the ways keep off them unless there would be less than two. `clear`: {tile: how far off
+## every way stays}: what players built or put down (HOME: the rock may be a room's back wall), and what lies hidden in the rock (HIDDEN).
+static func plan(map: LandMap, crown: Dictionary, from: Dictionary, lies: Dictionary, used := {}, clear := {}) -> Array:
+	var out := _look_for(map, crown, from, lies, used, clear)
 	if out.size() > 1 or used.is_empty():
 		return out
-	var again := _look_for(map, crown, from, lies, {}, homes)
+	var again := _look_for(map, crown, from, lies, {}, clear)
 	return again if again.size() > out.size() else out
 
 
-static func _look_for(map: LandMap, crown: Dictionary, from: Dictionary, lies: Dictionary, used: Dictionary, homes: Dictionary) -> Array:
+static func _look_for(map: LandMap, crown: Dictionary, from: Dictionary, lies: Dictionary, used: Dictionary, clear: Dictionary) -> Array:
 	var at: Vector2i = lies["at"]
 	var mouth := Vector2(from["mouth"])
 	var starts: Array = []
@@ -56,7 +57,7 @@ static func _look_for(map: LandMap, crown: Dictionary, from: Dictionary, lies: D
 	area = area.intersection(Rect2(area.position.x, edge(at), area.size.x, SPAN) if off(at) > 0 else Rect2(area.position.x, edge(at) - SPAN, area.size.x, SPAN))
 	var whole := Rect2i(area)            # (the same squares as the whole Highlands' own, in which the mouth was found)
 	whole.position -= Vector2i(posmod(whole.position.x - map.region.position.x, C), posmod(whole.position.y - map.region.position.y, C))
-	var g := squares(map, crown, whole, used, homes)
+	var g := squares(map, crown, whole, used, clear)
 	g["way"] = from["way"]
 	_keep_off(g, edge(at), off(at))
 	g["wander"] = 0.35                   # (the main way goes nearly straight: whoever stands at the mouth is soon at the forest)
@@ -129,7 +130,7 @@ static func read(said: Array) -> Array:
 
 
 ## The land of `area` in squares of C tiles: 0 rock, 1 to keep out of, 2 open ground of the Highlands that can be walked to.
-static func squares(map: LandMap, crown: Dictionary, area: Rect2i, used: Dictionary, homes: Dictionary) -> Dictionary:
+static func squares(map: LandMap, crown: Dictionary, area: Rect2i, used: Dictionary, clear: Dictionary) -> Dictionary:
 	var from := area.position
 	var size := (area.size + Vector2i(C - 1, C - 1)) / C
 	var seen := map.reach(Vector2i(map.spawn.floor()))
@@ -158,11 +159,17 @@ static func squares(map: LandMap, crown: Dictionary, area: Rect2i, used: Diction
 	for name in map.sites:
 		_round(it, size, (map.sites[name]["at"] - Vector2(from)) / C, OWN / C)
 	var near := {}                       # (a square once: a big house is many tiles)
-	for t: Vector2i in homes:
-		near[Vector2i((Vector2(t - from) / C).floor())] = true
+	for t: Vector2i in clear:
+		var c := Vector2i((Vector2(t - from) / C).floor())
+		near[c] = maxf(near.get(c, 0.0), clear[t])
 	for c: Vector2i in near:
-		_round(it, size, Vector2(c) + Vector2(0.5, 0.5), (HOME + C) / C)
-	g["it"] = _grown(it, size)
+		if near[c] > 0.0:
+			_round(it, size, Vector2(c) + Vector2(0.5, 0.5), (near[c] + C) / C)
+	it = _grown(it, size)
+	for c: Vector2i in near:
+		if near[c] == HIDDEN:
+			_round(it, size, Vector2(c), 1.5)      # (its own square and those round it)
+	g["it"] = it
 	g["near"] = {}
 	return g
 
@@ -416,6 +423,7 @@ static func _hand_on(g: WorldGen, map: LandMap, at: Vector2i, used: Dictionary) 
 		if LandMap.rocky(map.kinds[i]) and not LandMap.rocky(g.K[i]) and (LandMap.tile(i).y < last) == below(at):
 			map.kinds[i] = g.K[i]
 			map.tones[i] = g.m.tones[i]
+			map.granite.erase(i)
 			if not used.has(LandMap.tile(i)):
 				own[i] = true
 	for p in g.m.pockets:
@@ -436,5 +444,6 @@ static func _hand_ore(g: WorldGen, map: LandMap, p: Dictionary) -> void:
 		for x in range(floori(p["at"].x - p["rx"]) - 8, ceili(p["at"].x + p["rx"]) + 8):
 			if map.kind(x, y) == LandMap.ROCK and g.m.kind(x, y) == p["ore"]:
 				map.set_kind(x, y, p["ore"])
+				map.granite.erase(LandMap.key(x, y))
 				cells.append(Vector2i(x, y))
 	map.add_vein(cells, p["ore"])

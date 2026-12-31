@@ -93,37 +93,43 @@ static func _tile(v):
 
 ## The ways to them are cut into the land, after everybody else's plans and before a save's own changes. `saved`:
 ## the world's save, or {}: what players dug there. -> {chests, groups}: what lies along them, for the ends of the land's own lists.
-static func open_ways(list: Array, map: LandMap, crown: Dictionary, saved: Dictionary) -> Dictionary:
+static func open_ways(list: Array, map: LandMap, crown: Dictionary, saved: Dictionary, hidden := {}) -> Dictionary:
 	var out := {"chests": [], "groups": []}
 	var used := {}
 	for v in saved["dug"] if saved.get("dug") is Array else []:
 		if v is float or v is int:
 			used[LandMap.tile(int(v))] = true
-	var homes := DeepQuarryPlan.used(saved, false)
+	var clear := {}                      # {tile: how far off a way stays}
+	for t in hidden:
+		clear[t] = Ways.HIDDEN
+	for v: Dictionary in map.veils:
+		for i in v["tiles"]:
+			clear[LandMap.tile(i)] = Ways.HIDDEN
+	for t in DeepQuarryPlan.used(saved, false):
+		clear[t] = Ways.HOME
 	for b: Dictionary in list.duplicate():
-		if b["ways"] == null and not _settle(b, map, crown, used, homes):
+		if b["ways"] == null and not _settle(b, map, crown, used, clear):
 			list.erase(b)
 			continue
 		var its := Ways.cut(map, crown, b["ways"], map.seed_value, b["at"], used)
 		for what: String in out:
 			out[what].append_array(its[what])
-		if not b["been"]:
-			for w in b["ways"]:
-				b["stones"].append_array(Ways.shut(map, w))
+	if not list.is_empty():
+		WayThrough.clear_boulders(map)       # (none shuts a way: the rule of the whole land. Before those that are to.)
+	for b: Dictionary in list:
+		for w in b["ways"] if not b["been"] else []:
+			b["stones"].append_array(Ways.shut(map, w))
 	return out
 
 
 ## Where the forest is to lie, and its ways: straight on from the Scrapyard's gate through the cave (forest_side.gd). False: no room.
-static func _settle(b: Dictionary, map: LandMap, crown: Dictionary, used: Dictionary, homes: Dictionary) -> bool:
-	var busy := used.merged(homes)
+static func _settle(b: Dictionary, map: LandMap, crown: Dictionary, used: Dictionary, clear: Dictionary) -> bool:
+	var busy := used.merged(clear)
 	for r: Rect2i in map.keeps:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				busy[Vector2i(x, y)] = true
-	for v: Dictionary in map.veils:
-		for i in v["tiles"]:
-			busy[LandMap.tile(i)] = true
-	var line := Side.line(crown, Ways.squares(map, crown, map.region.grow(5 * Ways.C), used, homes))
+	var line := Side.line(crown, Ways.squares(map, crown, map.region.grow(5 * Ways.C), used, clear))
 	if line["mouth"] == LandMap.NOWHERE:
 		return false
 	var its := Side.place(map, line, busy)
@@ -132,7 +138,7 @@ static func _settle(b: Dictionary, map: LandMap, crown: Dictionary, used: Dictio
 	b["at"] = its["at"]
 	b["side"] = its["side"]
 	b["box"] = Side.box(its["at"])
-	b["ways"] = Ways.plan(map, crown, line, its, used, homes)
+	b["ways"] = Ways.plan(map, crown, line, its, used, clear)
 	map.make_room(FOREST, b["box"])
 	return not b["ways"].is_empty()
 

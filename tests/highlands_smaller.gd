@@ -16,6 +16,7 @@ const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
 
 const TILE := 32.0
 const EDGE := 218.0
@@ -400,6 +401,7 @@ func _sorted(d: Dictionary) -> Array:
 # --- A world from before -------------------------------------------------------------------------------------------------
 
 func _older() -> void:
+	Biomes.ON = false      # (the Highlands\' own land: the ways to the forest are cut into every world, older ones too: tests/biomes.gd)
 	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLDER))
 	var save: Dictionary = kept["save"]
 	var was: Dictionary = kept["was"]

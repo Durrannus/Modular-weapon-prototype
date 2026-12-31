@@ -110,7 +110,7 @@ static func by_the_way_in(land: LandMap, way: Array) -> Vector2:
 		for x in range(-9, 10):
 			var t := Vector2i(mouth.floor()) + Vector2i(x, y)
 			var off := Vector2(x, y) - on * 4.0
-			if off.length() < least and land.is_rock(t.x - 1, t.y) and land.is_rock(t.x, t.y) and land.is_rock(t.x + 1, t.y) and land.is_rock(t.x, t.y + 1):
+			if off.length() < least and range(9).all(func(n): return land.is_rock(t.x + n % 3 - 1, t.y + n / 3 - 1)):
 				least = off.length()
 				best = Vector2(t)
 	return (best + Vector2(0.5, 0.5)) * TILE

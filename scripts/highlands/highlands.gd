@@ -451,7 +451,7 @@ func lay_land() -> void:
 
 ## The ways to the other biomes, cut into the land after everything else on it (biomes.gd): {groups, chests} of what lies along them.
 func _open_ways(fits: bool, groups: Array) -> Dictionary:
-	var out := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {})
+	var out := Biomes.open_ways(biome_plan, map, crown_plan, world_save if fits else {}, _den_clear(fits))
 	way_groups = out["groups"]
 	groups.append_array(way_groups)
 	strip_scenery_hares(map)                # (what lives on the land is no scenery along the ways either)

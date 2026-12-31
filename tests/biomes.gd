@@ -376,7 +376,7 @@ func _ways_in(number: int, form: int, saved := {}) -> Array:
 ## Many worlds, of every form a world was ever laid in.
 func _ways_there() -> void:
 	await _shut_in()
-	var worst := {"ways": 9, "long": 0.0, "same": 0, "empty": 0, "cut": 0, "yard": 0, "changed": 0, "twice": 0, "most": 0}
+	var worst := {"ways": 9, "long": 0.0, "same": 0, "empty": 0, "cut": 0, "yard": 0, "hidden": 0, "changed": 0, "twice": 0, "most": 0}
 	var n := 0
 	for number: int in seeds:
 		for form: int in [0, 1, 2]:
@@ -399,6 +399,7 @@ func _ways_there() -> void:
 	_check(worst["ways"] >= 2, "%d worlds: at least %d ways into the forest in each" % [n, worst["ways"]])
 	_check(worst["cut"] == 0, "every one of them can be walked from the cave to the fall of rock, and nothing but that shuts it (%d cannot)" % worst["cut"])
 	_check(worst["yard"] == 0, "none goes through the Scrapyard (%d tiles)" % worst["yard"])
+	_check(worst["hidden"] == 0, "nor through a hidden room or by a buried Forge Spark, and no granite is left where one is open (%d tiles)" % worst["hidden"])
 	_check(worst["changed"] == 0, "nothing that was open before is changed: only rock is opened (%d tiles)" % worst["changed"])
 	_check(worst["same"] == 0 and worst["empty"] == 0, "every open place on them holds something, no two in a row the same (%d, %d)" % [worst["empty"], worst["same"]])
 	_check(worst["long"] < 26.0, "never more than %.0f tiles from one to the next" % worst["long"])
@@ -428,12 +429,20 @@ func _way_by_way(g, plain, b: Dictionary, worst: Dictionary) -> void:
 				if what.is_empty() or same:
 					print("  world %d, form %d, way %d, place %d at %s: '%s' after '%s'" % [g.world_seed, m.form, w["in"], i, line[i], what, last])
 				last = what
+	var hidden := {}
+	for v in m.veils:
+		for i in v["tiles"]:
+			hidden[LandMap.tile(i)] = true
+	for spot in g.spark_plan["spots"]:
+		for n in 25:
+			hidden[spot["tile"] + Vector2i(n % 5 - 2, n / 5 - 2)] = true
 	for y in range(m.region.position.y, m.region.end.y):
 		for x in range(m.region.position.x, m.region.end.x):
 			var i := LandMap.key(x, y)
 			if m.kinds[i] != plain.map.kinds[i]:
 				worst["changed"] += 0 if LandMap.rocky(plain.map.kinds[i]) else 1
 				worst["yard"] += 1 if yard.has_point(Vector2i(x, y)) else 0
+				worst["hidden"] += 1 if hidden.has(Vector2i(x, y)) or m.granite.has(i) else 0
 	var ids := {}
 	var woods := ForestMap.new()            # (as many chests as a forest has things to find)
 	for k in 300:

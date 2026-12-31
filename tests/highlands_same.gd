@@ -10,6 +10,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Save := preload("res://scripts/save.gd")
 const Sim := preload("res://scripts/sim.gd")
+const Biomes := preload("res://scripts/highlands/biomes.gd")
 
 const WORLD := 100007
 const STAY := 420                    # ticks at each place
@@ -106,6 +107,8 @@ func _play(run: int) -> Array:
 
 func _run() -> void:
 	await process_frame
+	# (A forest comes in when its thread is done, which two computers settle between them: tests/online_biomes.gd. Here nobody does.)
+	Biomes.NEAR = -1.0
 	var one := await _play(0)
 	var two := await _play(1)
 	var plain := true
