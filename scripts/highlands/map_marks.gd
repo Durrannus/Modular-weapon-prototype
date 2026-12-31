@@ -25,11 +25,12 @@ const FROM_MARK := 9.0               # ... a waystone's or another small mark's
 const ASIDE := 10.0                  # how far one may be moved from where it is
 const CAMP_APART := 26.0            # goblins' camps nearer than this to one another (tiles) are one camp on the map
 const TARN_LEAST := 5                # tiles of still water that make a tarn
-const PEACEFUL := ["outpost", "traders"]
+const PEACEFUL := ["market"]
 const TEXTS := {
 	"bothy": "Bothy", "shelter": "Woodcutter's shelter", "cart": "Broken cart", "hide": "Hunter's hide", "fall": "Waterfall",
 	"tarn": "Tarn", "camp": "Goblin camp", "cleared": "Goblin camp (cleared)", "stash": "Stash (opened)",
-	"outpost": "Goblin traders' outpost", "traders": "Goblin traders", "red": "Red goblins", "blue": "Blue goblins",
+	"market": "Goblin market", "red": "Red goblins", "blue": "Blue goblins",
+	"red_wary": "Red goblins (wary of you)", "blue_wary": "Blue goblins (wary of you)", "red_friendly": "Red goblins (friends)", "blue_friendly": "Blue goblins (friends)",
 	"red_king": "Red goblins: the big brute", "blue_king": "Blue goblins: the old shaman",
 	"beacon": "Keepers' beacon (unlit)", "burning": "Keepers' beacon (burning)", "grotto": "Grotto",
 }
@@ -43,13 +44,17 @@ const LETTERS := {
 	"tarn": [".......", ".##..##", "#..##..", ".......", ".##..##", "#..##..", "......."],
 	"camp": ["...#...", "...#...", "..###..", "..#+#..", ".##+##.", ".#+.+#.", "##+.+##"],
 	"cleared": ["x..#..x", ".x.#.x.", "..x+x..", "..+x+..", ".+x.x+.", ".x+.+x.", "x+...+x"],
-	# (Since the goblins split, goblin_split.gd: a rag in the gang's colour, a king's with his mark over it, and the traders' awning.)
+	# (Since the goblins split, goblin_split.gd: a rag in the gang's colour, a king's with his mark over it; a pale one with a broad
+	# strip of the colour where they are wary, with a thin one where they are friends; and the market's awning.)
 	"red": ["#......", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......", "#......", "#......"],
 	"blue": ["#......", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......", "#......", "#......"],
+	"red_wary": ["#......", "#######", "#xxxxx.", "#xxxxxx", "#......", "#......", "#......"],
+	"blue_wary": ["#......", "#######", "#bbbbb.", "#bbbbbb", "#......", "#......", "#......"],
+	"red_friendly": ["#......", "#######", "######.", "#xxxxxx", "#......", "#......", "#......"],
+	"blue_friendly": ["#......", "#######", "######.", "#bbbbbb", "#......", "#......", "#......"],
 	"red_king": ["#..#.#.", "#..###.", "#xxxxxx", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......"],
 	"blue_king": ["#..#.#.", "#..###.", "#bbbbbb", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......"],
-	"traders": ["#......", "#++++++", "#+++++.", "#++++++", "#......", "#......", "#......"],
-	"outpost": [".#####.", "#######", "#+#+#+#", "#.....#", "#######", "#.....#", "#.....#"],
+	"market": [".#####.", "#######", "#+#+#+#", "#.....#", "#######", "#.....#", "#.....#"],
 	"beacon": ["#.#.#.#", ".#####.", "..+++..", "..###..", "..#+#..", "..###..", ".#####."],
 	"burning": ["...#...", "..#.#..", "..###..", ".#####.", "..+++..", "..###..", ".#####."],
 	"grotto": ["..###..", ".#...#.", "#..+..#", "#.+++.#", "#+.+.+#", "#..+..#", "##...##"],

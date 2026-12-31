@@ -730,9 +730,6 @@ func _add_split() -> void:
 	split.game = self
 	add_child(split)
 	split.setup(world_save.get("split"), relaid)
-	split.stall.closed.connect(func(_i):
-		_swallow_presses()
-		save_after_screen())
 
 
 ## What is out in the open: the Forge Sparks, and the embers that fall by night.
@@ -1198,7 +1195,7 @@ func _ready() -> void:
 	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
 	build_menu.closed.connect(screens_changed)
 	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
 		if s != null:
 			s.root.visibility_changed.connect(screens_changed)      # (nor under the menus made of their own station: version 160)
 	charts.screen.visibility_changed.connect(screens_changed)       # (nor under the whole map)
@@ -1736,7 +1733,7 @@ func _left_stick_down() -> bool:
 func _covered() -> bool:
 	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
-		or (errands != null and errands.smith.screen.is_open) or (split != null and split.stall.is_open) \
+		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
@@ -1745,7 +1742,7 @@ func _covered() -> bool:
 func screen_open() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
-		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open) or (split != null and split.stall.is_open)
+		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
 
 
 ## The game goes on behind an open chest, and online behind every screen. Whoever is hurt, or taken hold of, with one of
@@ -1772,7 +1769,7 @@ func _shut_screens(i: int) -> void:
 	if charts != null and charts.is_open:
 		charts.close()
 	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
 		if s != null and s.is_open:
 			s.close()
 
@@ -1799,7 +1796,7 @@ const DARK_FROM := 0.3
 ## Is one of the menus made of its own station open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
 func crafted_open() -> bool:
 	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null, split.stall if split != null else null]:
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
 		if s != null and s.is_open:
 			return true
 	return charts != null and charts.is_open

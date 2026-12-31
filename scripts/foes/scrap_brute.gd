@@ -222,7 +222,7 @@ func _fight(delta: float) -> Vector2:
 
 
 func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
-	if dead or immune:
+	if dead or immune or beside_you():
 		return
 	var weight := blow_weight
 	blow_weight = 0

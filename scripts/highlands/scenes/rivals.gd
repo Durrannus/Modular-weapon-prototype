@@ -36,7 +36,7 @@ class Rival extends RefCounted:
 
 
 static func fits(g, t: Vector2i) -> bool:
-	return g.open_round(t, 3) and not g.at_peace()      # (goblins who trade fight nobody's hounds: goblin_split.gd)
+	return g.open_round(t, 3)
 
 
 func start() -> void:

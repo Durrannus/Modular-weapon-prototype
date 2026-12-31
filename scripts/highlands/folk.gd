@@ -1190,6 +1190,10 @@ func greeting(i: int) -> String:
 		if not Net.away(i):
 			Voice.say(game, "pip_waystone")
 		return STONE_TIP
+	var split = game.split if game != null and "split" in game else null
+	var cold: String = split.news() if split != null and split.on else ""
+	if cold != "":                 # (a gang has gone off you since he last spoke of it: goblin_split.gd)
+		return cold
 	var want: String = game.errands.greeting(i) if game != null and "errands" in game and game.errands != null else ""
 	if want != "":
 		return want

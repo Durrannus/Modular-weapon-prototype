@@ -95,17 +95,11 @@ func tick(delta: float) -> void:
 		begin(kind, t)
 
 
-## What it could be now. The two gangs of the goblins' split meet once a day while both would-be kings live, when somebody is
-## about in the strip between their lands; goblins who have all made peace fight nobody (goblin_split.gd).
+## What it could be now. The two gangs of the goblins' split meet once a day, when somebody is about along the line between their
+## halves (goblin_split.gd).
 func _may_be() -> Array:
-	var war: bool = game.split != null and game.split.at_war() and int(today.get("gangs", 0)) < 1 and players.any(_between)
-	var of := KINDS.keys().filter(func(k): return k != "gangs" and int(today.get(k, 0)) < A_DAY and not (k == "rivals" and at_peace()))
-	var other := of.filter(func(k): return k != last)
-	return (other if not other.is_empty() or not at_peace() else of) + (["gangs"] if war else [])
-
-
-func at_peace() -> bool:
-	return game.split != null and game.split.kings.size() == 2
+	var split: bool = game.split != null and game.split.on and int(today.get("gangs", 0)) < 1 and players.any(_between)
+	return KINDS.keys().filter(func(k): return split if k == "gangs" else k != last and int(today.get(k, 0)) < A_DAY)
 
 
 func _between(p) -> bool:

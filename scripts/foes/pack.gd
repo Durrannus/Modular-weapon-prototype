@@ -20,7 +20,7 @@ const LOOK_EVERY := 0.2
 ## Scrapyard's rooms (a group with a "room") are under a roof and see as by day.
 static var sight_share := 1.0
 static var wild := false
-const WAVES := 300.0           # a trader waves at somebody this near; one who is glad of you, from half as far again
+const WAVES := 300.0           # a trader waves at somebody this near
 const Creature := preload("res://scripts/foes/creature.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 
@@ -41,26 +41,56 @@ var poked := false             # one of a room's group was hit while nobody it c
 ## they settle again once nobody has hit any of them for a while and nobody stands near (Creature.SETTLE, SETTLE_GAP).
 var neutral := false
 var since_hit := 0.0           # seconds since one of it was last hit (a neutral group)
-## Since the goblins split (goblin_split.gd): whose it is, "brute", "shaman" or "trade" ("": nobody's), what its goblins
-## wear for it (foe.gd), and how near somebody comes before a trader waves (world units).
+## Since the goblins split (goblin_split.gd): whose it is, "brute", "shaman" or "trade" ("": nobody's), how it feels about the
+## players, "hostile", "wary" or "friendly", and what its goblins wear for it (foe.gd: the gang's colour, or pale).
 var side := ""
+var mood := "hostile"
 var cloth := ""
-var waves := WAVES
+var pale := false
+static var WARY_NEAR := 192.0  # a wary one goes for a player this near (six tiles); one within WATCHES it stands and watches, its weapon up
+const WATCHES := 400.0
 var _hello := false            # it has waved at whoever is here
 var _far := 0.0
 var _look := 0.0
 var _up: Array = []            # the players standing, this tick
 
 
-## Whose it is from now on: "trade" (its weapons are down, and only a blow wakes it), "brute" or "shaman".
-func turn(to: String) -> void:
+## Whose it is from now on and how it feels: "trade" and "friendly" fight only who hits them.
+func turn(to: String, how := "hostile") -> void:
 	side = to
-	cloth = {"trade": "trade", "shaman": "blue"}.get(to, "")
-	if to == "trade":
-		neutral = true
+	mood = "friendly" if to == "trade" else how
+	cloth = {"trade": "trade", "shaman": "blue", "brute": "red"}.get(to, "")
+	pale = mood != "hostile"
+	neutral = mood == "friendly"
+	if pale:
 		alert = false
 		feud = false
 		_far = 0.0
+
+
+## Does it leave the players alone: friends, unless one of them hit it?
+func spares() -> bool:
+	return mood == "friendly" and (feud or not alert)
+
+
+## Wary: whoever comes near is stared at, and near enough, gone for.
+func _guard() -> void:
+	for e in members:
+		if e.summoned or e.held:
+			continue
+		var near := INF
+		var who = null
+		for p in _up:
+			var d: float = e.global_position.distance_to(p.global_position)
+			if d < near:
+				near = d
+				who = p
+		if who == null or near > WATCHES or nav != null and not nav.sees(e.global_position, who.global_position):
+			continue
+		if near < WARY_NEAR:
+			wake()
+			return
+		e.watch(who.global_position)
 
 
 ## Traders wave at whoever comes: two of them turn and do it, once for every time somebody comes.
@@ -73,8 +103,8 @@ func _greet() -> void:
 			if d < near:
 				near = d
 				who = p
-	if near > waves:
-		_hello = _hello and near < waves + 200.0
+	if near > WAVES:
+		_hello = _hello and near < WAVES + 200.0
 		return
 	if _hello:
 		return
@@ -109,7 +139,7 @@ static func _shy_of(e) -> float:
 
 ## It notices somebody. `hit`: the one of it that was hit, if that is how (it is not startled; the others are).
 func wake(hit = null) -> void:
-	if side == "trade" and hit == null:
+	if mood == "friendly" and hit == null:
 		return                     # (nothing but a blow)
 	if hit != null and inside.size.x > 0.0 and _up.is_empty():
 		poked = true
@@ -177,11 +207,15 @@ func tick(delta: float, players: Array) -> void:
 	if _look > 0.0:
 		return
 	_look = LOOK_EVERY
+	if mood == "wary":
+		_guard()
+		return
 	if neutral:
 		_look *= 0.5
 		_shy()
-		if side == "trade":
-			_greet()
+		if mood == "friendly":
+			if side == "trade":
+				_greet()
 			return
 		if alert or not wild:
 			return

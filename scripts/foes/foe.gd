@@ -61,7 +61,7 @@ const WAVE_TIME := 2.2
 const FIRE_NEAR := 300.0             # a fire this near its home is its group's (world units)
 const FIRE_SIT := 90.0               # and they sit about this far from its middle, on its near side (its smoke goes up behind)
 const DOZING := ["busy", "sit", "sleep"]       # (what it does with its eyes elsewhere)
-const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff", "wave"]
+const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff", "wave", "ready"]
 
 var pack = null                # the group it belongs to, or null (the test arena)
 var home := Vector2.INF        # where it stands when nothing is happening
@@ -158,6 +158,22 @@ func _set_mode(m: String, time := 0.0) -> void:
 ## Is its group fighting? (An enemy with no group, in the test arena, always is.)
 func fighting() -> bool:
 	return pack == null or pack.alert
+
+
+## Everyone it is after: no player, while its gang is friends with them (pack.gd, `spares`); a wary one at odds with another gang
+## minds only a player who comes too near.
+func players() -> Array:
+	if pack == null or pack.mood == "hostile":
+		return super.players()
+	if pack.spares():
+		return rivals.filter(func(r): return not r.is_down)
+	var out := super.players()
+	return out.filter(func(p): return p in rivals or p.global_position.distance_to(global_position) < pack.WARY_NEAR) if pack.feud else out
+
+
+## Is it fighting beside the players (scenes/gangs.gd), and was this blow one of theirs? Then it went by.
+func beside_you() -> bool:
+	return pack != null and pack.feud and pack.spares() and Threat.dealer != null
 
 
 ## The others of its group that are still standing (in the arena: every Highlands enemy there).
@@ -512,6 +528,12 @@ func wave_at(at: Vector2) -> void:
 	_set_life("wave", WAVE_TIME)
 
 
+## Its group is wary of somebody there (pack.gd, `_guard`): on its feet, its weapon up, turned to them for as long as they stay.
+func watch(at: Vector2) -> void:
+	_face_to(at)
+	_set_life("ready", 0.6)
+
+
 ## Its group has just noticed somebody (pack.gd's wake). Busy, sitting or asleep it is startled first, unless it is
 ## the one that was hit.
 func noticed(was_hit: bool) -> void:
@@ -535,6 +557,8 @@ func _life_anim() -> Array:
 		return []
 	if life in LIFE_STRIPS and strips.has(life):
 		return [life, anim_time, true]
+	if life == "ready" and strips.has("windup"):      # (until there is a picture of it: its weapon half way up)
+		return _fit("windup", 0.45)
 	return []
 
 
@@ -631,6 +655,8 @@ func _away(from: Vector2, delta: float) -> Vector2:
 
 func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
 	if dead or immune:
+		return
+	if beside_you():
 		return
 	if pack != null:
 		pack.wake(self)
@@ -780,12 +806,16 @@ func art_name() -> String:
 	return dressed(name)
 
 
-## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue").
+## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue"; "_pale" while they
+## leave you be).
 func dressed(name: String) -> String:
 	if pack == null or pack.cloth == "":
 		return name
-	var other: String = name + "_" + pack.cloth
-	return other if actors_of(BOOK, "enemies").has(other) else name
+	var book := actors_of(BOOK, "enemies")
+	var its: String = name + "_" + pack.cloth
+	if pack.pale and book.has(its + "_pale"):
+		return its + "_pale"
+	return its if book.has(its) else name
 
 
 func _art_info() -> Dictionary:
@@ -794,9 +824,24 @@ func _art_info() -> Dictionary:
 
 func _art_tex(anim: String) -> Texture2D:
 	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
+	if strip.has("row"):           # one picture for all the strips of a goblin, a row for each (the gangs', 31 December 2026)
+		return _row_tex(str(strip["file"]), int(strip["row"]), int(strip["frames"]))
 	if strip.has("file"):
 		return Art.texture(str(strip["file"]))   # the new look's strips are pictures of their own (version 115)
 	return strip_tex(strip.get("box"))
+
+
+static var _rows := {}         # "picture:row" -> that row as a picture
+
+func _row_tex(file: String, row: int, frames: int) -> Texture2D:
+	var key := "%s:%d" % [file, row]
+	if not _rows.has(key):
+		var cell: Array = _art_info()["frame"]
+		var tex := AtlasTexture.new()
+		tex.atlas = Art.texture(file)
+		tex.region = Rect2(0, row * int(cell[1]), frames * int(cell[0]), cell[1])
+		_rows[key] = tex if tex.atlas != null else null
+	return _rows[key]
 
 
 func _art_key() -> String:
