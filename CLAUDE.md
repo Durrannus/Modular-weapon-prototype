@@ -50,7 +50,7 @@ The README is the long, plain-words story for Darren; this file is only for find
 - Every menu takes the mouse as well as the controller and keyboard (version 166): a new screen's buttons and tabs are clickable.
 - **A TILE CAN LIE BELOW ZERO.** "No such tile" is `LandMap.NOWHERE`, never (-1, -1) or `.x < 0`; a place becomes a tile with `LandMap.tile_at`/`chunk_of`, `floori` or `>> 4`, never `int()`, `Vector2i(place)` or `/ 16`; `%` on a tile is `posmod`. `tests/below_zero.gd` finds the rest.
 - Saves: one new top-level key per system, never rename or reuse one. Only the Prototype builder raises `Save.FORMAT`.
-- How land is made: since version 168 a change goes in as a new form in `WorldGen.FORMS`, so every world saved before stays tile for tile with its digging. `WorldGen.GEN` stays as it is unless the Overseer agrees. A check that gives a `world_save` without "form" gets the OLD land.
+- How land is made: since version 168 a change goes in as a new form in `WorldGen.FORMS`, so every world saved before stays tile for tile with its digging. `WorldGen.GEN` stays as it is unless the Overseer agrees. `tests/saving_lands.gd` holds a world of every form to the land on file: if it fails, everybody's worlds change. A check that gives a `world_save` without "form" gets the OLD land.
 - A new named place joins `WholeLand`'s `missing()`, or a new world may be made without it.
 - Before running anything in `tools/new_art/`, read its row in the notes: several overwrite each other's output and have a set order (`cut_hand.py`, then hammer lift, sword edge, bow roll, `cut_stride.py`, new blows, `shrink_png.py`).
 - The repo is public: the Sentry key, and Sentry's and Steam's own files, never go in it. They are given to `tools/make_exe.gd` when a copy is made.

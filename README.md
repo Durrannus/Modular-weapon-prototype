@@ -375,6 +375,7 @@ godot --headless --path . -s tests/code_shape.gd                               #
 godot --headless --path . --fixed-fps 60 -s tests/feel_check.gd                # movement and swing feel
 godot --headless --path . --fixed-fps 60 -s tests/active_runes.gd              # Whirlwind, Leap and Ghostwield on their buttons (and Hook, the hammer's now, put on a sword by hand), the bands on them, that a held rune only starts on a full meter, and Weak Point
 godot --headless --path . --fixed-fps 60 -s tests/highlands_kept.gd            # nothing is lost by saving: one of every thing, everywhere a thing can lie, saved and opened twice; and every thing the game hands out has a name and a picture ("-- only=ids|round|names|strange")
+godot --headless --path . --fixed-fps 60 -s tests/saving_lands.gd              # a world people already have keeps its land: one of every form the land has had, made and opened, against tests/saving_lands_ref.json ("-- ref" writes it again: read the top of the test first)
 godot --headless --path . --fixed-fps 60 -s tests/blade_shapes.gd              # the six blade shapes: reach, what each move hits, each lean, damage a second
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd          # plays the whole cave with a sword
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- bow   # with a bow ("swap": takes the sword, swaps it for the bow after room 1)
@@ -616,7 +617,7 @@ Which keys open it, which numbers are in it, their steps and limits, the spawner
 
 **How it is built.** `Bag.saved(slot)` reads one slot of a save, under the thing's name of now; the inventory, the land's chests and the chests put down all go through it, where each had a list of its own of what there is. `Bag.RENAMED` holds the older names, and the ground, the bar and what somebody has ever held ask it too. `Drops.drop` takes a thing it does not know.
 
-**Checks.** `tests/highlands_kept.gd` puts one of every thing there is (99 things and 8 weapon parts: made, common, rare, epic, unique) into two players' inventories, chests put down, chests of the land's, on the ground, on the bar and on the body, saves, opens, saves and opens again, and wants the same things and numbers each time. It opens a save with the two wrong names in it, and one with things nobody knows. And it asks of all that the game's tables hand out, and of every thing written beside a number in the scripts, whether it has a name and a picture: those two were the only ones that did not. `tests/online_saves.gd`: both players put a part into one chest every round, and all of them are there in the next.
+**Checks.** `tests/highlands_kept.gd` puts one of every thing there is (with eight weapon parts: made, common, rare, epic, unique) into two players' inventories, chests put down, chests of the land's, on the ground, on the bar and on the body, saves, opens, saves and opens again, and wants the same things and numbers each time. It opens a save with the two wrong names in it, and one with things nobody knows. And it asks of all that the game's tables hand out, and of every thing written beside a number in the scripts, whether it has a name and a picture: those two were the only ones that did not. `tests/online_saves.gd`: both players put a part into one chest every round, and all of them are there in the next.
 
 ### Choices made here that nobody has confirmed
 
@@ -1066,9 +1067,9 @@ The forest is still a test world of its own. To stand behind the Scrapyard in a 
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): the order of the four steps, and doing the numbers alone first; the two sums' names; that the check refuses sums by hand.
 
-## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December)
+## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December, for version 175)
 
-Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting built", "I liked how it felt and looked so let's get going with it, I will change as we go but it's a great start". It is still a test world of its own (Pause > Lab > Hollowoak Forest) and still never saved. No enemies yet.
+Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting built", "I liked how it felt and looked so let's get going with it, I will change as we go but it's a great start". It is still a test world of its own (Pause > Lab > Hollowoak Forest) and still never saved. Its first enemies are two sections down.
 
 **Thick woods are solid and look it.** Darren: a gap in the trees "visually is a big enough gap the character could fit through logically". Now what looks shut is shut and what looks open is open. A check walks somebody a player's width round every wood by what is DRAWN there: it found 597 to 711 false gaps in a forest before, and none now in the 40 forests looked at. Thick woods cannot be cut.
 
@@ -1088,9 +1089,9 @@ The mushroom says nothing over your head (Darren's rule of 30 December, less hel
 
 **How it is built.** `forest_roots.gd`, `forest_sites.gd` and `forest_trees.gd` lay them (dice of their own, so a forest's shape stays as it was walked), `forest_finds.gd` is what can be done, `forest_tools.gd` the felling, `forest_cover.gd` fills the woods. Checks: `tests/forest.gd`, `tests/forest_finds.gd`, `tests/highlands_tools.gd`. Numbers: Lab > Players > "Hollowoak Forest: roots, honey, mushrooms" and "Tools".
 
-## Hollowoak Forest, its ore, its wood and its plants (the places builder, 30 December)
+## Hollowoak Forest, its ore, its wood and its plants (the places builder, 30 December, for version 175)
 
-The forest's next piece after Darren's "let's get going with it". Still a test world of its own (Pause > Lab > Hollowoak Forest), still never saved, still nobody to fight.
+The forest's next piece after Darren's "let's get going with it". Still a test world of its own (Pause > Lab > Hollowoak Forest), still never saved.
 
 **The hills can be dug.** The Bible: "iron near, coal deep". Iron lies in the rock on the near side of the iron hills and coal in the part round the great bear's cave. Both are dug like the Highlands' ore: four quick blows of a plain pickaxe for iron, three for coal, one piece from each. What you dig is open floor at once, on the ground and on the map.
 
@@ -1110,7 +1111,7 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
 
-## Hollowoak Forest's first three enemies (the second builder, 30 December)
+## Hollowoak Forest's first three enemies (the second builder, 30 December, for version 175)
 
 Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies", "No stand ins are good" (their art) and, once the attacks were written down, "Yep I will try and see, enemies look is good enough for now until we temake". So these are three of the forest's twelve to fight and judge, in the test world (Pause > Lab > Hollowoak Forest). How each fights is in the Bible, the forest's tab, "How each forest enemy attacks". No marks on the ground and no words over heads: the wind-up is the warning.
 
@@ -1123,6 +1124,8 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 (As everywhere, an ordinary enemy's blow lands for a fifth more than its own number: `foe_harm.gd`.)
 
 **Who lives where.** At the pegs the land already had for a fight, so the way to the Hollow Oak keeps its "always something round the corner": about 30 groups a forest. Stumps in the bog and the thorns, roots in the old woods, elves among the ferns, mixed groups deeper in, never the same as the two nearest. Three elves lie by traps and two on the way into their camp. The camp itself is left empty for its own fight. The same forest always has the same enemies; the dead come back after a day and a night, and nothing of it is saved.
+
+**The map says who waits at each fight** ("A fight: a walking stump"), so one kind can be picked to try, and a press a little beside the dot puts you there. That is for this test world only: in the real game the forest's map will be blank on the first day. Claude's.
 
 **In deep shade they are dark too**: hidden, as dark as the ground and the leaves there, so a heap or a stump passes for the forest's own; up and fighting, dimmed by about a third, so the wind-up still shows.
 

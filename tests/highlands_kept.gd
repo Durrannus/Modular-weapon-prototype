@@ -33,6 +33,10 @@ const DenRooms := preload("res://scripts/highlands/den_rooms.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 const Thief := preload("res://scripts/highlands/scenes/thief.gd")
 const Kill := preload("res://scripts/highlands/scenes/kill.gd")
+const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
+const ForestMap := preload("res://scripts/forest/forest_map.gd")
+const ForestPlants := preload("res://scripts/forest/forest_plants.gd")
+const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Save := preload("res://scripts/save.gd")
 
@@ -125,6 +129,10 @@ func _tables() -> Dictionary:
 	for source in LootPlan.PART_RARITY:
 		for k in 400:
 			parts.append(Rarity.part_thing(LootPlan.roll_part(str(source), [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()])))
+	var found: Array = []
+	for lots in [ForestFinds.CHEST, ForestFinds.SECRET, ForestFinds.HOARD]:
+		for lot in lots:
+			found.append_array(_firsts(lot))
 	return {
 		"what the wildlife leaves": dropped, "what counts as work": Loot.WORK_MEMORY.keys(), "the Warhorn": Loot.KEPT + [Loot.THREAD, Loot.STONE],
 		"found parts": parts, "the uniques": SwingBuild.UNIQUE_PARTS.map(func(id): return Rarity.part_thing(id)),
@@ -134,7 +142,8 @@ func _tables() -> Dictionary:
 		"Pip's rug": [Folk.RUG], "a waystone's own things": _firsts(Ways.LOCAL.values()) + [Ways.LOCAL_ELSE[0]],
 		"small sites": _firsts(Sites.GIVES["chest"] + Sites.GIVES["crate"]), "ore mites": Mites.GIVES.values(), "Nib": Nib.FOODS + _firsts(Nib.FILLS),
 		"grottos": _firsts(Grottos.LOST) + _firsts(Grottos.FROZEN.map(func(f): return f[0])), "the Den's larder": _firsts(DenRooms.LARDER),
-		"the thief's sack": _firsts(Thief.SACK), "the hounds' kill": _firsts(Kill.FINDS)}
+		"the thief's sack": _firsts(Thief.SACK), "the hounds' kill": _firsts(Kill.FINDS),
+		"the forest's chests": found, "the forest's rock and trees": ForestMap.ORES.slice(1) + [ForestTools.OAK], "the forest's plants": ForestPlants.HERBS.values().map(func(h): return h["item"])}
 
 
 func _files(dir: String, out: Array) -> Array:

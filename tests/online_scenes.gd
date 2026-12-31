@@ -28,10 +28,13 @@ func _life() -> void:
 			if not over:
 				await _scene(kind, both)
 	# One by itself: the wait is over, and somebody walks about on the moor.
+	# (Counted from the scenes before it: a fixed number here waited for the trapped goat's two after they were taken out, until
+	# the time was up, and then called the last of the others, if it was still there, the one that came by itself.)
+	var n := turn + 1
 	Net.command(["test_ready"])
-	while not over and turn < 9:
+	while not over and turn < n:
 		await _step()
-		if me == 0 and ready_.min() >= 9:
+		if me == 0 and ready_.min() >= n:
 			Net.command(["test_scene", "none", 1])
 			await _rest(20)
 	for k in 60 * 60:
