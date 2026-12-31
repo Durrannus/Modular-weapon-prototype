@@ -193,8 +193,21 @@ func _fixed() -> void:
 	check("the walls of the bear's cave cannot be dug (%s)" % t, map.is_rock(t.x, t.y))
 
 
+## The nearest open ground straight to one side of `from`, or straight up: how many tiles, and which way (60: none).
+func _way_out(from: Vector2i) -> Dictionary:
+	var best := {"n": 60, "dir": Vector2i.ZERO}
+	for dir: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
+		for u in range(1, best["n"]):
+			var at := from + dir * u
+			if map.walkable(at.x, at.y):
+				best = {"n": u, "dir": dir}
+			if map.walkable(at.x, at.y) or map.fixed(at.x, at.y) or map.veil_at(at.x, at.y) >= 0:
+				break
+	return best
+
+
 func _way_in() -> void:
-	var t := _face(func(x, y): return not map.fixed(x, y) and map.veil_at(x, y) < 0, 12)
+	var t := _face(func(x, y): return not map.fixed(x, y) and map.veil_at(x, y) < 0 and range(12, 60).has(_way_out(Vector2i(x, y - 10))["n"]), 12)
 	await _put(Vector2(t) + Vector2(0.5, 2.0))
 	var took := 0
 	for v in 11:
@@ -206,16 +219,17 @@ func _way_in() -> void:
 	print("      a tile dug is drawn in %.2f ms at most" % (took / 1000.0))
 	var dark := range(0, 11).map(func(v): return g.land.looks.shade_at(Vector2(t) + Vector2(0.5, 0.5 - v)))
 	check("a way in grows darker, a little at a time %s" % [dark.map(func(d): return snappedf(d, 0.01))], dark[0] < 0.15 and dark[10] > 0.85 and range(1, 11).all(func(v): return dark[v] >= dark[v - 1] - 0.001 and dark[v] - dark[v - 1] < 0.3))
-	# Another way out at its end lets the light in again.
-	for u in range(1, 60):
-		if map.walkable(t.x + u, t.y - 10):
-			break
-		map.dig(t.x + u, t.y - 10)
-		g.land.dug_now(Vector2i(t.x + u, t.y - 10))
-		if u == 59:
-			map.dig(t.x + u, t.y - 10)
-	var end := range(1, 60).filter(func(u): return map.is_rock(t.x + u, t.y - 10))
-	check("a second mouth lets light in at the end (%.2f)" % g.land.looks.shade_at(Vector2(t) + Vector2(0.5, -9.5)), end.is_empty())
+	# Another way out from its end, to the nearest open ground: the light comes in there as it did at the first.
+	var from := t - Vector2i(0, 10)
+	var best := _way_out(from)
+	for u in range(1, best["n"]):
+		var at: Vector2i = from + best["dir"] * u
+		map.dig(at.x, at.y)
+		g.land.changed(at)
+		g.land.dug_now(at)
+	var inside: Vector2i = from + best["dir"] * maxi(best["n"] - 3, 0)
+	var there: float = g.land.looks.shade_at(Vector2(inside) + Vector2(0.5, 0.5))
+	check("a second mouth, %d tiles along, lets the light in (%.2f, a way in as deep %.2f)" % [best["n"], there, dark[3]], best["n"] < 60 and there < dark[3] + 0.2 and there < dark[10] - 0.2)
 	var fresh = load("res://scripts/forest/forest_looks.gd").new(map)
 	var worst := 0.0
 	for y in range(t.y - 20, t.y + 6):
