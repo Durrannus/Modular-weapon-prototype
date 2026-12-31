@@ -11,6 +11,9 @@ extends RefCounted
 ## corner, or in art pixels where it says so. The cave mouth stands at the middle.
 
 const SIZE := 768            # tiles a side: room for the whole Highlands (about 350 tiles out, plus the edge)
+## "No such tile". (Vector2i(-1, -1) was that while no tile lay below zero; now it is a tile like any other. So ask
+## `== NOWHERE`, never `.x < 0`.) It lies far off the land: `kind` calls it rock, no list or dictionary has its number.
+const NOWHERE := Vector2i(-9999, -9999)
 const MID := 384             # the tile of the cave mouth
 const UNDER_FACE := 2       # buried ore this many tiles straight behind a seen ore face of its kind shows (ore_shows)
 const CHUNK := 16            # tiles a side of one painted piece of land
@@ -487,7 +490,7 @@ static func plant_key(x: int, y: int) -> int:
 
 
 func is_picked(x: int, y: int) -> bool:
-	return picked.has(plant_key(x, y)) or not tilled.is_empty() and tilled.has(Vector2i(x / TILE_PX, y / TILE_PX))
+	return picked.has(plant_key(x, y)) or not tilled.is_empty() and tilled.has(Vector2i(x >> 4, y >> 4))      # (a foot below zero too)
 
 
 ## A plant is gathered: it grows back once the world has been played `regrow` seconds more.

@@ -19,7 +19,6 @@ const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
-const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Art := preload("res://scripts/art.gd")
 
 const TILE := 32.0
@@ -35,6 +34,7 @@ const POP := 0.16                      # a plant that has grown a stage stands u
 const THIN := 0.4                      # a tree with somebody behind it
 const TOPPLE := [[0.10, 0.05], [0.10, 0.14], [0.09, 0.32], [0.07, 0.62], [0.06, 0.98], [0.06, 1.30]]      # an oak's fall, as the forest's (forest_tools.gd)
 const CREAM := Color("#f1e3c0")
+const TREE_TO_COME := 0.6              # how much of a sapling is seen where it would go in (a seed's mound is faint as it is)
 
 static var _pieces := {}               # a picture's name -> what `piece` says of it
 static var _earths := {}               # what a tile of earth looks like -> its texture
@@ -128,7 +128,6 @@ func name_of(t: Vector2i) -> String:
 	if p == "":
 		return ""
 	var k: float = farm.share(b)
-	var wet := "_wet" if farm.wetness(b) > 0 else "_dry"
 	var snow := _snowy(t)
 	var v := int(b["v"])
 	if Plants.is_tree(p):
@@ -138,14 +137,23 @@ func name_of(t: Vector2i) -> String:
 			return _of_snow(row[1][which], snow)
 		if int(b["up"]) == 2 and k < 0.6:
 			return _of_snow(("shoot_" if k >= 0.15 else "") + str(row[2][which]), snow)
-		return _of_snow("half_" + p if k >= 0.5 else "sapling_" + p + wet, snow)
+		return _of_snow("half_" + p, snow) if k >= 0.5 else just_sown(p, t)
 	if k >= 0.5 and b["touch"] != "":
 		return _of_snow(("" if k >= 1.0 else "half_") + "heather_" + b["touch"], snow)
 	if k >= 1.0:
 		return _of_snow(Plants.PLANTS[p][3][v % Plants.PLANTS[p][3].size()], snow)
 	if k >= 0.5:
 		return _of_snow(Plants.PLANTS[p][2], snow)
-	return _of_snow("seed" + wet if k < 0.15 else "sprout_%s%s" % [Art.json(BOOK)["sprout"].get(p, "pair"), wet], snow)
+	return just_sown(p, t) if k < 0.15 else _of_snow("sprout_%s_%s" % [Art.json(BOOK)["sprout"].get(p, "pair"), _earth_is(t)], snow)
+
+
+## What lies in this bed once this has just gone in: the seed's small mound, or the sapling.
+func just_sown(p: String, t: Vector2i) -> String:
+	return _of_snow("%s_%s" % ["sapling_" + p if Plants.is_tree(p) else "seed", _earth_is(t)], _snowy(t))
+
+
+func _earth_is(t: Vector2i) -> String:
+	return "wet" if farm.wetness(farm.beds[t]) > 0 else "dry"
 
 
 func _snowy(t: Vector2i) -> bool:
@@ -547,7 +555,7 @@ func _hangs_over(t: Vector2i) -> Array:
 
 
 func _hang(out: Array, t: Vector2i, name: String, at: Vector2, flip: bool, x: int, y: int) -> void:
-	var stands := Vector2i(x / LandMap.TILE_PX, y / LandMap.TILE_PX)
+	var stands := Vector2i(x >> 4, y >> 4)
 	if Painted.VARIED.has(name) or stands == t:
 		return
 	if Snow.snowy_px(farm.map, Vector2(x, y)):
@@ -586,10 +594,12 @@ func _draw_marks(ci: CanvasItem, much: float) -> void:
 			continue
 		var r := Rect2(Vector2(m[0]) * TILE, Vector2(TILE, TILE))
 		if int(m[1]) == 1:
-			ci.draw_rect(r, Color(CREAM, 0.13 * much))
+			var sows: bool = Plants.is_seed(m[2]) and farm.beds.has(m[0]) and farm.beds[m[0]]["p"] == ""
+			if not sows:
+				ci.draw_rect(r, Color(CREAM, 0.13 * much))
+			elif much >= 1.0:
+				_to_come(ci, m[0], Plants.of_seed(m[2]))
 			_frame_in(ci, r, Color(CREAM, 0.9 * much), 1.0)
-			if Plants.is_seed(m[2]) and farm.beds.has(m[0]) and farm.beds[m[0]]["p"] == "":
-				ItemArt.draw_small(ci, m[2], Rect2(r.get_center() - Vector2(10, 10), Vector2(20, 20)), Color(1, 1, 1, 0.75 * much))
 			continue
 		_frame_in(ci, r, Color(CREAM, 0.38 * much), 0.3)
 		if int(m[1]) < 0:
@@ -597,6 +607,13 @@ func _draw_marks(ci: CanvasItem, much: float) -> void:
 			for k in range(-4, 5):
 				for way in [1.0, -1.0]:
 					ci.draw_rect(Rect2(mid + Vector2(float(k), float(k) * way) * PX * 1.5 - Vector2(PX, PX), Vector2(PX, PX) * 2.0), Color(CREAM, 0.42 * much))
+
+
+## What a press would leave in this bed, on the ground and under everybody: the seed's small mound, or the sapling, faint.
+func _to_come(ci: CanvasItem, t: Vector2i, p: String) -> void:
+	var its := piece(just_sown(p, t))
+	if not its.is_empty():
+		ci.draw_texture_rect(its["tex"], Rect2(farm.foot(t) - its["at"] * PX, its["size"] * PX), false, Color(1, 1, 1, TREE_TO_COME if Plants.is_tree(p) else 1.0))
 
 
 ## A frame round a tile; `whole` under 1: only so much of each side, from the corners.
