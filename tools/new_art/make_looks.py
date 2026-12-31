@@ -5,6 +5,7 @@
 
 --only <words>: just the sheets with those words in their name are packed afresh; every other sheet's list stays as it is
 (the keg's own sheets, 30 December: their hand-off's lists for the bow are not the ones the game has).
+--given: just the sheets that are in the hand-off's regions.zip are packed afresh (31 December, for the grip's mended cells).
 --like bronze iron: nothing is read but the game's own art: a tool of a new metal, drawn as the old one in other colours, gets
 the old one's lists, its own colours in them (31 December; run it again after a run without it).
 
@@ -34,6 +35,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = f"{ROOT}/art/body/look"
 BODIES = ["man", "woman"]
 ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
+GIVEN = []      # (--given: these sheets and no others)
+
+
+def fresh(sheet):
+    return ONLY in sheet and (not GIVEN or sheet in GIVEN)
 
 
 def sheets(body):
@@ -44,7 +50,7 @@ def sheets(body):
             if f.startswith(body + "_") and f.endswith(".png") and "_fx" not in f:
                 out.append(f"body/{sub}{f}")
     out += [f"body/new_fist{f}.png" for f in ["", "_grip", "_draw", "_flat"]]      # (the loose hands)
-    return [f for f in out if ONLY in f]
+    return [f for f in out if fresh(f)]
 
 
 def rgba(path):
@@ -54,11 +60,11 @@ def rgba(path):
 def packed(name, entries):
     """entries: {sheet: (places, pixels RGBA, pieces, size)} -> <name>.json and <name>.bin."""
     blob, index = b"", {}
-    if ONLY:
+    if ONLY or GIVEN:
         had = json.load(open(f"{OUT}/{name}.json"))["sheets"]
         old = open(f"{OUT}/{name}.bin", "rb").read()
         for sheet, e in had.items():
-            if ONLY not in sheet:
+            if not fresh(sheet):
                 index[sheet] = dict(e, at=len(blob))
                 blob += old[e["at"]:e["at"] + e["bytes"]]
     for sheet, (at, px, piece, size) in entries.items():
@@ -185,7 +191,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     regions = Zip(f"{src}/regions.zip")
     book = regions.text("looks.json")
-    if not ONLY:
+    if "--given" in sys.argv:
+        GIVEN.extend(n[n.index("body/"):] for n in regions.names)
+    if not (ONLY or GIVEN):
         json.dump(book, open(f"{OUT}/looks.json", "w"), indent=1)
     own = {}
     for body in BODIES:

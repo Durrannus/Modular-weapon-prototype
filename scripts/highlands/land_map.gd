@@ -140,6 +140,7 @@ var keeps: Array = []
 ## painter lets no drift of wild plants stand on them. Swapped for a new one, never changed in place; worked out again on
 ## every opening of the world.
 var tidy: Dictionary = {}
+var tilled: Dictionary = {}          # tiles that are somebody's bed of earth (farm.gd; swapped, never changed in place): nothing wild is seen or gathered there
 
 ## Plants gathered by hand (version 84; Darren, 29 November: "I want flowers to be gatherable too"): a heather bush (one
 ## of `plants`) or a flower (one of the tall clumps in a bed, land_grow.gd flower_clumps()) -> the world's `age` when it
@@ -239,6 +240,7 @@ func frozen(same = null) -> RefCounted:
 	f.granite = granite
 	f.round_at = round_at
 	f.tidy = tidy
+	f.tilled = tilled
 	f.dug = dug.duplicate() if same == null else same.dug
 	f.filled = filled.duplicate() if same == null else same.filled
 	f.gone = gone.duplicate() if same == null else same.gone
@@ -560,7 +562,7 @@ static func chunk_of(x: int, y: int) -> int:
 
 
 func is_picked(x: int, y: int) -> bool:
-	return picked.has(plant_key(x, y))
+	return picked.has(plant_key(x, y)) or not tilled.is_empty() and tilled.has(Vector2i(x >> 4, y >> 4))      # (a foot below zero too)
 
 
 ## A plant is gathered: it grows back once the world has been played `regrow` seconds more.

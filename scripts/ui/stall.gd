@@ -23,7 +23,6 @@ func open_at(goods, i: int) -> void:
 		return
 	folk = goods
 	open(i)
-	selling = goods.id == "hides"
 	signs = ["He buys"] if selling else (["He swaps"] if goods.id == "peddler" else ["He sells"])
 	nothing = NOTHING if selling else str(EMPTY.get(goods.id, "He has nothing today."))
 
@@ -31,6 +30,10 @@ func open_at(goods, i: int) -> void:
 ## (Each has one tab only: nothing to turn.)
 func buys() -> bool:
 	return false
+
+
+func turned() -> bool:
+	return folk != null and folk.id == "hides"
 
 
 func turn() -> void:

@@ -17,6 +17,7 @@ const ForestCharts := preload("res://scripts/forest/forest_charts.gd")
 const ForestTools := preload("res://scripts/forest/forest_tools.gd")
 const ForestFinds := preload("res://scripts/forest/forest_finds.gd")
 const ForestFoes := preload("res://scripts/forest/foes/forest_foes.gd")
+const Farm := preload("res://scripts/highlands/farm.gd")
 const ForestYard := preload("res://scripts/forest/forest_yard.gd")
 const Herbalist := preload("res://scripts/forest/herbalist.gd")
 const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
@@ -39,6 +40,7 @@ var ui: CaveUi                       # prompts, and the line at the top (charts.
 var tools: ForestTools
 var finds: ForestFinds
 var foes: ForestFoes
+var farm: Farm                       # the wee farm, as in the Highlands (scripts/highlands/farm.gd); not kept, like the rest here
 var yard: ForestYard                  # iron, to try out by the way in
 var yard_at: Array = []               # (where its things stand)
 var owned: Array = []                 # per player: the part ids they can use there
@@ -156,6 +158,16 @@ func _make_tools() -> void:
 	add_child(finds)
 	finds.setup()
 	_make_foes()
+	farm = Farm.new()
+	farm.game = self
+	farm.map = map
+	farm.land = land
+	farm.tools = tools
+	farm.players = players
+	farm.world = world
+	add_child(farm)
+	farm.setup()
+	tools.farm = farm
 	_make_folk()
 	_make_yard()
 
@@ -208,7 +220,12 @@ func _make_folk() -> void:
 
 ## Is a screen open over the game on this computer? (net.gd `screen_up`)
 func screen_open() -> bool:
-	return build_menu.is_open or charts != null and charts.is_open or herbalist != null and herbalist.shop.is_open or yard != null and yard.open()
+	return build_menu.is_open or charts != null and charts.is_open or _in_a_shop()
+
+
+## At the herbalist's, the woodcutter's, or one of the yard's screens.
+func _in_a_shop() -> bool:
+	return herbalist != null and herbalist.shop.is_open or woodcutter != null and woodcutter.shop.is_open or yard != null and yard.open()
 
 
 ## The weapon swapped to is in the hand (as in the Highlands).
@@ -280,6 +297,7 @@ func _physics_process(delta: float) -> void:
 	var busy: bool = not Net.online() and (charts.is_open or build_menu.is_open or screen_open()) or ui.busy() and ui.whose < 0
 	map.age += delta
 	tools.tick(delta, busy)
+	farm.tick(delta)
 	finds.tick(delta, busy)
 	foes.tick(delta)
 	herbalist.tick(delta)
@@ -287,7 +305,7 @@ func _physics_process(delta: float) -> void:
 	yard.tick(delta)
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
-	charts.allowed = not build_menu.is_open and not ui.busy_for(Net.me()) and not herbalist.shop.is_open and not yard.open()
+	charts.allowed = not build_menu.is_open and not ui.busy_for(Net.me()) and not _in_a_shop()
 	if not Net.online() and screen_open():
 		return
 	if Input.is_physical_key_pressed(KEY_B) and Input.is_action_just_pressed("swap_weapon"):
@@ -346,7 +364,7 @@ func dug_at(tile: Vector2i) -> void:
 
 
 func net_state() -> Array:
-	return super() + finds.net_state() + foes.net_state() + yard.net_state() + herbalist.net_state() + woodcutter.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
+	return super() + finds.net_state() + farm.net_state() + foes.net_state() + yard.net_state() + herbalist.net_state() + woodcutter.net_state() + purse.purses.map(func(p): return p["coins"]) + [map.things.size(), map.age, map.dug.size(), map.opened.size(), map.picked.size()]
 
 
 func net_command(i: int, cmd: Array) -> bool:
@@ -358,7 +376,7 @@ func net_command(i: int, cmd: Array) -> bool:
 
 ## The systems a screen may ask something of, by their NET_NAME.
 func net_system(what: String) -> Object:
-	return herbalist if what == "herbalist" else yard.stations if what == "stations" else null
+	return {"herbalist": herbalist, "woodcutter": woodcutter, "stations": yard.stations}.get(what)
 
 
 ## A tap of a controller's right stick: that player's other weapon.

@@ -147,13 +147,20 @@ func _begins() -> void:
 	var bands: Array = Deal.bands(g.foes.plan)
 	var yard: Array = g.foes.plan.filter(func(q): return str(q.get("site", "")) in ["roost", "quarry", "watchpost"] or q.has("room") and str(q["room"]) != "gatehouse").duplicate(true)
 	# Somebody has built where a king's camp would be.
-	var at: Vector2i = Vector2i(g.map.pockets[Deal.deal(g.map, g.foes.plan, func(_a, _r): return true)["camps"][0]["pocket"]]["at"])
+	var kings: Array = Deal.deal(g.map, g.foes.plan, func(_a, _r): return true)["camps"].filter(func(c): return c["king"])
+	var at: Vector2i = Vector2i(g.map.pockets[kings[0]["pocket"]]["at"])
 	g.map.laid[LandMap.key(at.x, at.y)] = "floor_plank"
+	# ... and has a bed where the other's would be.
+	var bed: Vector2i = Vector2i(g.map.pockets[kings[1]["pocket"]]["at"])
+	g.farm._put(bed, {"p": "", "g": 0.0, "at": 0.0, "wet": 0.0, "v": 0, "up": 0, "left": "", "touch": ""})
 	g.crown.beaten = 1
 	await _frames(60)
 	g.map.laid.clear()
 	_check(s.on and s.camps.size() >= 2 * Deal.LEAST and s.camps.all(func(c): return c.has("there")), "he falls: %d camps, all of them there with nobody near" % s.camps.size())
 	_check(s.camps.all(func(c): return (g.map.pockets[c["pocket"]]["at"] as Vector2).distance_to(Vector2(at)) > 3.0), "none where somebody has built")
+	_check(kings.size() == 2 and s.camps.all(func(c): return (g.map.pockets[c["pocket"]]["at"] as Vector2).distance_to(Vector2(bed)) > 3.0), "nor where somebody has a bed of earth")
+	_check(s.camps.all(func(c): return c["rags"].all(func(t): return g.farm.why_hoe(t) != "" and g.farm.why_hoe(t + Vector2i(1, 0)) != "")), "and nobody digs a bed under a camp's rag")
+	g.farm._put(bed, null)
 	_check(bands.all(func(i): return g.foes.plan[i].has("side")), "every band of the moor has its side")
 	_check(g.foes.plan.filter(func(q): return str(q.get("site", "")) in ["roost", "quarry", "watchpost"] or q.has("room")) == yard, "the old king's guard and his rooms behind the Gatehouse are as they were")
 	_check(g.foes.plan.filter(func(q): return str(q.get("site", "")) == "scrapyard" and not q.has("room")).map(func(q): return [str(q.get("side", "")), (q["members"] as Array).size()]) in [[["trade", 6], ["", 0]], [["", 0], ["trade", 6]]], "  the hounds' Gatehouse is the market now, and nobody is on watch outside")

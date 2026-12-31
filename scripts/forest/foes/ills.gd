@@ -60,12 +60,13 @@ static func of(p):
 	return p.get_meta("ills")
 
 
-func poisoned(_p) -> void:
-	if proof > 0.0:
+func poisoned(p) -> void:
+	var share := float(p.poison_lasts)      # (bog myrtle in a potion: brews.gd)
+	if proof > 0.0 or share <= 0.0:
 		return
 	if poison <= 0.0:
 		_drip = DRIP
-	poison = float(POISON_FOR)
+	poison = float(POISON_FOR) * share
 
 
 ## They drink the herbalist's cure: "" and it is drunk, else why not (it still works, and no poison is in them).

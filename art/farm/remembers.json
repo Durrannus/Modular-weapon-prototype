@@ -1,0 +1,1753 @@
+{
+ "_note": "The ground that remembers. box: x, y, w, h in the picture beside this. foot: the pixel that stands on the ground point (as in painted.json). Stand-ins, 31 Dec 2026.",
+ "plants": [
+  "harebell",
+  "yarrow",
+  "thrift",
+  "tormentil",
+  "scabious",
+  "eyebright",
+  "moor_moss",
+  "thistle",
+  "toadstool",
+  "bog_cotton",
+  "bracken",
+  "reeds",
+  "wood_sorrel",
+  "fiddlehead",
+  "bog_myrtle",
+  "sloe",
+  "foxglove",
+  "coltsfoot"
+ ],
+ "pieces": {
+  "half_heather_bog_cotton": {
+   "box": [
+    229,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_bog_cotton_snow": {
+   "box": [
+    261,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_bog_myrtle": {
+   "box": [
+    293,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_bog_myrtle_snow": {
+   "box": [
+    325,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_bracken": {
+   "box": [
+    357,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_bracken_snow": {
+   "box": [
+    389,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_coltsfoot": {
+   "box": [
+    421,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_coltsfoot_snow": {
+   "box": [
+    453,
+    205,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_eyebright": {
+   "box": [
+    1,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_eyebright_snow": {
+   "box": [
+    33,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_fiddlehead": {
+   "box": [
+    65,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_fiddlehead_snow": {
+   "box": [
+    97,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_foxglove": {
+   "box": [
+    129,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_foxglove_snow": {
+   "box": [
+    161,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_harebell": {
+   "box": [
+    193,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_harebell_snow": {
+   "box": [
+    225,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_moor_moss": {
+   "box": [
+    257,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_moor_moss_snow": {
+   "box": [
+    289,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_reeds": {
+   "box": [
+    321,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_reeds_snow": {
+   "box": [
+    353,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_scabious": {
+   "box": [
+    385,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_scabious_snow": {
+   "box": [
+    417,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_sloe": {
+   "box": [
+    449,
+    256,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_sloe_snow": {
+   "box": [
+    1,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_thistle": {
+   "box": [
+    33,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_thistle_snow": {
+   "box": [
+    65,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_thrift": {
+   "box": [
+    97,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_thrift_snow": {
+   "box": [
+    129,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_toadstool": {
+   "box": [
+    161,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_toadstool_snow": {
+   "box": [
+    193,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_tormentil": {
+   "box": [
+    225,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_tormentil_snow": {
+   "box": [
+    257,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_wood_sorrel": {
+   "box": [
+    289,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_wood_sorrel_snow": {
+   "box": [
+    321,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_yarrow": {
+   "box": [
+    353,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_yarrow_snow": {
+   "box": [
+    385,
+    284,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "heather_bog_cotton": {
+   "box": [
+    1,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_bog_cotton_snow": {
+   "box": [
+    58,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_bog_myrtle": {
+   "box": [
+    115,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_bog_myrtle_snow": {
+   "box": [
+    172,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_bracken": {
+   "box": [
+    229,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_bracken_snow": {
+   "box": [
+    286,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_coltsfoot": {
+   "box": [
+    343,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_coltsfoot_snow": {
+   "box": [
+    400,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_eyebright": {
+   "box": [
+    1,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_eyebright_snow": {
+   "box": [
+    58,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_fiddlehead": {
+   "box": [
+    115,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_fiddlehead_snow": {
+   "box": [
+    172,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_foxglove": {
+   "box": [
+    229,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_foxglove_snow": {
+   "box": [
+    286,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_harebell": {
+   "box": [
+    343,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_harebell_snow": {
+   "box": [
+    400,
+    52,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_moor_moss": {
+   "box": [
+    1,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_moor_moss_snow": {
+   "box": [
+    58,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_reeds": {
+   "box": [
+    115,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_reeds_snow": {
+   "box": [
+    172,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_scabious": {
+   "box": [
+    229,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_scabious_snow": {
+   "box": [
+    286,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_sloe": {
+   "box": [
+    343,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_sloe_snow": {
+   "box": [
+    400,
+    103,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_thistle": {
+   "box": [
+    1,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_thistle_snow": {
+   "box": [
+    58,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_thrift": {
+   "box": [
+    115,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_thrift_snow": {
+   "box": [
+    172,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_toadstool": {
+   "box": [
+    229,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_toadstool_snow": {
+   "box": [
+    286,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_tormentil": {
+   "box": [
+    343,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_tormentil_snow": {
+   "box": [
+    400,
+    154,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_wood_sorrel": {
+   "box": [
+    1,
+    205,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_wood_sorrel_snow": {
+   "box": [
+    58,
+    205,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_yarrow": {
+   "box": [
+    115,
+    205,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "heather_yarrow_snow": {
+   "box": [
+    172,
+    205,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "left_bog_cotton_dry_0": {
+   "box": [
+    278,
+    334,
+    30,
+    19
+   ],
+   "foot": [
+    15,
+    11
+   ]
+  },
+  "left_bog_cotton_dry_1": {
+   "box": [
+    309,
+    334,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_bog_cotton_wet_0": {
+   "box": [
+    341,
+    334,
+    30,
+    19
+   ],
+   "foot": [
+    15,
+    11
+   ]
+  },
+  "left_bog_cotton_wet_1": {
+   "box": [
+    372,
+    334,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_bog_myrtle_dry_0": {
+   "box": [
+    404,
+    334,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_bog_myrtle_dry_1": {
+   "box": [
+    30,
+    312,
+    28,
+    20
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_bog_myrtle_wet_0": {
+   "box": [
+    436,
+    334,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_bog_myrtle_wet_1": {
+   "box": [
+    59,
+    312,
+    28,
+    20
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_bracken_dry_0": {
+   "box": [
+    88,
+    312,
+    32,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_bracken_dry_1": {
+   "box": [
+    411,
+    375,
+    29,
+    17
+   ],
+   "foot": [
+    14,
+    10
+   ]
+  },
+  "left_bracken_wet_0": {
+   "box": [
+    121,
+    312,
+    32,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_bracken_wet_1": {
+   "box": [
+    441,
+    375,
+    29,
+    17
+   ],
+   "foot": [
+    14,
+    10
+   ]
+  },
+  "left_coltsfoot_dry_0": {
+   "box": [
+    235,
+    375,
+    26,
+    18
+   ],
+   "foot": [
+    13,
+    11
+   ]
+  },
+  "left_coltsfoot_dry_1": {
+   "box": [
+    468,
+    334,
+    28,
+    19
+   ],
+   "foot": [
+    13,
+    12
+   ]
+  },
+  "left_coltsfoot_wet_0": {
+   "box": [
+    262,
+    375,
+    26,
+    18
+   ],
+   "foot": [
+    13,
+    11
+   ]
+  },
+  "left_coltsfoot_wet_1": {
+   "box": [
+    1,
+    355,
+    28,
+    19
+   ],
+   "foot": [
+    13,
+    12
+   ]
+  },
+  "left_eyebright_dry_0": {
+   "box": [
+    154,
+    312,
+    29,
+    20
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_eyebright_dry_1": {
+   "box": [
+    289,
+    375,
+    26,
+    18
+   ],
+   "foot": [
+    13,
+    11
+   ]
+  },
+  "left_eyebright_wet_0": {
+   "box": [
+    184,
+    312,
+    29,
+    20
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_eyebright_wet_1": {
+   "box": [
+    316,
+    375,
+    26,
+    18
+   ],
+   "foot": [
+    13,
+    11
+   ]
+  },
+  "left_fiddlehead_dry_0": {
+   "box": [
+    214,
+    312,
+    28,
+    20
+   ],
+   "foot": [
+    15,
+    13
+   ]
+  },
+  "left_fiddlehead_dry_1": {
+   "box": [
+    417,
+    284,
+    30,
+    21
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_fiddlehead_wet_0": {
+   "box": [
+    243,
+    312,
+    28,
+    20
+   ],
+   "foot": [
+    15,
+    13
+   ]
+  },
+  "left_fiddlehead_wet_1": {
+   "box": [
+    448,
+    284,
+    30,
+    21
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_foxglove_dry_0": {
+   "box": [
+    272,
+    312,
+    31,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_foxglove_dry_1": {
+   "box": [
+    30,
+    355,
+    30,
+    19
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_foxglove_wet_0": {
+   "box": [
+    304,
+    312,
+    31,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_foxglove_wet_1": {
+   "box": [
+    61,
+    355,
+    30,
+    19
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_harebell_dry_0": {
+   "box": [
+    336,
+    312,
+    31,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_harebell_dry_1": {
+   "box": [
+    92,
+    355,
+    25,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_harebell_wet_0": {
+   "box": [
+    368,
+    312,
+    31,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_harebell_wet_1": {
+   "box": [
+    118,
+    355,
+    25,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_moor_moss_dry_0": {
+   "box": [
+    400,
+    312,
+    32,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_moor_moss_dry_1": {
+   "box": [
+    144,
+    355,
+    30,
+    19
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_moor_moss_wet_0": {
+   "box": [
+    433,
+    312,
+    32,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_moor_moss_wet_1": {
+   "box": [
+    175,
+    355,
+    30,
+    19
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_reeds_dry_0": {
+   "box": [
+    206,
+    355,
+    31,
+    19
+   ],
+   "foot": [
+    17,
+    12
+   ]
+  },
+  "left_reeds_dry_1": {
+   "box": [
+    466,
+    312,
+    32,
+    20
+   ],
+   "foot": [
+    17,
+    13
+   ]
+  },
+  "left_reeds_wet_0": {
+   "box": [
+    238,
+    355,
+    31,
+    19
+   ],
+   "foot": [
+    17,
+    12
+   ]
+  },
+  "left_reeds_wet_1": {
+   "box": [
+    1,
+    334,
+    32,
+    20
+   ],
+   "foot": [
+    17,
+    13
+   ]
+  },
+  "left_scabious_dry_0": {
+   "box": [
+    270,
+    355,
+    27,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_scabious_dry_1": {
+   "box": [
+    298,
+    355,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_scabious_wet_0": {
+   "box": [
+    330,
+    355,
+    27,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_scabious_wet_1": {
+   "box": [
+    358,
+    355,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_sloe_dry_0": {
+   "box": [
+    34,
+    334,
+    29,
+    20
+   ],
+   "foot": [
+    16,
+    13
+   ]
+  },
+  "left_sloe_dry_1": {
+   "box": [
+    64,
+    334,
+    29,
+    20
+   ],
+   "foot": [
+    15,
+    13
+   ]
+  },
+  "left_sloe_wet_0": {
+   "box": [
+    94,
+    334,
+    29,
+    20
+   ],
+   "foot": [
+    16,
+    13
+   ]
+  },
+  "left_sloe_wet_1": {
+   "box": [
+    124,
+    334,
+    29,
+    20
+   ],
+   "foot": [
+    15,
+    13
+   ]
+  },
+  "left_thistle_dry_0": {
+   "box": [
+    154,
+    334,
+    30,
+    20
+   ],
+   "foot": [
+    13,
+    12
+   ]
+  },
+  "left_thistle_dry_1": {
+   "box": [
+    185,
+    334,
+    30,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_thistle_wet_0": {
+   "box": [
+    216,
+    334,
+    30,
+    20
+   ],
+   "foot": [
+    13,
+    12
+   ]
+  },
+  "left_thistle_wet_1": {
+   "box": [
+    247,
+    334,
+    30,
+    20
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_thrift_dry_0": {
+   "box": [
+    390,
+    355,
+    28,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_thrift_dry_1": {
+   "box": [
+    419,
+    355,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_thrift_wet_0": {
+   "box": [
+    451,
+    355,
+    28,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_thrift_wet_1": {
+   "box": [
+    480,
+    355,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_toadstool_dry_0": {
+   "box": [
+    1,
+    375,
+    22,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_toadstool_dry_1": {
+   "box": [
+    343,
+    375,
+    33,
+    18
+   ],
+   "foot": [
+    18,
+    12
+   ]
+  },
+  "left_toadstool_wet_0": {
+   "box": [
+    24,
+    375,
+    22,
+    19
+   ],
+   "foot": [
+    14,
+    12
+   ]
+  },
+  "left_toadstool_wet_1": {
+   "box": [
+    377,
+    375,
+    33,
+    18
+   ],
+   "foot": [
+    18,
+    12
+   ]
+  },
+  "left_tormentil_dry_0": {
+   "box": [
+    471,
+    375,
+    31,
+    17
+   ],
+   "foot": [
+    16,
+    10
+   ]
+  },
+  "left_tormentil_dry_1": {
+   "box": [
+    47,
+    375,
+    29,
+    19
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_tormentil_wet_0": {
+   "box": [
+    1,
+    395,
+    31,
+    17
+   ],
+   "foot": [
+    16,
+    10
+   ]
+  },
+  "left_tormentil_wet_1": {
+   "box": [
+    77,
+    375,
+    29,
+    19
+   ],
+   "foot": [
+    15,
+    12
+   ]
+  },
+  "left_wood_sorrel_dry_0": {
+   "box": [
+    33,
+    395,
+    30,
+    17
+   ],
+   "foot": [
+    16,
+    10
+   ]
+  },
+  "left_wood_sorrel_dry_1": {
+   "box": [
+    479,
+    284,
+    28,
+    21
+   ],
+   "foot": [
+    13,
+    13
+   ]
+  },
+  "left_wood_sorrel_wet_0": {
+   "box": [
+    64,
+    395,
+    30,
+    17
+   ],
+   "foot": [
+    16,
+    10
+   ]
+  },
+  "left_wood_sorrel_wet_1": {
+   "box": [
+    1,
+    312,
+    28,
+    21
+   ],
+   "foot": [
+    13,
+    13
+   ]
+  },
+  "left_yarrow_dry_0": {
+   "box": [
+    107,
+    375,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_yarrow_dry_1": {
+   "box": [
+    139,
+    375,
+    31,
+    19
+   ],
+   "foot": [
+    17,
+    12
+   ]
+  },
+  "left_yarrow_wet_0": {
+   "box": [
+    171,
+    375,
+    31,
+    19
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "left_yarrow_wet_1": {
+   "box": [
+    203,
+    375,
+    31,
+    19
+   ],
+   "foot": [
+    17,
+    12
+   ]
+  }
+ }
+}

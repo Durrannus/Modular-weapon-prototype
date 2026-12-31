@@ -253,6 +253,10 @@ Game code must follow these rules, or the two games drift apart:
 | Use (crate, rune, forge, talk) | E or F | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
 | The Highlands: use what is in your hand (version 96): the weapon swings, a tool works what you aim at (hold to keep working), the potion is drunk. The button is drawn under the picked slot | Left click | X or right trigger |
 | The Highlands: gather a heather bush or a flower (version 84), a thistle, toadstools, bog cotton, bracken or reeds (version 166): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
+| The wee farm (after version 177): work the framed tile with the hoe, the watering can or a seed in your hand; pick what is ripe with any of them or any tool (hold to go on along a row) | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or aim with the right stick |
+| The wee farm: with seeds in your hand, turn to the next kind | Right click or R | RB or B |
+| The wee farm: fill the watering can beside a well or open water | Left click, can in hand | X or right trigger, can in hand |
+| The brewing stand, with heather that a plant has touched (after version 177): go down from the potions to the heather, along it, and put one in | Down and along with WASD or the arrows, E or Enter; or click it. "Make" as always | Stick or d-pad, A; make it as always |
 | The Highlands: pick the next slot of the equipment bar with something in it, or the one before | C or the mouse wheel down; the wheel up | Select or d-pad right; d-pad left |
 | The Highlands: put the weapon in your hand, or go back to the tool you last had (version 96) | 1; the tool's number | D-pad up; d-pad down |
 | The Highlands: use the smelter, the workbench or the anvil by the cave mouth (version 86) | E, when the prompt shows | A (Y with enemies after you: version 138) |
@@ -1192,6 +1196,77 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): which six plants, their names and their words (the Bible says only that the herbalist sells the forest's plants); how many there are and where; how much iron and coal there is (about 750 and 400 tiles a forest, a little over half of it near enough to open ground to be seen); that coal is quicker to dig than iron; how fast a dug way darkens; what cannot be dug; that oak wood is a thing of its own; every number. ALL the new pictures are STAND-INS (the plants, and the icons for iron ore, coal and oak wood); the iron and coal in the rock are the art thread's.
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
+
+## A wee farm (the first builder, 31 December, version 177)
+
+Darren, 31 December: "Yes can we also get a hoe and the ability to craft a watering can from him so you can clear ground to plant trees and flowers. So you can start making potions easier and have a wee farm area", "With a chance when gathering plants to drop a seed", "And maybe the herbalist can sell some seeds with a chain of quests you do for her that unlock more and more seeds from later biomes", "I want them when picked to not regrow only trees if you loose stump."
+
+**Seen, done, answered** (his rule of 31 December: "Make all these new systems intuitive"):
+- *What makes you try it:* the woodcutter hands you his hoe, and from then on a plant you gather now and then drops a small pouch with that plant's picture on it, which goes onto your equipment bar.
+- *What you do:* what you do with every tool. Pick it on the bar, aim, press. The tile it will work is framed before you press, and with a seed in your hand you see the small mound (or the sapling) that will stand there.
+- *How you know it worked, or why not:* grass turns to dark earth, the seed lies in it, wet earth is darker and pales as it dries, the plant comes up in three pictures and ripe it looks like the wild one. Where the thing in your hand can do nothing, the frame is faint and crossed out, and a press says why in two or three words ("Only stone here", "A floor is here").
+
+**The hoe** turns grass, moor, a path or a yard to earth, one tile a stroke, anywhere you may build; held down it goes on as you walk. What grew wild there is gathered on the way. **A seed** goes into any bare earth. All the seeds share one slot of the bar: what turns a wall in your hand turns to the next kind. **The can** waters ten tiles and is filled by a press beside a well or open water. **The Builder's Tool** turns earth back to grass; a seed not ripe yet comes back to you.
+
+**Growing.** A plant takes a day in wet earth and twice that in dry; one watering lasts a day; nothing dies and nothing is eaten. Ripe, any tool in your hand picks it: two of the plant and always one of its seeds, one time in four a second. Then it is gone and the earth is bare, so a bed is sown again, not left to itself. All 19 plants that can be gathered have seeds, 13 from the moor and 6 from the forest. Hare's foot, ptarmigan feathers and crushed granite are still only found.
+
+**Trees.** Pine, rowan and oak saplings grow in three days watered, six dry, with no other tree right beside them. A tree is felled like any other and comes again from its stump, unless you take the stump out too.
+
+**The woodcutter** gives his hoe to everybody who has none once he has his room, and teaches the watering can: 2 iron bars and 1 oak wood at the anvil. Then he sells saplings: pine and rowan 6 coins, oak 10. **The herbalist** sells the moor's seeds (4 coins) once she has her satchel back, and shows the forest's beside them, locked. Her next favour: she gives you three foxglove seeds and wants to see five foxgloves grown. The locked seeds' card shows a foxglove and how many of five, ticked when it is done, on the same kind of card as Pip's rug. You keep the flowers, and the forest's seeds (8 coins) are for sale to everybody in that world.
+
+**Two players** work one farm: whoever is first gets the plant, and both see every tile the same. Beds are saved with the world, the water in the can with the character. A world from before has no beds, and nothing in it changes.
+
+**For now** the two forest people live in the lab's forest, so there you get the hoe, a can and everything else to try it with (Pause > Lab > Hollowoak Forest > Walk a new forest). In your own world the lab's page "The wee farm" gives a hoe, a can and seeds, and can make everything grow faster.
+
+**No rockslide comes down on earth somebody has dug.**
+
+**The tools sit in the hand** (Darren, 31 December: "Also the pickaxe on the woman isn't even in her hand it's on her arm"): the art thread mended the grip of every tool on both people, facing away and facing us, and drew the can facing away again, held up with its water falling on the tile ahead. **The moor's six flowers** have their own colours now, wild and planted, and snow lies on heather and bracken in the snow.
+
+**What is Claude's here**, confirmed by nobody: every number above; that wild plants drop seeds only from when somebody in the world has had a hoe, so nobody collects seeds they can't use; one slot for all the seeds; the frame on the tile and its cross; that nothing dies; that a felled tree gives no sapling (he sells them); who sells what and for how much; the foxglove favour; that a sapling wants the eight tiles round it free of other trees; all of the words. The numbers are in the lab: "The wee farm". The rocking chair and the rest of the woodcutter's best stock wait until ancient wood can be had. All of the pictures are STAND-INS: the art thread's beds, seeds, half-grown plants, hoe, can and grips; Claude's six flower colours.
+
+**How it is built.** `scripts/highlands/farm.gd` has the rules, for the Highlands and the forest alike; its head explains how growing is kept without counting from tick to tick. `farm_plants.gd` is the table, a row a plant; `farm_look.gd` draws; `farm_work.gd` has the moves. Shops: `scripts/ui/shop.gd` (tabs, and a locked thing's card), `scripts/forest/herb_shop.gd`, `wood_shop.gd`. Pictures: `tools/new_art/make_moor_flowers.py`, `make_looks.py --given`. Checks: `tests/highlands_farm.gd`; two computers: `TEST=online_farm tests/online_highlands.sh <godot> minutes=6`.
+
+## The ground remembers (the first builder, 31 December, version 177)
+
+Darren, 31 December, of how flowers should grow: "Can u think of a unique way of doing this something different from other games", and of the idea he picked: "I like the combination thing 1. Work this out for our current ones". Of the bottles: "The potion bottles make the potions just the colour of what's mixed".
+
+**Seen, done, answered** (his rule: "Make all these new systems intuitive"):
+- *What makes you try it:* pick a harebell from your bed and its blue petals fall and stay lying on the bare earth. Sow heather there, and from the sprout on its tips are blue instead of purple.
+- *What you do:* pick that heather and brew with it. The brewing stand has it in the potion already when you open it: the bottle above is another colour than you know, and one short line says what is new ("You are quicker on your feet with nothing after you.").
+- *How you know it worked, or why not:* the bottle in your bag and on your bar has that colour, and what it does you feel. With plain heather only there is nothing to choose, and the stand looks as it always did.
+
+**The rule.** A bed remembers the last plant picked there. Heather sown in it comes up touched by that plant and clears the bed; anything else sown there is remembered in its place once it is picked. Every potion takes two heather, so it has two places: two of the same do it twice over, two different ones do both. Wild heather is plain. Every one of the 18 other plants with a seed leaves something:
+
+| Plant | One heather of it in a potion (while the potion lasts) | Two |
+| --- | --- | --- |
+| Harebell | 5% faster on your feet while nothing is after you | 10% |
+| Yarrow | a healing potion gives 50% of your health, not 40% | 60% |
+| Thrift | an enemy drops a coin 1 time in 2 | always |
+| Tormentil | an animal leaves a second hide 1 time in 4 | 1 in 2 |
+| Devil's-bit scabious | if you fall, a quarter of the Memory you would leave there stays with you | half of it |
+| Eyebright | the map opens 25% farther round you | 50% |
+| Moor moss | 1% of your health back every second out of a fight | 2% |
+| Thistle | whoever hits you up close takes 3 | 6 |
+| Toadstool | a surprise: any one of the others | two |
+| Bog cotton | animals notice you from 35% less far | 70% |
+| Bracken | enemies notice you from 20% less far | 40% |
+| Reeds | the bottle stays with you 1 time in 2 | always |
+| Wood sorrel | your dodge is back a second sooner | two seconds |
+| Fiddlehead | the potion lasts 30 seconds longer | a minute |
+| Bog myrtle | poison wears off in half the time | it doesn't take hold |
+| Sloe | 10 more health | 20 |
+| Foxglove | what the potion does itself is a quarter stronger | half as strong again |
+| Coltsfoot | the pickaxe is 20% quicker | 40% |
+
+**Five pairs do something more** when both are in one potion: thistle and sloe push whoever hits you back over a tile; yarrow and moor moss heal twice as fast; harebell and bog cotton: animals can't hear you; thrift and scabious: 1 enemy in 20 carries a purse of 10 coins; eyebright and foxglove: Forge Sparks glow from half as far again. The stand does not name them. The bottle glints when the two are in, and once you have brewed it its card says what the pair does.
+
+**Kept apart.** Heather of two plants is two things: other tips on the picture, another name ("Sloe heather"), another stack; so are two bottles of different mixes. They keep what they are in a chest, on the ground, in a save and online. The bed's memory is saved with the world. A world, chest or character from before opens as it was, its heather and potions plain. Beds and rugs that take heather take plain heather only, so nothing good is used up by accident.
+
+**What is Claude's here**, confirmed by nobody: what each plant does and every number; the five pairs; all of the words. **Changed from the list Darren was shown,** because a 1% nobody feels isn't intuitive: harebell was 1%, yarrow 3 points of health, thrift 10% more coins, tormentil 1 in 10, scabious 5% more Memory (now it is about falling, which you notice), eyebright 10%, moor moss 1 health in 10 seconds, thistle "hits hurt 1% less" (now it pricks back, which you see), reeds 1 in 4, wood sorrel a quarter of a second, fiddlehead 20 seconds, bog myrtle 10%, sloe 3 health, foxglove 10%, coltsfoot 5%; and the purses hold 10 coins, not double. After the Overseer's reading (31 December) three came down again, so an early potion never softens a boss fight or pays for a shop: foxglove from 50% to 25%, thrift from a coin every time to 1 in 2, scabious from half to a quarter (and the purses from 1 in 10 to 1 in 20). Claude's too: touched heather goes in first when the stand is opened, but once it is used up plain heather takes its place, never another kind you didn't choose; the glint; that the Builder's Tool puts what the heather had taken up back in the ground. Every number is in the lab, "The ground remembers", with a row that gives you any plant's heather and enough for two Mending potions to try it with.
+
+**Pictures, all STAND-INS** (the art thread's, `art/farm/remembers.png`, `art/items/heather_*_icon.png`, `bottles.png`): petals on the earth, heather's coloured tips half grown and ripe, its small pictures, the four bottles of a shape each with their liquid.
+
+**How it is built.** `scripts/highlands/traces.gd` is the table and the rule; its head says how a mix is carried (it is the thing's own name with the plants after it, "swiftfoot=harebell+sloe", so slots, chests, saves and the online game needed nothing new). `mix_art.gd` colours the bottles and has the petals, `scripts/ui/brew_shelf.gd` is the heather on the stand. A bed's `left` and `touch` are in `farm.gd`; what a plant does is asked where it is felt, with `brews.gd` `much(i, plant)`. Checks: `tests/highlands_traces.gd`; two computers: `TEST=online_farm`.
 
 ## The goblins split after Rattlecrown falls (the second builder, 31 December, version 177)
 

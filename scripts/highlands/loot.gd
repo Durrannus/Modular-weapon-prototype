@@ -177,6 +177,7 @@ static var ENEMY_PART := 0.03
 ## The ordinary enemies that can leave one: the goblins and the hounds. The moor's creatures and the wildlife are
 ## animals, not enemies, and leave none (Claude's reading of the plan's "enemy").
 const PART_KINDS := ["hound", "scrap_hound", "slinger", "goblin", "scrap_brute", "shaman"]
+const ANIMALS := ["boar", "badger", "capercaillie", "rock_hare", "ptarmigan", "goat"]
 static var GIFT_COINS := 3         # what you get in place of an accessory you already have (7 until version 172, 20 until 93)
 static var BLANK_CAP := 3          # the Blank stones a biome's chests give the world at most (point 43, version 172; was 12) ...
 static var BLANK_CAP_MORE := 0     # ... and how many more for each extra player (was 4: one stone is everybody's pick now)
@@ -794,13 +795,14 @@ func foe_died(e) -> void:
 			give(i, "memory", memory, at, 0.15)
 	var who := nearest(at)
 	if who >= 0:
-		give(who, "coins", _lucky(who, coins), at, 0.1)
+		give(who, "coins", _lucky(who, coins) + _brewed_coins(who, str(e.kind)), at, 0.1)
 		give(who, kind, ore, at, 0.1)
 		var left: Dictionary = DROPS.get(str(e.kind), {})
 		for item in left:
 			if item == "hound_fang" and not elite and Sim.chance() >= float(FANG_CHANCE):
 				continue
-			give(who, str(item), int(left[item]), at, 0.12)
+			var second := _brewed(who, "tormentil") if str(item).begins_with("hide_") else 0.0      # (a potion's: traces.gd)
+			give(who, str(item), int(left[item]) + (1 if second > 0.0 and Sim.chance() < second else 0), at, 0.12)
 		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
 			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)
 		if grown > 0 and str(e.kind) in PART_KINDS:
@@ -843,6 +845,19 @@ func foe_died(e) -> void:
 				if piece != "" and until > clock:
 					said = line
 					said_until = until
+
+
+## What a plant in a potion gives player i of what it does (brews.gd; 0 without).
+func _brewed(i: int, plant: String) -> float:
+	return game.brews.much(i, plant) if game != null and "brews" in game and game.brews != null else 0.0
+
+
+## The coins an enemy leaves for whoever has thrift in them: one now and then, always with two of it (an animal leaves none).
+func _brewed_coins(i: int, kind: String) -> int:
+	var often := _brewed(i, "thrift")
+	if often <= 0.0 or kind in ANIMALS:
+		return 0
+	return (1 if often >= 1.0 or Sim.chance() < often else 0) + (int(Brews.Traces.PURSE) if game.brews.pair(i, "scabious", "thrift") and Sim.chance() < float(Brews.Traces.PURSE_CHANCE) else 0)
 
 
 ## Whose weights a fallen enemy's found part is rolled by: "elite", "enemy", or "" for one that leaves none (the
@@ -1364,7 +1379,7 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 	if d.get("learned") is Array:
 		purse.learned = []
 		for what in d["learned"]:
-			if what is String and what in ["bronze", "mossweave"] and not what in purse.learned:
+			if what is String and what in ["bronze", "mossweave", "watering_can"] and not what in purse.learned:
 				purse.learned.append(what)
 
 
@@ -1569,6 +1584,8 @@ func no_store(tile: Vector2i) -> String:
 func _store_at(tile: Vector2i) -> void:
 	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0})
 	next_store += 1
+	if game != null and "farm" in game and game.farm != null:
+		game.farm.built_on([tile])
 	if drops != null:
 		drops.move_off([tile])
 
@@ -1600,6 +1617,8 @@ func _room_for(tile: Vector2i) -> String:
 		return "Not by the door"
 	if game != null and "homes" in game and game.homes != null and game.homes.stands(tile):
 		return "Something is here"
+	if game != null and "farm" in game and game.farm != null and game.farm.grows(tile):
+		return "Something grows here"
 	for ch in chests:
 		if bool(ch["gone"]) or bool(ch["veiled"]):
 			continue

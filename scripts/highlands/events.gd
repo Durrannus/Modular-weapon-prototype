@@ -210,6 +210,9 @@ func _cross(t: Vector2i, along: Vector2i) -> Array:
 func _may_fill(u: Vector2i) -> bool:
 	if map.fixed(u.x, u.y) or map.veil_at(u.x, u.y) >= 0:
 		return false
+	# Nor on earth somebody has dug, or a tree they planted (farm.gd).
+	if game != null and "farm" in game and game.farm != null and game.farm.beds.has(u):
+		return false
 	var at := Nav.middle_of(u)
 	if at.distance_to(Vector2(map.mouth) * TILE) < MOUTH_CLEAR * TILE:
 		return false

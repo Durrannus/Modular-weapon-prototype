@@ -25,8 +25,8 @@ static func tick(delta: float, players: Array) -> void:
 			continue
 		if p.current_step >= 0:
 			make(p.global_position, BLOW, delta * 0.5)
-		elif p.walk_vel.length() > 30.0:
-			make(p.global_position, STEPS, delta * 0.5)
+		elif p.walk_vel.length() > 30.0 and not p.unheard:
+			make(p.global_position, STEPS * p.seen_wild, delta * 0.5)
 
 
 ## Where the sound heard here comes from (the nearest), or INF: nothing is heard.

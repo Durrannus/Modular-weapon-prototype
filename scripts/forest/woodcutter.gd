@@ -4,6 +4,10 @@ extends Node
 ## Mossweave Boots (Darren, 27 December: "you can make mossweave boots or feathered mossweave boots"). Steel tools are his to teach
 ## later; so far he only says so.
 ##
+## THE WEE FARM (Darren, 31 December: "can we also get a hoe and the ability to craft a watering can from him so you can clear ground to
+## plant trees and flowers"): with the boots he hands over his hoe, to everybody who has none, and teaches the watering can (at an anvil:
+## stations.gd); from then on he sells saplings (wood_shop.gd). What is done with them is farm.gd's.
+##
 ## What has come of it is `kept`, a few words the world keeps: "heard" (somebody knocked), "half" (cut),
 ## "free", "asked" (he has said that he wants a room), "taught". Which grabbers come is the game's dice; the rest goes by its tick.
 ##
@@ -13,8 +17,8 @@ extends Node
 ## and `set_world_data()` work without `setup()`.
 ##
 ## Claude's: his words, how many blows, how many grabbers come and when, that he stays in his door until they are gone, that the room he wants is as Pip's, that he waits before his hut
-## until it is there, that the boots' recipe is everybody's in that world, and that the lab's forest, which has no base,
-## gives you a pair to try.
+## until it is there, that what he teaches is everybody's in that world, what a sapling costs, and that the lab's forest, which has
+## no base, gives you a pair, a hoe and a can to try.
 
 const Art := preload("res://scripts/art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -26,6 +30,8 @@ const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
+const WoodShop := preload("res://scripts/forest/wood_shop.gd")
+const Work := preload("res://scripts/highlands/farm_work.gd")
 
 const WHO := "woodcutter"
 const NAME := "The woodcutter"
@@ -36,13 +42,16 @@ const SHEET := "forest/folk/woodcutter.png"
 const TILE := 32.0
 const UNIT := Art.NEW_PX
 const BOOTS := "mossweave_boots"
-const RECIPE := "mossweave"          # what he teaches, as loot.gd keeps it
+const TEACH := ["mossweave", Work.CAN]      # what he teaches, as loot.gd keeps it
+const SAPLINGS := ["pine_sapling", "rowan_sapling", "oak_sapling"]
 const WORDS := ["heard", "half", "free", "asked", "taught"]
 
 static var BLOWS := 64.0             # blows of a shoddy axe: eight swings of an iron one
 static var FIRST := 3                # root grabbers that come at the first noise ...
 static var THEN := 4                 # ... and when his hut is half free ...
 static var MORE := 1                 # ... and as many again for each further player
+static var SAPLING_PRICE := 6        # coins for a pine or a rowan ...
+static var OAK_PRICE := 10           # ... and for an oak
 const HEARD_AT := 0.2                # the share of the work after which they have heard it
 const REACH := 62.0                  # world units
 const TURNS := 3.6                   # tiles from him: that near, he turns to you
@@ -70,12 +79,23 @@ const OUT := ["Daylight! I'd near forgotten it.", "I'll not sleep in there again
 const NO_ROOM := "Shut in all round, with a wooden door. A lantern, a bedroll, a table and a chair. I'll wait here."
 const LACKS := "Coming on, is it? It still needs %s."
 const BROKEN := "There's a draught. My room needs %s."
-const TEACHES := ["Four walls, and not a root in sight.", "Here's how my boots are made. Moss, woven tight into leather: they don't mind a bog."]
-const TO_TRY := ["Try these. Moss, woven tight into leather: they don't mind a bog."]
+const TEACHES := ["Four walls, and not a root in sight.", "Here's how my boots are made. Moss, woven tight into leather: they don't mind a bog.",
+	"And take my hoe. For a can to water with, it's iron and a bit of oak."]
+const TO_TRY := ["Try these. Moss, woven tight into leather: they don't mind a bog.", "And here's my hoe, and a can. Trees want planting, too."]
+const HOE_TOO := ["You've no hoe? Take one."]
 const GREETINGS := ["When you've steel, bring me the first bars. I'll show you what an axe should be.", "Still dry, those boots?", "Quiet here. I like it."]
 const ROOM_DONE := "The woodcutter's room is done. He is moving in."
-const TAUGHT := "You can make Mossweave Boots at a workbench now."
+const TAUGHT := "You can make Mossweave Boots and a watering can now."
 const LAB := "(In a real world he'd want a room at your base first.)"
+
+# (What scripts/ui/shop.gd asks of whoever keeps a shop, as herbalist.gd.)
+const NET_NAME := "woodcutter"
+const NET_ACTS := ["buy"]
+const BLUEPRINTS := {}
+const GIFTS := {}
+const RUG_LINE := " "
+var found := {}
+var said_next := ""
 
 var game
 var map
@@ -102,6 +122,7 @@ var uses: Array = []
 var hut := {}                        # the map's entry
 var him: Folk.Actor
 var body: CollisionShape2D
+var shop: WoodShop
 var group := -1                      # the grabbers', in foes.gd's plan
 var _talk := {}
 var _left: Array = []                # what lies cut before his door: a sprite after each half
@@ -119,6 +140,10 @@ func setup() -> void:
 			hut = t
 	if hut.is_empty():
 		return
+	shop = WoodShop.new()
+	shop.folk = self
+	add_child(shop)
+	shop.closed.connect(func(_i): game._swallow_presses())
 	chops = BLOWS if kept.has("free") else BLOWS * 0.5 if kept.has("half") else 0.0
 	sent = 2 if kept.has("half") else 0
 	var book := Art.json(BOOK)
@@ -432,35 +457,77 @@ func talk(i: int) -> void:
 	elif not kept.has("taught"):
 		kept["taught"] = true
 		_teach()
-		_say(TEACHES, i, func(): loot.say(TAUGHT))
+		_hands(i, [Work.HOE])
+		_say(TEACHES, i, func():
+			loot.say(TAUGHT)
+			shop.open(i))
 		_save()
 	else:
 		_teach()                             # (somebody who came to this world later)
-		_greets(i)
+		if _hands(i, [Work.HOE]):
+			_say(HOE_TOO, i, func(): shop.open(i))
+		else:
+			shop.open(i)
 
 
 ## The lab's forest has no base to live at and nothing to make boots with.
 func _gives(i: int) -> void:
 	kept["taught"] = true
+	if _hands(i, [BOOTS, Work.HOE, Work.CAN]):
+		_say(TO_TRY, i, func(): shop.open(i))
+	else:
+		shop.open(i)
+
+
+## Hands player i whichever of these they have none of, seen to fly over to them. True if there was one.
+func _hands(i: int, these: Array) -> bool:
 	var bag = tools.bag_of(i)
-	if bag.count(BOOTS) > 0 or bag.room(BOOTS) < 1:
-		_greets(i)
-		return
-	bag.add(BOOTS, 1)
 	var at := _feet() * TILE
-	tools.flies.append({"from": at + Vector2(0, -20), "spot": at + Vector2(0, 14), "i": i, "t": 0.0, "wait": 0.1, "item": BOOTS})
-	Sfx.play(game, "pickup", -8.0, 0.9)
-	_say(TO_TRY, i)
-
-
-func _greets(i: int) -> void:
-	greeted += 1
-	_say([BROKEN % Helpers.missing_words(WHO, Helpers.look(homes, WHO, homes.tile_at(bed))) if bed >= 0 and not room_ok else GREETINGS[(greeted - 1) % GREETINGS.size()]], i)
+	var n := 0
+	for item: String in these:
+		if bag.count(item) > 0:
+			continue
+		bag.put_back(item)                   # (it always finds room)
+		tools.flies.append({"from": at + Vector2(0, -20), "spot": at + Vector2(14 * n - 7 * (these.size() - 1), 14), "i": i, "t": 0.0, "wait": 0.1 + 0.12 * n, "item": item})
+		n += 1
+	if n > 0:
+		Sfx.play(game, "pickup", -8.0, 0.9)
+	return n > 0
 
 
 func _teach() -> void:
 	for k in players.size():
-		loot.learn(k, RECIPE)
+		for what: String in TEACH:
+			loot.learn(k, what)
+
+
+# --- His shop (wood_shop.gd draws it) ------------------------------------------------------------------------------------------------
+
+## What he says as his shop opens.
+func greeting(_i: int) -> String:
+	greeted += 1
+	return BROKEN % Helpers.missing_words(WHO, Helpers.look(homes, WHO, homes.tile_at(bed))) if bed >= 0 and not room_ok else GREETINGS[(greeted - 1) % GREETINGS.size()]
+
+
+func wares() -> Array:
+	return SAPLINGS
+
+
+func price(item: String) -> int:
+	return int(OAK_PRICE if item == "oak_sapling" else SAPLING_PRICE)
+
+
+func ware_name(item: String) -> String:
+	return Bag.name_of(item)
+
+
+func ware_text(item: String) -> String:
+	return Bag.text_of(item)
+
+
+## Player i buys one: "" it is theirs, else why not.
+func buy(i: int, item: String) -> String:
+	return WoodShop.sell(self, i, item, wares() if kept.has("taught") else [])
 
 
 func _say(lines: Array, i: int, done := Callable(), hidden := false) -> void:

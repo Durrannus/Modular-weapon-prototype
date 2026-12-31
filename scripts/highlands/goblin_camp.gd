@@ -116,7 +116,11 @@ func _exit_tree() -> void:
 
 
 func holds(t: Vector2i) -> bool:
-	return (camp["rags"] as Array).any(func(at): return maxi(absi(at.x - t.x), absi(at.y - t.y)) <= 1)
+	return by_a_rag(camp["rags"], t)
+
+
+static func by_a_rag(rags: Array, t: Vector2i) -> bool:
+	return rags.any(func(at): return maxi(absi(at.x - t.x), absi(at.y - t.y)) <= 1)
 
 
 func _process(delta: float) -> void:

@@ -74,7 +74,10 @@ var rects: Array = []            # for the mouse: [[Rect2, the thing's place]]
 var tab_rects: Array = []        # ... HE SELLS and HE BUYS
 var foot: Array = []             # ... and the foot's buttons (Plain.foot)
 var root: Control
-var selling := false             # turned to what he buys from you: spare weapon parts (pips_trade.gd)
+var page := 0                    # which of the counter's tabs is up
+var selling: bool:               # turned to what he buys from you: spare weapon parts (pips_trade.gd)
+	get:
+		return turned()
 var sure := ""                   # an epic part pressed once: the second press sells it
 var keeper := "Pip"              # whose shop it is (the herbalist's: scripts/forest/herb_shop.gd) ...
 var nothing := "He buys weapon parts you find and do not use. You have none to spare."
@@ -95,6 +98,16 @@ func _ready() -> void:
 ## Does whoever keeps this shop buy of player `who`, too?
 func buys() -> bool:
 	return Trade.open_for(folk, who)
+
+
+## Is the counter turned to what he buys of you?
+func turned() -> bool:
+	return page == 1 and buys()
+
+
+## The counter's tabs (the herbalist's are plants and seeds: herb_shop.gd).
+func pages() -> Array:
+	return signs if buys() else signs.slice(0, 1)
 
 
 ## What he would buy of player `who`, and what he pays for one.
@@ -129,7 +142,7 @@ func items() -> Array:
 	return out
 
 
-func open(i: int) -> void:
+func open(i: int, on := 0) -> void:
 	if folk == null or is_open and not Net.online():
 		return
 	# (Online this runs on both computers: what he says is worked out on both, whatever is open here; the screen opens
@@ -141,7 +154,7 @@ func open(i: int) -> void:
 		return
 	who = i
 	is_open = true
-	selling = false
+	page = clampi(on, 0, pages().size() - 1)
 	sure = ""
 	row = 0
 	top = 0
@@ -241,7 +254,7 @@ func _input(event: InputEvent) -> void:
 		var m := (root.make_input_local(event) as InputEventMouseButton).position
 		for n in tab_rects.size():
 			if (tab_rects[n] as Rect2).has_point(m):
-				if (n == 1) != selling:
+				if n != page:
 					turn()
 				return
 		var press := Plain.foot_at(foot, m)
@@ -359,9 +372,9 @@ func _bought(item: String, cost: int, why: String) -> void:
 
 ## Turns the shop round: from what he sells to what he buys of you, and back.
 func turn() -> void:
-	if not buys():
+	if pages().size() < 2:
 		return
-	selling = not selling
+	page = (page + 1) % pages().size()
 	row = 0
 	top = 0
 	sure = ""
@@ -482,6 +495,11 @@ func gift_needs(gift: String) -> Array:
 	return needs.keys().map(func(m): return [str(m), stations.have(who, str(m)), int(needs[m])])
 
 
+## Where the gift is made, or how it is come by: under its name on the card.
+func made_at(gift: String) -> String:
+	return str(folk.game.stations.made_at(gift))
+
+
 ## Does it wait for a gift he has not had, and you don't carry (Pip's bronze, version 137)?
 func locked(item: String) -> bool:
 	var gift := _waits_for(item)
@@ -515,11 +533,16 @@ func prompts() -> Array:
 	var out: Array = []
 	if not items().is_empty():
 		out.append(["pad_a" if pad else "e", "sell" if selling else "buy"])
-	if pad and buys():        # (with a mouse his two tabs are clicked; T and Tab turn him too)
-		out.append(["pad_x", "see his stock" if selling else "sell him spare parts"])
+	if pad and pages().size() > 1:        # (with a mouse his two tabs are clicked; T and Tab turn him too)
+		out.append(["pad_x", turn_words()])
 	out.append(["pad_y" if pad else "q", "ask him" if buys() else "ask about the Scrap Crown"])
 	out.append(["pad_b" if pad else "esc", "leave"])
 	return out
+
+
+## What the button that turns the counter round is called.
+func turn_words() -> String:
+	return "see his stock" if selling else "sell him spare parts"
 
 
 ## Words broken into lines no wider than `width`.
@@ -614,8 +637,7 @@ func _draw_screen() -> void:
 	# His counter, its cloth and tabs, and your coins.
 	Crafted.piece(root, "counter", COUNTER)
 	Crafted.piece(root, "cloth", CLOTH)
-	var names := signs if buys() else signs.slice(0, 1)
-	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, names, 1 if selling and names.size() > 1 else 0, pad, false)
+	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, pages(), page, pad, false)
 	var more: int = offers().size() - sold.size() if selling else 0
 	if more > 0:        # (he looks at Trade.SHOWN of them at a time)
 		Plain.text(root, Vector2(tab_rects[-1].end.x + 10.0, CLOTH.position.y - 15.0), "and %d more" % more, "text", Crafted.PALE2)
@@ -708,7 +730,7 @@ func _draw_news(w: float) -> bool:
 func _draw_gift(gift: String, at: Vector2, w: float) -> void:
 	Crafted.small(root, ItemArt, gift, Rect2(at.x, at.y + 5.0, 32, 26))
 	Crafted.ink(root, at + Vector2(40, 5), name_of(gift), "text")
-	Crafted.ink(root, at + Vector2(40, 18), str(folk.game.stations.made_at(gift)), "caps", Crafted.INK2)
+	Crafted.ink(root, at + Vector2(40, 18), made_at(gift), "caps", Crafted.INK2)
 	var y := at.y + 40.0
 	for need in gift_needs(gift):
 		var all: bool = int(need[1]) >= int(need[2])

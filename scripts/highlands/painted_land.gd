@@ -547,8 +547,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			var px := gtx * T + 8 + h % 24
 			var py := gty * T + 10 + (h >> 5) % 22
 			var ri := (py - oy + PL) * RW + px - ox + PL
-			if py - oy + PL < 0 or py - oy + PL >= RH or px - ox + PL < 0 or px - ox + PL >= RW or O[ri] == 0:
-				continue
+			if py - oy + PL < 0 or py - oy + PL >= RH or px - ox + PL < 0 or px - ox + PL >= RW or O[ri] == 0 or m.tilled.has(Vector2i(gtx, gty)):
+				continue          # (nor on a bed of earth: farm.gd)
 			if px - ox >= 0 and px - ox < PX and py - oy >= 0 and py - oy < PX:
 				if snowy and SN[(py - oy) * PX + px - ox] == 1:
 					continue      # (no moor dressing on snow)
@@ -602,8 +602,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				var fy := int(cl[1])
 				if m.is_picked(fx, fy) or Snow.snowy_px(m, Vector2(fx, fy)):
 					continue
-				var n := int(str(cl[2]).trim_prefix("flower_"))
-				var fn: String = ["flowers_a", "flowers_b", "flowers_c"][n % 3]
+				var fn := "flower_" + LandGrow.flower_of(str(cl[2]))      # (each in its own colours: 31 December)
 				var px := floori(float(fx) * UP + 0.5) - ox
 				var py := floori(float(fy) * UP + 0.5) - oy
 				_near(out, O, fn, px, py, false, ox, oy, FL)

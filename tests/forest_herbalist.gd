@@ -7,6 +7,7 @@ const Forest := preload("res://scripts/forest/forest.gd")
 const ForestGen := preload("res://scripts/forest/forest_gen.gd")
 const FoePlan := preload("res://scripts/forest/foes/forest_plan.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
+const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
 const Herbalist := preload("res://scripts/forest/herbalist.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -39,6 +40,7 @@ func _run() -> void:
 	await _never_lost()
 	await _brought()
 	await _shop()
+	await _grow()
 	await _cure()
 	_kept()
 	await _open()
@@ -253,7 +255,7 @@ func _shop() -> void:
 	for k in 20:
 		await process_frame
 	check("she sells the cure and the forest's six plants", shop.items() == ["poison_cure", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "coltsfoot", "foxglove"])
-	check("one tab, and only what the buttons do", not shop.buys() and shop.prompts().size() == 2)
+	check("two tabs, and only what the buttons do", not shop.buys() and shop.pages().size() == 2 and shop.prompts().size() == 2)
 	var purse = g.purse.purses[0]
 	purse["coins"] = 40
 	_button(JOY_BUTTON_A)
@@ -263,7 +265,9 @@ func _shop() -> void:
 	check("the keys buy the next thing", g.tools.bag_of(0).count("wood_sorrel") == 1 and purse["coins"] == 19)
 	_button(JOY_BUTTON_Y)
 	_button(JOY_BUTTON_X)
-	check("there is nothing to ask and nothing to sell her", not shop.selling and shop.line != "")
+	check("there is nothing to ask and nothing to sell her: the other tab is seeds", not shop.selling and shop.line != "" and shop.page == 1 and shop.items().size() == 19)
+	_key(KEY_TAB)
+	check("... and back", shop.page == 0 and shop.items()[0] == "poison_cure")
 	for k in 3:
 		await process_frame
 	var fox: Array = shop.rects.filter(func(r): return r[1] == 6)
@@ -283,6 +287,48 @@ func _shop() -> void:
 	check("nothing she doesn't have", her.buy(0, "bronze_bar") != "" and her.buy(0, Herbalist.SATCHEL) != "" and her.buy(7, "sloe") != "")
 	_button(JOY_BUTTON_B)
 	check("B leaves, and the forest goes on", not shop.is_open and not paused)
+
+
+## Her second favour: foxgloves grown from seed open the forest's seeds.
+func _grow() -> void:
+	var shop = her.shop
+	var bag = g.tools.bag_of(0)
+	var purse = g.purse.purses[0]
+	await _frames(5)
+	await _press()
+	check("spoken to again she has another favour, and gives the seed for it", g.ui.busy() and her.kept.has("grow") and bag.count("foxglove_seed") == int(Herbalist.TO_START))
+	check("she says so in few words, and where a hoe is to be had", (await _hear()) == Herbalist.GROW + [Herbalist.NO_HOE] and her.aim() == "Grow foxgloves from seed: 0 of 5")
+	shop.turn()
+	for k in 3:
+		await process_frame
+	var seeds: Array = shop.items()
+	check("the moor's seeds are for sale, the forest's shown shut", seeds.filter(func(id): return shop.locked(id)) == FarmPlants.seeds_from(FarmPlants.FOREST) and seeds.size() == 19)
+	purse["coins"] = 30
+	shop.row = 0
+	shop.confirm()
+	check("a moor seed is 4 coins", bag.count(seeds[0]) == 1 and purse["coins"] == 26)
+	shop.row = seeds.find("sloe_seed")
+	for k in 3:
+		await process_frame
+	check("a shut one's card shows the foxglove and how many have grown", shop.gift_of("sloe_seed") == "foxglove" and shop.gift_needs("foxglove") == [["foxglove", 0, 5]] and shop.price_things("sloe_seed") == [["foxglove", 5]] and shop.made_at("foxglove") != "")
+	shop.confirm()
+	check("... and it can't be bought", bag.count("sloe_seed") == 0 and purse["coins"] == 26 and shop.note == "Grow 5 foxgloves first.")
+	shop.close()
+	await _frames(5)
+	bag.add("foxglove", 6)
+	check("foxgloves picked wild don't count", her.wanted() == ["foxglove", 0, 5])
+	for k in 5:
+		g.farm.beds[Vector2i(k, 0)] = {"p": "foxglove", "g": 1e7, "at": 0.0, "wet": 0.0, "v": 0, "up": 0, "left": "", "touch": ""}
+		g.farm.harvest(0, Vector2i(k, 0))
+		g.farm.beds.erase(Vector2i(k, 0))
+	check("grown ones do", her.wanted() == ["foxglove", 5, 5] and her.aim() == "Tell the herbalist: your foxgloves grew")
+	var had: int = bag.count("foxglove")
+	await _press()
+	check("she is told: the forest's seeds are for sale, and you keep the flowers", (await _hear()) == Herbalist.GROWN and her.kept.has("grown") and shop.is_open and shop.page == 1 and bag.count("foxglove") == had and her.aim() == "")
+	shop.row = seeds.find("sloe_seed")
+	shop.confirm()
+	check("... at 8 coins", bag.count("sloe_seed") == 1 and purse["coins"] == 18)
+	shop.close()
 	await _frames(5)
 	await _press()
 	await _frames(2)

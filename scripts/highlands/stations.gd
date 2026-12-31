@@ -65,7 +65,9 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Net := preload("res://scripts/net/net.gd")
 
 const NET_NAME := "stations"         # what their screen may ask of them online (scripts/net/net.gd `act`)
-const NET_ACTS := ["make"]
+const NET_ACTS := ["make", "brew"]
+const Traces := preload("res://scripts/highlands/traces.gd")      # (what the heather a potion takes was touched by)
+const Sim := preload("res://scripts/sim.gd")
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
@@ -139,6 +141,7 @@ const RECIPES := {
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
 		{"key": "iron_pickaxe", "gives": "tool", "id": "pickaxe", "make": "iron"},
 		{"key": "iron_axe", "gives": "tool", "id": "axe", "make": "iron"},
+		{"key": "watering_can", "gives": "item", "id": "watering_can", "n": 1, "learn": "watering_can", "shown": "learned"},      # (woodcutter.gd; what is done with it: farm.gd)
 	],
 	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
 	# that are placed from the bar; "hand" is what is made with the Builder's Tool in hand and no station (the first
@@ -199,6 +202,7 @@ static var NEEDS := {
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
 	"iron_pickaxe": {"iron_bar": 2, "oak_wood": 1}, "iron_axe": {"iron_bar": 2, "oak_wood": 1},      # (oak: the Overseer's, 31 December)
+	"watering_can": {"iron_bar": 2, "oak_wood": 1},      # (the Bible's, 31 December)
 	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
 	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
 	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
@@ -242,6 +246,7 @@ var spots: Array = []             # [{kind, tile: Vector2i, foot: Vector2 (art p
 var screen                        # station_screen.gd
 var clock := 0.0
 var lit_until := -1.0             # the smelter glows until then
+var last_made := {}               # a player -> the last thing they made, by its whole name (what became of a toadstool's trace)
 
 
 # --- On the land ---------------------------------------------------------------------------
@@ -471,6 +476,42 @@ static func needs_of(key: String) -> Dictionary:
 	return NEEDS.get(key, {})
 
 
+## What a potion takes with these two heathers in it (traces.gd; none given: plain ones, or it is no potion).
+static func brew_needs(key: String, mix: Array) -> Dictionary:
+	if mix.is_empty() or not key in Traces.POTIONS:
+		return needs_of(key)
+	var out := {}
+	for item in needs_of(key):
+		if str(item) != Traces.HEATHER:
+			out[item] = needs_of(key)[item]
+			continue
+		for h in mix:
+			out[h] = int(out.get(h, 0)) + 1
+	return out
+
+
+## The potion these two make, by its whole name.
+static func brewed(key: String, mix: Array) -> String:
+	var by: Array = []
+	for h in mix:
+		by += Traces.plants(str(h))
+	return Traces.touched(key, by)
+
+
+## The heather player i has for a potion, in their inventory and the chests nearby: [[which, how many]], plain first.
+func heathers(i: int) -> Array:
+	var n := {}
+	var lie: Array = [tools.bag_of(i).slots]
+	for k in chests_by(i):
+		lie.append(_loot().chests[k]["slots"])
+	for slots in lie:
+		for s in slots:
+			if Traces.base(str(s[0])) == Traces.HEATHER:
+				n[str(s[0])] = int(n.get(str(s[0]), 0)) + int(s[1])
+	var order: Array = [Traces.HEATHER] + Traces.PLANTS.keys().map(func(p): return Traces.touched(Traces.HEATHER, [p]))
+	return order.filter(func(id): return n.has(id)).map(func(id): return [id, n[id]])
+
+
 ## What a piece of armour breaks down into at the anvil: [the bar, how many]. Half the bars it took, rounded down,
 ## and at least one; a scrap piece SCRAP_BARS tin bars.
 static func bars_of(id: String) -> Array:
@@ -510,11 +551,11 @@ func have(i: int, item: String) -> int:
 
 
 ## What making it would take out of the chests nearby: {item: how many}.
-func from_chests(i: int, key: String) -> Dictionary:
+func from_chests(i: int, key: String, mix: Array = []) -> Dictionary:
 	var out := {}
 	if key.begins_with(BREAK) or tools == null:
 		return out
-	var needs := needs_of(key)
+	var needs := brew_needs(key, mix)
 	for item in needs:
 		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))) - (1 if gear != null and Wares.is_boots(str(item)) and str(gear.boots_of(i)) == str(item) else 0), Near.inside(_loot(), chests_by(i), str(item)))
 		if more > 0:
@@ -713,7 +754,7 @@ func has_it(i: int, key: String) -> bool:
 
 
 ## Why player i cannot make it now ("" if they can).
-func why_not(i: int, key: String) -> String:
+func why_not(i: int, key: String, mix: Array = []) -> String:
 	var r := recipe(key)
 	if r.is_empty() or tools == null:
 		return "That cannot be made here."
@@ -728,7 +769,7 @@ func why_not(i: int, key: String) -> String:
 	if waits(key) != "":
 		return waits(key)
 	var bag: Bag = tools.bag_of(i)
-	var needs := needs_of(key)
+	var needs := brew_needs(key, mix)
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
 		return "Not in your inventory. Take a worn one off first."
 	for item in needs:
@@ -745,7 +786,7 @@ func why_not(i: int, key: String) -> String:
 		after.set_data(bag.data())
 		for item in needs:
 			after.take(str(item), mini(int(needs[item]), after.count(str(item))))
-		var what := str(r["bar"]) if str(r["gives"]) == "bars" else str(r["id"])
+		var what := str(r["bar"]) if str(r["gives"]) == "bars" else brewed(str(r["id"]), mix)
 		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
 	return ""
@@ -759,14 +800,25 @@ func _on_feet(i: int, r: Dictionary, needs: Dictionary) -> bool:
 ## Player i makes one: what it takes comes out of their inventory and what it makes is theirs. "" if it was made,
 ## otherwise why not (and nothing changes).
 func make(i: int, key: String) -> String:
-	var why := why_not(i, key)
+	return _make(i, key, [])
+
+
+## The same for a potion, with these two heathers in it. A toadstool's trace turns into another's as it brews.
+func brew(i: int, key: String, mix: Array) -> String:
+	if not key in Traces.POTIONS or mix.size() != Traces.PLACES or mix.any(func(h): return not h is String or Traces.base(h) != Traces.HEATHER or not Traces.makes_sense(h)):
+		return "That cannot be made here."
+	return _make(i, key, mix)
+
+
+func _make(i: int, key: String, mix: Array) -> String:
+	var why := why_not(i, key, mix)
 	if why != "":
 		return why
 	var r := recipe(key)
 	if r.has("perk"):
 		return _delver().set_up(i)
 	var bag: Bag = tools.bag_of(i)
-	var needs := needs_of(key)
+	var needs := brew_needs(key, mix)
 	var near := chests_by(i)
 	var worn := _on_feet(i, r, needs)
 	for item in needs:
@@ -775,7 +827,9 @@ func make(i: int, key: String) -> String:
 	var id := str(r["id"])
 	match str(r["gives"]):
 		"item":
+			id = brewed(id, mix.map(func(h): return Traces.touched(Traces.HEATHER, [Traces.surprise(Sim.chance())]) if Traces.key(h) == Traces.SURPRISE else h))
 			bag.add(id, int(r.get("n", 1)))
+			last_made[i] = id
 		"boots":
 			if worn:
 				gear.kits[i].boots = id

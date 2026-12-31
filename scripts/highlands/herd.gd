@@ -176,7 +176,7 @@ class Beast extends Node2D:
 		for p in herd.players:
 			if not is_instance_valid(p) or p.is_down:
 				continue
-			var d := feet.distance_to(p.global_position)
+			var d := feet.distance_to(p.global_position) / maxf(p.seen_wild, 0.01)
 			if d < best_d and (herd.nav == null or herd.nav.sees(feet, p.global_position)):
 				best_d = d
 				best = p.global_position

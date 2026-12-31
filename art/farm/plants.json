@@ -1,0 +1,1877 @@
+{
+ "_note": "The wee farm (31 Dec 2026). Stand-ins. box: x, y, w, h in plants.png. foot: the pixel of the picture that stands on the ground point (as in painted.json). See HANDOFF.md.",
+ "sprout": {
+  "heather": "woody",
+  "harebell": "pair",
+  "yarrow": "pair",
+  "thrift": "blade",
+  "tormentil": "pair",
+  "scabious": "pair",
+  "eyebright": "pair",
+  "moor_moss": "dab",
+  "thistle": "pair",
+  "toadstool": "button",
+  "bog_cotton": "blade",
+  "bracken": "curl",
+  "reeds": "blade",
+  "wood_sorrel": "pair",
+  "fiddlehead": "curl",
+  "bog_myrtle": "woody",
+  "sloe": "woody",
+  "foxglove": "pair",
+  "coltsfoot": "pair"
+ },
+ "lips": [
+  14,
+  20,
+  28
+ ],
+ "pieces": {
+  "bog_myrtle_a_snow": {
+   "box": [
+    397,
+    187,
+    36,
+    37
+   ],
+   "foot": [
+    18,
+    36
+   ]
+  },
+  "bog_myrtle_b_snow": {
+   "box": [
+    1,
+    241,
+    31,
+    35
+   ],
+   "foot": [
+    15,
+    34
+   ]
+  },
+  "bracken_a_snow": {
+   "box": [
+    209,
+    187,
+    59,
+    47
+   ],
+   "foot": [
+    29,
+    46
+   ]
+  },
+  "bracken_b_snow": {
+   "box": [
+    165,
+    102,
+    56,
+    53
+   ],
+   "foot": [
+    28,
+    52
+   ]
+  },
+  "coltsfoot_a_snow": {
+   "box": [
+    285,
+    277,
+    26,
+    24
+   ],
+   "foot": [
+    13,
+    20
+   ]
+  },
+  "coltsfoot_b_snow": {
+   "box": [
+    339,
+    277,
+    22,
+    23
+   ],
+   "foot": [
+    11,
+    20
+   ]
+  },
+  "cotton_grass_a_snow": {
+   "box": [
+    1,
+    277,
+    23,
+    29
+   ],
+   "foot": [
+    11,
+    28
+   ]
+  },
+  "cotton_grass_b_snow": {
+   "box": [
+    104,
+    277,
+    23,
+    28
+   ],
+   "foot": [
+    11,
+    27
+   ]
+  },
+  "fiddlehead_a_snow": {
+   "box": [
+    33,
+    241,
+    24,
+    33
+   ],
+   "foot": [
+    12,
+    30
+   ]
+  },
+  "fiddlehead_b_snow": {
+   "box": [
+    376,
+    241,
+    21,
+    31
+   ],
+   "foot": [
+    10,
+    27
+   ]
+  },
+  "flowers_a_snow": {
+   "box": [
+    303,
+    307,
+    26,
+    20
+   ],
+   "foot": [
+    13,
+    19
+   ]
+  },
+  "flowers_b_snow": {
+   "box": [
+    330,
+    307,
+    26,
+    20
+   ],
+   "foot": [
+    13,
+    19
+   ]
+  },
+  "flowers_c_snow": {
+   "box": [
+    464,
+    277,
+    26,
+    22
+   ],
+   "foot": [
+    13,
+    21
+   ]
+  },
+  "foxglove_a_snow": {
+   "box": [
+    181,
+    187,
+    27,
+    47
+   ],
+   "foot": [
+    11,
+    42
+   ]
+  },
+  "foxglove_b_snow": {
+   "box": [
+    269,
+    187,
+    24,
+    45
+   ],
+   "foot": [
+    11,
+    41
+   ]
+  },
+  "half_ancient": {
+   "box": [
+    1,
+    1,
+    102,
+    100
+   ],
+   "foot": [
+    50,
+    98
+   ]
+  },
+  "half_ancient_snow": {
+   "box": [
+    104,
+    1,
+    102,
+    100
+   ],
+   "foot": [
+    50,
+    98
+   ]
+  },
+  "half_bog_cotton": {
+   "box": [
+    491,
+    277,
+    17,
+    21
+   ],
+   "foot": [
+    7,
+    19
+   ]
+  },
+  "half_bog_cotton_snow": {
+   "box": [
+    1,
+    307,
+    17,
+    21
+   ],
+   "foot": [
+    7,
+    19
+   ]
+  },
+  "half_bog_myrtle": {
+   "box": [
+    362,
+    277,
+    19,
+    22
+   ],
+   "foot": [
+    10,
+    21
+   ]
+  },
+  "half_bog_myrtle_snow": {
+   "box": [
+    382,
+    277,
+    19,
+    22
+   ],
+   "foot": [
+    10,
+    21
+   ]
+  },
+  "half_bracken": {
+   "box": [
+    217,
+    277,
+    33,
+    26
+   ],
+   "foot": [
+    19,
+    24
+   ]
+  },
+  "half_bracken_snow": {
+   "box": [
+    251,
+    277,
+    33,
+    26
+   ],
+   "foot": [
+    19,
+    24
+   ]
+  },
+  "half_coltsfoot": {
+   "box": [
+    466,
+    307,
+    18,
+    17
+   ],
+   "foot": [
+    10,
+    16
+   ]
+  },
+  "half_coltsfoot_snow": {
+   "box": [
+    485,
+    307,
+    18,
+    17
+   ],
+   "foot": [
+    10,
+    16
+   ]
+  },
+  "half_fiddlehead": {
+   "box": [
+    275,
+    307,
+    13,
+    20
+   ],
+   "foot": [
+    7,
+    19
+   ]
+  },
+  "half_fiddlehead_snow": {
+   "box": [
+    289,
+    307,
+    13,
+    20
+   ],
+   "foot": [
+    7,
+    19
+   ]
+  },
+  "half_flowers_a": {
+   "box": [
+    193,
+    329,
+    19,
+    15
+   ],
+   "foot": [
+    9,
+    13
+   ]
+  },
+  "half_flowers_a_snow": {
+   "box": [
+    213,
+    329,
+    19,
+    15
+   ],
+   "foot": [
+    9,
+    13
+   ]
+  },
+  "half_flowers_b": {
+   "box": [
+    233,
+    329,
+    19,
+    15
+   ],
+   "foot": [
+    8,
+    13
+   ]
+  },
+  "half_flowers_b_snow": {
+   "box": [
+    253,
+    329,
+    19,
+    15
+   ],
+   "foot": [
+    8,
+    13
+   ]
+  },
+  "half_flowers_c": {
+   "box": [
+    1,
+    329,
+    19,
+    17
+   ],
+   "foot": [
+    9,
+    15
+   ]
+  },
+  "half_flowers_c_snow": {
+   "box": [
+    21,
+    329,
+    19,
+    17
+   ],
+   "foot": [
+    9,
+    15
+   ]
+  },
+  "half_foxglove": {
+   "box": [
+    465,
+    241,
+    16,
+    29
+   ],
+   "foot": [
+    7,
+    28
+   ]
+  },
+  "half_foxglove_snow": {
+   "box": [
+    482,
+    241,
+    16,
+    29
+   ],
+   "foot": [
+    7,
+    28
+   ]
+  },
+  "half_heather": {
+   "box": [
+    153,
+    277,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_heather_snow": {
+   "box": [
+    185,
+    277,
+    31,
+    27
+   ],
+   "foot": [
+    15,
+    26
+   ]
+  },
+  "half_moor_moss": {
+   "box": [
+    71,
+    347,
+    26,
+    12
+   ],
+   "foot": [
+    12,
+    13
+   ]
+  },
+  "half_moor_moss_snow": {
+   "box": [
+    98,
+    347,
+    26,
+    12
+   ],
+   "foot": [
+    12,
+    13
+   ]
+  },
+  "half_oak": {
+   "box": [
+    207,
+    1,
+    60,
+    96
+   ],
+   "foot": [
+    24,
+    93
+   ]
+  },
+  "half_oak_snow": {
+   "box": [
+    268,
+    1,
+    60,
+    96
+   ],
+   "foot": [
+    24,
+    93
+   ]
+  },
+  "half_pine": {
+   "box": [
+    329,
+    1,
+    87,
+    88
+   ],
+   "foot": [
+    47,
+    87
+   ]
+  },
+  "half_pine_snow": {
+   "box": [
+    417,
+    1,
+    87,
+    88
+   ],
+   "foot": [
+    47,
+    87
+   ]
+  },
+  "half_reeds": {
+   "box": [
+    397,
+    307,
+    17,
+    19
+   ],
+   "foot": [
+    8,
+    18
+   ]
+  },
+  "half_reeds_snow": {
+   "box": [
+    415,
+    307,
+    17,
+    19
+   ],
+   "foot": [
+    8,
+    18
+   ]
+  },
+  "half_rowan": {
+   "box": [
+    1,
+    102,
+    81,
+    84
+   ],
+   "foot": [
+    37,
+    83
+   ]
+  },
+  "half_rowan_snow": {
+   "box": [
+    83,
+    102,
+    81,
+    84
+   ],
+   "foot": [
+    37,
+    83
+   ]
+  },
+  "half_sloe": {
+   "box": [
+    402,
+    277,
+    30,
+    22
+   ],
+   "foot": [
+    15,
+    21
+   ]
+  },
+  "half_sloe_snow": {
+   "box": [
+    433,
+    277,
+    30,
+    22
+   ],
+   "foot": [
+    15,
+    21
+   ]
+  },
+  "half_thistle": {
+   "box": [
+    357,
+    307,
+    19,
+    19
+   ],
+   "foot": [
+    10,
+    18
+   ]
+  },
+  "half_thistle_snow": {
+   "box": [
+    377,
+    307,
+    19,
+    19
+   ],
+   "foot": [
+    10,
+    18
+   ]
+  },
+  "half_toadstool": {
+   "box": [
+    273,
+    329,
+    18,
+    15
+   ],
+   "foot": [
+    9,
+    14
+   ]
+  },
+  "half_toadstool_snow": {
+   "box": [
+    292,
+    329,
+    18,
+    15
+   ],
+   "foot": [
+    9,
+    14
+   ]
+  },
+  "half_wood_sorrel": {
+   "box": [
+    125,
+    347,
+    19,
+    12
+   ],
+   "foot": [
+    5,
+    11
+   ]
+  },
+  "half_wood_sorrel_snow": {
+   "box": [
+    145,
+    347,
+    19,
+    12
+   ],
+   "foot": [
+    5,
+    11
+   ]
+  },
+  "heather_a_snow": {
+   "box": [
+    434,
+    187,
+    62,
+    36
+   ],
+   "foot": [
+    31,
+    35
+   ]
+  },
+  "heather_b_snow": {
+   "box": [
+    124,
+    187,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ]
+  },
+  "lip_14_dry": {
+   "box": [
+    259,
+    347,
+    14,
+    5
+   ],
+   "foot": [
+    7,
+    1
+   ]
+  },
+  "lip_14_wet": {
+   "box": [
+    274,
+    347,
+    14,
+    5
+   ],
+   "foot": [
+    7,
+    1
+   ]
+  },
+  "lip_20_dry": {
+   "box": [
+    289,
+    347,
+    18,
+    4
+   ],
+   "foot": [
+    9,
+    0
+   ]
+  },
+  "lip_20_wet": {
+   "box": [
+    336,
+    347,
+    18,
+    4
+   ],
+   "foot": [
+    9,
+    0
+   ]
+  },
+  "lip_28_dry": {
+   "box": [
+    308,
+    347,
+    27,
+    4
+   ],
+   "foot": [
+    14,
+    0
+   ]
+  },
+  "lip_28_wet": {
+   "box": [
+    355,
+    347,
+    27,
+    4
+   ],
+   "foot": [
+    14,
+    0
+   ]
+  },
+  "reeds_a_snow": {
+   "box": [
+    25,
+    277,
+    24,
+    29
+   ],
+   "foot": [
+    12,
+    28
+   ]
+  },
+  "reeds_b_snow": {
+   "box": [
+    128,
+    277,
+    24,
+    28
+   ],
+   "foot": [
+    12,
+    27
+   ]
+  },
+  "ripe_moor_moss": {
+   "box": [
+    1,
+    347,
+    34,
+    14
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "ripe_moor_moss_snow": {
+   "box": [
+    36,
+    347,
+    34,
+    14
+   ],
+   "foot": [
+    16,
+    12
+   ]
+  },
+  "sapling_ancient_dry": {
+   "box": [
+    117,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_ancient_dry_snow": {
+   "box": [
+    132,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_ancient_wet": {
+   "box": [
+    245,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_ancient_wet_snow": {
+   "box": [
+    260,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_oak_dry": {
+   "box": [
+    87,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_oak_dry_snow": {
+   "box": [
+    102,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_oak_wet": {
+   "box": [
+    215,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_oak_wet_snow": {
+   "box": [
+    230,
+    307,
+    14,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_pine_dry": {
+   "box": [
+    19,
+    307,
+    17,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_pine_dry_snow": {
+   "box": [
+    37,
+    307,
+    17,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_pine_wet": {
+   "box": [
+    147,
+    307,
+    17,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_pine_wet_snow": {
+   "box": [
+    165,
+    307,
+    17,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_rowan_dry": {
+   "box": [
+    55,
+    307,
+    15,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_rowan_dry_snow": {
+   "box": [
+    71,
+    307,
+    15,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_rowan_wet": {
+   "box": [
+    183,
+    307,
+    15,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "sapling_rowan_wet_snow": {
+   "box": [
+    199,
+    307,
+    15,
+    20
+   ],
+   "foot": [
+    7,
+    18
+   ]
+  },
+  "seed_dry": {
+   "box": [
+    165,
+    347,
+    14,
+    10
+   ],
+   "foot": [
+    7,
+    8
+   ]
+  },
+  "seed_wet": {
+   "box": [
+    212,
+    347,
+    14,
+    10
+   ],
+   "foot": [
+    7,
+    8
+   ]
+  },
+  "shoot_stump_oak": {
+   "box": [
+    222,
+    102,
+    122,
+    53
+   ],
+   "foot": [
+    58,
+    35
+   ]
+  },
+  "shoot_stump_oak_snow": {
+   "box": [
+    345,
+    102,
+    122,
+    53
+   ],
+   "foot": [
+    58,
+    35
+   ]
+  },
+  "shoot_stump_pine": {
+   "box": [
+    398,
+    241,
+    66,
+    31
+   ],
+   "foot": [
+    44,
+    31
+   ]
+  },
+  "shoot_stump_pine_b": {
+   "box": [
+    116,
+    241,
+    64,
+    32
+   ],
+   "foot": [
+    31,
+    31
+   ]
+  },
+  "shoot_stump_pine_b_snow": {
+   "box": [
+    181,
+    241,
+    64,
+    32
+   ],
+   "foot": [
+    31,
+    31
+   ]
+  },
+  "shoot_stump_pine_snow": {
+   "box": [
+    58,
+    241,
+    57,
+    32
+   ],
+   "foot": [
+    35,
+    31
+   ]
+  },
+  "shoot_stump_rowan": {
+   "box": [
+    246,
+    241,
+    64,
+    32
+   ],
+   "foot": [
+    35,
+    31
+   ]
+  },
+  "shoot_stump_rowan_snow": {
+   "box": [
+    311,
+    241,
+    64,
+    32
+   ],
+   "foot": [
+    35,
+    31
+   ]
+  },
+  "sloe_a_snow": {
+   "box": [
+    294,
+    187,
+    52,
+    38
+   ],
+   "foot": [
+    27,
+    36
+   ]
+  },
+  "sloe_b_snow": {
+   "box": [
+    347,
+    187,
+    49,
+    38
+   ],
+   "foot": [
+    21,
+    36
+   ]
+  },
+  "sprout_blade_dry": {
+   "box": [
+    343,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_blade_dry_snow": {
+   "box": [
+    358,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_blade_wet": {
+   "box": [
+    435,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_blade_wet_snow": {
+   "box": [
+    450,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_button_dry": {
+   "box": [
+    101,
+    329,
+    14,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_button_dry_snow": {
+   "box": [
+    116,
+    329,
+    14,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_button_wet": {
+   "box": [
+    163,
+    329,
+    14,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_button_wet_snow": {
+   "box": [
+    178,
+    329,
+    14,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_curl_dry": {
+   "box": [
+    69,
+    329,
+    15,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_curl_dry_snow": {
+   "box": [
+    85,
+    329,
+    15,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_curl_wet": {
+   "box": [
+    131,
+    329,
+    15,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_curl_wet_snow": {
+   "box": [
+    147,
+    329,
+    15,
+    15
+   ],
+   "foot": [
+    7,
+    13
+   ]
+  },
+  "sprout_dab_dry": {
+   "box": [
+    180,
+    347,
+    15,
+    10
+   ],
+   "foot": [
+    7,
+    8
+   ]
+  },
+  "sprout_dab_dry_snow": {
+   "box": [
+    196,
+    347,
+    15,
+    10
+   ],
+   "foot": [
+    7,
+    8
+   ]
+  },
+  "sprout_dab_wet": {
+   "box": [
+    227,
+    347,
+    15,
+    10
+   ],
+   "foot": [
+    7,
+    8
+   ]
+  },
+  "sprout_dab_wet_snow": {
+   "box": [
+    243,
+    347,
+    15,
+    10
+   ],
+   "foot": [
+    7,
+    8
+   ]
+  },
+  "sprout_pair_dry": {
+   "box": [
+    311,
+    329,
+    15,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_pair_dry_snow": {
+   "box": [
+    327,
+    329,
+    15,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_pair_wet": {
+   "box": [
+    403,
+    329,
+    15,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_pair_wet_snow": {
+   "box": [
+    419,
+    329,
+    15,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_woody_dry": {
+   "box": [
+    373,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_woody_dry_snow": {
+   "box": [
+    388,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_woody_wet": {
+   "box": [
+    465,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "sprout_woody_wet_snow": {
+   "box": [
+    480,
+    329,
+    14,
+    14
+   ],
+   "foot": [
+    7,
+    12
+   ]
+  },
+  "stump_oak_snow": {
+   "box": [
+    1,
+    187,
+    122,
+    53
+   ],
+   "foot": [
+    58,
+    35
+   ]
+  },
+  "thistle_a_snow": {
+   "box": [
+    50,
+    277,
+    26,
+    28
+   ],
+   "foot": [
+    13,
+    27
+   ]
+  },
+  "thistle_b_snow": {
+   "box": [
+    77,
+    277,
+    26,
+    28
+   ],
+   "foot": [
+    13,
+    27
+   ]
+  },
+  "toadstools_snow": {
+   "box": [
+    312,
+    277,
+    26,
+    23
+   ],
+   "foot": [
+    13,
+    22
+   ]
+  },
+  "wood_sorrel_a_snow": {
+   "box": [
+    41,
+    329,
+    27,
+    17
+   ],
+   "foot": [
+    13,
+    16
+   ]
+  },
+  "wood_sorrel_b_snow": {
+   "box": [
+    433,
+    307,
+    32,
+    18
+   ],
+   "foot": [
+    16,
+    17
+   ]
+  }
+ },
+ "low": {
+  "bog_myrtle_a_snow": [
+   12,
+   23
+  ],
+  "bog_myrtle_b_snow": [
+   11,
+   20
+  ],
+  "bracken_a_snow": [
+   19,
+   42
+  ],
+  "bracken_b_snow": [
+   12,
+   44
+  ],
+  "coltsfoot_a_snow": [
+   5,
+   20
+  ],
+  "coltsfoot_b_snow": [
+   3,
+   18
+  ],
+  "cotton_grass_a_snow": [
+   6,
+   16
+  ],
+  "cotton_grass_b_snow": [
+   5,
+   15
+  ],
+  "fiddlehead_a_snow": [
+   6,
+   19
+  ],
+  "fiddlehead_b_snow": [
+   3,
+   17
+  ],
+  "flowers_a_snow": [
+   1,
+   24
+  ],
+  "flowers_b_snow": [
+   2,
+   22
+  ],
+  "flowers_c_snow": [
+   2,
+   22
+  ],
+  "foxglove_a_snow": [
+   2,
+   21
+  ],
+  "foxglove_b_snow": [
+   0,
+   21
+  ],
+  "half_bog_cotton": [
+   3,
+   12
+  ],
+  "half_bog_cotton_snow": [
+   3,
+   12
+  ],
+  "half_bog_myrtle": [
+   4,
+   14
+  ],
+  "half_bog_myrtle_snow": [
+   4,
+   14
+  ],
+  "half_bracken": [
+   9,
+   24
+  ],
+  "half_bracken_snow": [
+   9,
+   24
+  ],
+  "half_coltsfoot": [
+   4,
+   14
+  ],
+  "half_coltsfoot_snow": [
+   4,
+   14
+  ],
+  "half_fiddlehead": [
+   1,
+   11
+  ],
+  "half_fiddlehead_snow": [
+   1,
+   11
+  ],
+  "half_flowers_a": [
+   0,
+   18
+  ],
+  "half_flowers_a_snow": [
+   0,
+   18
+  ],
+  "half_flowers_b": [
+   1,
+   17
+  ],
+  "half_flowers_b_snow": [
+   1,
+   17
+  ],
+  "half_flowers_c": [
+   1,
+   17
+  ],
+  "half_flowers_c_snow": [
+   1,
+   17
+  ],
+  "half_foxglove": [
+   1,
+   11
+  ],
+  "half_foxglove_snow": [
+   1,
+   11
+  ],
+  "half_heather": [
+   4,
+   26
+  ],
+  "half_heather_snow": [
+   4,
+   26
+  ],
+  "half_moor_moss": [
+   3,
+   21
+  ],
+  "half_moor_moss_snow": [
+   3,
+   21
+  ],
+  "half_reeds": [
+   2,
+   14
+  ],
+  "half_reeds_snow": [
+   2,
+   14
+  ],
+  "half_sloe": [
+   9,
+   21
+  ],
+  "half_sloe_snow": [
+   9,
+   21
+  ],
+  "half_thistle": [
+   3,
+   16
+  ],
+  "half_thistle_snow": [
+   3,
+   16
+  ],
+  "half_toadstool": [
+   3,
+   16
+  ],
+  "half_toadstool_snow": [
+   3,
+   16
+  ],
+  "half_wood_sorrel": [
+   1,
+   15
+  ],
+  "half_wood_sorrel_snow": [
+   1,
+   15
+  ],
+  "heather_a_snow": [
+   12,
+   54
+  ],
+  "heather_b_snow": [
+   13,
+   44
+  ],
+  "reeds_a_snow": [
+   3,
+   20
+  ],
+  "reeds_b_snow": [
+   2,
+   21
+  ],
+  "ripe_moor_moss": [
+   2,
+   31
+  ],
+  "ripe_moor_moss_snow": [
+   2,
+   31
+  ],
+  "sloe_a_snow": [
+   18,
+   35
+  ],
+  "sloe_b_snow": [
+   13,
+   30
+  ],
+  "thistle_a_snow": [
+   6,
+   23
+  ],
+  "thistle_b_snow": [
+   2,
+   23
+  ],
+  "toadstools_snow": [
+   5,
+   22
+  ],
+  "wood_sorrel_a_snow": [
+   5,
+   17
+  ],
+  "wood_sorrel_b_snow": [
+   6,
+   22
+  ],
+  "flowers_a": [
+   1,
+   24
+  ],
+  "flowers_b": [
+   2,
+   22
+  ],
+  "flowers_c": [
+   2,
+   22
+  ],
+  "heather_a": [
+   12,
+   54
+  ],
+  "heather_b": [
+   13,
+   44
+  ],
+  "bracken_a": [
+   19,
+   42
+  ],
+  "bracken_b": [
+   12,
+   44
+  ],
+  "thistle_a": [
+   6,
+   23
+  ],
+  "thistle_b": [
+   2,
+   23
+  ],
+  "cotton_grass_a": [
+   6,
+   16
+  ],
+  "cotton_grass_b": [
+   5,
+   15
+  ],
+  "reeds_a": [
+   3,
+   20
+  ],
+  "reeds_b": [
+   2,
+   21
+  ],
+  "toadstools": [
+   5,
+   22
+  ],
+  "bog_myrtle_a": [
+   12,
+   23
+  ],
+  "bog_myrtle_b": [
+   11,
+   20
+  ],
+  "coltsfoot_a": [
+   5,
+   20
+  ],
+  "coltsfoot_b": [
+   3,
+   18
+  ],
+  "fiddlehead_a": [
+   6,
+   19
+  ],
+  "fiddlehead_b": [
+   3,
+   17
+  ],
+  "foxglove_a": [
+   2,
+   21
+  ],
+  "foxglove_b": [
+   1,
+   22
+  ],
+  "sloe_a": [
+   18,
+   35
+  ],
+  "sloe_b": [
+   13,
+   30
+  ],
+  "wood_sorrel_a": [
+   6,
+   18
+  ],
+  "wood_sorrel_b": [
+   6,
+   22
+  ]
+ }
+}

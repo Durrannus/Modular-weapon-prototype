@@ -126,7 +126,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 36, "the three stations make 36 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159; ten of iron since 31 December)" % n)
+	_check(n == 37, "the three stations make 37 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159; ten of iron since 31 December)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
@@ -400,8 +400,9 @@ func _in_game() -> void:
 	_check(g.tools._pic(g.tools.hands[0], "belt", "pickaxe") == "belt_bronze_pickaxe", "and the bar draws the bronze one")
 	# Breaking armour down (version 97): the rows are the pieces in the inventory, not the worn one.
 	var anvil_keys: Array = st.keys_for("anvil", 0)
-	_check("break:tin_helm" in anvil_keys and not "break:copper_mail" in anvil_keys and anvil_keys.size() == Stations.RECIPES["anvil"].size() + 1,
-		"the anvil has a row to break down each kind of armour you carry (the tin helms), not the copper mail you wear (%s)" % str(anvil_keys.slice(Stations.RECIPES["anvil"].size())))
+	var its_own: int = Stations.RECIPES["anvil"].filter(func(r): return str(r.get("shown", "")) != "learned").size()      # (the watering can is shown once the woodcutter has taught it)
+	_check("break:tin_helm" in anvil_keys and not "break:copper_mail" in anvil_keys and not "watering_can" in anvil_keys and anvil_keys.size() == its_own + 1,
+		"the anvil has a row to break down each kind of armour you carry (the tin helms), not the copper mail you wear (%s)" % str(anvil_keys.slice(its_own)))
 	_check(st.why_not(0, "break:copper_mail") == "Not in your inventory. Take a worn one off first.", "a worn piece must be taken off first")
 	var tb: int = bag.count("tin_bar")
 	_check(st.make(0, "break:tin_helm") == "" and bag.count("tin_helm") == 1 and bag.count("tin_bar") == tb + 1, "a tin helm breaks down into 1 tin bar (it took 3)")

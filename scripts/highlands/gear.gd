@@ -43,6 +43,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
+const Traces := preload("res://scripts/highlands/traces.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -246,7 +247,7 @@ func refresh(i: int) -> void:
 	var hearts := 0                # Ember hearts an older version of the game gave (ember_fall.gd): kept in loot.gd's purse
 	if game != null and game.loot != null and i < game.loot.purses.size():
 		hearts = int(game.loot.purses[i].hearts)
-	var want: float = (float(p.MAX_HP) + float(hearts) * EmberFall.HEART_HEALTH + (game.sparks.health(i) if game != null and "sparks" in game and game.sparks != null else 0.0)) * (float(Accessories.RATIONS_HEALTH) if has(i, "field_rations") else 1.0)
+	var want: float = (float(p.MAX_HP) + float(hearts) * EmberFall.HEART_HEALTH + (game.sparks.health(i) if game != null and "sparks" in game and game.sparks != null else 0.0) + (game.brews.much(i, "sloe") if _brews() else 0.0)) * (float(Accessories.RATIONS_HEALTH) if has(i, "field_rations") else 1.0)
 	if not is_equal_approx(p.max_hp, want) and p.max_hp > 0.0:
 		var share: float = p.hp / p.max_hp
 		p.max_hp = want
@@ -367,7 +368,9 @@ func _who(p) -> int:
 
 ## Tinker's Thimble: how fast the dodge comes back, as a share of the usual.
 func dodge_speed(p) -> float:
-	return float(Accessories.THIMBLE_DODGE) if has(_who(p), "tinkers_thimble") else 1.0
+	var quick := float(Accessories.THIMBLE_DODGE) if has(_who(p), "tinkers_thimble") else 1.0
+	var sooner: float = game.brews.much(_who(p), "wood_sorrel") if _brews() else 0.0      # (seconds)
+	return quick if sooner <= 0.0 else 1.0 / maxf(1.0 / quick - sooner / maxf(float(p.DODGE_REFILL), 0.1), 0.1)
 
 
 ## What player p's armour gives them of `what` with the weapon in their hand (armour_gifts.gd: bronze), 0.0 for nothing.
@@ -411,13 +414,16 @@ func struck(p, by) -> void:
 	if i < 0:
 		return
 	(kits[i] as Kit).calm = 0.0
-	if not has(i, "thorn_charm") or by == null or not is_instance_valid(by) or not by.has_method("take_hit") or bool(by.get("dead")):
+	# (Thistle in what they drank pricks as the charm does; with sloes it throws them back too.)
+	var hurts: float = (float(Accessories.THORN_DAMAGE) if has(i, "thorn_charm") else 0.0) + (game.brews.much(i, "thistle") if _brews() else 0.0)
+	if hurts <= 0.0 or by == null or not is_instance_valid(by) or not by.has_method("take_hit") or bool(by.get("dead")):
 		return
 	var gap: Vector2 = by.global_position - p.global_position
 	if gap.length() > float(Accessories.THORN_REACH):
 		return
 	Threat.dealer = p
-	by.take_hit(float(Accessories.THORN_DAMAGE), gap.normalized() if gap.length() > 0.5 else Vector2.RIGHT, 40.0, false, INK)
+	var shoved: bool = _brews() and game.brews.pair(i, "sloe", "thistle")
+	by.take_hit(hurts, gap.normalized() if gap.length() > 0.5 else Vector2.RIGHT, float(Traces.PUSH) if shoved else 40.0, false, INK, 0.2 if shoved else 0.0)
 
 
 ## Player p's own hit has landed on something: the Hearthstone Pebble goes cold.
@@ -429,7 +435,8 @@ func dealt(p) -> void:
 
 ## Ashen Locket: the share of their carried Memory that player i leaves where they fall.
 func fall_share(i: int, share: float) -> float:
-	return minf(share, float(Accessories.LOCKET_SHARE)) if has(i, "ashen_locket") else share
+	share = minf(share, float(Accessories.LOCKET_SHARE)) if has(i, "ashen_locket") else share
+	return share * maxf(1.0 - game.brews.much(i, "scabious"), 0.0) if _brews() else share
 
 
 ## Lucky Copper: the coins player i gets from a chest or an elite.
@@ -468,8 +475,11 @@ func tick(delta: float) -> void:
 		refresh(i)
 		kit.calm += delta
 		# Hearthstone Pebble: out of the fight for a while, you slowly heal.
-		if has(i, "hearthstone_pebble") and not p.is_down and kit.calm >= float(Accessories.PEBBLE_WAIT) and p.hp < p.max_hp:
-			p.hp = minf(p.hp + p.max_hp * float(Accessories.PEBBLE_HEAL) * delta, p.max_hp)
+		var heals: float = float(Accessories.PEBBLE_HEAL) if has(i, "hearthstone_pebble") else 0.0
+		if _brews():
+			heals = game.brews.calm_heal(i, heals)      # (moor moss in a potion does it too)
+		if heals > 0.0 and not p.is_down and kit.calm >= float(Accessories.PEBBLE_WAIT) and p.hp < p.max_hp:
+			p.hp = minf(p.hp + p.max_hp * heals * delta, p.max_hp)
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK

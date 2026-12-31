@@ -212,9 +212,10 @@ func _nav():
 ## to place things one tile connected from player placing it"), the one toward the mouse, or on a controller toward the
 ## right stick, or else in front.
 func aim_tile(i: int) -> Vector2i:
-	if aim_at.has(i):
-		return aim_at[i]
-	var p = players[i]
+	return aim_at[i] if aim_at.has(i) else aimed(players[i])
+
+
+static func aimed(p) -> Vector2i:
 	var here := tile_of(p.global_position)
 	var inp = p.input
 	var dir: Vector2 = p.aim_dir if p.aim_dir.length() > 0.1 else p.face_dir
@@ -238,9 +239,10 @@ static func _step(dir: Vector2) -> Vector2i:
 ## The tile player i's Builder's Tool aims at: under the mouse (no further than REACH), or on a controller the tile in
 ## front, or up to three tiles out the way the right stick is pushed.
 func tool_tile(i: int) -> Vector2i:
-	if aim_at.has(i):
-		return aim_at[i]
-	var p = players[i]
+	return aim_at[i] if aim_at.has(i) else tooled(players[i])
+
+
+static func tooled(p) -> Vector2i:
 	var from: Vector2 = p.global_position
 	var here := tile_of(from)
 	var inp = p.input
@@ -449,6 +451,9 @@ func why_not(id: String, tile: Vector2i, from := LandMap.NOWHERE) -> String:
 	var zone := Lights.why_here(self, tile) if Lights.is_light(id) else _zone(tile)
 	if zone != "":
 		return zone
+	var farm = game.farm if game != null and "farm" in game else null
+	if farm != null and tiles_of(id, tile).any(farm.grows):
+		return "Something grows here"
 	var info: Dictionary = Pieces.PIECES[id]
 	var k := key(tile)
 	match str(info["kind"]):
@@ -632,6 +637,8 @@ func put(id: String, tile: Vector2i, from := LandMap.NOWHERE, v := 0, by := -1, 
 		_relight()
 	if game != null and "loot" in game and game.loot != null and game.loot.drops != null and not str(info["kind"]) in ["floor", "torch"]:
 		game.loot.drops.move_off(tiles_of(id, tile))
+	if game != null and "farm" in game and game.farm != null:
+		game.farm.built_on(tiles_of(id, tile))
 	if not quiet:
 		_settle(str(info["kind"]), k, tile, from)
 	return ""

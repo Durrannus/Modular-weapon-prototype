@@ -45,7 +45,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"biomes": "res://scripts/highlands/biomes.gd", "breath": "res://scripts/breath.gd",
+	"farm": "res://scripts/highlands/farm.gd", "biomes": "res://scripts/highlands/biomes.gd", "breath": "res://scripts/breath.gd",
 	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
@@ -78,7 +78,7 @@ const SCRIPTS := {
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
-	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "near": "res://scripts/highlands/near_chests.gd",
+	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "traces": "res://scripts/highlands/traces.gd", "near": "res://scripts/highlands/near_chests.gd",
 	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
@@ -1157,6 +1157,18 @@ static func _build_rows() -> void:
 	_add(p, g, "Backpack: 0 none, 1 Hide, 2 Leather, 3 Large", "bag:LAB_PACK", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Satchel: 0 the first, 1 Hide, 2 Leather, 3 Large", "gear:LAB_SATCHEL", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Give everyone every accessory: 1 is yes", "gear:LAB_GIVE", "n", 1.0, 0.0, 1.0)
+	g = "The wee farm"
+	_add(p, g, "Hoe, can and seeds to try (1 yes)", "farm:LAB_KIT", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Everything grows this much faster", "farm:SPEED", "", 1.0, 0.0, 500.0)
+	_add(p, g, "A plant takes, days in wet earth", "farm:PLANT_DAYS", "", 0.25, 0.05, 20.0)
+	_add(p, g, "A sapling takes, days in wet earth", "farm:TREE_DAYS", "", 0.25, 0.05, 40.0)
+	_add(p, g, "In dry earth they grow at", "farm:DRY", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Watered earth stays wet, days", "farm:WET_DAYS", "", 0.25, 0.05, 20.0)
+	_add(p, g, "Tiles a full can waters", "farm:HOLDS", "n", 1.0, 1.0, 99.0)
+	_add(p, g, "A ripe plant gives", "farm:GIVES", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "... and a second seed", "farm:SEED_AGAIN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A wild plant drops its seed", "farm:WILD_SEED", "%", 0.05, 0.0, 1.0)
+	_traces(p)
 	g = "Base building"
 	_add(p, g, "Everybody gets a building kit (1)", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Test stations (0 none; next world)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 2.0)
@@ -1405,6 +1417,27 @@ static func _build_rows() -> void:
 
 ## Iron, the step after bronze (31 December 2026): what it takes, how much it stops, what its helms give. How hard it hits
 ## is with the other metals, what a blow of its tools is worth with the other tools.
+## What each plant does in a potion (traces.gd), numbered as the kit's row asks for them.
+static func _traces(p: String) -> void:
+	var g := "The ground remembers"
+	_add(p, g, "Heather of plant (1 to 18; 0 none)", "traces:LAB_GIVE", "n", 1.0, 0.0, 18.0)
+	var n := 0
+	for row in [["harebell", "faster, nothing near", "%", 0.01, 0.5], ["yarrow", "healing potions give", "%", 0.05, 1.0], ["thrift", "a coin from an enemy", "%", 0.05, 1.0],
+			["tormentil", "a second hide", "%", 0.05, 1.0], ["scabious", "less Memory lost", "%", 0.05, 1.0], ["eyebright", "map clears farther", "%", 0.05, 2.0],
+			["moor_moss", "heals a second, calm", "%", 0.002, 0.2], ["thistle", "pricks for", "", 1.0, 100.0], ["", "", "", 0.0, 0.0],
+			["bog_cotton", "animals later by", "%", 0.05, 1.0], ["bracken", "enemies later by", "%", 0.05, 1.0], ["reeds", "bottle kept", "%", 0.05, 1.0],
+			["wood_sorrel", "dodge sooner by", "s", 0.25, 6.0], ["fiddlehead", "lasts longer by", "s", 5.0, 600.0], ["bog_myrtle", "poison shorter by", "%", 0.05, 1.0],
+			["sloe", "more health", "n", 5.0, 200.0], ["foxglove", "stronger by", "%", 0.05, 3.0], ["coltsfoot", "rock quicker by", "%", 0.05, 2.0]]:
+		n += 1
+		if row[0] != "":      # (9, the toadstool, turns into another)
+			_add(p, g, "%d %s: %s" % [n, str(row[0]).replace("_", " ").capitalize().to_lower(), row[1]], "traces:MUCH/" + str(row[0]), row[2], row[3], 0.0, row[4])
+	_add(p, g, "Sloe, thistle: pushed back by", "traces:PUSH", "", 20.0, 0.0, 900.0)
+	_add(p, g, "Moss, yarrow: healing times", "traces:QUICK_HEAL", "", 0.25, 1.0, 10.0)
+	_add(p, g, "Scabious, thrift: full purses", "traces:PURSE_CHANCE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... with coins", "traces:PURSE", "n", 5.0, 0.0, 200.0)
+	_add(p, g, "Eyebright, foxglove: Sparks times", "traces:SPARK_FAR", "", 0.25, 1.0, 5.0)
+
+
 static func _iron_rows(p: String) -> void:
 	var g := "Iron"
 	_add(p, g, "Iron ore for a bar", "stations:NEEDS/iron_bar/iron_ore", "n", 1.0, 1.0, 20.0)
@@ -1473,6 +1506,10 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "... its middle off by up to (open it again)", "herb_plan:RING_OFF", "", 1.0, 0.0, 40.0)
 	_add(p, g, "Tracks from other sides (open it again)", "herb_plan:OTHERS", "n", 1.0, 0.0, 6.0)
 	_add(p, g, "A plant costs", "herbalist:PLANT_PRICE", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "A moor seed costs", "herbalist:SEED_PRICE", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "A forest seed costs", "herbalist:FOREST_SEED_PRICE", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "Foxgloves to grow for her", "herbalist:TO_GROW", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "... and the seeds she gives for it", "herbalist:TO_START", "n", 1.0, 0.0, 50.0)
 	_add(p, g, "The poison cure costs", "herbalist:CURE_PRICE", "n", 1.0, 0.0, 200.0)
 	_add(p, g, "... and keeps poison off for", "ills:CURE_FOR", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Coins to try the shop with (open it again)", "forest:LAB_COINS", "n", 10.0, 0.0, 900.0)
@@ -1481,6 +1518,8 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "Root grabbers the first noise brings", "woodcutter:FIRST", "n", 1.0, 0.0, 9.0)
 	_add(p, g, "... and more when it's half free", "woodcutter:THEN", "n", 1.0, 0.0, 9.0)
 	_add(p, g, "... each time, for each further player", "woodcutter:MORE", "n", 1.0, 0.0, 5.0)
+	_add(p, g, "A pine or rowan sapling costs", "woodcutter:SAPLING_PRICE", "n", 1.0, 0.0, 200.0)
+	_add(p, g, "An oak sapling costs", "woodcutter:OAK_PRICE", "n", 1.0, 0.0, 200.0)
 	_add(p, g, "Mossweave Boots: bog and thorns do", "ills:MOSS", "%", 0.05, 0.0, 1.0)
 	g = "Hollowoak Forest: the walking stump"
 	_add(p, g, "Health", "walking_stump:HP", "n", 5.0, 5.0, 900.0)

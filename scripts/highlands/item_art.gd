@@ -11,21 +11,24 @@ extends RefCounted
 ## which held Claude's stand-ins in versions 97 to 100; the Art builder's bronze-items-v1 since version 101).
 
 const Art := preload("res://scripts/art.gd")
+const MixArt := preload("res://scripts/highlands/mix_art.gd")      # (heather and potions touched by a plant)
 
 ## Things that share a picture: both kinds of blank rune stone are the loot art's one smooth stone (version 55).
 const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune", "blank_stone": "blank_rune", "goat_horn": "horn", "goat_rug": "hide_large"}   # (the rug where only the small picture fits: its own icon is art/items/)
 
 const BOOKS := [["tools/lumps.png", "tools/lumps.json"],      # (version 142: stone and ore in the painted rock's own colours)
 	["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
-	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"],
+	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["items/heather_small.png", "items/heather_small.json"], ["gather/gatherables.png", "gather/gatherables.json"],
 	["loot/gut.png", "loot/gut.json"], ["items/standins.png", "items/standins.json"],
 	["items/twice.png", "items/twice.json"], ["items/den_small.png", "items/den_small.json"], ["items/around_small.png", "items/around_small.json"],
 	["items/potions_small.png", "items/potions_small.json"], ["items/sparks_small.png", "items/sparks_small.json"], ["items/finds_small.png", "items/finds_small.json"],
-	["items/bronze_small.png", "items/bronze_small.json"], ["items/iron_small.png", "items/iron_small.json"], ["items/wild_small.png", "items/wild_small.json"], ["items/forest_small.png", "items/forest_small.json"], ["items/herb_small.png", "items/herb_small.json"], ["items/mossweave_small.png", "items/mossweave_small.json"]]      # (version 124: the Twice thread on the ground, Rattlecrown's own rings)
+	["items/bronze_small.png", "items/bronze_small.json"], ["items/iron_small.png", "items/iron_small.json"], ["items/wild_small.png", "items/wild_small.json"], ["items/forest_small.png", "items/forest_small.json"], ["items/herb_small.png", "items/herb_small.json"], ["items/mossweave_small.png", "items/mossweave_small.json"], ["items/farm_small.png", "items/farm_small.json"]]      # (version 124: the Twice thread on the ground, Rattlecrown's own rings)
 
 
 ## [the sheet, what its book says about the picture], or [] if neither sheet has it.
 static func find(name: String) -> Array:
+	if MixArt.Traces.MARK in name:
+		return MixArt.book(name)
 	for id in SAME:
 		if name.ends_with("_" + str(id)):
 			name = name.trim_suffix(str(id)) + str(SAME[id])
@@ -33,7 +36,25 @@ static func find(name: String) -> Array:
 		var info: Dictionary = Art.json(pair[1]).get("sprites", {}).get(name, {})
 		if info.has("box") and Art.texture(pair[0]) != null:
 			return [Art.texture(pair[0]), info]
-	return []
+	return _off_the_ground(name) if name.begins_with("item_") else []
+
+
+## The 16 by 16 picture of a thing that was drawn only as an icon and lying on the ground (the farm's): that one, in the middle.
+static var _made := {}
+
+static func _off_the_ground(name: String) -> Array:
+	if not _made.has(name):
+		_made[name] = []
+		var its := find("drop_" + name.trim_prefix("item_"))
+		if its.size() == 2 and its[0] != null and size("drop_" + name.trim_prefix("item_")) == Vector2(12, 12):
+			var from: Image = its[0].get_image()
+			if from.is_compressed():
+				from.decompress()
+			from.convert(Image.FORMAT_RGBA8)
+			var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+			out.blit_rect(from, Rect2i(int(its[1]["box"][0]), int(its[1]["box"][1]), 12, 12), Vector2i(2, 2))
+			_made[name] = [ImageTexture.create_from_image(out), {"box": [0, 0, 16, 16]}]
+	return _made[name]
 
 
 ## How big one frame of it is, in art pixels (zero if there is no such picture).
@@ -75,6 +96,8 @@ static func draw(ci: CanvasItem, name: String, at: Vector2, px := 1.0, tint := C
 ## The 24 by 24 icon of something you carry that has its own icon (version 70: the Art builder's equipment icons,
 ## art/items/<name>_icon.png, the healing potion first), or null.
 static func icon(name: String) -> Texture2D:
+	if MixArt.Traces.MARK in name:
+		return MixArt.icon(name)
 	var tex := Art.texture("items/%s_icon.png" % name)
 	# (The newer ones are 40 by 40 and drawn half size, as the weapon parts' are.)
 	return Art.half("items/%s_icon.png" % name) if tex != null and tex.get_width() >= 40 else tex
