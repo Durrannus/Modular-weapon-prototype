@@ -61,9 +61,9 @@ const MOVE_NAMES := {"slash": "slash", "overhead": "overhead",
 ## A broadsword's damage in each metal. Wood, tin and iron are Darren's lab, 24 Nov (version 57; were 5, 8 and 11).
 ## Copper and bronze are Claude's: a fifth and nearly a half over tin (version 158; a tenth and a quarter from version
 ## 103, 5.5 and 6.25), because Darren wants a boss very hard in tin, hard in copper and tricky in bronze, through what
-## you wear and wield. IRON IS BELOW BRONZE FOR NOW: it is only in the test arena, and gets its own number when its
-## biome is built.
-static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 6.0, "bronze": 7.25, "iron": 7.0}
+## you wear and wield. Iron is Hollowoak Forest's: 23% over bronze (31 December 2026; the Parts tab's "20 to 25% a
+## metal"; the test arena's 7 until then).
+static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 6.0, "bronze": 7.25, "iron": 8.9}
 
 ## In the prototype every iron shape has two slots: slots come from a blade's
 ## tier, never from its shape.
@@ -92,6 +92,10 @@ static var BLADES := {
 	"bronze_sabre": {"name": "Bronze Sabre", "shape": "sabre", "metal": "bronze", "slots": 1, "element": ""},
 	"bronze_broadsword": {"name": "Bronze Broadsword", "shape": "broadsword", "metal": "bronze", "slots": 1, "element": ""},
 	"bronze_falchion": {"name": "Bronze Falchion", "shape": "falchion", "metal": "bronze", "slots": 1, "element": ""},
+	# (Iron as the anvil makes it, one seat: `made_head`. The arena's iron_* above have two, and old characters may hold one.)
+	"wrought_sabre": {"name": "Iron Sabre", "shape": "sabre", "metal": "iron", "slots": 1, "element": "", "art": "iron_sabre"},
+	"wrought_broadsword": {"name": "Iron Broadsword", "shape": "broadsword", "metal": "iron", "slots": 1, "element": "", "art": "iron_broadsword"},
+	"wrought_falchion": {"name": "Iron Falchion", "shape": "falchion", "metal": "iron", "slots": 1, "element": "", "art": "iron_falchion"},
 	# A Highlands unique (legendary; the art thread's of 11 December). What the four do: weapon/unique_fx.gd.
 	"faultline_blade": {"name": "Faultline Blade", "shape": "falchion", "metal": "bronze", "slots": 2, "element": "",
 		"found": "legendary", "art": "faultline_blade@legendary",
@@ -216,6 +220,9 @@ static var LIMBS := {
 	"bronze_warbow": {"name": "Bronze Warbow", "shape": "warbow", "metal": "bronze", "slots": 1},
 	"copper_shortbow": {"name": "Copper Shortbow", "shape": "shortbow", "metal": "copper", "slots": 1},
 	"bronze_shortbow": {"name": "Bronze Shortbow", "shape": "shortbow", "metal": "bronze", "slots": 1},
+	"wrought_shortbow": {"name": "Iron Shortbow", "shape": "shortbow", "metal": "iron", "slots": 1, "art": "iron_shortbow"},
+	"wrought_flatbow": {"name": "Iron Flatbow", "shape": "flatbow", "metal": "iron", "slots": 1, "art": "iron_flatbow"},
+	"wrought_warbow": {"name": "Iron Warbow", "shape": "warbow", "metal": "iron", "slots": 1, "art": "iron_warbow"},
 	# A Highlands unique (legendary).
 	"cliffstone_limbs": {"name": "Cliffstone Limbs", "metal": "bronze", "shape": "recurve", "slots": 2, "found": "legendary",
 		"art": "cliffstone_limbs@legendary",
@@ -232,6 +239,7 @@ static var BOW_GRIPS := {
 	"tin_bow_grip": {"name": "Tin Wrapped Grip", "slots": 1, "metal": "tin", "made": "grip"},
 	"copper_bow_grip": {"name": "Copper Wrapped Grip", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_bow_grip": {"name": "Bronze Wrapped Grip", "slots": 1, "metal": "bronze", "made": "grip"},
+	"iron_bow_grip": {"name": "Iron Wrapped Grip", "slots": 1, "metal": "iron", "made": "grip"},
 }
 const BOW_GRIP_ORDER := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
 
@@ -252,7 +260,7 @@ const STRING_ORDER := ["plain_string", "keen_string", "heavy_string", "light_str
 static var ARROWS := {
 	"wooden_arrows": {"name": "Wooden Arrows", "metal": "wood", "type": "plain", "desc": "Sharpened wood: the lightest hit. Arrows never run out."},
 	"tin_arrows": {"name": "Tin Arrows", "metal": "tin", "type": "plain", "desc": "Tin heads: a harder hit. Arrows never run out."},
-	"iron_arrows": {"name": "Iron Arrows", "metal": "iron", "type": "plain", "desc": "Iron heads: the hardest hit so far. Arrows never run out."},
+	"iron_arrows": {"name": "Iron Arrows", "metal": "iron", "type": "plain", "desc": "Arrows never run out."},
 	# The test arena's arrowheads (version 101). The 9 December plan keeps arrows plain, so the Highlands make only
 	# plain ones.
 	"iron_broadhead": {"name": "Iron Broadhead Arrows", "metal": "iron", "type": "broadhead"},
@@ -349,6 +357,9 @@ static var HEADS := {
 	"bronze_maul": {"name": "Bronze Maul", "shape": "maul", "metal": "bronze", "slots": 1},
 	"bronze_warhammer": {"name": "Bronze Warhammer", "shape": "warhammer", "metal": "bronze", "slots": 1},
 	"bronze_spiked": {"name": "Bronze Spiked Hammer", "shape": "spiked", "metal": "bronze", "slots": 1},
+	"wrought_maul": {"name": "Iron Maul", "shape": "maul", "metal": "iron", "slots": 1, "art": "iron_maul"},
+	"wrought_warhammer": {"name": "Iron Warhammer", "shape": "warhammer", "metal": "iron", "slots": 1, "art": "iron_warhammer"},
+	"wrought_spiked": {"name": "Iron Spiked Hammer", "shape": "spiked", "metal": "iron", "slots": 1, "art": "iron_spiked"},
 	# A Highlands unique (legendary).
 	"cairn_head": {"name": "Cairn Head", "shape": "maul", "metal": "bronze", "slots": 2, "found": "legendary", "art": "cairn_head@legendary",
 		"desc": "Swing, swing, slam: what Bulwark blocks goes back at whoever dealt it. Two seats.",
@@ -364,6 +375,7 @@ static var HAFTS := {
 	"tin_haft": {"name": "Tin Plain Haft", "slots": 1, "metal": "tin", "made": "grip"},
 	"copper_haft": {"name": "Copper Plain Haft", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_haft": {"name": "Bronze Plain Haft", "slots": 1, "metal": "bronze", "made": "grip"},
+	"iron_haft": {"name": "Iron Plain Haft", "slots": 1, "metal": "iron", "made": "grip"},
 }
 const HAFT_ORDER := ["wooden_haft", "bound_haft", "studded_haft"]
 
@@ -377,6 +389,7 @@ static var WEIGHTS := {
 	"tin_weight": {"name": "Tin Plain Weight", "metal": "tin", "made": "butt", "color": Color("#c4ccc8")},
 	"copper_weight": {"name": "Copper Plain Weight", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_weight": {"name": "Bronze Plain Weight", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
+	"iron_weight": {"name": "Iron Plain Weight", "metal": "iron", "made": "butt", "color": Color("#7f878d")},
 }
 const WEIGHT_ORDER := ["plain_weight", "keen_weight", "heavy_weight", "light_weight"]
 
@@ -504,6 +517,9 @@ static var STAFF_HEADS := {
 	"copper_knot": {"name": "Copper Knot", "shape": "knot", "metal": "copper", "slots": 1},
 	"bronze_fork": {"name": "Bronze Fork", "shape": "fork", "metal": "bronze", "slots": 1},
 	"bronze_knot": {"name": "Bronze Knot", "shape": "knot", "metal": "bronze", "slots": 1},
+	"wrought_apprentice": {"name": "Iron Crook", "shape": "apprentice", "metal": "iron", "slots": 1, "art": "iron_apprentice"},
+	"wrought_fork": {"name": "Iron Fork", "shape": "fork", "metal": "iron", "slots": 1, "art": "iron_fork"},
+	"wrought_knot": {"name": "Iron Knot", "shape": "knot", "metal": "iron", "slots": 1, "art": "iron_knot"},
 }
 ## (The storm head is not in it: it is in the lab only, version 101.)
 const STAFF_HEAD_ORDER := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
@@ -516,6 +532,7 @@ static var SHAFTS := {
 	"tin_shaft": {"name": "Tin Plain Shaft", "slots": 1, "metal": "tin", "made": "grip"},
 	"copper_shaft": {"name": "Copper Plain Shaft", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_shaft": {"name": "Bronze Plain Shaft", "slots": 1, "metal": "bronze", "made": "grip"},
+	"iron_shaft": {"name": "Iron Plain Shaft", "slots": 1, "metal": "iron", "made": "grip"},
 }
 const SHAFT_ORDER := ["wooden_shaft", "carved_shaft", "twisted_shaft"]
 
@@ -529,6 +546,7 @@ static var CAPS := {
 	"tin_cap": {"name": "Tin End Cap", "metal": "tin", "made": "butt", "color": Color("#c4ccc8")},
 	"copper_cap": {"name": "Copper End Cap", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_cap": {"name": "Bronze End Cap", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
+	"iron_cap": {"name": "Iron End Cap", "metal": "iron", "made": "butt", "color": Color("#7f878d")},
 }
 const CAP_ORDER := ["plain_cap", "keen_cap", "heavy_cap", "light_cap"]
 
@@ -664,9 +682,9 @@ static func kit_owned(kit: Dictionary) -> Array:
 
 ## What the anvil makes (the 9 December plan, version 121; it was every type in every metal since version 103): each
 ## weapon's three middle head types, its one grip-type part and its one pommel-type part in each of the Highlands'
-## metals, and a bow's plain arrows and a staff's plain crystal. Bronze waits for Pip's blueprint (stations.gd). The
+## metals and in iron, and a bow's plain arrows and a staff's plain crystal. Bronze waits for Pip's blueprint (stations.gd). The
 ## other three head types of each weapon, and every other grip and pommel-type part, are found (BASES).
-const CRAFT_METALS := ["tin", "copper", "bronze"]
+const CRAFT_METALS := ["tin", "copper", "bronze", "iron"]
 const CRAFT_HEADS := {"sword": ["sabre", "broadsword", "falchion"], "bow": ["shortbow", "flatbow", "warbow"],
 	"hammer": ["maul", "warhammer", "spiked"], "staff": ["apprentice", "fork", "knot"]}
 ## (The ids' endings: tin_grip, copper_knob, bronze_bow_grip. A bow's string is the workbench's gut string.)
@@ -674,10 +692,13 @@ const CRAFT_FITS := {"sword": ["grip", "knob"], "bow": ["bow_grip"], "hammer": [
 const CRAFT_SHOTS := {"bow": ["plain"], "staff": ["point"]}
 
 
-## The id of a weapon's head of that shape in that metal (the tin broadsword is the cave's tin blade).
+## The id of a weapon's head of that shape in that metal (the tin broadsword is the cave's tin blade; an
+## iron one's own word is "wrought", because the test arena's two-seat iron ones had the plain ids first).
 static func made_head(kind: String, metal: String, shape: String) -> String:
 	if kind == "sword" and metal == "tin" and shape == "broadsword":
 		return "tin_blade"
+	if metal == "iron":
+		return "wrought_" + shape
 	return "%s_%s" % [metal, shape]
 
 
@@ -819,11 +840,12 @@ static var STAT := {"crit": 0.05, "crit_damage": 0.15, "speed": 0.05, "reach": 0
 	"flight": 0.1, "reload": 0.15, "mana_regen": 0.15, "max_mana": 0.1, "size": 0.1, "impact": 0.1, "knock": 0.15}
 ## What a crafted grip-type part gives in each metal (attack speed) and a crafted pommel-type part (crit chance): the
 ## Bible's "a fixed bonus that grows with the metal".
-static var FIT_SPEED := {"tin": 0.0, "copper": 0.02, "bronze": 0.04}
-static var FIT_CRIT := {"tin": 0.0, "copper": 0.01, "bronze": 0.02}
+static var FIT_SPEED := {"tin": 0.0, "copper": 0.02, "bronze": 0.04, "iron": 0.06}
+static var FIT_CRIT := {"tin": 0.0, "copper": 0.01, "bronze": 0.02, "iron": 0.03}
 ## How much of a lean or a stat a found part of each hidden metal gives. (The metals' damage against bronze's until
-## version 158; kept as it was then, so harder-hitting bronze did not make tin and copper finds give less.)
-const FOUND_SHARE := {"tin": 0.8, "copper": 0.88, "bronze": 1.0}
+## version 158; kept as it was then, so harder-hitting bronze did not make tin and copper finds give less. Iron is one
+## step more; only the smith makes a find of it so far: reforge.gd.)
+const FOUND_SHARE := {"tin": 0.8, "copper": 0.88, "bronze": 1.0, "iron": 1.12}
 ## An epic's suffix (Darren's: Stone, Wind, Might, Haste, the Anchor, Restlessness, Grit, Plenty, Precision, Fury,
 ## Swiftness; the rest Claude's).
 const EFFECT_NAMES := {"earth": "of Stone", "wind": "of Wind", "damage": "of Might",
@@ -987,7 +1009,7 @@ static func found_mods(e: Dictionary) -> Dictionary:
 	return out
 
 
-## What a crafted grip-type or pommel-type part adds: nothing in tin, a little in copper, a little more in bronze.
+## What a crafted grip-type or pommel-type part adds: nothing in tin, a little in copper, a little more in bronze, and again in iron.
 static func made_mods(e: Dictionary) -> Dictionary:
 	var m := str(e.get("metal", ""))
 	match str(e.get("made", "")):
@@ -1178,7 +1200,7 @@ static func _renew_map() -> Dictionary:
 	var shapes := {"dagger": "dagger", "rapier": "rapier", "greatsword": "greatsword", "longbow": "longbow",
 		"recurve": "recurve", "hunters": "greatbow", "wand": "shard", "rod": "spire", "orb": "orb", "sledge": "sledge"}
 	for metal in CRAFT_METALS:
-		var r := "rare" if metal == "bronze" else "common"
+		var r := "common" if metal in ["tin", "copper"] else "rare"
 		for s in shapes:
 			m["%s_%s" % [metal, s]] = found_id(str(shapes[s]), r, metal)
 		for t in ["broadhead", "bodkin", "fletched", "barbed"]:
@@ -1479,6 +1501,7 @@ static var GRIPS := {
 	"tin_grip": {"name": "Tin Rope-Wrapped Grip", "slots": 1, "metal": "tin", "made": "grip"},
 	"copper_grip": {"name": "Copper Rope-Wrapped Grip", "slots": 1, "metal": "copper", "made": "grip"},
 	"bronze_grip": {"name": "Bronze Rope-Wrapped Grip", "slots": 1, "metal": "bronze", "made": "grip"},
+	"iron_grip": {"name": "Iron Rope-Wrapped Grip", "slots": 1, "metal": "iron", "made": "grip"},
 }
 const GRIP_ORDER := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
 
@@ -1493,6 +1516,7 @@ static var POMMELS := {
 	"tin_knob": {"name": "Tin Knob", "metal": "tin", "made": "butt", "color": Color("#c4ccc8")},
 	"copper_knob": {"name": "Copper Knob", "metal": "copper", "made": "butt", "color": Color("#c88a5a")},
 	"bronze_knob": {"name": "Bronze Knob", "metal": "bronze", "made": "butt", "color": Color("#b08a4a")},
+	"iron_knob": {"name": "Iron Knob", "metal": "iron", "made": "butt", "color": Color("#7f878d")},
 }
 const POMMEL_ORDER := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel"]
 
@@ -2227,12 +2251,15 @@ func uses(id: String) -> bool:
 	return swap_part(id, id)
 
 
-## One part for another wherever it is (the smith's remaking, reforge.gd: the new one has the same seats). True if it
-## was anywhere. Doesn't announce it: emit `changed` yourself.
+## One part for another wherever it is (the smith's remaking, reforge.gd). One with a seat more (iron's: GRIP_SEATS_LATE)
+## opens it empty, on top of its own; every rune stays in the seat it was in. True if it was anywhere. Doesn't announce it:
+## emit `changed` yourself.
 func swap_part(from: String, to: String) -> bool:
 	var there := [false]
 	var put := func(data) -> void:
 		if data is Array:
+			if from != to and (from == data[0] or from == data[1]):
+				data[3] = _reseated(data, to if from == data[0] else str(data[0]), to if from == data[1] else str(data[1]))
 			for k in [0, 1, 2, 4]:
 				if k < (data as Array).size() and data[k] is String and data[k] == from:
 					data[k] = to
@@ -2246,11 +2273,26 @@ func swap_part(from: String, to: String) -> bool:
 			put.call(data)
 	if from in [blade, grip, pommel, arrows]:
 		there[0] = true
+		line = _reseated(get_data(), to if blade == from else blade, to if grip == from else grip) if from != to else line
 		blade = to if blade == from else blade
 		grip = to if grip == from else grip
 		pommel = to if pommel == from else pommel
 		arrows = to if arrows == from else arrows
 	return there[0]
+
+
+## A saved weapon's line as it is with this head and this grip instead of its own: what a part gives more is empty, and the
+## trophy's seats keep theirs.
+static func _reseated(data: Array, head: String, grip_: String) -> Array:
+	var shot := str(data[4]) if data.size() > 4 else ""
+	var was: Array = data[3]
+	var og := int(grip_part(str(data[1]))["slots"])
+	var oh := head_seats(str(data[0]), shot)
+	var g: Array = was.slice(0, og)
+	var b: Array = was.slice(og, og + oh)
+	g.resize(int(grip_part(grip_)["slots"]))
+	b.resize(head_seats(head, shot))
+	return (g + b + was.slice(og + oh)).map(func(x): return "" if x == null else x)
 
 
 ## Switches to preset i: one click at the forge. A preset that has never been used
