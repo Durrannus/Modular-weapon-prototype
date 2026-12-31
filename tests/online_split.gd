@@ -78,7 +78,7 @@ func _camp(side: String, feels: Dictionary, mood: String, king := false) -> void
 	await _rest(150)                 # (one group a quarter second comes onto the land, the nearest first)
 	var what := "%s %s%s" % [mood, "red" if side == "brute" else "blue", " king" if king else ""]
 	if at_.is_empty() or at_["mood"] != mood or not g.foes.packs.has(at_["band"]):
-		print("[%s] %s: %s" % [role, what, at_])
+		print("[%s] %s: %s; players %s tiles off, awake %s, fallen %s" % [role, what, at_, g.players.map(func(p): return (p.global_position / TILE).distance_to(at_.get("home", Vector2.ZERO))), g.foes.packs.keys(), g.foes.fallen.keys()])
 		_count(what + " camp not done")
 		return
 	var pack = g.foes.packs[at_["band"]]
@@ -171,11 +171,21 @@ func _gangs(feels: Dictionary) -> void:
 
 func _both_to(at: Vector2) -> void:
 	for k in g.players.size():
-		g.players[k].get_up(Nav.middle_of(g.foes.nav.nearest_free(Nav.tile_of(at) + Vector2i(0, k * 2), 6)), 0.0)
+		g.players[k].get_up(Nav.middle_of(g.foes.nav.nearest_free(Nav.tile_of(at) + Vector2i(0, k * 2), 14)), 0.0)
 		g.players[k].hp = g.players[k].max_hp
 		if k == Net.me():
 			g.rig.snap()
 	g.solid.settle()
+
+
+## Where one stands and looks at a camp without coming too near (world units).
+func _looking_on(home: Vector2) -> Vector2:
+	for r in [13.0, 14.0, 15.0, 12.0]:
+		for k in 32:
+			var t := Vector2i((home + Vector2.from_angle(TAU * k / 32.0) * r).floor())
+			if g.foes.nav.is_free(t) and g.foes.nav.is_free(t + Vector2i(0, 2)):
+				return Nav.middle_of(t)
+	return home * TILE
 
 
 func _ordered(i: int, cmd: Array) -> bool:
@@ -200,7 +210,7 @@ func _ordered(i: int, cmd: Array) -> bool:
 				if at_.is_empty() and c["side"] == str(cmd[1]) and c["king"] == bool(cmd[2]) and not c["stubborn"] and c["band"] >= 0 and not g.foes.fallen.has(c["band"]):
 					at_ = c
 			if not at_.is_empty():
-				_both_to(at_["home"] * TILE + Vector2(0, 230.0 if bool(cmd[2]) or g.split.mood(str(cmd[1])) != "wary" else 370.0))
+				_both_to(at_["home"] * TILE + Vector2(0, 230.0) if bool(cmd[2]) or g.split.mood(str(cmd[1])) != "wary" else _looking_on(at_["home"]))
 		"test_split_hit":                 # one of them is hit, so that the calm ones fight too
 			var pack = g.foes.packs.get(int(cmd[1]))
 			if pack != null and not pack.living().is_empty():

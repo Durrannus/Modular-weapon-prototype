@@ -173,11 +173,11 @@ func fighting() -> bool:
 	return pack == null or pack.alert
 
 
-## Everyone it is after: no player, while its gang is friends with them (pack.gd, `spares`); a wary one at odds with another gang
-## minds only a player who comes too near.
+## Everyone it is after: no player, while its gang is friends with them (pack.gd, `spares`); one at odds with another gang minds
+## only a player who comes near (FEUD_NEAR), a wary one only one who comes too near.
 func players() -> Array:
 	if pack == null or pack.mood == "hostile":
-		return super.players()
+		return super.players() if pack == null or not pack.feud or pack.side == "" else super.players().filter(func(p): return p in rivals or p.global_position.distance_to(global_position) < pack.FEUD_NEAR)
 	if pack.spares():
 		return rivals.filter(func(r): return not r.is_down)
 	var out := super.players()

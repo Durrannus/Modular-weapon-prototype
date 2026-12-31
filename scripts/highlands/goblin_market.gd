@@ -182,7 +182,8 @@ func look() -> void:
 
 func _call_out(id: String) -> void:
 	stalls[id]["wave"] = _t + WAVE_FOR
-	Sounds.say(self, "goblin_warrior_notice", 1.15, 0.0, stalls[id]["foot"])
+	var foot: Vector2 = stalls[id]["foot"]
+	Sounds.say(self, "goblin_warrior_notice", 1.15, 0.0, foot)
 
 
 func net_state() -> Array:

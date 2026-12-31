@@ -53,6 +53,7 @@ var cloth := ""
 var step := 0
 static var STEP_HP := 0.25
 static var STEP_HIT := 0.10
+static var FEUD_NEAR := 288.0  # while two gangs fight each other, one that hates you is after a player this near (nine tiles) as well
 static var WARY_NEAR := 192.0  # a wary one goes for a player this near (six tiles); one within WATCHES it stands and watches, its weapon up
 const WATCHES := 400.0
 var _hello := false            # it has waved at whoever is here
