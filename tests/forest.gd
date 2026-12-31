@@ -39,6 +39,7 @@ func _run() -> void:
 	Forest.ForestFoes.ON = 0          # (its enemies are not what is tried here: tests/forest_foes.gd)
 	if only != "game":
 		_lands()
+		_makes_do()
 	if only != "land":
 		await _in_the_game()
 	print("%d failed" % failed)
@@ -67,6 +68,21 @@ func _lands() -> void:
 	for id in walks:
 		walks[id].sort()
 		print("  walk to %-26s %3.0f s (%.0f to %.0f)" % [id, walks[id][walks[id].size() / 2], walks[id][0], walks[id][-1]])
+
+
+## Where no deal at all comes out whole, the forest still does.
+func _makes_do() -> void:
+	var was: int = Plan.DEALS
+	Plan.DEALS = 0
+	for s in [1, 2, 3]:
+		var m: ForestMap = Gen.make(s)
+		var from := m.steps([Vector2i(m.spawn)])
+		var got := func(t: Vector2i): return from[(t.y - m.region.position.y) * m.region.size.x + t.x - m.region.position.x] >= 0
+		check("%d, made do: all eleven places" % s, m.places.size() == Plan.PLACES.size())
+		for p in m.places:
+			check("%d, made do: %s is %s" % [s, p["name"], "shut" if p["id"] == "grove" else "reached"], got.call(p["at"]) == false if p["id"] == "grove" else got.call(p["door"]))
+		check("%d, made do: every way in" % s, m.entries.size() >= 3 and m.entries.all(func(e): return got.call(e["at"])))
+	Plan.DEALS = was
 
 
 ## If you can see a gap you can walk through it, and what can be walked to looks like it (Darren, 29 and 30 December).
