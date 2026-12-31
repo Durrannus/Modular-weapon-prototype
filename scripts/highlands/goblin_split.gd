@@ -474,7 +474,7 @@ func holds(t: Vector2i) -> bool:
 
 ## The two ends of the line, where the gangs leave everybody alone (tiles): the market, and the ways into Hollowoak Forest.
 func quiet() -> Array:
-	return [Deal.market(map)] + forest_ways()
+	return [Deal.market(map), Deal.far_end(map)] + forest_ways()
 
 
 ## (The joined land says where they are; none until it does.)

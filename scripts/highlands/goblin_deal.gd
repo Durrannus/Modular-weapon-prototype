@@ -55,6 +55,17 @@ static func market(map: LandMap) -> Vector2:
 	return Vector2(map.sites["scrapyard"]["gate"]) + Vector2(0.5, 0.5) if map.sites.has("scrapyard") else Vector2(cave().x, float(map.region.end.y))
 
 
+## The line's other end (tiles): where it leaves the land, whichever side of the map that is. The main way into Hollowoak Forest is
+## there (Darren, 31 December 2026: "I want it exact opposite to market"), so nobody camps by it, whether the forest is there yet or not.
+static func far_end(map: LandMap) -> Vector2:
+	var way := along(map)
+	var steps := INF
+	for k in 2:
+		if absf(way[k]) > 0.001:
+			steps = minf(steps, ((float(map.region.end[k]) if way[k] > 0.0 else float(map.region.position[k])) - cave()[k]) / way[k])
+	return cave() + way * steps
+
+
 ## Which way the line runs: from the market through the cave.
 static func along(map: LandMap) -> Vector2:
 	return (cave() - market(map)).normalized()
@@ -81,14 +92,15 @@ static func bands(plan: Array) -> Array:
 
 ## The camps after the split: {"camps": [{"band": its place in the plan, or -1 for a new one, "pocket", "side": "brute" or "shaman",
 ## "king", "stubborn"}], "moved": [[a group of the moor's creatures, its new pocket]]}. `clear`: is this place (tiles, and how far round
-## it) free of what players have built and stored? `quiet`: more places like the market with nobody's camp near them (tiles).
+## it) free of what players have built and stored? `quiet`: more places like the
+## line's two ends, with nobody's camp near them (tiles).
 static func deal(map: LandMap, plan: Array, clear: Callable, quiet := []) -> Dictionary:
 	var left := bands(plan)
 	var places_ := places(map, clear)
 	var away: Array = plan.filter(func(g): return str(g.get("site", "")) in ["roost", "quarry", "watchpost", "scrapyard"]).map(func(g): return g["home"])
 	var camps: Array = []
 	var gang := maxi(ceili(left.size() * 0.5), LEAST)
-	var hubs: Array = [market(map)] + quiet
+	var hubs: Array = [market(map), far_end(map)] + quiet
 	for part in [-1, 1]:
 		var side := "brute" if part < 0 else "shaman"
 		var its := places_.filter(func(k): return _part(map, k) == part and _nearest(map.pockets[k]["at"], hubs) >= HUB)

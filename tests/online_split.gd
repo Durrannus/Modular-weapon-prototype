@@ -75,9 +75,10 @@ func _camp(side: String, feels: Dictionary, mood: String, king := false) -> void
 	await _order(["test_split_away", feels])
 	await _rest(90)
 	await _order(["test_split_go", side, king])
-	await _rest(60)
+	await _rest(150)                 # (one group a quarter second comes onto the land, the nearest first)
 	var what := "%s %s%s" % [mood, "red" if side == "brute" else "blue", " king" if king else ""]
 	if at_.is_empty() or at_["mood"] != mood or not g.foes.packs.has(at_["band"]):
+		print("[%s] %s: %s" % [role, what, at_])
 		_count(what + " camp not done")
 		return
 	var pack = g.foes.packs[at_["band"]]
@@ -110,6 +111,7 @@ func _market() -> void:
 		_count("the market not done")
 		return
 	var said := []
+	var part: String = m.stalls["barrel"]["goods"].wares()[0]      # (both ask for the same one, and only the first gets it)
 	var ask := func(what: String, whose: String, item: String):
 		Net.act(g.split, what, me, [whose, item], func(why): said.append(str(why)))
 	await _visit("Trade", 200)
@@ -117,7 +119,7 @@ func _market() -> void:
 	await _rest(20)
 	g.split.stall.close()
 	ask.call("buy", "kegs", "goblin_keg")
-	ask.call("buy", "barrel", m.stalls["barrel"]["goods"].wares()[0])
+	ask.call("buy", "barrel", part)
 	ask.call("sell", "hides", "hide_small")
 	ask.call("buy", "peddler", "oak_wood")
 	ask.call("buy", "maps", "goblin_mark")
@@ -186,11 +188,12 @@ func _ordered(i: int, cmd: Array) -> bool:
 	match str(cmd[0]):
 		"test_split_fall":
 			g.scenes.on = false
+			g.crown.twice_out = true         # (his rings have been picked up)
 			g.crown.beaten = 1
-		"test_split_away":                # (far from every camp but the market's, so that they may all change)
+		"test_split_away":                # (in the safe hills, far from every camp, so that they may all change)
 			for side in cmd[1]:
 				g.split.feels[side] = int(cmd[1][side])
-			_both_to(g.crown.gate_feet() + Vector2(0, 60))
+			_both_to(Nav.middle_of(g.map.spawn))
 		"test_split_go":
 			at_ = {}
 			for c in g.split.camps:
@@ -206,6 +209,7 @@ func _ordered(i: int, cmd: Array) -> bool:
 		"test_split_end":
 			var pack = g.foes.packs.get(int(cmd[1]))
 			for e in pack.living() if pack != null else []:
+				e.warded = 0.0           # (a shaman's ward would take the blow)
 				e.last_hit_by = g.players[0]
 				e.take_hit(e.max_hp * 40.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		"test_split_far":

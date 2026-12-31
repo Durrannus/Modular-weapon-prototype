@@ -129,6 +129,9 @@ func _deals() -> void:
 		var taken := camps.map(func(c): return c["pocket"])
 		_check(taken.all(func(k): return taken.count(k) == 1) and camps.all(func(c): return at.call(c).distance_to(Deal.cave()) >= Deal.NEAR and str(map.pockets[c["pocket"]].get("site", "")) == "") \
 			and camps.all(func(c): return at.call(c).distance_to(gate) >= Deal.HUB), "  no two in one place, none in the safe hills, a named place or by the market")
+		var end := Deal.far_end(map)
+		_check(absf(Deal.aside(map, end)) < 0.01 and (end - Deal.cave()).dot(Deal.along(map)) > 60.0 and Rect2(map.region).grow(0.5).has_point(end) and camps.all(func(c): return at.call(c).distance_to(end) >= Deal.HUB),
+			"  nor where the line leaves the land, opposite the market (%s)" % end)
 		_check(str(plan) == before and str(Deal.deal(map, FoePlan.make(map), func(_at, _r): return true)) == str(out), "  and it is the same every time it is asked")
 		var way: Vector2 = at.call(camps[2])
 		_check(Deal.deal(map, plan, func(_at, _r): return true, [way])["camps"].all(func(c): return at.call(c).distance_to(way) >= Deal.HUB), "  nor any by a way into the forest")
