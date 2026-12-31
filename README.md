@@ -1257,7 +1257,7 @@ Darren, 31 December: "Yes can we also get a hoe and the ability to craft a water
 
 **Two players** work one farm: whoever is first gets the plant, and both see every tile the same. Beds are saved with the world, the water in the can with the character. A world from before has no beds, and nothing in it changes.
 
-**For now** the two forest people live in the lab's forest, so there you get the hoe, a can and everything else to try it with (Pause > Lab > Hollowoak Forest > Walk a new forest). In your own world the lab's page "The wee farm" gives a hoe, a can and seeds, and can make everything grow faster.
+**To try it at once:** the lab's page "Inventory", "The wee farm", gives a hoe, a can and seeds, and can make everything grow faster. The lab's own forest (Pause > Lab > Hollowoak Forest > Walk a new forest) has both forest people near its beginning.
 
 **No rockslide comes down on earth somebody has dug.**
 
