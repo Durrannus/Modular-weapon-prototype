@@ -320,6 +320,8 @@ func fell(i: int, at: Vector2) -> void:
 	purse.coins -= lost_c
 	if lost_m > 0:
 		_marker(at, lost_m)
+		if "rival" in game and game.rival != null:
+			game.rival.dropped(i, markers.back())      # (a goblin may come for it: memory_rival.gd)
 	var who := "You fell" if players.size() == 1 else "Player %d fell" % (i + 1)
 	var whose := "you" if players.size() == 1 else "they"
 	if lost_m > 0 and lost_c > 0:

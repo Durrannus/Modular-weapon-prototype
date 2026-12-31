@@ -1071,6 +1071,7 @@ func _burn(delta: float) -> void:
 		if s > 0.0 and is_instance_valid(p):
 			var at: Vector2 = p.global_position / MAP_UNIT
 			now.append(Vector4(at.x, at.y, _burning[i].x, s))
+	now.append_array(LandLight.walking)
 	LandLight.carried = now
 
 

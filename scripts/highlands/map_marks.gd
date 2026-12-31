@@ -11,6 +11,7 @@ extends RefCounted
 ## Every picture here is a STAND-IN drawn from the letters below; every number and word is Claude's.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Art := preload("res://scripts/art.gd")
 const CracksPlan := preload("res://scripts/highlands/cracks_plan.gd")
 
 const INK := Color("#e8e4bc")
@@ -19,6 +20,9 @@ const EDGE := Color("#2a2030")
 const RED := Color("#a8483a")
 const BLUE := Color("#5f7fb4")
 const SIDE := 9                      # a mark's picture, its dark edge with it, in dots
+const WHOSE := ["memory", "smeller", "rival"]
+const FROM_WHOSE := 13.0             # dots between one of those and another mark, and how far it may be moved
+const WHOSE_ASIDE := 26.0
 const REACH := 4.0                   # how near the cursor must be
 const FROM_ICON := 12.5              # dots between a small mark's middle and a place's icon's ...
 const FROM_MARK := 9.0               # ... a waystone's or another small mark's
@@ -60,6 +64,11 @@ const LETTERS := {
 	"beacon": ["#.#.#.#", ".#####.", "..+++..", "..###..", "..#+#..", "..###..", ".#####."],
 	"burning": ["...#...", "..#.#..", "..###..", ".#####.", "..+++..", "..###..", ".#####."],
 	"grotto": ["..###..", ".#...#.", "#..+..#", "#.+++.#", "#+.+.+#", "#..+..#", "##...##"],
+	# (The Memory somebody dropped, the goblin who goes for it, and the one who has it: memory_rival.gd. `p`: that player's colour.)
+	# Bigger than the others, laid before them and drawn over everything, for it is these one opens the map for.
+	"memory": [".....#.....", ".....#.....", "....###....", "....#p#....", "..##ppp##..", "###ppppp###", "..##ppp##..", "....#p#....", "....###....", ".....#.....", ".....#....."],
+	"smeller": ["...........", "...#####...", "#.#######.#", "###########", ".#########.", ".##..#..##.", ".##..#..##.", "..#######..", "..#.....#..", "...#####...", "....###...."],
+	"rival": ["...ppppp...", "..ppppppp..", "#.ppppppp.#", "##ppppppp##", ".#########.", ".##..#..##.", ".##..#..##.", "..#######..", "..#.....#..", "...#####...", "....###...."],
 	"stash": ["...#...", "...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#."],
 }
 
@@ -77,15 +86,17 @@ var _key := []
 var _last: Array = []
 
 
-## A mark's picture.
-func picture(what: String) -> Texture2D:
-	if not _pics.has(what):
-		var img := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
-		var dots := {}                # a dot -> its ink
+## A mark's picture (`of`: the player whose colour it has).
+func picture(what: String, of := 0) -> Texture2D:
+	var key := what if not what in WHOSE else "%s %d" % [what, of]
+	if not _pics.has(key):
 		var rows: Array = LETTERS[what]
+		var side := maxi(rows.size() + 2, SIDE)
+		var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		var dots := {}                # a dot -> its ink
 		for y in rows.size():
 			for x in str(rows[y]).length():
-				var ink = {"#": INK, "+": DIM, "x": RED, "b": BLUE}.get(rows[y][x])
+				var ink = {"#": INK, "+": DIM, "x": RED, "b": BLUE, "p": Art.PLAYER_COLORS[of % Art.PLAYER_COLORS.size()]}.get(rows[y][x])
 				if ink != null:
 					dots[Vector2i(x + 1, y + 1)] = ink
 		for at: Vector2i in dots:
@@ -93,8 +104,8 @@ func picture(what: String) -> Texture2D:
 				img.set_pixelv(at + d, Color(EDGE, 0.8))
 		for at: Vector2i in dots:
 			img.set_pixelv(at, dots[at])
-		_pics[what] = ImageTexture.create_from_image(img)
-	return _pics[what]
+		_pics[key] = ImageTexture.create_from_image(img)
+	return _pics[key]
 
 
 ## What stands on the land for good, and where the goblins live: once, when it is first asked for.
@@ -224,7 +235,13 @@ func known() -> Array:
 	var split = game.split if game != null and "split" in game else null
 	if split != null and split.market != null:
 		out.append(["market_new" if split.market.anybody_new() else "market", split.quiet()[0]])
-	return out.filter(func(o): return charts.shows(int(o[1].x), int(o[1].y)))
+	return out.filter(func(o): return charts.shows(int(o[1].x), int(o[1].y))) + whose()
+
+
+## Dropped Memory and who is after it, wherever it is (memory_rival.gd): to a tile, so the map is not laid out afresh each step.
+func whose() -> Array:
+	var rival = game.rival if game != null and "rival" in game else null
+	return rival.marks().map(func(m): return [m[0], (m[1] as Vector2).floor(), m[2], m[3]]) if rival != null else []
 
 
 ## The small marks as the map's pins, clear of `big` (the places' pins, already where they are drawn). `l`: charts.gd's
@@ -237,31 +254,37 @@ func pins(big: Array, l: Array) -> Array:
 	_key = key
 	_last = []
 	var dest: Rect2 = l[0]
+	all = all.filter(func(o): return o[0] in WHOSE) + all.filter(func(o): return not o[0] in WHOSE)
 	for o in all:
 		var home: Vector2 = dest.position + ((o[1] as Vector2) - (l[1] as Rect2).position) * float(l[2])
 		if not dest.has_point(home):
 			continue
 		var yard: Array = big.filter(func(b): return str(b["id"]) == "scrapyard") if str(o[0]).begins_with("market") else []
-		var at: Vector2 = _clear(home, big, dest) if yard.is_empty() else ((yard[0]["at"] as Vector2) + BESIDE_YARD).round()
+		var at: Vector2 = _clear(home, big, dest, o[0] in WHOSE) if yard.is_empty() else ((yard[0]["at"] as Vector2) + BESIDE_YARD).round()
 		if at != Vector2.INF:
-			_last.append({"id": o[0], "text": TEXTS[o[0]], "at": at, "reach": REACH, "icon": false, "small": true})
+			_last.append({"id": o[0], "text": TEXTS[o[0]] if o.size() < 3 else o[2], "of": 0 if o.size() < 4 else o[3], "at": at, "reach": REACH, "icon": false, "small": true})
 	return _last
 
 
 ## The nearest spot to `home` that keeps clear of the big pins and the small ones laid already; INF: none near enough.
-func _clear(home: Vector2, big: Array, dest: Rect2) -> Vector2:
-	for r in int(ASIDE) + 1:
+func _clear(home: Vector2, big: Array, dest: Rect2, whose_ := false) -> Vector2:
+	for r in int(WHOSE_ASIDE if whose_ else ASIDE) + 1:
 		for n in 1 if r == 0 else 12:
 			var at := (home + Vector2(float(r), 0.0).rotated(TAU * float(n) / 12.0)).round()
 			if not dest.grow(-3.0).has_point(at):
 				continue
-			if big.all(func(b): return at.distance_to(b["at"]) >= (FROM_ICON if b["icon"] else FROM_MARK)) and _last.all(func(b): return at.distance_to(b["at"]) >= FROM_MARK):
+			if big.all(func(b): return at.distance_to(b["at"]) >= (FROM_ICON if b["icon"] else FROM_MARK)) and _last.all(func(b): return at.distance_to(b["at"]) >= (FROM_WHOSE if whose_ or b["id"] in WHOSE else FROM_MARK)):
 				return at
 	return Vector2.INF
 
 
+func _put(ci: CanvasItem, what: String, of: int, at: Vector2) -> void:
+	var pic := picture(what, of)
+	ci.draw_texture(pic, at.round() - (pic.get_size() * 0.5).floor())
+
+
 func draw(ci: CanvasItem, pin: Dictionary) -> void:
-	ci.draw_texture(picture(str(pin["id"])), (pin["at"] as Vector2) - Vector2(4, 4))
+	_put(ci, str(pin["id"]), int(pin.get("of", 0)), pin["at"])
 	if str(pin["id"]) == "market_new":
 		_glint(ci, (pin["at"] as Vector2) + Vector2(4, -4))
 

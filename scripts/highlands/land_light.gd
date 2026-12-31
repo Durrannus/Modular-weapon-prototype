@@ -94,6 +94,7 @@ static var on := true               # (a check can switch the light off, to comp
 ## those burning are now: x, y (the map's pixels), reach, strength (land_view.gd `_burn`).
 static var in_hand: PackedFloat32Array = []
 static var carried: PackedVector4Array = []
+static var walking: PackedVector4Array = []     # lights somebody else carries about, as `carried` (memory_rival.gd)
 static var extra: Array = []        # lights the map does not hold: [{x, y (art pixels), r, fire, night}]
 
 
@@ -170,6 +171,7 @@ static func reset() -> void:
 	extra = []
 	in_hand = []
 	carried = []
+	walking = []
 
 
 ## What the light of chunk (cx, cy) needs (worked out on the painting thread, beside the picture):

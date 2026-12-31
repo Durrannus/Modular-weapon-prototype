@@ -943,6 +943,11 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((c as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_cross(ci, at.round())
+	if ci == corner_marks:                 # (dropped Memory and the goblin after it: map_marks.gd `whose`)
+		for m in marks.whose():
+			var at: Vector2 = r.position + ((m[1] as Vector2) - top_left) * scale
+			if inside.grow(-4.0).has_point(at):
+				marks._put(ci, m[0], m[3], at)
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -1170,7 +1175,7 @@ func _draw_over() -> void:
 	var list := pins()
 	var on := pointed(list, point)
 	for pin in list:
-		if pin.has("small"):
+		if pin.has("small") and not pin["id"] in MapMarks.WHOSE:
 			marks.draw(over, pin)
 	for pin in list:
 		if pin["icon"]:
@@ -1178,6 +1183,9 @@ func _draw_over() -> void:
 		elif pin["id"] == "waystone":
 			_draw_stone(over, pin["at"], pin["text"] == "Waystone")
 	_draw_marks(over, dest, src.position, scale)
+	for pin in list:
+		if pin["id"] in MapMarks.WHOSE:
+			marks.draw(over, pin)
 	# What is pointed at: its name on a small slip.
 	if not on.is_empty():
 		var r := slip_rect(on)

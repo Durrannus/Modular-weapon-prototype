@@ -67,6 +67,7 @@ const Night := preload("res://scripts/highlands/night.gd")
 const Events := preload("res://scripts/highlands/events.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const GoblinSplit := preload("res://scripts/highlands/goblin_split.gd")
+const MemoryRival := preload("res://scripts/highlands/memory_rival.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
@@ -219,6 +220,7 @@ var delver                      # the Delver's perks (delver.gd)
 var sparks                      # the Forge Sparks (forge_sparks.gd)
 var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
+var rival                       # who takes the Memory that lies where somebody fell (memory_rival.gd)
 var split                       # the goblins after he has fallen: their camps, traders and two would-be kings (goblin_split.gd)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd)
 var crown_plan := {}            # where his Throne Room, the way to it and the gate are on this land (crown_plan.gd)
@@ -716,9 +718,24 @@ func _add_fillers() -> void:
 func _tick_fillers(delta: float) -> void:
 	if split != null:
 		split.tick(delta)
+	if rival != null:
+		rival.tick(delta)
 	for n in [streams, beacons, cracks, scenes]:
 		if n != null:
 			n.tick(delta)
+
+
+## Who takes the Memory you drop (memory_rival.gd): once it is known which goblins are whose.
+func _add_rival() -> void:
+	if levels == null or foes == null:
+		return
+	rival = MemoryRival.new()
+	rival.name = "Rival"
+	for k in ["map", "players", "foes", "levels"]:
+		rival.set(k, get(k))
+	rival.game = self
+	add_child(rival)
+	rival.setup(world_save.get("rival"))
 
 
 ## The goblins after Rattlecrown (goblin_split.gd): last of all, for it asks everything else whose ground is whose.
@@ -1193,6 +1210,7 @@ func _ready() -> void:
 	_who_has_what()
 	_add_open_things()
 	_add_split()
+	_add_rival()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_after_screen)
@@ -1569,6 +1587,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(errands.world_data(), true)
 	if split != null:
 		world_save.merge(split.world_data(), true)
+	if rival != null:
+		world_save.merge(rival.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER

@@ -1150,6 +1150,32 @@ Darren, 31 December, of how flowers should grow: "Can u think of a unique way of
 
 **How it is built.** `scripts/highlands/traces.gd` is the table and the rule; its head says how a mix is carried (it is the thing's own name with the plants after it, "swiftfoot=harebell+sloe", so slots, chests, saves and the online game needed nothing new). `mix_art.gd` colours the bottles and has the petals, `scripts/ui/brew_shelf.gd` is the heather on the stand. A bed's `left` and `touch` are in `farm.gd`; what a plant does is asked where it is felt, with `brews.gd` `much(i, plant)`. Checks: `tests/highlands_traces.gd`; two computers: `TEST=online_farm`.
 
+## Your rival, the goblin who takes the Memory you dropped (the second builder, 31 December)
+
+Darren, 31 December: "let's do the rival"; "Don't make it get stronger over time"; "Make all these new systems intuitive". The Game Bible has it in the Progression doc, "Memory rival".
+
+**What happens.** You fall and half the Memory you carry lies there, as before. It is safe until dark. As the night comes a goblin of the nearest band that is not your friend smells it and walks to it at his own pace, a minute and a half at the least. A line says so, and both maps show the Memory and him. Be there first and it is yours, and he turns round. If he is first he has it, and is **your rival**: a sash and cloth in your colour, a name ("Snig, who has your Memory" on the map), the Memory's light about him, an elite's health (220) and blow (15), and **one active rune of the weapon you fell with**, a goblin's size of it. He goes home and stands by his camp until somebody beats him. That gives back all he took and a quarter more, to whoever it was taken from, and leaves what an elite leaves. He never grows, and there is never more than one for each player.
+
+**Fair.** Only what lies on the open land is taken: never in the hills by the cave, in the Scrapyard, under the ground or where he can't walk to. The clock is the game's own. On his way he is a goblin like any other and minds nobody who does not hit him; beat him then and the Memory still lies there, safe until the next night. A friendly gang and the market's traders never come. A hit while his spear is up spoils his rune once; the next one goes through, so every fight shows it. A rune that wants room makes him spring back first.
+
+**Seen, done, answered** (Darren's rule). You see your Memory shining in the dark and a goblin's head going towards it on the map. You do what you know: get there first, or fight him. It says it worked: the head on the map puts on your colour if he has it, and when you beat him the Memory flies back to you and one line says how much.
+
+**How hard he is** (the test bot, careful, four fights with each weapon; every fight won):
+
+| Your metal, his rune | Sword | Bow | Hammer | Staff |
+|---|---|---|---|---|
+| Tin, Whirlwind | 30 s, 36 to 48 health lost | 34 s, 36 to 76 | 23 s, 36 to 46 | 30 s, 24 to 42 |
+| Copper, Hook | 24 s, 4 to 7 | 28 s, 18 to 55 | 30 s, 7 to 11 | 24 s, 11 to 22 |
+| Copper, Snipe | 26 s, 22 | 29 s, 44 to 66 | 25 s, 22 to 55 | 24 s, 33 |
+
+For comparison an elite brute in bronze: 20 to 30 s, 14 to 96 lost, and the bot lost to him twice each with the bow and the staff.
+
+**What is Claude's here:** every number and name; the minute and a half; that he minds nobody on his way; that a weapon without an active rune teaches him none; the spoilt rune; that the Memory of somebody who is not playing is left where its thief falls; that the Memory lights the ground a little by night; the pictures. **Kept small on purpose:** one thief, one fight, and he is gone. No ranks, nothing remembered. **Not made yet:** in Hollowoak Forest it is to be a wood elf (it needs the joined forest).
+
+**The pictures are stand-ins** (`tools/new_art/cut_rival.py` dyes the warrior's sheets for the four player colours; the marks on the map are drawn by code; his runes are the players' own pictures, duller).
+
+**How it is built.** `scripts/highlands/memory_rival.gd` (who comes, where he is, who has what; the world's one key "rival"), `scripts/foes/memory_goblin.gd` (him), `scripts/foes/goblin_runes.gd` (the twelve runes, a goblin's size); hooks in `levels.gd` (`fell`), `land_light.gd` (`walking`), `land_view.gd`, `map_marks.gd` and `charts.gd` (`WHOSE`), `highlands.gd`. Lab: "A goblin takes your Memory" (2: at once). Checks: `tests/highlands_rival.gd` (`only=night|first|takes|runes|fair|two|kept|split`); two computers: `TEST=online_rival tests/online_highlands.sh`; his duels: `DUEL_RUNE=whirlwind` with the bot's duels.
+
 ## The goblins split after Rattlecrown falls (the second builder, 31 December, version 177)
 
 Darren, 31 December: "The scrap yard gatehouse is the market now and from the market the world is split into two factions and at the other end is the entrance to hollowoak", "To re-do rattlecrown you go up to his main gate and blow the horn. The horn has to be sold in the market so you can re run it whenever you want", "if you kill more red faction than blue it makes them friendly vise versa", "Faction alliance slowly lowers if you haven't killed the other factions enemies recently", "I don't want the highlands to be just a big area with no fighting so they would become hostile again", "Yes and pip tells you how each faction currently feels about you". And of the market: "let's make the goblin market upgrade as the game goes on so the more areas you explore means more traders appear", "so it's worth coming back now and again to check the market", "The market doesn't belong to a faction and the goblins get stronger as the game goes on too".
@@ -5181,6 +5207,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The rival who takes your dropped Memory (31 December).** Darren's: that there is one, and that he never gets stronger. Claude's: every number and name, the minute and a half, the rune of your weapon, the quarter more, that a spoilt rune is only spoilt once, the light and the marks on the map. The whole list is in "Your rival".
 
 **The goblins' split (31 December).** Darren's: the two halves, one neutral market in the Scrapyard's Gatehouse across from Hollowoak, the horn sold there and blown at his gate, a gang warming as you beat its rivals and cooling with the days, Pip telling you, kings who are elite fights and no bosses. Claude's: every number, how wary and friendly ones behave, two camps a side that never warm, where the kings live and that another comes after five days, what a clash is and leaves, the market's prices. The whole list is in "The goblins split after Rattlecrown falls".
 

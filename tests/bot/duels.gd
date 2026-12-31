@@ -216,7 +216,8 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 		pack.turn("brute")
 		pack.step = int(OS.get_environment("DUEL_STEP"))
 	pack.neutral = mix[0].trim_suffix("_elite") in Make.CREATURES
-	var e = Make.make(mix[0])
+	var rune := OS.get_environment("DUEL_RUNE")          # (the goblin who has somebody's Memory, with this rune of theirs)
+	var e = Make.make(mix[0]) if rune == "" else (load("res://scripts/foes/memory_goblin.gd") as GDScript).new()
 	var at := _foe_spot(float(k) * 0.7)
 	pack.home = at
 	e.pack = pack
@@ -226,6 +227,8 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	e.facing = (spot - at).normalized()
 	g.foes.world.add_child(e)
 	pack.members.append(e)
+	if rune != "":
+		e.holds(0, rune)
 	for m in range(1, many):
 		var e2 = Make.make(mix[m % mix.size()])
 		var at2: Vector2 = _beside(at, float(m) * 2.1)
