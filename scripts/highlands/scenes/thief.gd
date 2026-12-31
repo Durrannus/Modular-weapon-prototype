@@ -5,7 +5,7 @@ extends "res://scripts/highlands/scenes/scene.gd"
 
 const Thief := preload("res://scripts/foes/thief.gd")
 
-const SACK := [["tin_bar", 2], ["potion", 1], ["leather", 2], ["coins", 18]]
+const SACK := [["tin_bar", 2], ["potion", 1], ["hide_small", 2], ["coins", 18]]
 const HOME := 70.0                   # this near his camp he is home
 
 var pack: Pack

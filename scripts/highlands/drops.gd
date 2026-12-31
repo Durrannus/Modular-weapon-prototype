@@ -78,10 +78,11 @@ var _looks := {}                   # look_of()'s memory
 
 ## Puts `n` of a thing on the ground at (or near) `where`: one drop, for whoever takes it. `walk`: a material that did
 ## not fit in a bag, which comes to whoever walks over it. `from` (looks only): where it is seen to hop out from.
-## Returns the drop ({} if there is nothing to drop).
+## Returns the drop ({} if there is nothing to drop). A thing this game does not know (out of an inventory, a chest or a
+## save) lies there like any other: it is never lost.
 func drop(item: String, n: int, where: Vector2, walk := false, from = null) -> Dictionary:
 	item = Bag.now(item)      # (an older stone's name: version 172)
-	if n <= 0 or not Rarity.known(item) or item == "coins":
+	if n <= 0 or item == "" or item == "coins":
 		return {}
 	var d := {"id": next_id, "item": item, "n": n, "at": _spot(where), "walk": walk, "born": clock, "from": from if from is Vector2 else where}
 	next_id += 1
@@ -386,15 +387,14 @@ func data() -> Array:
 	return out
 
 
-## And back. Anything this game does not know is passed over; a drop that would now lie in rock is moved to the nearest
-## open ground.
+## And back (coins never lie there); a drop that would now lie in rock is moved to the nearest open ground.
 func set_data(d) -> void:
 	for old in lying.duplicate():
 		_lift(old)
 	if not (d is Array):
 		return
 	for e in d:
-		if not (e is Dictionary) or not (e.get("item") is String) or not Rarity.known(e["item"]) or str(e["item"]) == "coins":
+		if not (e is Dictionary) or not (e.get("item") is String) or str(e["item"]) == "coins":
 			continue
 		var n := int(e.get("n", 1)) if (e.get("n", 1) is int or e.get("n", 1) is float) else 1
 		if n <= 0 or not ((e.get("x") is int or e.get("x") is float) and (e.get("y") is int or e.get("y") is float)):

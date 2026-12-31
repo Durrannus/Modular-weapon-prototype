@@ -1089,8 +1089,8 @@ func _mined() -> void:
 	var n_chests: int = loot.chests.size()
 	loot.set_mined(["x", 99999, null, -1])
 	_check(loot.mined.size() == 1, "chest numbers this land does not have are passed over")
-	loot.set_stores([5, {"x": "a"}, {"x": spot.x, "y": spot.y, "slots": [["crown", 1], ["tin_ore", 500], 7, ["coins", "lots"]]}])
-	_check(loot.chests.size() == n_chests + 1 and str(loot.left_in(loot.chests.size() - 1, 0)) == str([["tin_ore", Bag.stack_of("tin_ore")]]), "and storage is read as far as it makes sense (%s)" % str(loot.left_in(loot.chests.size() - 1, 0)))
+	loot.set_stores([5, {"x": "a"}, {"x": spot.x, "y": spot.y, "slots": [["crown", 1], ["tin_ore", 500], 7, ["coins", 5], ["wood", "lots"]]}])
+	_check(loot.chests.size() == n_chests + 1 and str(loot.left_in(loot.chests.size() - 1, 0)) == str([["crown", 1], ["tin_ore", Bag.stack_of("tin_ore")]]), "and storage is read as far as it makes sense, a thing this game does not know kept as it is (%s)" % str(loot.left_in(loot.chests.size() - 1, 0)))
 	await _leave(g)
 	Save.root = old_root
 
@@ -1139,10 +1139,10 @@ func _saved() -> void:
 	loot.set_opened(["x", 99999, -3, null])
 	_check(loot.opened.size() == 2, "chest numbers this land does not have are passed over")
 	loot.set_left({"x": [], "99999": [[["coins", 3]]], str(int(loot.chests[shut]["plan"]["id"])): [[["coins", 3]]], str(id): [[["coins", "lots"], ["crown", 1], ["tin_ore", 2], 7]]})
-	_check(not loot.has_left(shut, 0) and str(loot.left_in(k, 0)) == str([["tin_ore", 2]]), "and what an older save says is left in chests (a share for each player) is read as far as it makes sense: the first share that holds anything (%s)" % str(loot.left_in(k, 0)))
+	_check(not loot.has_left(shut, 0) and str(loot.left_in(k, 0)) == str([["crown", 1], ["tin_ore", 2]]), "and what an older save says is left in chests (a share for each player) is read as far as it makes sense: the first share that holds anything (%s)" % str(loot.left_in(k, 0)))
 	var rapier := SwingBuild.found_id("rapier", "rare", "bronze", 5)
 	loot.set_left({str(id): [["coins", 4], ["crown", 1], ["part:nothing_there_is:3", 1], [Rarity.part_thing(rapier), 1], ["part:ochre_sabre:5", 1], ["tin_ore", "x"], ["tin_ore", 1], 7]})
-	_check(str(loot.left_in(k, 0)) == str([["coins", 4], ["part:%s:0" % rapier, 1], ["part:ochre_sabre:5", 1], ["tin_ore", 1]]) and is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "a save since version 120 holds one set for the chest, a weapon part among its things (%s)" % str(loot.left_in(k, 0)))
+	_check(str(loot.left_in(k, 0)) == str([["coins", 4], ["crown", 1], ["part:nothing_there_is:3", 1], ["part:%s:0" % rapier, 1], ["part:ochre_sabre:5", 1], ["tin_ore", 1]]) and is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "a save since version 120 holds one set for the chest, a weapon part among its things, and what this game does not know (%s)" % str(loot.left_in(k, 0)))
 	_check(Rarity.part_of("part:ochre_sabre:5") == "copper_sabre" and Rarity.name_of("part:ochre_sabre:5") == "Copper Sabre", "(a part of version 120's that is retired, left in a chest, is the part it became: the Ochre Sabre a %s)" % Rarity.name_of("part:ochre_sabre:5"))
 	loot.set_purse_data(0, {"coins": "many", "memory": -5, "kept": ["crown", 3, "horn_body", "horn_bell"], "learned": ["bronze", 7, "gold"]})
 	_check(loot.purses[0].coins == coins and loot.purses[0].memory == 0 and loot.pieces_of(0) == ["horn_body", "horn_bell"] and g.tools.bag_of(0).count("horn_bell") == 1 and loot.purses[0].learned == ["bronze"],
@@ -2106,7 +2106,7 @@ func _ground() -> void:
 	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_mouthpiece") and str(data).contains("part:rapier~rare~bronze~5:0") and str(data).contains("tin_ore"),
 		"what lies on the ground is in the world's save (%s)" % [data])
 	var buttons: int = g.interactables.filter(func(it): return it.has("ink")).size()
-	drops.set_data(data + [{"item": "crown", "n": 1, "x": 0, "y": 0}, {"item": "tin_ore"}, 7, {"item": "coins", "n": 5, "x": 1, "y": 1}, {"item": "part:nope:1", "n": 1, "x": 4, "y": 4}])
+	drops.set_data(data + [{"item": "", "n": 1, "x": 0, "y": 0}, {"item": "tin_ore"}, 7, {"item": "coins", "n": 5, "x": 1, "y": 1}, {"item": 5, "n": 1, "x": 4, "y": 4}])
 	_check(str(drops.data()) == str(data) and g.interactables.filter(func(it): return it.has("ink")).size() == buttons, "read back as written (what makes no sense is passed over), with one button for each")
 	var world: Dictionary = g._world_now().duplicate(true)
 	await _leave(g)

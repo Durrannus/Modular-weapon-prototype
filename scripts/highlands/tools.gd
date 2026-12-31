@@ -480,7 +480,9 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 			h.items[n] = ""
 		var spare: Array = []
 		for n in hot.size():
-			var id := str(hot[n]) if str(hot[n]) in USABLE and not str(hot[n]) in h.items else ""
+			var id := Bag.now(str(hot[n]))      # (an older name: version 172)
+			if not id in USABLE or id in h.items:
+				id = ""
 			if n < h.items.size():
 				h.items[n] = id
 			elif id != "":
@@ -492,8 +494,8 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 	var places = d.get("places")
 	h.places = {}
 	for id in places if places is Dictionary else {}:
-		if str(id) in USABLE and (places[id] is int or places[id] is float):
-			h.places[str(id)] = int(places[id])
+		if Bag.now(str(id)) in USABLE and (places[id] is int or places[id] is float):
+			h.places[Bag.now(str(id))] = int(places[id])
 	if old:
 		h.slot = WEAPON_SLOT
 	elif d.get("tool") is int or d.get("tool") is float:

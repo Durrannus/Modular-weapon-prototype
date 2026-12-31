@@ -2075,7 +2075,7 @@ func _saved() -> void:
 	_check(int(bag.pack) == Bag.PACKS.size() - 1 and int(gear.kits[0].satchel) == 0, "a save that makes no sense: the backpack and satchel are ones there are")
 	_check(gear.has(0, "bandolier") and gear.has(0, "tinkers_thimble") and gear.kits[0].worn.size() == 2 and int(gear.kits[0].worn[1]["rot"]) == 0, "what fits where the save says is worn")
 	_check(bag.count("iron_bracer") == 1 and bag.count("field_rations") == 1, "what lies on another piece or over the edge is in the inventory, not lost")
-	_check(bag.count("crown_of_kings") == 0 and bag.count("thorn_charm") == 0, "(and what this game does not know, or cannot read, is left out)")
+	_check(bag.count("crown_of_kings") == 1 and bag.count("thorn_charm") == 0, "(what this game does not know is kept in the inventory since version 174; what it cannot read is left out)")
 	await _leave(g)
 	Save.root = old_root
 

@@ -374,6 +374,7 @@ godot --headless --path . -s tests/test_swing_build.gd                         #
 godot --headless --path . -s tests/code_shape.gd                               # no function longer or deeper than the limits ("-- baseline" writes the older ones down afresh)
 godot --headless --path . --fixed-fps 60 -s tests/feel_check.gd                # movement and swing feel
 godot --headless --path . --fixed-fps 60 -s tests/active_runes.gd              # Whirlwind, Leap and Ghostwield on their buttons (and Hook, the hammer's now, put on a sword by hand), the bands on them, that a held rune only starts on a full meter, and Weak Point
+godot --headless --path . --fixed-fps 60 -s tests/highlands_kept.gd            # nothing is lost by saving: one of every thing, everywhere a thing can lie, saved and opened twice; and every thing the game hands out has a name and a picture ("-- only=ids|round|names|strange")
 godot --headless --path . --fixed-fps 60 -s tests/blade_shapes.gd              # the six blade shapes: reach, what each move hits, each lean, damage a second
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd          # plays the whole cave with a sword
 godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- bow   # with a bow ("swap": takes the sword, swaps it for the bow after room 1)
@@ -606,6 +607,20 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Nothing is lost by saving (version 174, 31 December)
+
+- **A weapon part in a chest you put down is there when you play again.** Until now it was gone: it went in, the world's save held it, and it was thrown away when the world was opened. So it had been, by all signs, since parts came into the inventory with version 137. Parts at the forge, in the inventory, on the ground and in the land's own chests were never touched. What was lost before cannot be brought back: the save that would hold it has been written over since.
+- **The goblin thief's sack and the hounds' kill give small hides.** Version 173 gave two "leather" and two "small_hide", things that do not exist: no name, no picture, no use. Any of them in a save, wherever they lie, are small hides from now on, as many as there were.
+- **What this game does not know is kept**, wherever a save has it, and can be moved from place to place; what was worn goes into the inventory. It used to be thrown away out of chests and off the ground.
+
+**How it is built.** `Bag.saved(slot)` reads one slot of a save, under the thing's name of now; the inventory, the land's chests and the chests put down all go through it, where each had a list of its own of what there is. `Bag.RENAMED` holds the older names, and the ground, the bar and what somebody has ever held ask it too. `Drops.drop` takes a thing it does not know.
+
+**Checks.** `tests/highlands_kept.gd` puts one of every thing there is (99 things and 8 weapon parts: made, common, rare, epic, unique) into two players' inventories, chests put down, chests of the land's, on the ground, on the bar and on the body, saves, opens, saves and opens again, and wants the same things and numbers each time. It opens a save with the two wrong names in it, and one with things nobody knows. And it asks of all that the game's tables hand out, and of every thing written beside a number in the scripts, whether it has a name and a picture: those two were the only ones that did not. `tests/online_saves.gd`: both players put a part into one chest every round, and all of them are there in the next.
+
+### Choices made here that nobody has confirmed
+
+- That a thing this game does not know stays, though it shows no picture.
 
 ## Rock in front of a wall (the base building thread, 30 December, for version 173)
 
