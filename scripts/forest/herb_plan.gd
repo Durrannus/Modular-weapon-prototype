@@ -19,12 +19,15 @@ const LEAD := 32                       # the steps that lead there begin at leas
 const GAP := Vector2(0.675, 0.45)      # tiles from one pair of steps to the next: across the screen, and up or down it
 const SOFT := 6                        # a trail's corners are rounded over so many tiles to either side
 const SHORT := 13                      # a trail of fewer new tiles than this is not worth laying
+const BARE := 1.9                      # tiles of a trail with nothing to see on it, at most
+const WIDE := 3.0                      # tiles to either side that a trail looks for the middle of its way
+const THINS := 7.0                     # tiles from its end where a trail begins to thin out
 const SHY := 1.8                       # the steps end so far from the satchel
 const FOUR := [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
 const WAYS := ["e", "se", "s", "sw", "w", "nw", "n", "ne"]      # the pictures' eight ways, from east sunwise
 
 
-## {stands, lies (tiles), ring: {at, r}, trails: [[{piece, at, flip}, ...], ...], sprigs: the same}, or {} if this land has no hut or hideout.
+## {stands, lies (tiles), ring: {at, r}, trails: [[{piece, at, flip, strong: 0 to 1}, ...], ...], sprigs: the same}, or {} if this land has no hut or hideout.
 static func make(map) -> Dictionary:
 	var hut := place(map, "herbalist")
 	var den := place(map, "hideout")
@@ -143,32 +146,115 @@ static func _soft(map, tiles: Array) -> PackedVector2Array:
 	return out
 
 
+## That line, drawn over to the middle of the open way (a shortest walk hugs every corner, where boughs hide the ground).
+static func _midway(map, line: PackedVector2Array) -> PackedVector2Array:
+	var over := PackedFloat32Array()
+	var ways := PackedVector2Array()
+	for k in line.size():
+		var across := (line[mini(k + 3, line.size() - 1)] - line[maxi(k - 3, 0)]).normalized().orthogonal()
+		var room := [0.0, 0.0]
+		for side in 2:
+			while room[side] < WIDE and _is_seen(map, line[k] + across * (room[side] + 0.5) * (1.0 if side == 0 else -1.0)):
+				room[side] += 0.5
+		over.append(clampf((room[0] - room[1]) * 0.5, -1.4, 1.4))
+		ways.append(across)
+	var out := PackedVector2Array()
+	for k in line.size():
+		var n := mini(5, mini(k, line.size() - 1 - k))
+		var sum := 0.0
+		for j in range(k - n, k + n + 1):
+			sum += over[j]
+		var at := line[k] + ways[k] * sum / float(2 * n + 1)
+		out.append(at if _is_clear(map, at) else line[k])
+	return out
+
+
+## Is the ground there open and not behind a tree's boughs, which stand up over the two tiles north of it?
+static func _is_seen(map, at: Vector2) -> bool:
+	if not _is_clear(map, at):
+		return false
+	var t := Vector2i(at.floor())
+	return range(1, 3).all(func(d): return map.walkable(t.x, t.y + d) or map.kind(t.x, t.y + d) == map.WATER)
+
+
 static func _is_clear(map, at: Vector2) -> bool:
 	return [Vector2(-0.4, -0.3), Vector2(0.4, -0.3), Vector2(-0.4, 0.3), Vector2(0.4, 0.3)].all(func(o):
 		var t := Vector2i((at + o).floor())
 		return map.region.has_point(t) and map.walkable(t.x, t.y))
 
 
-## Two elves went this way, the one a little behind and beside the other: their steps, a pair at a time.
+## THREE ELVES SCURRIED THIS WAY, not a line of soldiers (the reviewer, of the first film: "like a railway line"). Two go side by
+## side, weaving, so they cross and drift apart; the third shows only here and there, a little aside. About a third of the steps
+## are missing, in clumps, and each is as strong as the ground takes it (`_takes`), so that the trail comes and goes and yet
+## never stops for more than BARE tiles. The last few before the fire thin out.
+## (The dice are thrown as often as before, whatever is laid, so that what comes after them stays where it was.)
 static func _steps(map, tiles: Array, dice: RandomNumberGenerator, shy: float) -> Array:
+	var line := _midway(map, _soft(map, tiles))
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([dice.randf(), dice.randf(), tiles.size()])
+	var laid: Array = []
+	for elf in 3:
+		laid.append_array(_scurry(map, line, own, elf, shy))
+	laid.sort_custom(func(a, b): return a["gone"] < b["gone"] or a["gone"] == b["gone"] and a["elf"] < b["elf"])
 	var out: Array = []
-	var line := _soft(map, tiles)
-	for elf in 2:
-		var wander := dice.randf() * TAU
-		var side := 0.34 if elf == 0 else -0.38
-		var due := 0.5 * elf                       # (in pairs)
-		for k in range(1, line.size()):
-			var way := line[mini(k + 2, line.size() - 1)] - line[maxi(k - 2, 0)]
-			var by := ((line[k] - line[k - 1]) / GAP).length()
-			var over := due + by
-			while due + by >= 1.0 and by > 0.0:
-				by -= 1.0 - due
-				due = 0.0
-				var at := line[k].lerp(line[k - 1], by / maxf(over, 0.001)) + way.normalized().orthogonal() * (side + 0.2 * sin(k * 0.31 + wander))
-				if way != Vector2.ZERO and _is_clear(map, at) and (shy == INF or line[line.size() - 1].distance_to(at) >= shy):
-					out.append({"piece": "steps_%s_%d" % [WAYS[posmod(roundi(way.angle() / (TAU / 8.0)), 8)], out.size() % 2], "at": at, "flip": false})
-			due += by
+	var last := 0.0
+	for s: Dictionary in laid:
+		if s["lost"] and s["gone"] - last < BARE:
+			continue
+		if (s["strong"] > 0.45 or s["lost"]) and _is_seen(map, s["at"]):
+			last = s["gone"]
+		if s["lost"]:
+			s["strong"] = maxf(s["strong"], 0.6)
+		out.append({"piece": "steps_%s_%d" % [s["way"], out.size() % 2], "at": s["at"], "flip": false, "strong": s["strong"]})
 	return out
+
+
+## One elf's steps along that line: [{at, way, strong, gone: tiles along the line, lost: not to be seen, elf}].
+static func _scurry(map, line: PackedVector2Array, own: RandomNumberGenerator, elf: int, shy: float) -> Array:
+	var out: Array = []
+	var weave := [own.randf() * TAU, own.randf() * TAU, own.randf_range(0.26, 0.36), own.randf_range(0.62, 0.86)]
+	var run := own.randi_range(4, 10) if elf < 2 else 0          # so many steps yet to be seen (over 0) or not (under)
+	var due := own.randf()
+	var before := Vector2.INF
+	for k in range(1, line.size()):
+		var way := (line[mini(k + 2, line.size() - 1)] - line[maxi(k - 2, 0)]).normalized()
+		var aside: float = 0.34 * sin(k * weave[2] + weave[0]) + 0.2 * sin(k * weave[3] + weave[1]) + (0.95 if elf == 2 else 0.0) * signf(sin(k * 0.11 + weave[0]))
+		var at := line[k] + way.orthogonal() * aside
+		if before == Vector2.INF:
+			before = at
+			continue
+		var by := ((at - before) / GAP).length()
+		due += by
+		if due >= 1.0 and by > 0.0:
+			due = own.randf_range(-0.22, 0.2)                    # (no two strides are the same)
+			run = (run - 1 if run > 1 else -own.randi_range(2, 4)) if run > 0 else run + 1 if run < -1 else own.randi_range(5, 11) if elf < 2 else own.randi_range(3, 6)
+			if elf == 2 and run == -1:
+				run = -own.randi_range(9, 20)
+			var left := line[line.size() - 1].distance_to(at)
+			var thin := 1.0 if shy == INF else clampf((left - shy) / THINS, 0.0, 1.0)
+			var lost := run < 0 or own.randf() > 0.35 + 0.65 * thin
+			if shy == INF:
+				lost = own.randf() < 0.12                       # (fresh from her door, on bare earth)
+			var foot := at + Vector2(own.randf_range(-0.07, 0.07), own.randf_range(-0.05, 0.05))
+			if way != Vector2.ZERO and _is_clear(map, foot) and left >= (0.0 if shy == INF else shy):
+				var to := at - before if at.distance_to(before) > 0.05 else way
+				out.append({"at": foot, "way": WAYS[posmod(roundi(to.angle() / (TAU / 8.0)), 8)], "gone": float(k), "lost": lost, "elf": elf,
+					"strong": _takes(map, foot) * own.randf_range(0.66, 1.0) * (0.55 + 0.45 * thin)})
+		before = at
+	return out
+
+
+## How well the ground there takes a step, 0 to 1: bare earth best, grass poorly, and by the water's edge the mud closes again.
+static func _takes(map, at: Vector2) -> float:
+	var bare := 0.0
+	for o in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+		var t := Vector2i((at + o).floor())
+		var k: int = map.kind(t.x, t.y)
+		if k == map.WATER:
+			return 0.3
+		var share := (1.0 - absf(at.x - t.x - 0.5)) * (1.0 - absf(at.y - t.y - 0.5))
+		bare += share if k == map.PATH else 0.0
+	return lerpf(0.72, 1.0, bare)
 
 
 ## Something of hers fell out here and there on the way.

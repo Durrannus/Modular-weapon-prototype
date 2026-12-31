@@ -127,8 +127,10 @@ func _land(n: int) -> void:
 	check(say + "it lies well inside her ring (%.1f of %.0f) and not in its middle" % [off, ring["r"]], off < ring["r"] - 3.0 and off > 3.0)
 	check(say + "the ring lies on the forest", Rect2(map.region).encloses(Rect2(ring["at"], Vector2.ZERO).grow(ring["r"])))
 	var trails: Array = its["trails"]
-	check(say + "steps at her door and at least one trail home", trails.size() >= 2 and trails[0].size() >= 10 and trails[1].size() >= 40)
+	check(say + "steps at her door and at least one trail home", trails.size() >= 2 and trails[0].size() >= 10 and trails[1].size() >= 26)
 	check(say + "every step and sprig is in the open", trails.all(func(t): return t.all(func(s): return open.call(s["at"]))) and its["sprigs"].all(func(s): return open.call(s["at"])))
+	var strong: Array = trails[1].map(func(s): return s["strong"])
+	check(say + "no two steps alike: from %.2f to %.2f" % [strong.min(), strong.max()], strong.max() - strong.min() > 0.3 and strong.max() > 0.6 and strong.max() <= 1.0)
 	check(say + "the first begins at her door", trails[0][0]["at"].distance_to(HerbPlan.place(map, "herbalist")["door"]) < 4.0)
 	check(say + "the last of them comes to the satchel", trails.slice(1, 2).all(func(t): return t.any(func(s): return s["at"].distance_to(its["lies"]) < 4.5)))
 	var gaps: Array = trails.slice(1).map(func(t): return _widest(t))
@@ -142,18 +144,15 @@ func _land(n: int) -> void:
 	check(say + "... and everybody else is who they were", var_to_str(bare.map(func(e): return [e["home"], e["members"]])) == var_to_str(plan.slice(0, -1).map(func(e): return [e["home"], e["members"]])))
 
 
-## The most tiles from any step to the nearest that comes after it (steps of two elves lie side by side).
+## The most tiles from any step that shows well to the next one further on (they lie in the order they were walked).
 static func _widest(trail: Array) -> float:
+	var clear := trail.filter(func(s): return s["strong"] > 0.4)
 	var most := 0.0
-	var half := []
-	for s in trail:
+	for i in clear.size() - 1:
 		var near := INF
-		for o in trail:
-			if o != s:
-				near = minf(near, s["at"].distance_to(o["at"]))
-		half.append(near)
-	for n in half:
-		most = maxf(most, n)
+		for j in range(i + 1, clear.size()):
+			near = minf(near, clear[i]["at"].distance_to(clear[j]["at"]))
+		most = maxf(most, near)
 	return most
 
 

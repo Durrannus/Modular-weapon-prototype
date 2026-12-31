@@ -319,4 +319,4 @@ class Steps extends Node2D:
 			var its: Dictionary = book[s["piece"]]
 			var r: Array = its["rect"]
 			draw_set_transform((s["at"] * TILE - position).round(), 0.0, Vector2(-UNIT if s["flip"] else UNIT, UNIT))
-			draw_texture_rect_region(sheet, Rect2(-Vector2(its["foot"][0], its["foot"][1]), Vector2(r[2], r[3])), Rect2(r[0], r[1], r[2], r[3]))
+			draw_texture_rect_region(sheet, Rect2(-Vector2(its["foot"][0], its["foot"][1]), Vector2(r[2], r[3])), Rect2(r[0], r[1], r[2], r[3]), Color(1, 1, 1, s.get("strong", 1.0)))
