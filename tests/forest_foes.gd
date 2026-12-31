@@ -11,6 +11,7 @@ const Ills := preload("res://scripts/forest/foes/ills.gd")
 const Stump := preload("res://scripts/forest/foes/walking_stump.gd")
 const Grabber := preload("res://scripts/forest/foes/root_grabber.gd")
 const Elf := preload("res://scripts/forest/foes/wood_elf.gd")
+const Charts := preload("res://scripts/forest/forest_charts.gd")
 const Sim := preload("res://scripts/sim.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const TILE := 32.0
@@ -90,6 +91,7 @@ func _who_lives_where() -> void:
 		check("... all three kinds in it, 20 to 45 groups", kinds.size() == 3 and plan.size() >= 20 and plan.size() <= 45)
 		var pegs: Array = plan.filter(func(e): return not e["spot"].is_empty())
 		check("... most at the land's own pegs for a fight", pegs.all(func(e): return e["spot"]["kind"] == "fight") and pegs.size() >= plan.size() - 5)
+		check("... the map has words for every band", plan.all(func(e): return Charts.WHO.has(e["band"])) and Charts.WHO.size() == Plan.BANDS.size())
 		check("... nobody within 10 tiles of a way in", plan.all(func(e): return e["home"].distance_to(map.spawn) > 10.0))
 		var alike := 0
 		for n in range(1, pegs.size()):
@@ -98,6 +100,10 @@ func _who_lives_where() -> void:
 			alike += int(beside[0]["band"] == pegs[n]["band"])
 		check("... hardly ever the same as its neighbour (%d of %d)" % [alike, pegs.size()], alike <= 2)
 	var shut: Array = g.foes.plan.filter(func(e): return g.foes.nav.steps(g.map.spawn * TILE, _middle(e["home"])) < 0)
+	# (A peg for a fight on the Highlands' edge has nobody yet: it still says only "A fight".)
+	var said: Array = g.charts.pins().map(func(q): return q["text"]).filter(func(q): return q.begins_with("A fight: "))
+	var lived: int = g.map.spots.filter(func(s): return s.has("lives")).size()
+	check("the map says who waits at each fight (%d of %d)" % [said.size(), lived], lived > 20 and said.size() == lived)
 	check("everybody can be walked to (%s)" % str(shut.map(func(e): return e["home"])), shut.is_empty())
 
 

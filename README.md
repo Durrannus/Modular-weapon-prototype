@@ -1001,7 +1001,7 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
-## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December)
+## Hollowoak Forest, its woods, roots, trees and small sites (the places builder, 30 December, for version 174)
 
 Darren, 30 December, after walking in it: "Ok let's start the hollowoak getting built", "I liked how it felt and looked so let's get going with it, I will change as we go but it's a great start". It is still a test world of its own (Pause > Lab > Hollowoak Forest) and still never saved. No enemies yet.
 
@@ -1023,7 +1023,7 @@ The mushroom says nothing over your head (Darren's rule of 30 December, less hel
 
 **How it is built.** `forest_roots.gd`, `forest_sites.gd` and `forest_trees.gd` lay them (dice of their own, so a forest's shape stays as it was walked), `forest_finds.gd` is what can be done, `forest_tools.gd` the felling, `forest_cover.gd` fills the woods. Checks: `tests/forest.gd`, `tests/forest_finds.gd`, `tests/highlands_tools.gd`. Numbers: Lab > Players > "Hollowoak Forest: roots, honey, mushrooms" and "Tools".
 
-## Hollowoak Forest, its ore, its wood and its plants (the places builder, 30 December)
+## Hollowoak Forest, its ore, its wood and its plants (the places builder, 30 December, for version 174)
 
 The forest's next piece after Darren's "let's get going with it". Still a test world of its own (Pause > Lab > Hollowoak Forest), still never saved, still nobody to fight.
 
@@ -1045,7 +1045,7 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
 
-## Hollowoak Forest's first three enemies (the second builder, 30 December)
+## Hollowoak Forest's first three enemies (the second builder, 30 December, for version 174)
 
 Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies", "No stand ins are good" (their art) and, once the attacks were written down, "Yep I will try and see, enemies look is good enough for now until we temake". So these are three of the forest's twelve to fight and judge, in the test world (Pause > Lab > Hollowoak Forest). How each fights is in the Bible, the forest's tab, "How each forest enemy attacks". No marks on the ground and no words over heads: the wind-up is the warning.
 
@@ -1058,6 +1058,8 @@ Darren, 30 December: "We don't have the enemies attacks etc? Like normal enemies
 (As everywhere, an ordinary enemy's blow lands for a fifth more than its own number: `foe_harm.gd`.)
 
 **Who lives where.** At the pegs the land already had for a fight, so the way to the Hollow Oak keeps its "always something round the corner": about 30 groups a forest. Stumps in the bog and the thorns, roots in the old woods, elves among the ferns, mixed groups deeper in, never the same as the two nearest. Three elves lie by traps and two on the way into their camp. The camp itself is left empty for its own fight. The same forest always has the same enemies; the dead come back after a day and a night, and nothing of it is saved.
+
+**The map says who waits at each fight** ("A fight: a walking stump"), so one kind can be picked to try, and a press a little beside the dot puts you there. That is for this test world only: in the real game the forest's map will be blank on the first day. Claude's.
 
 **In deep shade they are dark too**: hidden, as dark as the ground and the leaves there, so a heap or a stump passes for the forest's own; up and fighting, dimmed by about a third, so the wind-up still shows.
 

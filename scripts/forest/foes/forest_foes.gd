@@ -22,6 +22,7 @@ func plan_for(map_) -> void:
 	plan = ForestPlan.make(map) if ON > 0 else []
 	for g in plan:
 		g["spot"]["lives"] = true
+		g["spot"]["band"] = g["band"]      # (the map says who: forest_charts.gd)
 
 
 func setup() -> void:
