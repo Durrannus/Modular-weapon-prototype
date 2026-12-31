@@ -34,6 +34,7 @@ var world: Node2D
 var solid                                       # what stops you (the Highlands' land_solid.gd): told when the land changes
 var rig
 var players: Array = []
+var light                                       # the Highlands' view, where it is part of a world: every light and the time of day come from there (land_view.gd `invite`)
 var made: Ready                                  # its pictures, where somebody got them ready beforehand (highlands/biomes.gd)
 var looks: Looks
 var things: Things
@@ -41,7 +42,7 @@ var ground: Polygon2D
 var _known := {}                                # chunk -> what grows there (forest_looks.gd `things_in`), once it is worked out
 var _asked := {}                                # the chunks the thread is at, and ...
 var _task := -1                                 # ... its number (-1: none)
-var chunks := {}                                # chunk -> {node, tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
+var chunks := {}                                # chunk -> {node, (in a world: at, sprite: its ground, things: what stands on it, for the light,) tall: [[a sprite somebody can be behind, "leaves" or "rect", the thing it is part of]]}
 
 
 func _ready() -> void:
@@ -59,14 +60,18 @@ func _ready() -> void:
 	ground.uv = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	var white := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGB8))
 	ground.texture = white
-	made.material.set_shader_parameter("tiles", Vector2(map.region.size))
+	made.material.set_shader_parameter("land", Vector2(map.region.size))
+	if light != null:
+		made.material.set_shader_parameter("parted", true)
+		made.material.set_shader_parameter("corner", Vector2(map.region.position) * 40.0)
 	if map.joined:
 		var px := map.region.position * 40
-		made.material.set_shader_parameter("origin", Vector2(posmod(px.x, 512), posmod(px.y, 512)))
+		made.material.set_shader_parameter("laid_from", Vector2(posmod(px.x, 512), posmod(px.y, 512)))
 		made.material.set_shader_parameter("seam", SEAM)
 		made.material.set_shader_parameter("black", Vector3(BLACK.r, BLACK.g, BLACK.b))
 		add_child(_rim(box))
 	ground.material = made.material
+	ground.visible = light == null       # (in a world it is drawn a chunk at a time, with the light that lies there: `_ground`)
 	add_child(ground)
 	stand_round(1 << 30)
 
@@ -118,6 +123,9 @@ func stand_round(most: int) -> void:
 	for c: Vector2i in chunks.keys():
 		if not want.has(c):
 			chunks[c]["node"].queue_free()
+			if light != null:
+				light.let_go(c)
+				chunks[c]["sprite"].queue_free()
 			chunks.erase(c)
 	_take()
 	var now := _chunks_of(see)
@@ -173,7 +181,7 @@ func jumped() -> void:
 func _stand(c: Vector2i) -> Dictionary:
 	var node := Node2D.new()
 	node.y_sort_enabled = true
-	var out := {"node": node, "tall": []}
+	var out := {"node": node, "tall": [], "at": c, "things": []}
 	if not _known.has(c):
 		_known[c] = looks.things_in(c)
 	for t in _known[c]:
@@ -183,11 +191,29 @@ func _stand(c: Vector2i) -> Dictionary:
 	for t in map.things_in(c.x, c.y):
 		_add(out, stand_thing(t))
 	world.add_child(node)
+	if light != null:
+		out["sprite"] = _ground(c)
+		light.invite(out)
 	return out
+
+
+## The ground of one chunk, which takes the light's numbers (the pictures it is made of are the same for all).
+func _ground(c: Vector2i) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = ground.texture
+	s.centered = false
+	s.scale = Vector2(TILE * CHUNK, TILE * CHUNK)
+	s.position = Vector2(c) * TILE * CHUNK
+	s.material = made.material.duplicate()
+	add_child(s)
+	return s
 
 
 func _add(to: Dictionary, s: Node2D) -> void:
 	to["node"].add_child(s)
+	to["things"].append(s)
+	if to.has("light"):
+		light._tint_thing(s)
 	if s.has_node("Leaves"):
 		to["tall"].append([s.get_node("Leaves"), "leaves", s])
 	if s.has_node("Body") and looks.book[s.get_meta("piece")]["rect"][3] > TALL and not looks.book[s.get_meta("piece")].get("flat", false):
@@ -196,6 +222,7 @@ func _add(to: Dictionary, s: Node2D) -> void:
 
 func _drop(from: Dictionary, s: Node2D) -> void:
 	from["tall"] = from["tall"].filter(func(p): return p[2] != s)
+	from["things"].erase(s)
 	s.queue_free()
 
 
@@ -261,6 +288,9 @@ func things_changed(foot: Vector2) -> void:
 
 ## A tile lets people through, or stops them, as it did not before.
 func changed(tile: Vector2i, _soon := false) -> void:
+	if light != null:
+		light.changed(tile)
+		return
 	for y in [-1, 1]:
 		for x in [-1, 1]:
 			var c := (Vector2(tile + Vector2i(x, y)) / CHUNK).floor()

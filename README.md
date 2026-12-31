@@ -1017,6 +1017,30 @@ Darren, 28 December: "Can we start building the hollow oak area so we can see wh
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): how many of each thing there are and where; which places lie near which; the size of every place's ground; the ruin's nine halls; the pegs, their colours and words; that you cannot be hurt; that trees, thorns and walls over somebody go thin so that they can be seen; how dark the deep shade is. ALL its pictures are STAND-INS, the art thread's first go or borrowed from the Highlands.
 
+## Joining the forest to the world, step four, its life: everything in Hollowoak Forest works in your world (the places builder, 31 December)
+
+Until now the forest was a test land with rules of its own: a borrowed iron axe, chests that forgot they were opened, no night. **In your world it is a part of the land like any other.** Your own weapon, tools, pack, Memory and level go in with you, what you find there comes home with you, and what you do there is still done when you open the world again.
+
+**Your tools.** A pickaxe digs the iron and coal, an axe fells the trees, plants are gathered by hand, all with the same swings as in the Highlands. What doesn't fit in your pack falls to the ground. Iron ore, coal and oak wood give a little Memory, as tin, copper and wood do.
+
+**Something at every spot.** The test land had pegs with a strip of cloth where a find or a trap will be one day. In a world no spot is bare: about half hold a crate somebody left, a pile of cut wood or a rack with a hide, and the others a patch of herbs. The same thing never comes twice running. They stand in the open, or with their backs to the trees where a way is narrow, so they never block it.
+
+**Chests** are the Highlands' own: the same chest, the same screen, things you can leave in them. They hold iron ore where the Highlands' hold tin and copper. **Forge Sparks**: three lie in rooms shut in the rock, their light seeping through as in the Highlands, and one or two at the foot of an old tree. **Honey, the great mushroom, owls' hoards and ancient roots** work as they did; how the mushroom makes you feel is shown above the bar, beside a potion's. Ancient roots still need an iron axe, and nobody has one until iron can be worked.
+
+**Night.** The sun goes down over the forest as it does over the moor, and torches and lanterns light its ground, trees, rock and enemies, softly at the edges. The bear's cave and the hideout are dark by day too: bring a torch. The moor's hunting hounds, bats, rockslides and falling embers stay on the moor.
+
+**Its enemies** (walking stumps, root grabbers, wood elves) live at their spots, come back after a day and a night, see further and hit harder in the dark, and give Memory when they fall, as the Highlands' do. If you fall there, you wake at your cave.
+
+**Building.** Torches and lanterns can be put down in the forest, nothing else yet: "The roots run too deep here."
+
+**Your map** shows each of the forest's places, with its name, once you have seen it.
+
+**Two players** see and do all of it together, online too.
+
+**New check:** `tests/forest_life.gd`; for two players `tests/online_biomes.sh`.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the crates, wood, hides and herbs at the bare spots, how many and what is in them; what the chests hold; how many Forge Sparks, and that the forest has any; the Memory each enemy and each piece of ore, coal and oak gives; that the moor's hunters and events stay out; that only torches and lanterns can be put down there; the places' names on the map.
+
 ## Joining the forest to the world, step four, the land: the ways into Hollowoak Forest (the places builder, 31 December)
 
 Hollowoak Forest now lies above the Highlands' northern edge, behind Rattlecrown's Scrapyard, in every world, new or old. You walk in. **All of it is still switched off in the game** (`Biomes.ON`) until what lives and works in the forest works there too: that is the next batch.
@@ -5045,6 +5069,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Joining the forest to the world, step four, its life (31 December).** All Claude's: a crate (2 to 4 coins and one small thing), cut wood (3 to 5 oak), a rack (1 or 2 small hides) or herbs at every bare spot; the Highlands' chests there, with iron for their ore; five Forge Sparks or so; Memory: 12 for a walking stump, 9 for a wood elf, 2 for a root grabber, 1 for a piece of iron ore, coal or oak; the moor's hunting hounds, bats, rockslides and embers stay out of the forest; only torches and lanterns can be put down there ("The roots run too deep here"); its places on the map once seen.
 
 **Joining the forest to the world, step four, the land (31 December).** All Claude's: that the forest lies north of the Highlands, over the Scrapyard or, where that lies elsewhere, over the cave; two or three ways in, and where they come out; what lies along them (scouts, hounds, creatures, heaths, ore, chests, tarns, cairns), how often and how much; three rows of boulders that shut them until the forest is there, and stir while somebody waits; oaks on the rock beside the ways, fallen and drifting leaves, ferns, mushrooms and shade, thicker toward the forest (from 85 tiles off), and at least one oak where a way begins; the forest's colours on the map, its ragged edges there and the title "Hollowoak Forest"; that a world keeps its ways once somebody was within 40 tiles of one.
 

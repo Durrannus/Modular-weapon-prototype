@@ -47,6 +47,8 @@ func _init(map_: ForestMap, looks_: Looks) -> void:
 	for t in map.stood:
 		t["book"] = "#"                      # (the map's own entry: when its piece changes, forest_view.gd stands it anew)
 		_put(t["at"], t)
+	for f in map.little:
+		_put(f["stands"]["at"], f["stands"])
 	for h in map.herbs:
 		h["book"] = "#"
 		_put(h["at"], h)
@@ -92,7 +94,9 @@ func _spot(s: Dictionary) -> void:
 		"ancient", "site", "roots", "gather":
 			pass                             # (they stand there themselves)
 		"chest":
-			s["stands"] = {"book": "sites/sites", "piece": "chest", "flip": false}
+			if map.joined:
+				return                       # (in a world it is one of the Highlands' own: forest_life.gd)
+			s["stands"] = {"book": "sites/sites", "piece": "chest_open" if s.has("open") else "chest", "flip": false}
 			_put(at, s["stands"])
 		_:
 			if s["where"] != "pocket" and not s.has("lives") and not map.joined:      # (somebody lives there: foes/forest_plan.gd; and in a world there are no pegs)

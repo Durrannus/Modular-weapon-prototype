@@ -37,6 +37,7 @@ var label := PackedInt32Array()  # for every tile of the region: the stretch of 
 var parent := PackedInt32Array() # stretches that have grown together: each points at an older one it is joined to, or at itself
 var labels_ok := false           # false: not worked out yet, or no longer to be trusted (they are worked out again when next asked for)
 var labelled_ms := 0.0
+var looks = null                 # another biome's (forest_looks.gd): how deep the shade is where its own creatures stand (a look only)
 const LOOK := 6000               # when ground is shut, how many tiles are looked over to see whether a stretch came apart
 
 

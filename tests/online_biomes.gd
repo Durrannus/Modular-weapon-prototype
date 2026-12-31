@@ -1,7 +1,7 @@
 extends "res://tests/online_highlands.gd"
 ## Another biome laid while two play (scripts/highlands/biomes.gd): one goes near it and the other stays at home, one computer is
 ## much slower at laying it than the other, and it must be put in on the same tick on both; meanwhile one falls and is carried
-## off. Then both walk in it. tests/online_biomes.sh plays that, and again from the worlds as they were saved in the
+## off. Then both walk in it, dig, fell, gather, open and take what is there, and fight what lives there, each on their own and together. tests/online_biomes.sh plays that, and again from the worlds as they were saved in the
 ## middle and at the end: a friend who joins then has the same land.
 ##   mid=/file.json end=/file.json    (host) where to put the world as it stood half way in, and at the end
 ##   dawdle=12                        seconds this computer takes longer to lay it
@@ -85,13 +85,55 @@ func _life() -> void:
 	await _rest(120)
 	if not b["been"] or b["view"] == null or b["view"].chunks.is_empty():
 		print("FAIL: they were in it, and it is not known or not to be seen")
+	print("[%s] the forest's ground as laid: %d" % [role, _ground(box)])
+	await _deeds(its)
+	await _rest(120)
 	_write("end")
 	Net.command(["test_done"])
 	while not over and through.size() < g.players.size():
 		await _step()
 	over = true
-	print("[%s] the forest's ground: %d" % [role, _ground(box)])
+	print("[%s] the forest's ground as left: %d" % [role, _ground(box)])
 	_report(b["state"] == "here" and b["been"])
+
+
+## Each player's own work there (scripts/forest/forest_life.gd): every bit of it has to come out alike on both computers.
+func _deeds(its) -> void:
+	var ore: String = ["iron_ore", "coal"][me]
+	var t := _ore_face(its, ore)
+	if t != LandMap.NOWHERE:
+		await _go(Nav.middle_of(t + Vector2i(0, 2)))
+		if await _walk_to(Nav.middle_of(t + Vector2i(0, 1)), 6.0) and await _tool("pickaxe") and await _work(Nav.middle_of(t), func(): return not its.is_rock(t.x, t.y)):
+			_count("dug " + ore)
+	var trees: Array = its.things.filter(func(q): return str(q["n"]).begins_with("wood_oak") and range(1, 4).all(func(v): return g.foes.nav.is_free(LandMap.tile_at(q["x"], q["y"]) + Vector2i(0, v))))
+	var tree: Dictionary = trees[me * 3]
+	var foot := Vector2(tree["x"], tree["y"]) * 2.0
+	await _go(foot + Vector2(0, 3 * TILE))
+	if await _walk_to(foot + Vector2(0, TILE), 8.0) and await _tool("axe") and await _work(foot - Vector2(0, 8), func(): return not its.things.has(tree)):
+		_count("oaks felled")
+	for f in [its.little[me], its.little[4 + me]]:
+		await _go(f["stands"]["at"] * TILE + Vector2(0, TILE))
+		await _press(func(): return f.has("taken"))
+		_count("small things taken" if f.has("taken") else "small things NOT taken")
+	var c: Dictionary = g.loot.chests.filter(func(q): return its.region.has_point(q["plan"]["tile"]) and int(q["state"]) == 0)[me * 2]
+	await _go(Nav.middle_of(c["plan"]["tile"] + Vector2i(0, 2)))
+	await _chest()
+	var honey: Dictionary = its.small.filter(func(q): return q["kind"] == "honey" and not q["stands"].is_empty())[me]
+	await _go(honey["stands"]["at"] * TILE + Vector2(0, TILE))
+	await _press(func(): return honey.has("back"))
+	_count("honey taken" if honey.has("back") else "honey NOT taken")
+	await _go(_me().spawn_point)                          # (nothing of the forest about while they come together)
+	for weapon in ["sword", "bow"]:
+		await _fight(["forest"], weapon, true)
+
+
+## A tile of this ore that can be stood in front of.
+func _ore_face(its, item: String) -> Vector2i:
+	for y in range(its.region.position.y + 24, its.region.end.y - 30):
+		for x in range(its.region.position.x + 6, its.region.end.x - 6):
+			if its.is_rock(x, y) and not its.fixed(x, y) and its.ore_at(x, y) == item and range(1, 4).all(func(v): return g.foes.nav.is_free(Vector2i(x, y + v))):
+				return Vector2i(x, y)
+	return LandMap.NOWHERE
 
 
 func _ground(box: Rect2i) -> int:

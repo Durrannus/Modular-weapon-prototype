@@ -406,9 +406,7 @@ func dig(x: int, y: int) -> int:
 		return -1
 	var its = own_map(x, y)
 	if its != null:
-		var had: int = its.dig(x, y)
-		set_kind(x, y, its.kind(x, y))
-		return had
+		return its.dig(x, y)                 # (and what it does shows here: `follow`)
 	var was := kinds[key(x, y)]
 	if not rocky(was):
 		return -1
@@ -473,6 +471,10 @@ func veil_at(x: int, y: int) -> int:
 	return int(veil_of.get(key(x, y), -1))
 
 
+func _addable() -> Array:
+	return ADDABLE
+
+
 ## Lifts veil v: its tiles are what they really are again (a tile of it that was dug is too: its wall was only ever
 ## a veil), and what stood in it stands on the land again. False if there is no such veil or it was lifted already.
 func unveil(v: int) -> bool:
@@ -516,18 +518,22 @@ static func thing_key(t: Dictionary) -> int:
 
 ## A thing is taken off the land (a pine is felled, a boulder broken up).
 func remove_thing(t: Dictionary) -> void:
-	things.erase(t)
-	var key := chunk_of(int(t["x"]), int(t["y"]))
-	_take_out(_things_by_chunk, key, t)
 	var its = own_map(int(t["x"]) >> 4, int(t["y"]) >> 4)
 	if its != null:
 		its.remove_thing(t)
 		return
+	lift_thing(t)
 	if added.has(t):
 		added.erase(t)
 	else:
 		gone[thing_key(t)] = true
 		_taken[thing_key(t)] = t
+
+
+## ... and this alone, where another map remembers it.
+func lift_thing(t: Dictionary) -> void:
+	things.erase(t)
+	_take_out(_things_by_chunk, chunk_of(int(t["x"]), int(t["y"])), t)
 
 
 ## One number for a plant (a heather bush or a flower), from where its foot is, as for a thing.
@@ -622,13 +628,12 @@ func put_back(key: int) -> Dictionary:
 
 ## A thing is put on the land after the map was made (a stump where a pine stood).
 func add_thing(t: Dictionary) -> void:
-	things.append(t)
 	var its = own_map(int(t["x"]) >> 4, int(t["y"]) >> 4)
 	if its != null:
 		its.add_thing(t)
-	else:
-		added.append(t)
-	_put_in(_things_by_chunk, chunk_of(int(t["x"]), int(t["y"])), t)
+		return
+	stamp_thing(t)
+	added.append(t)
 
 
 ## A thing that belongs to the land but is put there after it is made, on every opening of the world (the Throne
@@ -765,7 +770,7 @@ func apply_changes(d) -> int:
 		seen_ore = now
 	if d.get("added") is Array:
 		for t in d["added"]:
-			if t is Dictionary and t.get("n") is String and str(t["n"]) in ADDABLE and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \
+			if t is Dictionary and t.get("n") is String and str(t["n"]) in _addable() and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \
 					and inside(int(t["x"]) >> 4, int(t["y"]) >> 4):
 				add_thing({"n": str(t["n"]), "x": int(t["x"]), "y": int(t["y"]), "f": bool(t.get("f", false))})
 			else:
@@ -839,6 +844,13 @@ func let_in(id: String, its: RefCounted) -> void:
 	for l: Dictionary in lands:
 		if l["id"] == id:
 			l["own"] = its
+	its.above = weakref(self)
+
+
+## A tile of another biome's ground is not what it was: its own map says so.
+func follow(its: RefCounted, i: int) -> void:
+	kinds[i] = its.kinds[i]
+	thick[i] = its.thick[i]
 
 
 ## Does the whole of chunk (cx, cy) lie on another biome's ground? (Its own view draws it, not the Highlands'. But the last row

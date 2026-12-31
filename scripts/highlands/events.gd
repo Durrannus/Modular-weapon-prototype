@@ -104,6 +104,9 @@ func _say(text: String) -> void:
 func _free(p) -> bool:
 	if not is_instance_valid(p) or p.is_down:
 		return false
+	var on := Nav.tile_of(p.global_position)
+	if map.own_map(on.x, on.y) != null:
+		return false                       # (no slides in another biome: they are the Highlands')
 	var crown = game.crown if game != null and "crown" in game else null
 	if crown != null and crown.fighting():
 		return false

@@ -275,6 +275,7 @@ var land                          # land_view.gd
 var players: Array = []
 var hands: Array = []             # a Hand per player
 var wear := {}                    # what has taken blows: key -> {hits, at, need, tile or thing}
+var guests: Array = []            # the tools of other biomes' ground (forest_tools.gd, put there by biomes.gd): there the same hands work by those rules (`_for`)
 var extras: Array = []            # what else a tool can strike (folk.gd's cage, loot.gd's chests): [{box: Rect2 (world units), can: Callable() -> bool, strike: Callable(i, at), tool: only that tool (optional)}]
 var clock := 0.0
 var dice := RandomNumberGenerator.new()
@@ -336,7 +337,7 @@ func _ready() -> void:
 	fx = fx_rules.get("sprites", {})
 	fell_sheet = Art.texture("highlands/painted/felling.png")
 	fell = Art.json("highlands/painted/felling.json") if fell_sheet != null else {}
-	for i in players.size():
+	for i in range(hands.size(), players.size()):
 		_add_hand(i)
 
 
@@ -576,7 +577,7 @@ func tick(delta: float, busy: bool) -> void:
 		if not inp.attack_held and h.swing < 0.0:
 			h.just_felled = -1      # (not in the swing still going on when the button comes up: it would strike the stump)
 		if h.swing < 0.0 and work:
-			_begin(p, h)
+			_for(p, p.aim_dir)._begin(p, h)
 		if h.swing < 0.0:
 			continue
 		if h.pause > 0.0:
@@ -586,10 +587,10 @@ func tick(delta: float, busy: bool) -> void:
 		h.swing += delta
 		if not h.struck and h.swing >= strike_at(h.length):
 			h.struck = true
-			_strike(i)
+			_for(p, h.dir)._strike(i)
 		if h.swing >= swing_of(h):
 			if work:
-				_begin(p, h)      # held down: the next swing follows at once, where you aim now
+				_for(p, p.aim_dir)._begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
 	Sfx.at = Vector2.INF
@@ -597,10 +598,30 @@ func tick(delta: float, busy: bool) -> void:
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
 		hands[i].shovel.tick(self, i, delta)
-	# What has not been struck for a while is whole again.
+	_forget()
+	for g in guests:
+		g.tick(delta, busy)
+
+
+## What has not been struck for a while is whole again.
+func _forget() -> void:
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
 			wear.erase(key)
+
+
+## Whose rules a tool of player p goes by, swung this way: another biome's, where what it reaches for lies on that one's ground.
+func _for(p, dir: Vector2) -> Node:
+	var at := Vector2i(((p.global_position + dir * REACH * 0.5) / TILE).floor())
+	for g in guests:
+		if (g.map.region as Rect2i).has_point(at):
+			return g
+	return self
+
+
+## Is player i's tool at work here, and not on another's ground?
+func _mine(i: int) -> bool:
+	return guests.is_empty() or _for(players[i], hands[i].dir) == self
 
 
 func _begin(p, h: Hand) -> void:
@@ -1399,6 +1420,8 @@ func grow_back() -> void:
 	for foot in map.grow_back():
 		land.changed(LandMap.tile_at((foot as Vector2i).x, (foot as Vector2i).y))
 	regrow_trees()
+	for g in guests:
+		g.grow_back()
 
 
 ## Buried ore near any player is seen from now on, and its ground painted again (version 133). Returns how many tiles.
@@ -2028,7 +2051,7 @@ func _draw() -> void:
 	var live := {}
 	for i in hands.size():
 		var h: Hand = hands[i]
-		if h.swing < 0.0 or h.target.is_empty() or h.target.get("fixed", false):
+		if h.swing < 0.0 or h.target.is_empty() or h.target.get("fixed", false) or not _mine(i):
 			continue
 		live[_wear_key(h.target)] = [h.target, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK]
 	if game != null and "delver" in game and game.delver != null:

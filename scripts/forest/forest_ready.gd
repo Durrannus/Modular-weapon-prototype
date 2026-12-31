@@ -35,12 +35,20 @@ func work(map: ForestMap, stop: Array = []) -> bool:
 	things = Things.new(map, looks)
 	if not stop.is_empty():
 		return false
-	for rel: String in ["forest/feet.png", NOISE] + things.sheets():
+	for rel: String in ["forest/feet.png", NOISE] + things.sheets() + _foes():
 		_pictures[rel] = Art.image(Art.ART_DIR + rel)
 		Breath.take()
 	_pictures["forest/trees.png"] = looks.sheet()
 	_layers = {"ground": _read(GROUNDS), "face": _read(FACES)}
 	return stop.is_empty()
+
+
+## Who lives there: their pictures are read here, too, or the first of a kind on the screen holds the game up.
+static func _foes() -> Array:
+	var out := {}
+	for who in Art.json("forest/foes.json").get("actors", {}).values():
+		out[str(who["sheet"])] = true
+	return out.keys()
 
 
 static func _read(names: Array) -> Array[Image]:

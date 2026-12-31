@@ -234,7 +234,7 @@ func spot() -> Vector2i:
 
 ## Is tile t open moor an ember may lie on: grown ground (no dug floor, nothing built), wide open, out of the snow?
 func lands(t: Vector2i) -> bool:
-	if not map.walkable(t.x, t.y) or map.veil_at(t.x, t.y) >= 0 or map.kind(t.x, t.y) == LandMap.FLOOR:
+	if map.own_map(t.x, t.y) != null or not map.walkable(t.x, t.y) or map.veil_at(t.x, t.y) >= 0 or map.kind(t.x, t.y) == LandMap.FLOOR:
 		return false
 	var n := 0
 	for j in range(-2, 3):

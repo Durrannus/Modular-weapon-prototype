@@ -101,6 +101,7 @@ const PLACE_NAMES := {
 }
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
+const Signs := preload("res://scripts/forest/forest_signs.gd")
 ## The whole map's frame, its paper (version 160), and how tall the slip with a name is.
 const FRAME := Rect2(8, 8, 624, 336)
 const PAPER := Rect2(19, 19, 602, 314)
@@ -410,7 +411,7 @@ func land_came(its, own: LandMap) -> void:
 	_dug = -1
 	_woods = its
 	_woods_map = own
-	_woods_dug = own.dug.size()
+	_woods_dug = 0                     # (what was dug and opened before is coloured at the next look)
 	var img := Image.create_from_data(its.box.size.x, its.box.size.y, false, Image.FORMAT_R8, its.codes)
 	_woods_tex = ImageTexture.create_from_image(img)
 	var colours := ImageTexture.create_from_image(its.colours())
@@ -422,11 +423,14 @@ func land_came(its, own: LandMap) -> void:
 
 ## What has been dug there since has the colour of what it is now.
 func _refresh_woods() -> void:
-	if _woods_map == null or _woods_map.dug.size() == _woods_dug:
+	if _woods_map == null or _woods_map.dug.size() + _woods_map.opened.size() == _woods_dug:
 		return
-	_woods_dug = _woods_map.dug.size()
+	_woods_dug = _woods_map.dug.size() + _woods_map.opened.size()
 	_dug = -1
-	for i: int in _woods_map.dug:
+	var tiles: Array = _woods_map.dug.keys()
+	for v in _woods_map.opened:
+		tiles.append_array(_woods_map.veils[int(v)]["tiles"])
+	for i: int in tiles:
 		var at: Vector2i = LandMap.tile(i) - _woods.box.position
 		_woods.codes[at.y * _woods.box.size.x + at.x] = _woods.in_world(_woods_map, i)
 	_woods_tex.update(Image.create_from_data(_woods.box.size.x, _woods.box.size.y, false, Image.FORMAT_R8, _woods.codes))
@@ -670,6 +674,9 @@ func pins() -> Array:
 	var deep: Dictionary = game.deep_plan if game != null and "deep_plan" in game else {}
 	if deep.get("ok", false) and shows(deep["front"].x, deep["front"].y):
 		add.call("deep", "Deep Quarry", Vector2(deep["front"]) + Vector2(0.5, 0.5), 8.0, true)
+	for p in _woods_map.places if _woods_map != null else []:       # (Hollowoak Forest's, by the same rule)
+		if shows(floori(p["at"].x), floori(p["at"].y)):
+			add.call(p["id"], p["name"], Vector2(p["at"]), 8.0, true)
 	var ways = game.waystones if game != null and "waystones" in game else null
 	if ways != null:
 		for m in ways.marks(true):
@@ -744,6 +751,9 @@ func _draw_icon(ci: CanvasItem, id: String, c: Vector2) -> void:
 	var cell := float(book.get("cell", 16))
 	var k: int = (book.get("order", []) as Array).find(id)
 	var tex: Texture2D = Art.texture(ICONS) if k >= 0 else null
+	if k < 0 and _woods_map != null:
+		k = (Art.json("forest/signs.json").get("order", []) as Array).find(Signs.SIGNS.get(id, id))
+		tex = Art.texture("forest/icons.png") if k >= 0 else null
 	if tex != null:
 		ci.draw_texture_rect_region(tex, Rect2(c - Vector2(cell, cell) * 0.5, Vector2(cell, cell)), Rect2(cell * float(k), 0.0, cell, cell))
 	else:

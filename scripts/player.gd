@@ -271,6 +271,7 @@ var turns_it := Callable()        # (rune's button) -> bool: it turns the wall i
 ## and walking at `burden` of your speed. Whoever hands it to you says so each tick.
 var hands_full := false
 var burden := 1.0
+var ailing := 1.0                    # the share of your pace that another biome's creatures and plants leave you (forest_life.gd says so each tick)
 var sunk := 0.0                      # how far they stand in water (world units): highlands/cold_water.gd
 
 ## Screen shake goes to the shared camera.
@@ -733,7 +734,7 @@ func _physics_process(delta: float) -> void:
 		move = _whirl_way()
 
 	# Walking: a few frames to get going and to stop, so it has weight without lag.
-	var speed: float = MOVE_SPEED * PACE * burden * quicker()
+	var speed: float = MOVE_SPEED * PACE * burden * ailing * quicker()
 	var target := move * speed
 	if hold_button >= 0:
 		target *= SwingBuild.LANCE_MOVE if _beaming() else HOLD_MOVE

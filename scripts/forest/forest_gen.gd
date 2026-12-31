@@ -16,6 +16,7 @@ const Sites := preload("res://scripts/forest/forest_sites.gd")
 const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Ores := preload("res://scripts/forest/forest_ores.gd")
 const Plants := preload("res://scripts/forest/forest_plants.gd")
+const Little := preload("res://scripts/forest/forest_little.gd")
 const Breath := preload("res://scripts/breath.gd")
 const W := Plan.W
 const H := Plan.H
@@ -59,7 +60,7 @@ func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways 
 	map.scrap = Rect2i(plan.scrap.position + corner, plan.scrap.size)
 	map.oak_keep = Rect2i(plan.keep.position + corner, plan.keep.size)
 	for step: Callable in [_lay_grounds, _open_up, roots.open, _close_in, roots.pinch, _tidy, Places.lay.bind(self), _wear_ways, _way_in, _shut_pockets,
-			roots.shut, Ores.lay.bind(self), _tell, _no_long_walks, roots.tell, sites.tell, Trees.lay.bind(self), Plants.lay.bind(self), map.index]:
+			roots.shut, Ores.lay.bind(self), _tell, _no_long_walks, roots.tell, sites.tell, Trees.lay.bind(self), Plants.lay.bind(self), _fill_spots, map.index]:
 		if not stop.is_empty():
 			return null
 		step.call()
@@ -67,6 +68,12 @@ func lay(seed_value: int, at := ForestMap.AREA.position, stop: Array = [], ways 
 	sites.gen = null           # (they and this hold each other: let go, or none of it is ever freed)
 	roots.gen = null
 	return map
+
+
+## In a world nothing waits for its turn with a peg: every bare spot holds some small thing.
+func _fill_spots() -> void:
+	if map.joined:
+		Little.lay(self)
 
 
 func _way_in() -> void:

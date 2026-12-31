@@ -1202,6 +1202,7 @@ func _ready() -> void:
 	_who_has_what()
 	_add_open_things()
 	biomes.edges()
+	biomes.enliven()                          # (a forest opened with the world: all it hangs its own on is there now)
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_after_screen)
@@ -2071,7 +2072,7 @@ func _physics_process(delta: float) -> void:
 	if sites != null:
 		sites.tick(delta)
 	_tick_fillers(delta)
-	biomes.tick()
+	biomes.tick(delta)
 	if errands != null:
 		errands.tick(delta)
 	if waystones != null:

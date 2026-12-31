@@ -8,6 +8,7 @@ extends "res://scripts/highlands/land_map.gd"
 const Breath := preload("res://scripts/breath.gd")
 const AREA := Rect2i(239, 200, 290, 355)       # the forest's own ground on the land's tiles while it is a land of its own (the lab's); in a world it lies where highlands/biomes.gd puts it
 const RIM := 3                                 # this near the edge of the forest's ground rock is never dug
+const STUMPS := ["wood_stump_oak", "wood_stump_grey"]        # what a felled tree leaves, all that a save may say was put here (forest_trees.gd)
 const ORES := ["", "iron_ore", "coal"]         # what a tile's ore gives, by `ores`
 
 ## What a tile's ground belongs to.
@@ -29,10 +30,12 @@ var stood: Array = []                 # the places' pieces and the ancient trees
 var roots: Array = []                 # ancient roots over a way: [{at, tiles they shut, stands: their entry in `stood`, cut, secret: the glade behind them or (-1, -1), holds}] (forest_roots.gd)
 var herbs: Array = []                 # what can be gathered: [{piece (as it stands now), grown, cut, item, at, flip, x, y (its foot in the map's pixels)}] (forest_plants.gd)
 var small: Array = []                 # the small sites: [{kind, at, stands: the entry in `stood` that changes, or {}}] (forest_sites.gd)
+var little: Array = []                # in a world: small things to take where nothing else is yet: [{kind, at, holds: [[thing, how many]], text, stands: {book, piece, at, flip}, left: the piece it leaves}] (forest_little.gd)
 var shades: Array = []                # deep shade: [{at, r}]
 var scorched := ""                    # the side that looks to the Ashen Fields: "left", "right" or "top"
 var scrap := Rect2i()                 # the Scrapyard's back, in the strip of the moor
 var joined := false                   # it is part of a world: the Highlands begin at its foot
+var above: WeakRef = null              # the whole land's map, once this one is part of a world (`let_in`): what is done to the ground here is done there, too
 var oak_keep := Rect2i()              # the ground kept for the inside of the Hollow Oak
 
 
@@ -74,7 +77,116 @@ func dig(x: int, y: int) -> int:
 	var was := super(x, y)
 	if was >= 0:
 		ores[key(x, y)] = 0
+		_tell([key(x, y)])
 	return was
+
+
+## The whole land's map, or null.
+func _whole() -> RefCounted:
+	return above.get_ref() if above != null else null
+
+
+func _tell(tiles: Array) -> void:
+	if _whole() != null:
+		for i in tiles:
+			_whole().follow(self, i)
+
+
+func remove_thing(t: Dictionary) -> void:
+	super(t)
+	if _whole() != null:
+		_whole().lift_thing(t)
+
+
+func add_thing(t: Dictionary) -> void:
+	super(t)
+	if _whole() != null:
+		_whole().stamp_thing(t)
+
+
+func put_back(k: int) -> Dictionary:
+	var t := super(k)
+	if _whole() != null and not t.is_empty():
+		_whole().stamp_thing(t)
+	return t
+
+
+func unveil(v: int) -> bool:
+	var was := super(v)
+	if was:
+		_tell(Array(veils[v]["tiles"]))
+	return was
+
+
+func _addable() -> Array:
+	return STUMPS
+
+
+# --- What a world's save keeps of it --------------------------------------------------------------------------------------
+
+## As the Highlands' (tiles, trees, plants), and what the forest has besides: the roots cut, the chests opened, the small sites taken
+## from and when each is ready again (-1: never). Each by the tile it is at.
+func changes() -> Dictionary:
+	var out := super()
+	out["cut"] = roots.filter(func(r): return r["cut"]).map(func(r): return _number(r["at"]))
+	out["chests"] = spots.filter(func(s): return s.has("open")).map(func(s): return _number(s["at"]))
+	out["sites"] = small.filter(func(q): return q.has("back")).map(func(q): return [_number(q["at"]), snappedf(q["back"], 0.1) if q["back"] < NEVER else -1.0])
+	out["little"] = little.filter(func(f): return f.has("taken")).map(func(f): return _number(f["at"]))
+	return out
+
+
+func apply_changes(d) -> int:
+	var odd := super(d)
+	if not d is Dictionary:
+		return odd
+	for i in dug:
+		ores[i] = 0
+	for h in herbs:
+		if is_picked(h["x"], h["y"]):
+			h["piece"] = h["cut"]
+	for k in roots.size():
+		if _numbers(d.get("cut")).has(_number(roots[k]["at"])):
+			cut_roots(k)
+	for s in spots:
+		if s["kind"] == "chest" and _numbers(d.get("chests")).has(_number(s["at"])):
+			s["open"] = true
+	for f in little:
+		if _numbers(d.get("little")).has(_number(f["at"])):
+			take_little(f)
+	for v in d["sites"] if d.get("sites") is Array else []:
+		if v is Array and v.size() == 2 and _numbers(v).size() == 2:
+			for q in small:
+				if _number(q["at"]) == int(v[0]) and not q["stands"].is_empty() and not q.has("back"):
+					empty(q, v[1] if v[1] >= 0.0 else NEVER)
+	return odd
+
+
+## One of the small things is taken, for good: what it leaves stands there, and where that is nothing the ground is free.
+func take_little(f: Dictionary) -> void:
+	f["taken"] = true
+	f["stands"]["piece"] = f["left"]
+	if f["left"] in ["", "chips"]:
+		var i := _number(f["at"])
+		thick[i] = CLEAR
+		_tell([i])
+
+
+## A small site has been taken from: it shows, and nothing is there until the world is `when` seconds old.
+func empty(q: Dictionary, when: float) -> void:
+	q["back"] = when
+	q["stands"]["piece"] = str(q["stands"]["piece"]) + "_bare"
+
+
+static func _number(at) -> int:
+	return key(floori(at.x), floori(at.y))
+
+
+static func _numbers(list) -> Dictionary:
+	var out := {}
+	for v in list if list is Array else []:
+		if v is int or v is float:
+			out[int(v)] = true
+	return out
 
 
 ## An axe has gone through roots `k`: the way is open from now on, and what is left of them stands at its sides.
@@ -85,6 +197,7 @@ func cut_roots(k: int) -> void:
 	r["cut"] = true
 	for t: Vector2i in r["tiles"]:
 		thick[key(t.x, t.y)] = CLEAR
+		_tell([key(t.x, t.y)])
 	r["stands"]["piece"] = str(r["stands"]["piece"]) + "_cut"
 
 

@@ -246,3 +246,60 @@ float by_hand(vec2 origin_at, vec2 p, vec2 foot, float climb, vec2 jit, float t,
 	}
 	return most;
 }
+
+// Three hard steps, with a one-pixel checker on the rim of each (the concept's bands3).
+float steps3(float v, vec2 w) {
+	float q = clamp(v, 0.0, 1.0) * 3.0;
+	float k = floor(q);
+	if (q - k > 0.82 && mod(w.x + w.y, 2.0) < 1.0) {
+		k += 1.0;
+	}
+	return min(k, 3.0) / 3.0;
+}
+
+// The dark under the hill at a point (0 out in the open, 1 the deepest), in steps. With hard rings (ring_soft 0): the
+// three bands of version 68, a checker where two meet. Soft (version 138, Darren: "we don't want it to be cut off
+// like the lantern was. We want to keep that for all lighting", and of a cave's way in, "it just gets cut off rather
+// than fading"): the bands' edges were straight lines across a tunnel's floor and through a lantern's pool, so the
+// dark now comes on like a pool goes out, in ring_steps steps dithered right into each other.
+float dark_steps(float v, vec2 w) {
+	if (ring_soft <= 0.0) {
+		return steps3(v, w);
+	}
+	// (Version 173: the steps are laid in the light's square root, twice as many, so they grow finer toward the dark. The
+	// deep keeps a tenth of the light, and there one even step's first dots stood on it as a line.)
+	float left = sqrt(1.0 - clamp(v, 0.0, 1.0)) * 2.0;
+	float t = dither_at(w);
+	left = (left < 1.0 ? in_steps(left, t) : 1.0 + in_steps(left - 1.0, t)) * 0.5;
+	return 1.0 - left * left;
+}
+
+// How much of a light's warmth the ground at a point takes: a dug or a cave's floor all of it, open ground less and less a tile
+// out from one, none further off (the tiles' green: 0 open, 0.16 floor, above that rock, which has no say). As
+// land_painter.gd `_ground_share`, near enough.
+float floor_share(vec2 at) {
+	vec2 q = at / 16.0 - 0.5 + PADT;
+	vec2 f = fract(q);
+	vec2 much = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		ivec2 o = ivec2(i & 1, i >> 1);
+		float g = texelFetch(tiles, clamp(ivec2(floor(q)) + o, ivec2(0), ivec2(31)), 0).g;
+		float k = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+		much += g > 0.25 ? vec2(0.0) : vec2(g > 0.08 ? k : 0.0, k);
+	}
+	return much.y > 0.0 ? much.x / much.y : 0.0;
+}
+
+// A lamp's warm light as the painter lays it into a dug floor (land_painter.gd LAMP_GAIN, LAMP_WARM and LAMP_ADD): what a
+// colour is multiplied by (`mul`) and what is added, for a light of this level (0 to 1). `soft`: a wall's face or a rock's rim.
+const vec3 LAID_MUL[4] = vec3[4](vec3(1.0), vec3(1.452, 1.2936, 1.1088), vec3(2.006, 1.666, 1.292), vec3(2.709, 2.15, 1.548));
+const vec3 SOFT_MUL[4] = vec3[4](vec3(1.0), vec3(1.1911, 1.1231, 1.0436), vec3(1.4105, 1.2811, 1.1387), vec3(1.6759, 1.483, 1.2754));
+const vec3 LAID_ADD[4] = vec3[4](vec3(0.0), vec3(0.0392, 0.0157, 0.0), vec3(0.0863, 0.0353, 0.0), vec3(0.1333, 0.0627, 0.0078));
+
+void laid(float level, bool soft, out vec3 mul, out vec3 add) {
+	float v = clamp(level, 0.0, 1.0) * 3.0;
+	int lo = min(int(v), 2);
+	float f = v - float(lo);
+	mul = soft ? mix(SOFT_MUL[lo], SOFT_MUL[lo + 1], f) : mix(LAID_MUL[lo], LAID_MUL[lo + 1], f);
+	add = mix(LAID_ADD[lo], LAID_ADD[lo + 1], f) * (soft ? 0.4 : 1.0);
+}

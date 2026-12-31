@@ -4,9 +4,6 @@ extends "res://scripts/highlands/nav.gd"
 
 const Forest := preload("res://scripts/forest/forest_map.gd")
 
-var looks = null                     # forest_looks.gd, for how deep the shade is where one of them stands (a look only)
-
-
 func _kinds() -> PackedByteArray:
 	var out := map.kinds.duplicate()
 	for y in range(region.position.y, region.end.y):

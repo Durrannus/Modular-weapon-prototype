@@ -21,6 +21,7 @@ const ForestJob := preload("res://scripts/forest/forest_job.gd")
 const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const ForestView := preload("res://scripts/forest/forest_view.gd")
 const ForestPlan := preload("res://scripts/forest/forest_plan.gd")
+const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
 const Edge := preload("res://scripts/highlands/forest_edge.gd")
 const WayThrough := preload("res://scripts/highlands/way_through.gd")
@@ -67,7 +68,7 @@ static func plan(map: LandMap, crown: Dictionary, saved: Dictionary) -> Array:
 	map.make_room(FOREST, box)
 	# (Laid by a newer game in a way this one does not know: it stays shut, and the save keeps it as it is.)
 	return [{"id": FOREST, "box": box, "at": at, "state": "far" if known else "unknown", "row": 0, "ready": {}, "been": been, "kept": known and not its.is_empty(),
-		"form": its.get("form", FORM), "ways": its.get("ways"), "forest": forest, "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null}]
+		"form": its.get("form", FORM), "ways": its.get("ways"), "forest": forest, "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null, "life": null}]
 
 
 ## Above all of the Highlands, from the row of chunks where they begin: behind the Scrapyard, where that is what lies north
@@ -203,7 +204,7 @@ func _process(_delta: float) -> void:
 		game.charts.title = "Hollowoak Forest" if all.any(func(b): return b["state"] == "here" and b["box"].has_point(at)) else "Map of the Highlands"
 
 
-func tick() -> void:
+func tick(delta: float) -> void:
 	for b: Dictionary in all:
 		match b["state"]:
 			"far":
@@ -221,6 +222,7 @@ func tick() -> void:
 			"in":
 				_put_in(b)
 			"here":
+				b["life"].tick(delta)
 				if not b["been"] and _nearest(b["box"]) <= 0.0:
 					b["been"] = true
 
@@ -301,6 +303,7 @@ func _put_in(b: Dictionary) -> void:
 		game.land.changed(Vector2i(x, box.end.y), true)
 		game.land.changed(Vector2i(x, box.end.y - 1), true)          # (the Highlands' own picture of the last rows: LandMap.elsewhere)
 	_show(b)
+	enliven()
 	b["edge"].came(b["ways"], b["own"])
 	_clear(b)
 	came.emit(b["id"])
@@ -332,7 +335,7 @@ func _clear(b: Dictionary) -> void:
 	b["stones"] = []
 
 
-## This computer's own: its picture, the camera and the maps.
+## Its picture, the camera and the maps.
 func _show(b: Dictionary) -> void:
 	var v := ForestView.new()
 	v.map = b["own"]
@@ -341,6 +344,7 @@ func _show(b: Dictionary) -> void:
 	v.rig = game.rig
 	v.players = game.players
 	v.solid = game.solid
+	v.light = game.land
 	b["view"] = v
 	if game.charts != null:
 		game.charts.land_came(b["job"].on_map, b["own"])
@@ -350,11 +354,23 @@ func _show(b: Dictionary) -> void:
 	game.rig.set_limits(Rect2(Vector2(ground.position) * TILE, Vector2(ground.size) * TILE), 0.0)
 
 
+## All that goes on there (forest_life.gd), once the Highlands' own systems are all there: highlands.gd calls it at the end of `_ready`.
+func enliven() -> void:
+	for b: Dictionary in all:
+		if b["state"] == "here" and b["life"] == null:
+			b["life"] = ForestLife.new()
+			b["life"].name = "ForestLife"
+			add_child(b["life"])
+			b["life"].setup(game, b["own"], b["view"])
+
+
 ## A tile has been dug (highlands.gd `dug_at`).
 func dug(tile: Vector2i) -> void:
 	for b: Dictionary in all:
 		if b.get("edge") != null:
 			b["edge"].dug(tile)
+		if b["life"] != null and b["box"].has_point(tile):
+			b["life"].dug(tile)
 
 
 # --- Saves and the other computer -------------------------------------------------------------------------------------------
@@ -372,4 +388,4 @@ func world_data() -> Dictionary:
 
 
 func net_state() -> Array:
-	return all.map(func(b): return [b["id"], b["state"], b["row"], b["been"], b["kept"], b["ready"].keys().size()])
+	return all.map(func(b): return [b["id"], b["state"], b["row"], b["been"], b["kept"], b["ready"].keys().size(), b["life"].net_state() if b["life"] != null else []])

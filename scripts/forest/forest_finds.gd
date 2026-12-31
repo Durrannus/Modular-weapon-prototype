@@ -5,7 +5,9 @@ extends Node
 ##   mushroom ring   the great odd one is a gamble: quick feet and slow mending for some minutes, or poison that never kills
 ##   owl's roost     whatever shines, carried home. (The owl comes with the enemies, too.)
 ##   hollow log, hidden chests   something to take
-## Everything here goes by the game's tick and its shared dice. NOTHING OF IT IS SAVED: the forest is still the lab's.
+## Everything here goes by the game's tick and its shared dice. In a world (`host`) what is used and struck is on the Highlands' own
+## lists, its chests are the Highlands' (forest_life.gd), and what was cut and taken is in the world's save (forest_map.gd `changes`);
+## in the lab's forest all of it is here and nothing is saved.
 ##
 ## THE ONE PLACE THAT SAYS HOW STRONG AN AXE ROOTS NEED is ROOT_AXE (Darren: "have ancient roots that need iron", "Ok can do
 ## this for now but I'm Gona have a think on it"): the worth of one of its blows, as tools.gd POWER has it. Iron's is 4; at 3
@@ -19,6 +21,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Net := preload("res://scripts/net/net.gd")
 
 const TILE := 32.0
 static var ROOT_AXE := 4.0            # how much a blow of an axe must be worth to cut ancient roots
@@ -49,6 +52,7 @@ var land
 var solid
 var tools: Tools
 var ui
+var host                              # the Highlands, where the forest is part of a world (null: the lab's)
 var players: Array = []
 var its: Array = []                   # what can be used: [{at, radius, text, lift, can, use}]
 var hits := {}                        # which roots -> the blows they have taken
@@ -65,7 +69,7 @@ func setup() -> void:
 	for k in map.roots.size():
 		_roots(k)
 	for s in map.spots:
-		if s["kind"] == "chest":
+		if s["kind"] == "chest" and host == null:
 			_offer(Vector2(s["at"]) + Vector2(0.5, 0.8), "Open", 44.0, func(): return not s.has("open"), _open.bind(s))
 	for q in map.small:
 		var piece: Dictionary = q["stands"]
@@ -79,14 +83,26 @@ func setup() -> void:
 				_offer(piece["at"], "Eat it", 50.0, there, _mushroom.bind(q))
 			"roost":
 				_offer(piece["at"], "Take", 36.0, there, _hoard.bind(q))
-	tools.panel.draw.connect(_draw_how_you_feel)
+	for f in map.little:
+		_offer(f["stands"]["at"], f["text"], 34.0, func(): return not f.has("taken"), _little.bind(f))
+	(tools if host == null else host.tools).panel.draw.connect(_draw_how_you_feel)
 
 
 func _offer(at: Vector2, text: String, lift: float, can: Callable, use: Callable) -> void:
-	its.append({"at": at * TILE, "radius": REACH, "text": text, "lift": lift, "can": can, "use": use})
+	var it := {"at": at * TILE, "radius": REACH, "text": text, "lift": lift, "can": can, "use": use}
+	if host == null:
+		its.append(it)
+		return
+	it["can"] = func(_i): return can.call()
+	host.interactables.append(it)
 
 
 func tick(delta: float, busy: bool) -> void:
+	if host != null:
+		_grow_back()
+		for i in players.size():
+			_feel(i, delta)
+		return
 	_hard = maxf(_hard - delta, 0.0)
 	ui.hint = _words if _hard > 0.0 else ""
 	_grow_back()
@@ -96,6 +112,11 @@ func tick(delta: float, busy: bool) -> void:
 	ui.prompts.clear()
 	if not busy:
 		_use_what_is_near()
+
+
+## How much faster player i goes for what they have eaten.
+func pace(i: int) -> float:
+	return 1.0 + (MUSH_PACE if good[i] > 0.0 else 0.0)
 
 
 # --- Ancient roots ----------------------------------------------------------------------------------------------------------
@@ -124,7 +145,10 @@ func _strike(i: int, where: Vector2, worth: float, k: int) -> void:
 	var power := float(Tools.POWER.get(tools.make_of(i, "axe"), 1.0))
 	var n: Node2D = land.node_of(r["stands"])
 	if power < ROOT_AXE:
-		say(HARD)
+		if host == null:
+			say(HARD)
+		elif not Net.online() or i == Net.me():
+			host.loot.say(HARD)
 		Sfx.play(game, "click", -6.0, 0.5)
 		Sfx.play(game, "anvil", -20.0, 2.0)
 		return
@@ -161,16 +185,34 @@ func _open(i: int, s: Dictionary) -> void:
 
 
 func _hoard(i: int, q: Dictionary) -> void:
-	_taken(q, INF)
+	_taken(q, ForestMap.NEVER)
 	Sfx.play(game, "pickup", -8.0, 1.3)
 	_give(i, HOARD, q["stands"]["at"] * TILE)
 
 
+## One of the small things in the glades: what it holds is its own (forest_little.gd), and it stays taken.
+func _little(i: int, f: Dictionary) -> void:
+	map.take_little(f)
+	land.restand(f["stands"])
+	land.changed(Vector2i(f["at"]))
+	game.foes.nav.tile_changed(Vector2i(f["at"]))
+	Sfx.play(game, "click", -8.0, 0.7)
+	Sfx.play(game, "pickup", -9.0, 1.1)
+	_fly_out(i, f["holds"], f["stands"]["at"] * TILE)
+
+
 ## One of these lots, by the game's dice: into the pack of whoever took it, and seen to fly there.
 func _give(i: int, lots: Array, at: Vector2) -> void:
+	_fly_out(i, lots[Sim.rng.randi() % lots.size()].map(func(e): return [e[0], Sim.rng.randi_range(e[1], e[2])]), at)
+
+
+func _fly_out(i: int, what: Array, at: Vector2) -> void:
 	var n := 0
-	for e: Array in lots[Sim.rng.randi() % lots.size()]:
-		var got := tools.won(i, e[0], Sim.rng.randi_range(e[1], e[2]), at)
+	for e: Array in what:
+		if e[0] == "coins":
+			host.loot.give(i, "coins", e[1], at, 0.1)
+			continue
+		var got := tools.won(i, e[0], e[1], at)
 		for k in got:
 			tools.flies.append({"from": at + Vector2(0, -8), "spot": at + Vector2(-18 + 12 * (n % 4), 14 + 5 * (n % 2)), "i": i, "t": 0.0, "wait": 0.2 + 0.08 * n, "item": e[0]})
 			n += 1
@@ -178,8 +220,7 @@ func _give(i: int, lots: Array, at: Vector2) -> void:
 
 ## Taken: the piece shows it. `back` seconds of play from now it is there again, once nobody is looking.
 func _taken(q: Dictionary, back: float) -> void:
-	q["back"] = map.age + back
-	q["stands"]["piece"] = str(q["stands"]["piece"]) + "_bare"
+	map.empty(q, map.age + back)
 	land.restand(q["stands"])
 
 
@@ -216,7 +257,8 @@ func _mushroom(i: int, q: Dictionary) -> void:
 func _feel(i: int, delta: float) -> void:
 	var p = players[i]
 	good[i] = maxf(good[i] - delta, 0.0)
-	p.burden = 1.0 + (MUSH_PACE if good[i] > 0.0 else 0.0)
+	if host == null:
+		p.burden = pace(i)
 	if p.is_down:
 		return
 	if good[i] > 0.0:
@@ -232,10 +274,11 @@ func _draw_how_you_feel() -> void:
 	var s: float = maxf(good[i], ill[i])
 	if s <= 0.0 or players[i].is_down:
 		return
-	var at: Vector2 = tools.bar_plate(i).position + Vector2(-24, 2)
+	var bar = tools if host == null else host.tools
+	var at: Vector2 = bar.bar_plate(i).position + Vector2(-24, 2 if host == null else -26)
 	var r: Array = land.looks.book["mush_great"]["rect"]
-	tools.panel.draw_texture_rect_region(Art.texture("forest/trees.png"), Rect2(at, Vector2(r[2], r[3]) * 0.4), Rect2(r[0], r[1], r[2], r[3]), Color.WHITE if good[i] > 0.0 else SICK)
-	Plain.text(tools.panel, at + Vector2(-3, 17), "%d:%02d" % [ceili(s) / 60, ceili(s) % 60], "small", Plain.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 24.0)
+	bar.panel.draw_texture_rect_region(Art.texture("forest/trees.png"), Rect2(at, Vector2(r[2], r[3]) * 0.4), Rect2(r[0], r[1], r[2], r[3]), Color.WHITE if good[i] > 0.0 else SICK)
+	Plain.text(bar.panel, at + Vector2(-3, 17), "%d:%02d" % [ceili(s) / 60, ceili(s) % 60], "small", Plain.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 24.0)
 
 
 # --- Prompts (as highlands.gd `_update_interactions`) -----------------------------------------------------------------------
@@ -267,4 +310,4 @@ func _use_what_is_near() -> void:
 
 ## For two computers that play together: what must be the same on both.
 func net_state() -> Array:
-	return [map.roots.map(func(r): return r["cut"]), hits.values(), good, ill, map.small.map(func(q): return q.has("back")), map.spots.map(func(s): return s.has("open"))]
+	return [map.little.map(func(f): return f.has("taken")), map.roots.map(func(r): return r["cut"]), hits.values(), good, ill, map.small.map(func(q): return q.has("back")), map.spots.map(func(s): return s.has("open"))]

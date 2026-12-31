@@ -153,7 +153,8 @@ const KEPT_NAMES := {"horn_body": "the Warhorn's body", "horn_bell": "the Warhor
 const THREAD := "twice_thread"     # Rattlecrown's rings, carried to the forge (version 124: "Carried to the forge", below)
 
 static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 12, "shaman": 8, "boar": 5, "badger": 3, "capercaillie": 2, "scrap_hound": 5,
-	"rock_hare": 1, "ptarmigan": 1, "goat": 3, "ore_mite": 2}
+	"rock_hare": 1, "ptarmigan": 1, "goat": 3, "ore_mite": 2,
+	"walking_stump": 12, "root_grabber": 2, "wood_elf": 9}
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
@@ -163,7 +164,7 @@ static var ELITE_COINS_MIN := 3     # (5 to 10 until version 172, 15 to 30 until
 static var ELITE_COINS_MAX := 6
 static var ELITE_ORE_MIN := 3       # an elite leaves a little ore (since version 60; bars before)
 static var ELITE_ORE_MAX := 5
-static var WORK_MEMORY := {"tin_ore": 1, "copper_ore": 1, "wood": 1}
+static var WORK_MEMORY := {"tin_ore": 1, "copper_ore": 1, "wood": 1, "iron_ore": 1, "coal": 1, "oak_wood": 1}
 static var ELITE_GIFT := 0.5       # how often an elite leaves an accessory
 ## Found weapon parts from enemies (the 9 December plan, version 121): an elite leaves one 60% of the time, an
 ## ordinary enemy 3% (Darren's odds), rolled as it falls (LootPlan.roll_part, by PART_RARITY's "elite" and "enemy"). The parts
@@ -312,6 +313,24 @@ func setup(plan_: Array) -> void:
 		_stand(c)
 
 
+## More chests, on ground that is there only from now on (another biome's: forest_life.gd). `saved`: the world's save, which may
+## say that some of them were opened.
+func more(list: Array, saved: Dictionary) -> void:
+	var its := {}
+	for c in list:
+		plan.append(c)
+		_stand(c)
+		its[int(c["id"])] = true
+	var known := func(v) -> bool: return (v is int or v is float) and its.has(int(v))
+	set_opened(saved["chests"].filter(known) if saved.get("chests") is Array else null)
+	var left := {}
+	for key in saved["chest_left"] if saved.get("chest_left") is Dictionary else {}:
+		if str(key).is_valid_int() and its.has(int(str(key))):
+			left[key] = saved["chest_left"][key]
+	set_left(left)
+	set_mined(saved["mined"].filter(known) if saved.get("mined") is Array else null)
+
+
 func _frame(name: String, frame := 0) -> AtlasTexture:
 	var key := "%s#%d" % [name, frame]
 	if not _tex.has(key) and new_sheet != null and (name == "chest" or name == "chest_empty"):
@@ -376,7 +395,7 @@ func _stand(c: Dictionary) -> void:
 
 ## A chest on a way or a yard stands in its earth: the ground's own colours over its foot (painted_land.gd `_on_way`).
 func _in_earth(s: Sprite2D, foot: Vector2, f: Array) -> void:
-	if not PaintedLand.ON or new_sheet == null or map == null:
+	if not PaintedLand.ON or new_sheet == null or map == null or map.own_map(int(foot.x) >> 4, int(foot.y) >> 4) != null:
 		return
 	var at := foot * UNIT / Art.NEW_PX
 	if not PaintedLand.near_way(map, at):

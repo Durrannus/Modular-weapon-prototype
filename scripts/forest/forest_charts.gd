@@ -5,7 +5,6 @@ extends "res://scripts/highlands/charts.gd"
 
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Things := preload("res://scripts/forest/forest_things.gd")
-const Signs := preload("res://scripts/forest/forest_signs.gd")
 const OnMap := preload("res://scripts/forest/forest_on_map.gd")
 
 const KEY_AT := Vector2(34, 60)
