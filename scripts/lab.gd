@@ -83,7 +83,7 @@ const SCRIPTS := {
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
 	"beacons": "res://scripts/highlands/beacons.gd", "cracks": "res://scripts/highlands/cracks.gd", "grottos": "res://scripts/highlands/grottos.gd",
-	"scenes": "res://scripts/highlands/scenes.gd", "rivals": "res://scripts/highlands/scenes/rivals.gd", "goblin_split": "res://scripts/highlands/goblin_split.gd", "pack": "res://scripts/foes/pack.gd", "brute_king": "res://scripts/foes/brute_king.gd", "shaman_king": "res://scripts/foes/shaman_king.gd", "thief": "res://scripts/foes/thief.gd",
+	"scenes": "res://scripts/highlands/scenes.gd", "rivals": "res://scripts/highlands/scenes/rivals.gd", "goblin_split": "res://scripts/highlands/goblin_split.gd", "goblin_market": "res://scripts/highlands/goblin_market.gd", "goblin_trade": "res://scripts/highlands/goblin_trade.gd", "pack": "res://scripts/foes/pack.gd", "brute_king": "res://scripts/foes/brute_king.gd", "shaman_king": "res://scripts/foes/shaman_king.gd", "thief": "res://scripts/foes/thief.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
 	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "cold_water": "res://scripts/highlands/cold_water.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
 	"gorge": "res://scripts/highlands/gorge.gd",
@@ -1433,6 +1433,16 @@ static func _split_rows(p: String) -> void:
 	_add(p, g, "... blows that break his shield", "brute_king:KING_SHIELD", "n", 1.0, 1.0, 99.0)
 	_add(p, g, "The old shaman: health", "shaman_king:KING_HP", "", 10.0, 1.0, 5000.0)
 	_add(p, g, "... seconds between his wards", "shaman_king:KING_WARD", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Goblins grown by so many steps more", "goblin_split:MORE", "n", 1.0, 0.0, 6.0)
+	_add(p, g, "... more health a step", "pack:STEP_HP", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "... harder blows a step", "pack:STEP_HIT", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "... one leaves an iron ore", "loot:GROWN_ORE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "... or an iron bar", "loot:GROWN_BAR", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "... more coins from an elite, a step", "loot:GROWN_COINS", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "Market: every trader is there (1)", "goblin_market:EVERYBODY", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Market: a blasting keg", "goblin_trade:KEG_PRICE", "", 1.0, 0.0, 999.0)
+	_add(p, g, "Market: a place on your map", "goblin_trade:MARK_PRICE", "", 1.0, 0.0, 999.0)
+	_add(p, g, "Market: a trinket", "goblin_trade:TRINKET_PRICE", "", 10.0, 0.0, 9999.0)
 
 
 ## Hollowoak Forest's enemies, on the Highlands' page beside the forest's other numbers.

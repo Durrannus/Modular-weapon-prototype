@@ -666,7 +666,7 @@ func _when() -> void:
 		s.end()
 	var twice := range(1, came.size()).filter(func(k): return came[k] == came[k - 1])
 	_check(came.size() >= 3 and came.size() <= 8 and seen == 0 and close == 0, "out on the moor %d come in a day, all out of sight (but %d) and away from everything (but %d): %s (%.0f s to find a place on average)" % [came.size(), seen, close, ", ".join(came), waits.reduce(func(a, b): return a + b, 0.0) / maxf(waits.size(), 1.0)])
-	_check(twice.is_empty() and Scenes.KINDS.keys().all(func(k): return came.count(k) in range(1, Scenes.A_DAY + 1)), "never the same twice running, all three kinds, none more than twice a day")
+	_check(twice.is_empty() and Scenes.KINDS.keys().all(func(k): return came.count(k) in range(0 if k == "gangs" else 1, Scenes.A_DAY + 1)), "never the same twice running, all three kinds, none more than twice a day (the gangs' fight is for after Rattlecrown: goblin_split.gd)")
 	s.today.clear()
 	# Not at night, in a fight, with somebody down, under the hill, at a boss.
 	var may := func() -> bool: return s._quiet()

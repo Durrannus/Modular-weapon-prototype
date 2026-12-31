@@ -4,7 +4,7 @@ extends SceneTree
 ## and cools again, what a hostile, a wary and a friendly camp do, the two kings and who comes after them, the fights along the
 ## line, the map's marks and what Pip tells.
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_split.gd [-- only=deal|begin|old|feels|moods|kings|gangs|gangs2|marks|pip]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_split.gd [-- only=deal|begin|old|feels|moods|kings|gangs|gangs2|marks|pip|market|trade|grow]
 
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -14,6 +14,10 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Deal := preload("res://scripts/highlands/goblin_deal.gd")
 const Split := preload("res://scripts/highlands/goblin_split.gd")
+const Market := preload("res://scripts/highlands/goblin_market.gd")
+const Trade := preload("res://scripts/highlands/goblin_trade.gd")
+const Accessories := preload("res://scripts/highlands/accessories.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
 const Scenes := preload("res://scripts/highlands/scenes.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -95,7 +99,7 @@ func _use_at(g, at: Vector2) -> String:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["marks", _marks], ["pip", _pip]]:
+	for part in [["deal", _deals], ["begin", _begins], ["old", _old], ["feels", _feels], ["moods", _moods], ["kings", _kings], ["gangs", _gangs.bind(1)], ["gangs2", _gangs.bind(2)], ["marks", _marks], ["pip", _pip], ["market", _market], ["trade", _trade], ["grow", _grow]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	LandLight.reset()
@@ -115,8 +119,8 @@ func _deals() -> void:
 		var camps: Array = out["camps"]
 		var off := func(c): return map.pockets[c["pocket"]]["at"] - Deal.cave()
 		var hub: Dictionary = camps[0]
-		var room: int = (hub["pitches"] as Array).filter(func(t): return t.x >= 0).size()
-		_check(camps.filter(func(c): return c["side"] == "trade") == [hub] and off.call(hub).y > 120.0 and absf(off.call(hub).x) < off.call(hub).y and room >= 6, "world %d: the market lies below, %d tiles from the line, with room for %d stalls" % [seed_value, absf(off.call(hub).x), room])
+		var room: int = (hub["pitches"] as Array).size()
+		_check(camps.filter(func(c): return c["side"] == "trade") == [hub] and off.call(hub).y > 120.0 and absf(off.call(hub).x) < off.call(hub).y and room >= Market.TRADERS.size(), "world %d: the market lies below, %d tiles from the line, with room for %d stalls" % [seed_value, absf(off.call(hub).x), room])
 		var west := Deal.brute_west(map, plan)
 		for side in ["brute", "shaman"]:
 			var its: Array = camps.filter(func(c): return c["side"] == side)
@@ -474,4 +478,157 @@ func _pip() -> void:
 	var said: String = g.folk.greeting(0)
 	_check(said == Split.LINES["shaman"]["wary"], "one that cools is the first thing he says (%s)" % said)
 	_check(g.folk.greeting(0) != said, "  once")
+	await _end(g)
+
+
+# --- The market ------------------------------------------------------------------------------------------------------------------------
+
+## So many of the Highlands' places seen, player 0 far from all.
+func _see(g, n: int) -> void:
+	for at in g.split.named().slice(0, n):
+		g.charts.clear_round(Vector2(at) * TILE, 4.0)
+
+
+func _market() -> void:
+	var g = _game(_beaten(1, {"folk": {"pip": 3}}))
+	await _frames(20)
+	var s = g.split
+	var m = s.market
+	_check(m != null and m.stalls.keys() == ["kegs", "maps", "hides"] and m.anybody_new(), "three trade there from the start, and nobody has been to them")
+	var feet: Array = (m.camp["pitches"] as Array).slice(0, 7)
+	_check(feet.all(func(t): return m.holds(t) and g.homes.why_not("wall", t) != "" if g.homes.has_method("why_not") else m.holds(t)), "  nothing is built on their ground, nor on what is kept for the others")
+	var out: Vector2i = Vector2i(g.map.mouth)
+	var home := Vector2(m.camp["home"]) * TILE
+	for id in m.stalls:
+		var spot: Vector2 = m.stalls[id]["foot"] + Vector2(4, 40)
+		_check(g.foes.nav.is_free(Vector2i((spot / TILE).floor())) and g.foes.nav.steps(home, spot) >= 0, "  one can walk up to %s" % id)
+	g.charts.explored.fill(0)
+	g.charts.clear_round(home, 6.0)
+	var mark := func(): return g.charts.marks.known().any(func(o): return o[0] == "market_new")
+	_check(mark.call(), "  its mark on the map glints")
+	_stand(g.players[0], m.stalls["kegs"]["foot"] + Vector2(0, 200))
+	await _frames(40)
+	_check(m._called.has("kegs") and float(m.stalls["kegs"]["wave"]) > 0.0 and not m.came["kegs"], "  one calls out as you come near")
+	for id in ["kegs", "maps", "hides"]:
+		_stand(g.players[0], m.stalls[id]["foot"] + Vector2(0, 44))
+		await _frames(40)
+	_check(not m.anybody_new() and not mark.call(), "  and once you have been to all three, no glint")
+	_see(g, 7)
+	await _frames(60)
+	_check(not m.stalls.has("barrel"), "seven places seen: nobody comes while you stand there")
+	_stand(g.players[0], Vector2(out) * TILE + Vector2(0, 60))
+	await _frames(60)
+	_check(m.stalls.has("barrel") and m.anybody_new() and mark.call(), "  he is there once you are gone, and the map glints again")
+	s.said = {"brute": s.mood("brute"), "shaman": s.mood("shaman")}
+	_check(s.news() == s.NEW_FACE and s.news() == "", "  Pip has heard of him, once")
+	_see(g, 99)
+	await _frames(60)
+	_check(s.found_in("highlands") == s.named().size() and m.stalls.has("trinkets") and not m.stalls.has("peddler"), "every place of the Highlands seen (%d): the trinkets too, nobody from the forest yet" % s.named().size())
+	var kept: Dictionary = s.world_data()
+	var tiles: Array = m.camp["pitches"].duplicate()
+	await _end(g)
+	kept = JSON.parse_string(JSON.stringify(kept))
+	Market.EVERYBODY = 1
+	g = _game(_beaten(1, kept))
+	await _frames(20)
+	m = g.split.market
+	_check(m.camp["pitches"] == tiles and m.came["kegs"] == true and m.came["barrel"] == false and m.stalls.size() == 7, "loaded again: the same ground, the same new faces; and room for all seven")
+	for id in m.stalls:
+		var spot: Vector2 = m.stalls[id]["foot"] + Vector2(4, 40)
+		_check(g.foes.nav.is_free(Vector2i((spot / TILE).floor())) and g.foes.nav.steps(home, spot) >= 0, "  one can walk up to %s with all of them there" % id)
+	Market.EVERYBODY = 0
+	await _end(g)
+
+
+func _trade() -> void:
+	Market.EVERYBODY = 1
+	var g = _game(_beaten(1, {"folk": {"pip": 3}}))
+	await _frames(20)
+	var s = g.split
+	var m = s.market
+	var bag = g.tools.bag_of(0)
+	var purse = g.loot.purses[0]
+	var said: String = await _use_at(g, m.stalls["kegs"]["foot"] + Vector2(4, 40))
+	_check(said == "Trade" and s.stall.is_open and s.stall.items() == [Trade.KEG], "you use his stall and see what he has (%s)" % said)
+	s.stall.close()
+	await _frames(2)
+	purse.coins = 5
+	_check(s.buy(0, "kegs", Trade.KEG) != "" and int(purse.coins) == 5, "five coins are not enough for a keg")
+	purse.coins = 1000
+	var got := range(4).map(func(_k): return s.buy(0, "kegs", Trade.KEG))
+	_check(got.slice(0, 3) == ["", "", ""] and got[3] != "" and g.quarry.bought_near(m.stalls["kegs"]["foot"]) == 3 and int(purse.coins) == 1000 - 3 * Trade.KEG_PRICE, "three kegs stand beside him, a fourth he keeps (%s)" % got[3])
+	var seen: int = s.found_in("highlands")
+	var there: Vector2 = m.stalls["maps"]["goods"].to_mark()
+	_check(s.buy(0, "maps", Trade.MARK) == "" and g.charts.seen(int(there.x), int(there.y)) and m.told == [Vector2i(there)] and s.found_in("highlands") == seen, "a place you had not seen is on your map, and counts for nothing yet")
+	_stand(g.players[0], there * TILE)
+	await _frames(40)
+	_check(m.told.is_empty(), "  it does once you have been there")
+	bag.add("hide_small", 2)
+	purse.coins = 0
+	_check(m.stalls["hides"]["goods"].offers(0) == ["hide_small"] and s.sell(0, "hides", "hide_small") == "" and int(purse.coins) == 2 and bag.count("hide_small") == 1 and s.sell(0, "hides", "meat") != "", "he buys a hide, and nothing you have not got")
+	purse.coins = 1000
+	for id in ["barrel", "trinkets"]:
+		var goods = m.stalls[id]["goods"]
+		var it: String = goods.wares()[0]
+		_check(goods.price(it) > 0 and s.buy(0, id, it) == "" and goods.wares().is_empty() and s.buy(0, id, it) != "", "%s: one a day (%s)" % [id, Trade.Bag.name_of(it)])
+	var next: Array = ["barrel", "trinkets"].map(func(id): return m.stalls[id]["goods"].wares())
+	g.map.age += LandLight.day_len()
+	next = ["barrel", "trinkets"].map(func(id): return m.stalls[id]["goods"].wares().size())
+	_check(next == [1, 1], "  another at dawn")
+	bag.add("wood", 12)
+	purse.coins = 50
+	var oak: int = bag.count("oak_wood")
+	_check(s.buy(0, "peddler", "oak_wood") == "" and bag.count("oak_wood") == oak + 5 and bag.count("wood") == 0 and int(purse.coins) == 50 and s.buy(0, "peddler", "oak_wood") != "", "the peddler swaps, and wants no coins")
+	_check(s.buy(0, "brewer", "swiftfoot") == "" and bag.count("swiftfoot") == 1 and int(purse.coins) == 50 - 35, "a potion of the brewer's")
+	var fair := range(40).map(func(k):
+		var d = m.stalls["barrel"]["goods"]
+		g.map.age = LandLight.day_len() * (k + 0.5)
+		return [d.todays(), d.price(d.todays())])
+	_check(fair.all(func(f): return f[1] >= 15) and range(1, 40).filter(func(k): return fair[k][0] != fair[k - 1][0]).size() > 30, "forty days of the barrel: seldom the same twice")
+	var pack = await _go(g, m.camp, Vector2(0, 60))
+	_check(pack.spares() and m.minding(), "they are at their stalls and leave you be")
+	pack.alert = true
+	_check(not m.minding(), "  not while somebody fights them")
+	await _end(g)
+	Market.EVERYBODY = 0
+
+
+# --- Goblins grown with the game ----------------------------------------------------------------------------------------------------
+
+func _grow() -> void:
+	var g = _game(_beaten())
+	await _frames(20)
+	var s = g.split
+	var c := _camp(s, "brute")
+	var pack = await _go(g, c, Vector2(0, 700))
+	var plain := {}
+	for e in pack.members:
+		plain[e.kind] = [e.max_hp, e.art_name()]
+	var many: int = pack.members.size()
+	var watch: Array = g.foes.plan.filter(func(q): return str(q.get("site", "")) != "").map(func(q): return (q["members"] as Array).size())
+	Split.MORE = 1
+	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
+	await _frames(90)
+	pack = await _go(g, c, Vector2(0, 700))
+	_check(pack.step == 1 and pack.members.size() == many + 1, "the first place of the forest seen: one more goblin a camp")
+	for e in pack.members:
+		if plain.has(e.kind) and not e.elite and not "hound" in e.kind:
+			_check(is_equal_approx(e.max_hp, plain[e.kind][0] * 1.25) and is_equal_approx(e.hp, e.max_hp) and str(e.art_name()).ends_with("_1"), "  a %s has a quarter more health (%.0f, was %.0f) and another metal on (%s)" % [e.kind, e.max_hp, plain[e.kind][0], e.art_name()])
+	var one = pack.members[0]
+	var hit: float = one.Harm.of(10.0, one) if "Harm" in one else 0.0
+	_check(hit == 0.0 or is_equal_approx(hit, 11.0 * load("res://scripts/foes/foe_harm.gd").HARDER), "  and hits a tenth harder")
+	var king = await _go(g, _camp(s, "brute", true), Vector2(0, 700))
+	_check(is_equal_approx(king.members[0].max_hp, load("res://scripts/foes/brute_king.gd").KING_HP * 1.25), "  the big brute too (%.0f)" % king.members[0].max_hp)
+	_check(watch == g.foes.plan.filter(func(q): return str(q.get("site", "")) != "").map(func(q): return (q["members"] as Array).size()) and s.camps[0]["step"] == 0, "  the old king's places and the market are as they were")
+	Split.MORE = 2
+	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
+	await _frames(90)
+	pack = await _go(g, c, Vector2(0, 700))
+	var gob: Array = pack.members.filter(func(e): return e.kind == "goblin" and not e.elite)
+	_check(pack.members.size() == many + 2 and is_equal_approx(gob[0].max_hp, plain["goblin"][0] * 1.5) and str(gob[0].art_name()).ends_with("_2"), "a second step counts from the start, not from the first (%.0f)" % gob[0].max_hp)
+	Split.MORE = 0
+	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
+	await _frames(90)
+	pack = await _go(g, c, Vector2(0, 700))
+	_check(pack.members.size() == many and pack.step == 0, "  and none of it adds up twice")
 	await _end(g)

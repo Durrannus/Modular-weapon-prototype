@@ -44,6 +44,11 @@ const NEW_CAMP := {"brute": [["scrap_brute", false], ["goblin", false], ["slinge
 	"shaman": [["goblin", false], ["goblin", false], ["slinger", false], ["shaman", false]]}
 
 
+## The goblins a band has more, once they have grown so many steps.
+static func more(step: int) -> Array:
+	return range(step).map(func(_k): return ["goblin", false])
+
+
 static func cave() -> Vector2:
 	return Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
 
@@ -143,7 +148,7 @@ static func _market(map: LandMap, clear: Callable, free: Callable) -> Dictionary
 	var least := INF
 	for k in row.slice(0, TRY):
 		var pitches := Market.pitches(Vector2i((map.pockets[k]["at"] as Vector2).floor()), free)
-		var worse: float = bad[k] + pitches.count(Market.NOWHERE) * 9.0
+		var worse: float = bad[k] + (Market.PITCHES - pitches.size()) * 9.0 + maxf(0.0, Market.spread(pitches) - 7.0) * 8.0
 		if worse < least:
 			least = worse
 			best = {"pocket": k, "pitches": pitches}

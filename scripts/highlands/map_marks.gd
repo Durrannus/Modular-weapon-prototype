@@ -24,12 +24,13 @@ const FROM_ICON := 12.5              # dots between a small mark's middle and a 
 const FROM_MARK := 9.0               # ... a waystone's or another small mark's
 const ASIDE := 10.0                  # how far one may be moved from where it is
 const CAMP_APART := 26.0            # goblins' camps nearer than this to one another (tiles) are one camp on the map
+const GLINT := 2.2                   # seconds the glint on the market's mark takes to come and go
 const TARN_LEAST := 5                # tiles of still water that make a tarn
-const PEACEFUL := ["market"]
+const PEACEFUL := ["market", "market_new"]
 const TEXTS := {
 	"bothy": "Bothy", "shelter": "Woodcutter's shelter", "cart": "Broken cart", "hide": "Hunter's hide", "fall": "Waterfall",
 	"tarn": "Tarn", "camp": "Goblin camp", "cleared": "Goblin camp (cleared)", "stash": "Stash (opened)",
-	"market": "Goblin market", "red": "Red goblins", "blue": "Blue goblins",
+	"market": "Goblin market", "market_new": "Goblin market", "red": "Red goblins", "blue": "Blue goblins",
 	"red_wary": "Red goblins (wary of you)", "blue_wary": "Blue goblins (wary of you)", "red_friendly": "Red goblins (friends)", "blue_friendly": "Blue goblins (friends)",
 	"red_king": "Red goblins: the big brute", "blue_king": "Blue goblins: the old shaman",
 	"beacon": "Keepers' beacon (unlit)", "burning": "Keepers' beacon (burning)", "grotto": "Grotto",
@@ -55,6 +56,7 @@ const LETTERS := {
 	"red_king": ["#..#.#.", "#..###.", "#xxxxxx", "#xxxxxx", "#xxxxx.", "#xxxxxx", "#......"],
 	"blue_king": ["#..#.#.", "#..###.", "#bbbbbb", "#bbbbbb", "#bbbbb.", "#bbbbbb", "#......"],
 	"market": [".#####.", "#######", "#+#+#+#", "#.....#", "#######", "#.....#", "#.....#"],
+	"market_new": [".#####.", "#######", "#+#+#+#", "#.....#", "#######", "#.....#", "#.....#"],      # (and a glint: `draw`)
 	"beacon": ["#.#.#.#", ".#####.", "..+++..", "..###..", "..#+#..", "..###..", ".#####."],
 	"burning": ["...#...", "..#.#..", "..###..", ".#####.", "..+++..", "..###..", ".#####."],
 	"grotto": ["..###..", ".#...#.", "#..+..#", "#.+++.#", "#+.+.+#", "#..+..#", "##...##"],
@@ -256,3 +258,15 @@ func _clear(home: Vector2, big: Array, dest: Rect2) -> Vector2:
 
 func draw(ci: CanvasItem, pin: Dictionary) -> void:
 	ci.draw_texture(picture(str(pin["id"])), (pin["at"] as Vector2) - Vector2(4, 4))
+	if str(pin["id"]) == "market_new":
+		_glint(ci, (pin["at"] as Vector2) + Vector2(4, -4))
+
+
+## A small four-pointed light at the market's corner, coming and going: somebody trades there whom nobody has been to (goblin_market.gd).
+func _glint(ci: CanvasItem, at: Vector2) -> void:
+	var up := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 1000.0 * TAU / GLINT)
+	var far := roundi(1.0 + 2.0 * up)
+	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for n in range(1, far + 1):
+			ci.draw_rect(Rect2(at + d * n, Vector2.ONE), Color(INK, (0.35 + 0.65 * up) * (1.0 - float(n - 1) / 3.5)))
+	ci.draw_rect(Rect2(at, Vector2.ONE), INK)

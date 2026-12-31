@@ -939,7 +939,7 @@ func talk(i: int) -> void:
 	elif pip >= 3 and (Net.online() or not shop.is_open):
 		if "split" in game and game.split != null and game.split.on and not found.has("split_told"):
 			found["split_told"] = true
-			_say([SPLIT_LINE], [], func(): game.save_now(), i)
+			_say([SPLIT_LINE] + game.split.how_they_feel(), [], func(): game.save_now(), i)
 		elif _shaft_seen():
 			found["shaft_warned"] = true
 			_say(SHAFT_LINES, [], func(): game.save_now(), i)

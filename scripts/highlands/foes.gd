@@ -110,6 +110,7 @@ func _wake(i: int) -> Pack:
 	pack.cover = _cover(pack.home, pack.reach + 128.0)
 	if g.has("side"):
 		pack.turn(str(g["side"]), str(g.get("mood", "hostile")))        # (since the goblins split: goblin_split.gd)
+	pack.step = int(g.get("step", 0))
 	if g.has("room"):
 		pack.inside = within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)
 	packs[i] = pack

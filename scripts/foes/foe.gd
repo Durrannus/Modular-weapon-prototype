@@ -114,6 +114,7 @@ func _ready() -> void:
 	art_set = "foes"
 	super._ready()
 	add_to_group("highlands_foes")
+	toughen()
 	if home == Vector2.INF:
 		home = position
 	_last_pos = position
@@ -121,6 +122,22 @@ func _ready() -> void:
 	_own = absi(int(round(position.x)) * 7 + int(round(position.y)) * 13)
 	_life_dice.seed = _own * 40503 + 7
 	life_t = _life_dice.randf_range(0.0, 2.5)        # (not all of a group starting something at the same moment)
+	_grow()
+
+
+## More health with each step its gang has grown (pack.gd `step`), the same share of it left.
+func toughen() -> void:
+	if pack == null or pack.grown(self) <= 0:
+		return
+	var share := hp / max_hp
+	_stats()
+	max_hp *= 1.0 + pack.STEP_HP * pack.grown(self)
+	hp = max_hp * share
+
+
+func lab_changed() -> void:
+	super.lab_changed()
+	toughen()
 	_grow()
 
 
@@ -139,10 +156,6 @@ func _grow() -> void:
 	else:   # the new look's elites (version 115) are drawn about their kind's size: "drawn_share" times as tall
 		art_scale = maxf(big / float(info.get("drawn_share", 1.0)), 1.0) if elite else 1.0
 
-
-func lab_changed() -> void:
-	super.lab_changed()
-	_grow()
 
 
 ## How much quicker than its kind it walks.
@@ -813,6 +826,10 @@ func dressed(name: String) -> String:
 		return name
 	var book := actors_of(BOOK, "enemies")
 	var its: String = name + "_" + pack.cloth
+	for n in range(mini(pack.step, 2), 0, -1):
+		if book.has("%s_%d" % [its, n]):
+			its += "_%d" % n
+			break
 	if pack.pale and book.has(its + "_pale"):
 		return its + "_pale"
 	return its if book.has(its) else name

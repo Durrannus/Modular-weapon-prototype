@@ -47,6 +47,11 @@ var side := ""
 var mood := "hostile"
 var cloth := ""
 var pale := false
+## How far the goblins have grown (goblin_split.gd `step`): each step gives them this much more health and harder blows, of what they
+## began with (`grown`; foe.gd `toughen`, foe_harm.gd), one more goblin a band, and another metal over their scrap.
+var step := 0
+static var STEP_HP := 0.25
+static var STEP_HIT := 0.10
 static var WARY_NEAR := 192.0  # a wary one goes for a player this near (six tiles); one within WATCHES it stands and watches, its weapon up
 const WATCHES := 400.0
 var _hello := false            # it has waved at whoever is here
@@ -66,6 +71,17 @@ func turn(to: String, how := "hostile") -> void:
 		alert = false
 		feud = false
 		_far = 0.0
+
+
+## How far one of them has grown: a camp's hound has not.
+func grown(e) -> int:
+	return 0 if "hound" in str(e.kind) else step
+
+
+func grow(to: int) -> void:
+	step = to
+	for e in members:
+		e.toughen()
 
 
 ## Does it leave the players alone: friends, unless one of them hit it?

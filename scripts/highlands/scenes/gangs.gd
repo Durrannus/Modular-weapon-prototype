@@ -16,6 +16,7 @@ const HOME := 26                     # tiles to its own side that the winners wa
 const BAND := ["scrap_brute", "goblin", "goblin"]
 const SPOILS := ["tin_ore", "hide_small", "meat", "wood"]
 const QUIET := 25.0                  # tiles from the market
+const CLEAR := 3                     # tiles round the spot with no heather and no scrub: they are seen fighting (the Overseer, 31 December 2026)
 const HORN := 60.0 * 32.0            # how far off the horn is heard (world units)
 
 var horn := 1.4                      # seconds until the other side's horn answers
@@ -23,7 +24,16 @@ var horn := 1.4                      # seconds until the other side's horn answe
 
 static func fits(g, t: Vector2i) -> bool:
 	return absf(float(t.x) + 0.5 - Deal.cave().x) <= Deal.STRIP and g.game.split.market_at().distance_to(Vector2(t)) > QUIET \
-		and g.open_round(t, 2) and not _sides(g, t).is_empty()
+		and g.open_round(t, 2) and _in_sight(g.map, t) and not _sides(g, t).is_empty()
+
+
+## Is the ground there a path or short grass, not bushes that six goblins vanish in?
+static func _in_sight(land, t: Vector2i) -> bool:
+	for y in range(-CLEAR, CLEAR + 1):
+		for x in range(-CLEAR, CLEAR + 1):
+			if land.kind(t.x + x, t.y + y) in [LandMap.HEATH, LandMap.SCRUB]:
+				return false
+	return true
 
 
 ## Where the two set out from: [to the left, to the right] of tile t (tiles), out of everybody's sight, on foot to each other. []: nowhere.
@@ -44,8 +54,11 @@ func start() -> void:
 	if two.is_empty():
 		two = [Vector2i((at / TILE).floor()) + Vector2i(-4, 0), Vector2i((at / TILE).floor()) + Vector2i(4, 0)]
 	var west: String = "brute" if Deal.brute_west(map, foes.plan) else "shaman"
-	goblins = _band(BAND, Nav.middle_of(two[0]), "goblins")
-	hounds = _band(BAND, Nav.middle_of(two[1]), "goblins")
+	var step: int = game.split.step()
+	goblins = _band(BAND + Deal.more(step), Nav.middle_of(two[0]), "goblins")
+	hounds = _band(BAND + Deal.more(step), Nav.middle_of(two[1]), "goblins")
+	goblins.grow(step)
+	hounds.grow(step)
 	var east: String = game.split.rival(west)
 	goblins.turn(west, game.split.mood(west))
 	hounds.turn(east, game.split.mood(east))
