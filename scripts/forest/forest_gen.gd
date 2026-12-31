@@ -376,15 +376,20 @@ func _nick(d: Vector2i, own: RandomNumberGenerator) -> void:
 			var edge := _bare(t.x, t.y) and range(1, 4).all(func(k): return _wall(t.x + d.x * k, t.y + d.y * k))
 			run = run + 1 if edge else 0
 			if run >= long:
-				for k in own.randi_range(2, 3):
-					var it := t + d - (Vector2i(0, k) if down else Vector2i(k, 0))
-					if plan.mine[it.y * W + it.x] != Plan.OPEN_ or plan.seam[it.y * W + it.x] < 5.0:
-						continue
-					var i := ForestMap.key(it.x + corner.x, it.y + corner.y)
-					map.kinds[i] = _soil(ForestMap.MOOR, it.x, it.y)
-					map.grounds[i] = ForestMap.MOOR
+				_open_nick(t + d, Vector2i.DOWN if down else Vector2i.RIGHT, own.randi_range(2, 3))
 				run = 0
 				long = own.randi_range(3, 5)
+
+
+## Its tiles, from this one back along the face.
+func _open_nick(from: Vector2i, along: Vector2i, many: int) -> void:
+	for k in many:
+		var it := from - along * k
+		if plan.mine[it.y * W + it.x] != Plan.OPEN_ or plan.seam[it.y * W + it.x] < 5.0:
+			continue
+		var i := ForestMap.key(it.x + corner.x, it.y + corner.y)
+		map.kinds[i] = _soil(ForestMap.MOOR, it.x, it.y)
+		map.grounds[i] = ForestMap.MOOR
 
 
 func _bare(x: int, y: int) -> bool:

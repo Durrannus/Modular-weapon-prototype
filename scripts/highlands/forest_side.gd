@@ -100,15 +100,20 @@ static func gates(shape: Shape) -> Array:
 			continue
 		var c := Shape.chunk_at(no)
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			if shape.is_theirs(c + d):
-				var half := LandMap.CHUNK / 2
-				var at := Vector2(c * LandMap.CHUNK + Vector2i(half, half) + d * (half - 1 if d.x + d.y > 0 else half))
-				if range(0, ROOM_IN + 1, 3).all(func(k): return shape.owner_of(floori(at.x) - d.x * k, floori(at.y) - d.y * k) != Shape.NOBODY):
-					var first := at - Vector2(d) * FIRST_IN
-					shape.look(first)
-					if shape.out > OFF_HILLS and _room(shape, first) and _room(shape, at - Vector2(d) * ROOM_IN):
-						them.append({"at": at, "out": d, "turn": (at - Shape.MID).angle()})
+			var half := LandMap.CHUNK / 2
+			var at := Vector2(c * LandMap.CHUNK + Vector2i(half, half) + d * (half - 1 if d.x + d.y > 0 else half))
+			if shape.is_theirs(c + d) and _runs_in(shape, at, d):
+				them.append({"at": at, "out": d, "turn": (at - Shape.MID).angle()})
 	return them
+
+
+## Is it the forest's own ground straight in from there, with room round a way's first tiles and at its end?
+static func _runs_in(shape: Shape, at: Vector2, d: Vector2i) -> bool:
+	if not range(0, ROOM_IN + 1, 3).all(func(k): return shape.owner_of(floori(at.x) - d.x * k, floori(at.y) - d.y * k) != Shape.NOBODY):
+		return false
+	var first := at - Vector2(d) * FIRST_IN
+	shape.look(first)
+	return shape.out > OFF_HILLS and _room(shape, first) and _room(shape, at - Vector2(d) * ROOM_IN)
 
 
 ## Is there forest (or the Highlands) all round a place, OFF_SIDES tiles out?

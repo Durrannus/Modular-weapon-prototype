@@ -101,6 +101,7 @@ func _life() -> void:
 
 ## Each player's own work there (scripts/forest/forest_life.gd): every bit of it has to come out alike on both computers.
 func _deeds(its) -> void:
+	await _build_on_moor(its)
 	var ore: String = ["iron_ore", "coal"][me]
 	var t := _ore_face(its, ore)
 	if t != LandMap.NOWHERE:
@@ -131,6 +132,20 @@ func _deeds(its) -> void:
 	await _go(_me().spawn_point)                          # (nothing of the forest about while they come together)
 	for weapon in ["sword", "bow"]:
 		await _fight(["forest"], weapon, true)
+
+
+## The moor at its edge is built on as the Highlands are: each its own house, one at each end.
+func _build_on_moor(its) -> void:
+	var box: Rect2i = its.region
+	var rows := range(box.position.y, box.end.y)
+	if me == 1:
+		rows.reverse()
+	for y in rows:
+		for x in range(box.position.x, box.end.x):
+			if range(24).all(func(n): return its.owns(x + n % 6, y + n / 6) and g.homes.why_not("wall_wood", Vector2i(x + n % 6, y + n / 6)) == ""):
+				await _build(Vector2i(x, y))
+				return
+	_count("no moor to build on")
 
 
 ## One does the herbalist's favour and buys of her ...

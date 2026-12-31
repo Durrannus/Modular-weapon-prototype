@@ -97,10 +97,11 @@ static func _keep_off(g: Dictionary, shape: Shape) -> void:
 	for y in size.y:
 		for x in size.x:
 			var t := Vector2i(g["from"]) + Vector2i(x, y) * C
-			if shape.owner_of(t.x, t.y) != Shape.NOBODY:
-				for v in range(maxi(y - OFF_IT, 0), mini(y + OFF_IT + 1, size.y)):
-					for u in range(maxi(x - OFF_IT, 0), mini(x + OFF_IT + 1, size.x)):
-						it[v * size.x + u] = 1
+			if shape.owner_of(t.x, t.y) == Shape.NOBODY:
+				continue
+			for v in range(maxi(y - OFF_IT, 0), mini(y + OFF_IT + 1, size.y)):
+				for u in range(maxi(x - OFF_IT, 0), mini(x + OFF_IT + 1, size.x)):
+					it[v * size.x + u] = 1
 	g["it"] = it
 
 

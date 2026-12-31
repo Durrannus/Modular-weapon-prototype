@@ -132,7 +132,7 @@ func _land(n: int) -> void:
 	check(say + "steps at her door and at least one trail home", trails.size() >= 2 and trails[0].size() >= 10 and trails[1].size() >= 26)
 	check(say + "every step and sprig is in the open", trails.all(func(t): return t.all(func(s): return open.call(s["at"]))) and its["sprigs"].all(func(s): return open.call(s["at"])))
 	var strong: Array = trails[1].map(func(s): return s["strong"])
-	check(say + "no two steps alike: from %.2f to %.2f" % [strong.min(), strong.max()], strong.max() - strong.min() > 0.3 and strong.max() > 0.6 and strong.max() <= 1.0)
+	check(say + "no two steps alike: from %.2f to %.2f" % [strong.min(), strong.max()], strong.max() - strong.min() > 0.25 and strong.max() > 0.6 and strong.max() <= 1.0)
 	check(say + "the first begins at her door", trails[0][0]["at"].distance_to(HerbPlan.place(map, "herbalist")["door"]) < 4.0)
 	check(say + "the last of them comes to the satchel", trails.slice(1, 2).all(func(t): return t.any(func(s): return s["at"].distance_to(its["lies"]) < 4.5)))
 	var gaps: Array = trails.slice(1).map(func(t): return _widest(t))

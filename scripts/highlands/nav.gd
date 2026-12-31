@@ -86,8 +86,7 @@ func _kinds() -> PackedByteArray:
 		for y in range(box.position.y, box.end.y):
 			for run: Vector2i in l["shape"].runs(y):
 				for i in range(LandMap.key(run.x, y), LandMap.key(run.y, y)):
-					if thick[i] != 0:
-						out[i] = LandMap.ROCK
+					out[i] = LandMap.ROCK if thick[i] != 0 else out[i]
 	return out
 
 

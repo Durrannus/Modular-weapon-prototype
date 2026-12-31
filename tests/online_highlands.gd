@@ -874,14 +874,13 @@ const PLAN := [["wall_wood", 0, 0], ["wall_stone", 2, 0], ["wall_stone", 3, 0], 
 	["floor_stone", 2, 1], ["wall_torch", 2, 0], ["tin_lantern", 3, 1], ["chair", 0, 1], ["table", 1, 3], ["bedroll", 3, 2],
 	["workbench", 5, 1], ["bed", 5, 2], ["wall_torch", 0, 2], ["tin_lantern", 4, 0]]
 
-func _build() -> void:
-	var corner := Vector2i(-1, -1)
-	for k in 400:
+func _build(corner := LandMap.NOWHERE) -> void:
+	for k in 400 if corner == LandMap.NOWHERE else 0:
 		var c := Vector2i(g.map.spawn) + Vector2i(-12 + (k + me * 57) % 24, 4 + ((k + me * 57) / 24) % 16)
 		if range(24).all(func(n): return g.homes.why_not("wall_wood", c + Vector2i(n % 6, n / 6)) == ""):
 			corner = c
 			break
-	if corner.x < 0:
+	if corner == LandMap.NOWHERE:
 		_count("nowhere to build")
 		return
 	Net.command(["test_empty"])

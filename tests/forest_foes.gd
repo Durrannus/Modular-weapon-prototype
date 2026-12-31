@@ -166,8 +166,8 @@ func _look(way: Vector2) -> void:
 
 
 ## A free place with room round it; or (`by`) with thorns or bog beginning two or three tiles below it.
-func _place(by := -1) -> Vector2:
-	var free := Rect2i(-5, -5, 11, 11) if by < 0 else Rect2i(-2, -5, 5, 6)
+func _place(by := -1, room := 5) -> Vector2:
+	var free := Rect2i(-room, -room, room * 2 + 1, room * 2 + 1) if by < 0 else Rect2i(-2, -5, 5, 6)
 	for y in range(g.map.region.position.y + 14, g.map.region.end.y - 14):
 		for x in range(g.map.region.position.x + 14, g.map.region.end.x - 14):
 			if _all_free(Rect2i(free.position + Vector2i(x, y), free.size)) and (by < 0 or range(-1, 2).all(func(u): return _below(by, x + u, y))):
@@ -246,6 +246,7 @@ func _stump_shoves(by: int) -> void:
 	var from := at * TILE
 	var foes: Array = await _group(["walking_stump"], at - Vector2(0, 1.8), from)
 	var e = foes[0]
+	e.global_position = (at - Vector2(0, 1.8)) * TILE      # (a group stands where there is room for it: here it may be too far off to wake)
 	var wound: int = await _until(func(): return e.mode == "shove_windup", 400)
 	check("by %s it leans back to shove" % name, wound >= 0)
 	from = p.global_position
@@ -344,7 +345,7 @@ func _hold_ends(at: Vector2, how: String) -> void:
 # --- The wood elf ---------------------------------------------------------------------------------------------------------
 
 func _elf_stabs() -> void:
-	var at := _place()
+	var at := _place(-1, 7)               # (room to creep all the way round without coming near)
 	var foes: Array = await _group(["wood_elf"], at, (at + Vector2(0, 4)) * TILE)
 	var e = foes[0]
 	_look(Vector2.UP)
@@ -375,7 +376,7 @@ func _elf_stabs() -> void:
 
 
 func _elf_stopped() -> void:
-	var at := _place()
+	var at := _place(-1, 7)
 	var foes: Array = await _group(["wood_elf"], at, (at + Vector2(0, 4)) * TILE)
 	var e = foes[0]
 	_look(Vector2.UP)
