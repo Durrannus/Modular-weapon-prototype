@@ -1075,7 +1075,7 @@ Nothing uses the new ore, wood or plants yet: iron and steel come with the forge
 
 **How it is built.** `forest_ores.gd` lays the ore and says what is kept, `forest_plants.gd` the plants (dice of their own), `forest_tools.gd` the digging and gathering, `forest_looks.gd` `dug` and `forest_view.gd` `dug_now` how the ground looks after it. Checks: `tests/forest_dig.gd`. Numbers: Lab, "Tools" (blows for iron and coal) and "Hollowoak Forest" (how dark a dug way gets).
 
-## The goblins split after Rattlecrown falls (the second builder, 31 December, for the version after 177)
+## The goblins split after Rattlecrown falls (the second builder, 31 December, version 177)
 
 Darren, 31 December: "The scrap yard gatehouse is the market now and from the market the world is split into two factions and at the other end is the entrance to hollowoak", "To re-do rattlecrown you go up to his main gate and blow the horn. The horn has to be sold in the market so you can re run it whenever you want", "if you kill more red faction than blue it makes them friendly vise versa", "Faction alliance slowly lowers if you haven't killed the other factions enemies recently", "I don't want the highlands to be just a big area with no fighting so they would become hostile again", "Yes and pip tells you how each faction currently feels about you". And of the market: "let's make the goblin market upgrade as the game goes on so the more areas you explore means more traders appear", "so it's worth coming back now and again to check the market", "The market doesn't belong to a faction and the goblins get stronger as the game goes on too".
 
