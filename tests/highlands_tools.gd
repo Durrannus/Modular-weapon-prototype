@@ -1542,7 +1542,7 @@ func _no_loose_hand() -> void:
 					if px.a > 0.0 and px.to_html(false) in skin[who]:
 						scraps.append("%s %s step %d" % [who, tool, step])
 						break
-	_check(sheets == 20 and scraps.is_empty(), "walking down with a tool, no scrap of a hand beside the hip on any step (%d sheets; %s)" % [sheets, ", ".join(scraps)])
+	_check(sheets == 24 and scraps.is_empty(), "walking down with a tool, no scrap of a hand beside the hip on any step (%d sheets; %s)" % [sheets, ", ".join(scraps)])
 
 
 ## Which of a sheet's columns are shown in so many ticks with the stick this way, all of them in this row.
