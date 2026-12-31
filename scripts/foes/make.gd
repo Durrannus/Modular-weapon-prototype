@@ -24,6 +24,8 @@ const KINDS := {
 	"walking_stump": preload("res://scripts/forest/foes/walking_stump.gd"),
 	"root_grabber": preload("res://scripts/forest/foes/root_grabber.gd"),
 	"wood_elf": preload("res://scripts/forest/foes/wood_elf.gd"),
+	"brute_king": preload("res://scripts/foes/brute_king.gd"),
+	"shaman_king": preload("res://scripts/foes/shaman_king.gd"),
 }
 
 ## Those with no elite of their own.

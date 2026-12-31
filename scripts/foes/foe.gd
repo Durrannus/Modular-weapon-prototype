@@ -57,10 +57,11 @@ static var DOZE_SIGHT := 0.6         # how far one busy, sitting or asleep sees 
 static var NIGHT_SIT := 8.0           # how much likelier a goblin with a camp fire sits down at it in the dark (2 by day)
 static var fires: Array = []         # the land's camp fires (world units): a group with one near its home sits round it
 const TILE := 32.0
+const WAVE_TIME := 2.2
 const FIRE_NEAR := 300.0             # a fire this near its home is its group's (world units)
 const FIRE_SIT := 90.0               # and they sit about this far from its middle, on its near side (its smoke goes up behind)
 const DOZING := ["busy", "sit", "sleep"]       # (what it does with its eyes elsewhere)
-const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff"]
+const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff", "wave", "ready"]
 
 var pack = null                # the group it belongs to, or null (the test arena)
 var home := Vector2.INF        # where it stands when nothing is happening
@@ -113,6 +114,7 @@ func _ready() -> void:
 	art_set = "foes"
 	super._ready()
 	add_to_group("highlands_foes")
+	toughen()
 	if home == Vector2.INF:
 		home = position
 	_last_pos = position
@@ -120,6 +122,22 @@ func _ready() -> void:
 	_own = absi(int(round(position.x)) * 7 + int(round(position.y)) * 13)
 	_life_dice.seed = _own * 40503 + 7
 	life_t = _life_dice.randf_range(0.0, 2.5)        # (not all of a group starting something at the same moment)
+	_grow()
+
+
+## More health with each step its gang has grown (pack.gd `step`), the same share of it left.
+func toughen() -> void:
+	if pack == null or pack.grown(self) <= 0:
+		return
+	var share := hp / max_hp
+	_stats()
+	max_hp *= 1.0 + pack.STEP_HP * pack.grown(self)
+	hp = max_hp * share
+
+
+func lab_changed() -> void:
+	super.lab_changed()
+	toughen()
 	_grow()
 
 
@@ -139,10 +157,6 @@ func _grow() -> void:
 		art_scale = maxf(big / float(info.get("drawn_share", 1.0)), 1.0) if elite else 1.0
 
 
-func lab_changed() -> void:
-	super.lab_changed()
-	_grow()
-
 
 ## How much quicker than its kind it walks.
 func pace() -> float:
@@ -157,6 +171,22 @@ func _set_mode(m: String, time := 0.0) -> void:
 ## Is its group fighting? (An enemy with no group, in the test arena, always is.)
 func fighting() -> bool:
 	return pack == null or pack.alert
+
+
+## Everyone it is after: no player, while its gang is friends with them (pack.gd, `spares`); one at odds with another gang minds
+## only a player who comes near (FEUD_NEAR), a wary one only one who comes too near.
+func players() -> Array:
+	if pack == null or pack.mood == "hostile":
+		return super.players() if pack == null or not pack.feud or pack.side == "" else super.players().filter(func(p): return p in rivals or p.global_position.distance_to(global_position) < pack.FEUD_NEAR)
+	if pack.spares():
+		return rivals.filter(func(r): return not r.is_down)
+	var out := super.players()
+	return out.filter(func(p): return p in rivals or p.global_position.distance_to(global_position) < pack.WARY_NEAR) if pack.feud else out
+
+
+## Is it fighting beside the players (scenes/gangs.gd), and was this blow one of theirs? Then it went by.
+func beside_you() -> bool:
+	return pack != null and pack.feud and pack.spares() and Threat.dealer != null
 
 
 ## The others of its group that are still standing (in the arena: every Highlands enemy there).
@@ -505,6 +535,27 @@ func wary() -> float:
 	return clampf(float(DOZE_SIGHT), 0.0, 1.0) if life in DOZING and not fighting() else 1.0
 
 
+func can_wave() -> bool:
+	return _art_info().get("strips", {}).has("wave")
+
+
+## Down behind his arms for a moment (pack.gd, `_duck`: the sitting picture stands in for it).
+func duck() -> void:
+	_set_life("sit", 1.2)
+
+
+## A friend waves at somebody there (pack.gd, `_greet`).
+func wave_at(at: Vector2) -> void:
+	_face_to(at)
+	_set_life("wave", WAVE_TIME)
+
+
+## Its group is wary of somebody there (pack.gd, `_guard`): on its feet, its weapon up, turned to them for as long as they stay.
+func watch(at: Vector2) -> void:
+	_face_to(at)
+	_set_life("ready", 0.6)
+
+
 ## Its group has just noticed somebody (pack.gd's wake). Busy, sitting or asleep it is startled first, unless it is
 ## the one that was hit.
 func noticed(was_hit: bool) -> void:
@@ -528,6 +579,8 @@ func _life_anim() -> Array:
 		return []
 	if life in LIFE_STRIPS and strips.has(life):
 		return [life, anim_time, true]
+	if life == "ready" and strips.has("windup"):      # (until there is a picture of it: its weapon half way up)
+		return _fit("windup", 0.45)
 	return []
 
 
@@ -624,6 +677,8 @@ func _away(from: Vector2, delta: float) -> Vector2:
 
 func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
 	if dead or immune:
+		return
+	if beside_you():
 		return
 	if pack != null:
 		pack.wake(self)
@@ -770,7 +825,21 @@ func art_name() -> String:
 	var name: String = ART_NAMES.get(kind, kind)
 	if elite and actors_of(BOOK, "enemies").has(name + "_elite"):
 		return name + "_elite"
-	return name
+	return dressed(name)
+
+
+## The same goblin in its gang's cloth, where the book has one so (goblin_split.gd: "goblin_trade", "goblin_blue"), and in the metal
+## its gang has grown to ("_1", "_2").
+func dressed(name: String) -> String:
+	if pack == null or pack.cloth == "":
+		return name
+	var book := actors_of(BOOK, "enemies")
+	var its: String = name + "_" + pack.cloth
+	for n in range(mini(pack.step, 2), 0, -1):
+		if book.has("%s_%d" % [its, n]):
+			its += "_%d" % n
+			break
+	return its if book.has(its) else name
 
 
 func _art_info() -> Dictionary:
@@ -779,9 +848,24 @@ func _art_info() -> Dictionary:
 
 func _art_tex(anim: String) -> Texture2D:
 	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
+	if strip.has("row"):           # one picture for all the strips of a goblin, a row for each (the gangs', 31 December 2026)
+		return _row_tex(str(strip["file"]), int(strip["row"]), int(strip["frames"]))
 	if strip.has("file"):
 		return Art.texture(str(strip["file"]))   # the new look's strips are pictures of their own (version 115)
 	return strip_tex(strip.get("box"))
+
+
+static var _rows := {}         # "picture:row" -> that row as a picture
+
+func _row_tex(file: String, row: int, frames: int) -> Texture2D:
+	var key := "%s:%d" % [file, row]
+	if not _rows.has(key):
+		var cell: Array = _art_info()["frame"]
+		var tex := AtlasTexture.new()
+		tex.atlas = Art.texture(file)
+		tex.region = Rect2(0, row * int(cell[1]), frames * int(cell[0]), cell[1])
+		_rows[key] = tex if tex.atlas != null else null
+	return _rows[key]
 
 
 func _art_key() -> String:

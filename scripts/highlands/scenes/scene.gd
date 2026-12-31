@@ -80,6 +80,7 @@ func _join(pack: Pack, e, where: Vector2) -> void:
 	e.pack = pack
 	e.nav = foes.nav
 	var spot := Nav.middle_of(foes.nav.nearest_free(Nav.tile_of(where), 4)) if not foes.nav.is_free(Nav.tile_of(where)) else where
+	spot = foes._apart(spot, pack)       # (two sent to one free tile would stand in each other)
 	e.home = spot
 	e.position = spot
 	world.add_child(e)

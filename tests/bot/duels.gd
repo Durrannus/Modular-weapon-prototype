@@ -212,6 +212,9 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	pack.plan = {"what": "duel", "members": members}
 	pack.nav = g.foes.nav
 	pack.reach = 200.0
+	if OS.has_environment("DUEL_STEP"):          # (a gang's goblins grown so far: goblin_split.gd)
+		pack.turn("brute")
+		pack.step = int(OS.get_environment("DUEL_STEP"))
 	pack.neutral = mix[0].trim_suffix("_elite") in Make.CREATURES
 	var e = Make.make(mix[0])
 	var at := _foe_spot(float(k) * 0.7)

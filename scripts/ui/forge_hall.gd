@@ -553,7 +553,7 @@ func confirm() -> void:
 					_no(str(why), 3.0)
 					return
 				Sfx.play(self, "anvil", -8.0, 1.1)
-				say("The Rusted Warhorn is made. Blow it at the Scrapyard gate.")
+				say("The Rusted Warhorn is made. Blow it at %s." % ("Rattlecrown's gate" if loot.game.crown.peace() else "the Scrapyard gate"))
 				row = clampi(row, 0, rows().size() - 1))
 		"Weapons and runes":
 			_go_on("weapons_for")

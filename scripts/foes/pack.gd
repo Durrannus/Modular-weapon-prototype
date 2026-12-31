@@ -20,6 +20,8 @@ const LOOK_EVERY := 0.2
 ## Scrapyard's rooms (a group with a "room") are under a roof and see as by day.
 static var sight_share := 1.0
 static var wild := false
+const WAVES := 300.0           # a friend waves at somebody this near
+const DUCKS := 110.0           # and one of the market's ducks from a blow swung this near
 const Creature := preload("res://scripts/foes/creature.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 
@@ -34,15 +36,109 @@ var howls := 0                 # how many times its leader has called hounds in 
 var cover: Array = []          # what a slinger can throw from behind: [[the thing's middle (world), its half width]]
 var nav = null
 var inside := Rect2()          # a Scrapyard room's group (world units): it sees, hears and hunts only who is in here (none: everybody)
+var haven := Rect2()           # whoever is in here is left alone, by everybody (the goblins' market)
 var feud := false              # at odds with another group (scenes/rivals.gd): it fights on with no player near
 var poked := false             # one of a room's group was hit while nobody it could fight was in there: from outside the gate (crown.gd shuts it)
 ## The moor's creatures (version 63, creature.gd): seeing or hearing a player wakes nothing, only a blow does, and
 ## they settle again once nobody has hit any of them for a while and nobody stands near (Creature.SETTLE, SETTLE_GAP).
 var neutral := false
 var since_hit := 0.0           # seconds since one of it was last hit (a neutral group)
+## Since the goblins split (goblin_split.gd): whose it is, "brute", "shaman" or "trade" ("": nobody's), how it feels about the
+## players, "hostile", "wary" or "friendly", and what its goblins wear (foe.gd: always the gang's own colour, whatever it feels: Darren, 31 December 2026, "Don't make them turn paler").
+var side := ""
+var mood := "hostile"
+var cloth := ""
+## How far the goblins have grown (goblin_split.gd `step`): each step gives them this much more health and harder blows, of what they
+## began with (`grown`; foe.gd `toughen`, foe_harm.gd), one more goblin a band, and another metal over their scrap.
+var step := 0
+static var STEP_HP := 0.25
+static var STEP_HIT := 0.10
+static var FEUD_NEAR := 288.0  # while two gangs fight each other, one that hates you is after a player this near (nine tiles) as well
+static var WARY_NEAR := 192.0  # a wary one goes for a player this near (six tiles); one within WATCHES it stands and watches, its weapon up
+const WATCHES := 400.0
+var _hello := false            # it has waved at whoever is here
 var _far := 0.0
 var _look := 0.0
 var _up: Array = []            # the players standing, this tick
+
+
+## Whose it is from now on and how it feels: "friendly" fights only who hits it, "trade" nobody.
+func turn(to: String, how := "hostile") -> void:
+	side = to
+	mood = "friendly" if to == "trade" else how
+	cloth = {"trade": "trade", "shaman": "blue", "brute": "red"}.get(to, "")
+	neutral = mood == "friendly"
+	if mood != "hostile":
+		alert = false
+		feud = false
+		_far = 0.0
+
+
+## How far one of them has grown: a camp's hound has not.
+func grown(e) -> int:
+	return 0 if "hound" in str(e.kind) else step
+
+
+func grow(to: int) -> void:
+	step = to
+	for e in members:
+		e.toughen()
+
+
+## Does it leave the players alone: friends, unless one of them hit it?
+func spares() -> bool:
+	return mood == "friendly" and (feud or not alert)
+
+
+## Wary: whoever comes near is stared at, and near enough, gone for.
+func _guard() -> void:
+	for e in members:
+		if e.summoned or e.held:
+			continue
+		var near := INF
+		var who = null
+		for p in _up:
+			var d: float = e.global_position.distance_to(p.global_position)
+			if d < near:
+				near = d
+				who = p
+		if who == null or near > WATCHES or nav != null and not nav.sees(e.global_position, who.global_position):
+			continue
+		if near < WARY_NEAR:
+			wake()
+			return
+		e.watch(who.global_position)
+
+
+## Friends wave at whoever comes, once for every time somebody comes: one of a gang's camp, two of the market's.
+func _greet() -> void:
+	var near := INF
+	var who = null
+	for p in _up:
+		for e in members:
+			var d: float = e.global_position.distance_to(p.global_position)
+			if d < near:
+				near = d
+				who = p
+	if near > WAVES:
+		_hello = _hello and near < WAVES + 200.0
+		return
+	if _hello:
+		return
+	_hello = true
+	var by := members.filter(func(e): return e.has_method("wave_at") and e.can_wave())
+	by.sort_custom(func(a, b): return a.global_position.distance_squared_to(who.global_position) < b.global_position.distance_squared_to(who.global_position))
+	for e in by.slice(0, 2 if side == "trade" else 1):
+		e.wave_at(who.global_position)
+
+
+## The market's goblins fight nobody and nothing hurts them (foes.gd). A blow swung beside one makes him duck.
+func _duck() -> void:
+	for p in _up:
+		if p.current_step >= 0:
+			for e in members:
+				if e.global_position.distance_to(p.global_position) < DUCKS:
+					e.duck()
 
 
 ## The wildlife and the capercaillie (version 85, wild.gd): a neutral group that the sight of a player, or since version
@@ -69,6 +165,8 @@ static func _shy_of(e) -> float:
 
 ## It notices somebody. `hit`: the one of it that was hit, if that is how (it is not startled; the others are).
 func wake(hit = null) -> void:
+	if mood == "friendly" and hit == null:
+		return                     # (nothing but a blow)
 	if hit != null and inside.size.x > 0.0 and _up.is_empty():
 		poked = true
 	if not alert:
@@ -101,7 +199,7 @@ func tick(delta: float, players: Array) -> void:
 	var up: Array = []
 	for p in players:
 		if is_instance_valid(p) and not p.is_down and p.is_in_group("player") and p.knocked_out_timer <= 0.0 \
-				and (inside.size.x <= 0.0 or inside.has_point(p.global_position)):
+				and (inside.size.x <= 0.0 or inside.has_point(p.global_position)) and (side == "trade" or haven.size.x <= 0.0 or not haven.has_point(p.global_position)):
 			up.append(p)
 	_up = up
 	if alert:
@@ -135,9 +233,17 @@ func tick(delta: float, players: Array) -> void:
 	if _look > 0.0:
 		return
 	_look = LOOK_EVERY
+	if mood == "wary":
+		_guard()
+		return
 	if neutral:
 		_look *= 0.5
 		_shy()
+		if mood == "friendly":
+			_greet()
+			if side == "trade":
+				_duck()
+			return
 		if alert or not wild:
 			return
 	var share := 1.0 if plan.has("room") else sight_share

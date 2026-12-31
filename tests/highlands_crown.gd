@@ -1509,7 +1509,7 @@ func _saved() -> void:
 	var g2 = _game(424242, 1, false, [], back)
 	await _frames(5)
 	var c2 = g2.crown
-	_check(c2.horn and c2.gate_open and c2.beaten == 2 and c2.found and c2.hoard == "again" and not c2.yard.is_open("main") and c2.gate_words() == "Raise the Scrapyard gate", "written out and read back, it is as it was")
+	_check(c2.horn and c2.gate_open and c2.beaten == 2 and c2.found and c2.hoard == "again" and c2.yard.is_open("main"), "written out and read back, it is as it was, and the way to the goblins' market is open")
 	_check(c2.twice_out and g2.loot.thread_about() == "", "(and its Twice thread has been out: no rings)")
 	_check(c2.bars.visible and c2.seated.visible, "(beaten before, with a new horn: his hoard's bars are up, and he is back on his throne)")
 	await _leave(g2)

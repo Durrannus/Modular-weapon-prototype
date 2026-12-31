@@ -1,0 +1,786 @@
+{
+ "px": 0.8,
+ "things": {
+  "rag_tusk": {
+   "file": "rag_tusk.png",
+   "cell": [
+    45,
+    85
+   ],
+   "foot": [
+    9,
+    81
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "brute"
+  },
+  "rag_eye": {
+   "file": "rag_eye.png",
+   "cell": [
+    39,
+    87
+   ],
+   "foot": [
+    16,
+    83
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "shaman"
+  },
+  "rag_trade": {
+   "file": "rag_trade.png",
+   "cell": [
+    40,
+    66
+   ],
+   "foot": [
+    9,
+    62
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "trade"
+  },
+  "rag_tusk_small": {
+   "file": "rag_tusk_small.png",
+   "cell": [
+    32,
+    55
+   ],
+   "foot": [
+    9,
+    51
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "brute"
+  },
+  "rag_eye_small": {
+   "file": "rag_eye_small.png",
+   "cell": [
+    19,
+    52
+   ],
+   "foot": [
+    9,
+    48
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "shaman"
+  },
+  "rag_trade_small": {
+   "file": "rag_trade_small.png",
+   "cell": [
+    28,
+    45
+   ],
+   "foot": [
+    9,
+    41
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "trade"
+  },
+  "stall_kegs": {
+   "file": "stall_kegs.png",
+   "cell": [
+    100,
+    103
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    95,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    -26,
+    -38
+   ],
+   "keeper": [
+    6,
+    -1
+   ]
+  },
+  "stall_hides": {
+   "file": "stall_hides.png",
+   "cell": [
+    107,
+    104
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    103,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    -26,
+    -38
+   ],
+   "keeper": [
+    -9,
+    -1
+   ]
+  },
+  "stall_maps": {
+   "file": "stall_maps.png",
+   "cell": [
+    83,
+    101
+   ],
+   "foot": [
+    41,
+    89
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    -26,
+    -38
+   ],
+   "keeper": [
+    -11,
+    -2
+   ]
+  },
+  "yard_lamp": {
+   "file": "yard_lamp.png",
+   "cell": [
+    30,
+    60
+   ],
+   "foot": [
+    11,
+    56
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_rags": {
+   "file": "yard_rags.png",
+   "cell": [
+    210,
+    69
+   ],
+   "foot": [
+    104,
+    65
+   ],
+   "solid": [
+    [
+     -98,
+     -3,
+     6,
+     4
+    ],
+    [
+     92,
+     -3,
+     6,
+     4
+    ]
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7
+  },
+  "yard_rug": {
+   "file": "yard_rug.png",
+   "cell": [
+    70,
+    32
+   ],
+   "foot": [
+    35,
+    19
+   ],
+   "solid": null,
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_pot": {
+   "file": "yard_pot.png",
+   "cell": [
+    83,
+    60
+   ],
+   "foot": [
+    42,
+    48
+   ],
+   "solid": [
+    -13,
+    -8,
+    26,
+    12
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "yard_cart": {
+   "file": "yard_cart.png",
+   "cell": [
+    79,
+    42
+   ],
+   "foot": [
+    27,
+    31
+   ],
+   "solid": [
+    -26,
+    -10,
+    46,
+    14
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 1,
+   "fps": 7
+  },
+  "keeper": {
+   "file": "keeper.png",
+   "cell": [
+    44,
+    48
+   ],
+   "foot": [
+    27,
+    46
+   ],
+   "solid": null,
+   "rows": [
+    "idle",
+    "wave"
+   ],
+   "frames": [
+    8,
+    6
+   ],
+   "fps": [
+    8,
+    5
+   ],
+   "note": "behind an empty stall: its foot at that stall's \"keeper\"; the stalls also have him in their own idle and wave rows"
+  },
+  "face_red": {
+   "file": "face_red.png",
+   "cell": [
+    22,
+    22
+   ],
+   "foot": null,
+   "solid": null,
+   "rows": [
+    "plain"
+   ],
+   "frames": 1
+  },
+  "face_blue": {
+   "file": "face_blue.png",
+   "cell": [
+    22,
+    22
+   ],
+   "foot": null,
+   "solid": null,
+   "rows": [
+    "plain"
+   ],
+   "frames": 1
+  },
+  "trader_portrait": {
+   "file": "trader_portrait.png",
+   "cell": [
+    64,
+    64
+   ],
+   "foot": null,
+   "solid": null,
+   "rows": [
+    "plain"
+   ],
+   "frames": 1
+  },
+  "stall_barrel": {
+   "file": "stall_barrel.png",
+   "cell": [
+    81,
+    111
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    31
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    25,
+    -38
+   ],
+   "keeper": [
+    9,
+    -1
+   ]
+  },
+  "stall_trinkets": {
+   "file": "stall_trinkets.png",
+   "cell": [
+    81,
+    102
+   ],
+   "foot": [
+    40,
+    90
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    20
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    -26,
+    -38
+   ],
+   "keeper": [
+    -1,
+    -1
+   ]
+  },
+  "stall_peddler": {
+   "file": "stall_peddler.png",
+   "cell": [
+    81,
+    110
+   ],
+   "foot": [
+    40,
+    92
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    31
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    25,
+    -38
+   ],
+   "keeper": [
+    4,
+    -1
+   ]
+  },
+  "stall_brewer": {
+   "file": "stall_brewer.png",
+   "cell": [
+    81,
+    110
+   ],
+   "foot": [
+    40,
+    91
+   ],
+   "solid": [
+    -37,
+    -12,
+    74,
+    31
+   ],
+   "rows": [
+    "idle",
+    "empty",
+    "idle_snow",
+    "empty_snow",
+    "wave",
+    "wave_snow"
+   ],
+   "frames": [
+    8,
+    8,
+    8,
+    8,
+    6,
+    6
+   ],
+   "fps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "light": [
+    -26,
+    -38
+   ],
+   "keeper": [
+    -4,
+    -1
+   ]
+  },
+  "rag_tusk_friend": {
+   "file": "rag_tusk_friend.png",
+   "cell": [
+    49,
+    85
+   ],
+   "foot": [
+    13,
+    81
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "brute",
+   "light": [
+    -8,
+    -31
+   ]
+  },
+  "rag_eye_friend": {
+   "file": "rag_eye_friend.png",
+   "cell": [
+    39,
+    87
+   ],
+   "foot": [
+    16,
+    83
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "shaman",
+   "light": [
+    8,
+    -14
+   ]
+  },
+  "rag_tusk_friend_small": {
+   "file": "rag_tusk_friend_small.png",
+   "cell": [
+    35,
+    55
+   ],
+   "foot": [
+    12,
+    51
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "brute",
+   "light": [
+    -6,
+    -18
+   ]
+  },
+  "rag_eye_friend_small": {
+   "file": "rag_eye_friend_small.png",
+   "cell": [
+    22,
+    52
+   ],
+   "foot": [
+    12,
+    48
+   ],
+   "solid": [
+    -3,
+    -3,
+    6,
+    4
+   ],
+   "rows": [
+    "plain",
+    "snow"
+   ],
+   "frames": 6,
+   "fps": 7,
+   "gang": "shaman",
+   "light": [
+    -7,
+    -8
+   ]
+  }
+ }
+}
