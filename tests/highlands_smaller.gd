@@ -9,6 +9,7 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Shape := preload("res://scripts/highlands/world_shape.gd")
 const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
@@ -339,7 +340,8 @@ func _from_corner(cells: Dictionary) -> Dictionary:
 
 # --- Out through the edge ------------------------------------------------------------------------------------------------
 
-## Somebody digs a way out through the rock at the land's edge, on the side away from the Scrapyard, and walks out in it.
+## Somebody digs a way out through the rock at the land's edge, on a side with neither the Scrapyard nor another biome
+## (away from the Scrapyard is where the forest lies), and walks out in it.
 func _edge() -> void:
 	var g = _game(424242)
 	await _frames(10)
@@ -347,6 +349,12 @@ func _edge() -> void:
 	var c := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
 	var away: Vector2 = (c - (m.sites["scrapyard"]["at"] as Vector2)).normalized()
 	var dir := Vector2i(int(signf(away.x)), 0) if absf(away.x) > absf(away.y) else Vector2i(0, int(signf(away.y)))
+	var free := func(way: Vector2i) -> bool: return not g.biomes.all.any(func(b): return range(-40, 41, 8).any(func(off):
+		var there: Vector2i = Vector2i(c) + way * 230 + Vector2i(way.y, way.x) * off
+		return b["shape"] != null and b["shape"].owner_of(there.x, there.y) != Shape.NOBODY))
+	for way: Vector2i in [Vector2i(-dir.y, dir.x), Vector2i(dir.y, -dir.x)]:
+		dir = way if not free.call(dir) else dir
+	_check(free.call(dir), "(there is a side with nobody else's ground: %s)" % dir)
 	# From the farthest open tile that way which can be walked to from the cave.
 	var seen := m.reach(Vector2i(m.spawn))
 	var from := Vector2i.ZERO
