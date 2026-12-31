@@ -46,7 +46,7 @@ const SCRIPTS := {
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
 	"biomes": "res://scripts/highlands/biomes.gd", "breath": "res://scripts/breath.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -1416,6 +1416,21 @@ static func _forest_foe_rows(p: String) -> void:
 	_add(p, g, "Shoved into the bog, slower by", "ills:MIRE", "%", 0.05, 0.0, 0.9)
 	_add(p, g, "... for", "ills:MIRE_FOR", "s", 0.25, 0.0, 10.0)
 	_add(p, g, "Shoved into the thorns, they take", "ills:THORNS", "n", 1.0, 0.0, 60.0)
+	g = "Hollowoak Forest: the herbalist"
+	_add(p, g, "Elves over the satchel (open it again)", "forest_plan:GUARDS", "n", 1.0, 0.0, 9.0)
+	_add(p, g, "Ring on the map, tiles (open it again)", "herb_plan:RING", "", 1.0, 8.0, 60.0)
+	_add(p, g, "... its middle off by up to (open it again)", "herb_plan:RING_OFF", "", 1.0, 0.0, 40.0)
+	_add(p, g, "Tracks from other sides (open it again)", "herb_plan:OTHERS", "n", 1.0, 0.0, 6.0)
+	_add(p, g, "A plant costs", "herbalist:PLANT_PRICE", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "The poison cure costs", "herbalist:CURE_PRICE", "n", 1.0, 0.0, 200.0)
+	_add(p, g, "... and keeps poison off for", "ills:CURE_FOR", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Coins to try the shop with (open it again)", "forest:LAB_COINS", "n", 10.0, 0.0, 900.0)
+	g = "Hollowoak Forest: the woodcutter"
+	_add(p, g, "His hut takes, blows of a shoddy axe", "woodcutter:BLOWS", "n", 4.0, 4.0, 400.0)
+	_add(p, g, "Root grabbers the first noise brings", "woodcutter:FIRST", "n", 1.0, 0.0, 9.0)
+	_add(p, g, "... and more when it's half free", "woodcutter:THEN", "n", 1.0, 0.0, 9.0)
+	_add(p, g, "... each time, for each further player", "woodcutter:MORE", "n", 1.0, 0.0, 5.0)
+	_add(p, g, "Mossweave Boots: bog and thorns do", "ills:MOSS", "%", 0.05, 0.0, 1.0)
 	g = "Hollowoak Forest: the walking stump"
 	_add(p, g, "Health", "walking_stump:HP", "n", 5.0, 5.0, 900.0)
 	_add(p, g, "Walks at", "walking_stump:SPEED", "n", 5.0, 10.0, 300.0)

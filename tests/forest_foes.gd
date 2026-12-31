@@ -360,6 +360,8 @@ func _elf_stabs() -> void:
 			break
 	var behind: float = (e.global_position - p.global_position).normalized().dot(p.face_dir)
 	check("it creeps round under its leaves and rises behind you (tick %d, %.2f)" % [wound, behind], wound >= 0 and not seen and behind < -0.3)
+	p.hp = p.max_hp                  # (it may have been found out on the way, and have cut)
+	Ills.of(p).clear()
 	var took := -1
 	for i in 60:
 		await physics_frame

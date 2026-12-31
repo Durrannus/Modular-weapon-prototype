@@ -64,6 +64,8 @@ const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
 const BuildLights := preload("res://scripts/highlands/build_lights.gd")
 const Shovel := preload("res://scripts/highlands/shovel.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
+const Ills := preload("res://scripts/forest/foes/ills.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const NewOnBar := preload("res://scripts/highlands/new_on_bar.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
@@ -79,7 +81,7 @@ const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inven
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
 const FULL_AGAIN := 4.0             # seconds between two lines that say the inventory is full
 const BY_HAND := ["stone"]           # goes on the hotbar too, but only when somebody puts it there (version 172)
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure"] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -939,6 +941,16 @@ func use(i: int) -> bool:
 			p.hp += heal
 			p._label("+%d" % roundi(heal), Color("#7fe0c0"))
 			Sfx.play(game, "pickup", -8.0, 1.6)
+			h.gained[id] = clock
+			return true
+		"poison_cure":
+			# The herbalist's (scripts/forest/herbalist.gd): poison is Hollowoak Forest's (foes/ills.gd).
+			var why: String = Ills.of(p).cure()
+			if why != "":
+				_tell(p, h, why, true)
+				return false
+			h.bag.take(id, 1)
+			Sounds.say(p, "drink")
 			h.gained[id] = clock
 			return true
 		"chest":

@@ -122,9 +122,37 @@ func _deeds(its) -> void:
 	await _go(honey["stands"]["at"] * TILE + Vector2(0, TILE))
 	await _press(func(): return honey.has("back"))
 	_count("honey taken" if honey.has("back") else "honey NOT taken")
+	await (_favour() if me == 0 else _chop_out())
 	await _go(_me().spawn_point)                          # (nothing of the forest about while they come together)
 	for weapon in ["sword", "bow"]:
 		await _fight(["forest"], weapon, true)
+
+
+## One does the herbalist's favour and buys of her ...
+func _favour() -> void:
+	var her = g.biomes.herbalist()
+	Net.command(["test_give", "coins", 40])
+	for turn: Array in [["stands", "asked"], ["lies", ""], ["stands", "done"]]:
+		await _go(her.plan[turn[0]] * TILE + Vector2(0, 1.4 * TILE))
+		await _press(func(): return her.holds(me) if turn[1] == "" else her.kept.has(turn[1]) and not g.ui.busy())
+	_count("satchel brought back" if her.kept.has("done") else "satchel NOT brought back")
+	await _rest(20)
+	her.shop.close()
+	Net.act(her, "buy", me, ["poison_cure"])
+	await _rest(20)
+	_count("cure bought" if g.tools.bag_of(me).count("poison_cure") > 0 else "cure NOT bought")
+
+
+## ... while the other cuts the woodcutter out, and the grabbers come to the noise.
+func _chop_out() -> void:
+	var his = g.biomes.all[0]["life"].woodcutter
+	for turn in 4:
+		if over or his.kept.has("free"):
+			break
+		await _go((his.hut["at"] + Vector2(-0.15, 1.7)) * TILE)
+		if await _tool("axe"):
+			await _work((his.hut["at"] + Vector2(-0.15, -0.3)) * TILE, func(): return his.kept.has("free"))
+	_count("woodcutter cut out" if his.kept.has("free") else "woodcutter NOT cut out")
 
 
 ## A tile of this ore that can be stood in front of.

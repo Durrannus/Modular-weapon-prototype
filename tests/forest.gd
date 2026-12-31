@@ -342,6 +342,9 @@ func _walking(g) -> void:
 ## The map: every place on it by name and badge, opened and used with a controller, and a press goes there.
 func _the_map(g) -> void:
 	var pins: Array = g.charts.pins()
+	check("the elves' hideout is on the map only once somebody has found it", not pins.any(func(q): return q["id"] == "hideout"))
+	g.herbalist.kept["found"] = true
+	pins = g.charts.pins()
 	for id in Plan.PLACES:
 		check("%s is on the map" % id, pins.any(func(q): return q["id"] == id and q["icon"]))
 	var e := InputEventJoypadButton.new()

@@ -571,14 +571,21 @@ func _pip_and_shop() -> void:
 	var coins_before: int = purse.coins
 	shop.row = shop.items().find("blueprint_bronze")
 	_check(shop.locked("blueprint_bronze") and shop.price_words("blueprint_bronze") == "for a goat-hide rug", "bronze is in his stock, greyed out and locked, for a goat-hide rug")
-	_check(not g.stations.keys_for("workbench", 0).has("goat_rug"), "(the workbench has no rug until he asks for one)")
+	_check(shop.gift_of("blueprint_bronze") == "goat_rug" and g.stations.made_at("goat_rug") == "Workbench", "its card shows the rug, and where one is made")
+	var takes: Dictionary = g.stations.NEEDS["goat_rug"]
+	bag.slots.clear()                       # (the stones of the full bag above)
+	bag.add("hide_large", 4)
+	var shown: Array = shop.gift_needs("goat_rug")
+	_check(shown.size() == takes.size() and shown.all(func(n): return int(n[2]) == int(takes[n[0]]) and int(n[1]) == bag.count(str(n[0]))) and shown[0] == ["hide_large", 4, 6],
+		"and what it takes, each with how many you have, from the workbench's own recipe (%s)" % [shown])
+	_check(g.stations.keys_for("workbench", 0).has("goat_rug"), "the workbench has the rug as soon as his shop has shown it")
 	shop.confirm()
 	_check(not g.loot.knows(0, "bronze") and purse.coins == coins_before and shop.line == Folk.RUG_LINE and folk.found.has("rug_asked"),
 		"picked without a rug, he says the Bible's line and teaches nothing, whatever the coins (\"%s\")" % shop.line)
 	_check(Voice.speaking("pip_bronze") or not Voice.ON, "(and says it out loud)")
-	_check(g.stations.keys_for("workbench", 0).has("goat_rug"), "once he has asked, the workbench shows the goat-hide rug")
+	_check(g.stations.keys_for("workbench", 0).has("goat_rug"), "(and still, once he has asked)")
 	_check(g.stations.why_not(0, "bronze_bar") == g.stations.BLUEPRINTS["bronze"], "(the smelter's bronze says what it waits for: \"%s\")" % g.stations.why_not(0, "bronze_bar"))
-	bag.slots.clear()                       # (the stones of the full bag above)
+	bag.slots.clear()
 	for item in g.stations.NEEDS["goat_rug"]:
 		bag.add(str(item), int(g.stations.NEEDS["goat_rug"][item]))
 	var rug_made: String = g.stations.make(0, "goat_rug")

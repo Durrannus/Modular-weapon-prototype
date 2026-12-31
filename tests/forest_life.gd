@@ -2,7 +2,7 @@ extends SceneTree
 ## WHAT GOES ON IN HOLLOWOAK FOREST WHERE IT IS PART OF A WORLD (scripts/forest/forest_life.gd): the player's own tools and pack work on
 ## its ground, its finds, chests, Forge Sparks and enemies are the Highlands' own kind, and all that was dug, cut, taken and opened
 ## is as it was when the world is opened again. For two players: tests/online_biomes.gd. Prints PASS / FAIL lines.
-##   godot --headless --path . --fixed-fps 60 -s tests/forest_life.gd [-- only=lies,tools,finds,foes,saved]
+##   godot --headless --path . --fixed-fps 60 -s tests/forest_life.gd [-- only=lies,tools,finds,people,foes,saved]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -13,12 +13,15 @@ const Life := preload("res://scripts/forest/forest_life.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
+const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
+const Herbalist := preload("res://scripts/forest/herbalist.gd")
+const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Save := preload("res://scripts/save.gd")
 const Breath := preload("res://scripts/breath.gd")
 const TILE := 32.0
 const SEED := 7
-const KEPT := ["things", "dug", "opened", "picked", "little", "roots", "chests", "sparks", "sites", "lights", "ground"]
+const KEPT := ["things", "dug", "opened", "picked", "little", "roots", "chests", "sparks", "sites", "lights", "ground", "folk"]
 
 var fails := 0
 var checks := 0
@@ -47,7 +50,7 @@ func _run() -> void:
 	Biomes.ON = true
 	Breath.REST = 0.0
 	await _open({})
-	for part: Array in [["lies", _lies], ["tools", _tools], ["finds", _finds], ["foes", _foes], ["saved", _saved]]:
+	for part: Array in [["lies", _lies], ["tools", _tools], ["finds", _finds], ["people", _people], ["foes", _foes], ["saved", _saved]]:
 		if only == "" or part[0] in only.split(","):
 			await (part[1] as Callable).call()
 	Biomes.ON = false
@@ -249,6 +252,89 @@ func _below(r: Dictionary) -> Vector2i:
 
 # --- Its enemies ----------------------------------------------------------------------------------------------------------------
 
+## Puts away what is said, and gives it back.
+func _hear() -> Array:
+	var said: Array = g.ui.lines.duplicate()
+	for n in 60:
+		if not g.ui.busy():
+			break
+		await _use()
+	return said
+
+
+func _on_map(id: String) -> bool:
+	return g.charts.pins().any(func(q): return q["id"] == id)
+
+
+# --- Its people -------------------------------------------------------------------------------------------------------------------
+
+func _people() -> void:
+	await _herbalist()
+	await _woodcutter()
+
+
+func _herbalist() -> void:
+	var her: Herbalist = life.herbalist
+	var plan: Dictionary = her.plan
+	_check(not plan.is_empty() and own.region.has_point(Vector2i(plan["stands"])) and own.region.has_point(Vector2i(plan["lies"])), "the herbalist stands by her hut and her satchel lies in the hideout")
+	_check(own.dug.is_empty() and str(plan) == str(HerbPlan.make(own)) or b["been"], "(worked out beside the land, not in the tick it came)")
+	var guards: Array = life.groups.filter(func(i): return Vector2(g.foes.plan[i]["home"]).distance_to(plan["lies"]) < 4.0)
+	_check(guards.size() == 1 and g.foes.plan[guards[0]]["members"].size() == 3, "three elves watch over it")
+	await _put(plan["stands"] + Vector2(0, 1.4))
+	await _frames(20)
+	_check(g.folk.aim() == "Follow the smoke on the horizon.", "nothing is asked of whoever only walks by (%s)" % g.folk.aim())
+	await _use()
+	_check((await _hear()) == Herbalist.ASK and her.kept.has("asked") and g.folk.aim() == "Find the herbalist's satchel", "she asks for it, and that is the goal while you are in the forest")
+	g.charts.reveal(plan["lies"] * TILE)
+	_check(_on_map("satchel") and not _on_map("hideout"), "her ring is on the map, the hideout itself is not")
+	await _put(plan["lies"] + Vector2(0, 1.2))
+	_check(_on_map("hideout") and not _on_map("satchel"), "once found it is, and the ring is gone")
+	her.take(0)
+	_check(_have("herb_satchel") == 1 and not her.lies() and g.folk.aim() == "Take the herbalist's satchel back", "the satchel is in the inventory")
+	await _put(plan["stands"] + Vector2(0, 1.4))
+	her.talk(0)
+	_check((await _hear()) == [Herbalist.THANKS] + Herbalist.OPEN and _have("herb_satchel") == 0 and her.shop.is_open and g.screen_open(), "she has it back, and her shop is open")
+	her.shop.close()
+	g.loot.purses[0].coins = 100
+	_check(g.net_system("herbalist") == her and her.buy(0, "poison_cure") == "" and _have("poison_cure") == 1 and g.loot.purses[0].coins == 100 - her.price("poison_cure"), "the cure is bought")
+	await _frames(5)
+	var ills = Ills.of(p)
+	ills.poisoned(p)
+	g.tools._choose(0, g.tools.hotbar_slot(0, "poison_cure"))
+	g.tools.use(0)
+	ills.poisoned(p)
+	_check(ills.poison == 0.0 and ills.proof > 0.0, "and keeps poison off")
+	ills.clear()
+
+
+func _woodcutter() -> void:
+	var his: Woodcutter = life.woodcutter
+	_check(not his.hut.is_empty() and own.region.has_point(Vector2i(his.hut["at"])) and his.homes == g.homes and his.aim() == "", "the woodcutter's hut is there, grown shut")
+	await _put(his.hut["at"] + Vector2(-0.15, 1.6))
+	for n in 200:
+		if his.kept.has("free"):
+			break
+		his.strike(0, p.global_position + Vector2(0, -30), 1.0)
+		await _frames(1)
+	var pack = g.foes.packs.get(his.group)
+	_check(his.kept.has("free") and pack != null and pack.members.size() == int(Woodcutter.FIRST) + int(Woodcutter.THEN), "cut out, with %d root grabbers come to the noise" % (pack.members.size() if pack != null else 0))
+	for e in pack.members.duplicate() if pack != null else []:
+		if is_instance_valid(e) and not e.dead:
+			e.take_hit(9999.0, Vector2.DOWN, 0.0, false, Color.WHITE)
+	for n in 900:
+		if his.waits():
+			break
+		await physics_frame
+	his.talk(0)
+	_check((await _hear()) == Woodcutter.OUT and g.folk.aim() == "Make a room for the woodcutter", "once they are gone he comes out and asks for a room")
+	var there: Vector2 = p.global_position
+	await _put(Vector2(g.map.mouth) + Vector2(0.5, 3.0))
+	var at_home: String = g.folk.aim()
+	await _put(Vector2(g.map.mouth) + Vector2(0.5, 60.0))
+	_check(at_home == "Follow the smoke on the horizon." or at_home == "Make a room for the woodcutter", "(at home: %s)" % at_home)
+	await _put(there / TILE)
+
+
 func _foes() -> void:
 	for who in ["root_grabber", "walking_stump", "wood_elf"]:
 		var at: Array = life.groups.filter(func(i): return g.foes.plan[i]["members"].any(func(m): return m[0] == who))
@@ -302,6 +388,7 @@ func _now() -> Dictionary:
 		"chests": g.loot.chests.filter(func(c): return _its(c)).map(func(c): return c["state"] != 0),
 		"sparks": g.sparks.spots.filter(func(s): return own.region.has_point(s.tile)).map(func(s): return [s.tile, s.open, s.taken]),
 		"lights": g.homes.things.keys(),
+		"folk": life.world_data(),
 		"sites": own.small.map(func(q): return q.has("back")),
 		"ground": [hash(own.kinds), hash(own.thick)]}
 

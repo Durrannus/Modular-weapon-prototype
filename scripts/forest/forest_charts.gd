@@ -10,7 +10,7 @@ const OnMap := preload("res://scripts/forest/forest_on_map.gd")
 const KEY_AT := Vector2(34, 60)
 ## Who waits at a fight (forest_plan.gd BANDS), said on this map so that one kind can be picked to try.
 const WHO := {"grabbers": "root grabbers", "pack": "a big pack of root grabbers", "stump": "a walking stump", "stumps": "two walking stumps", "elf": "a wood elf",
-	"elves": "two wood elves", "stump and roots": "a walking stump and root grabbers", "elf and roots": "a wood elf and root grabbers", "stump and elf": "a walking stump and a wood elf"}
+	"elves": "two wood elves", "stump and roots": "a walking stump and root grabbers", "elf and roots": "a wood elf and root grabbers", "stump and elf": "a walking stump and a wood elf", "guards": "wood elves, over the herbalist's satchel"}
 const KEY := ["fight", "trap", "find", "site", "roots", "gather", "stag", "spark", "stone"]
 
 
@@ -75,7 +75,10 @@ func pins(_beyond := false) -> Array:
 	var add := func(id: String, text: String, tile: Vector2, reach: float, icon: bool) -> void:
 		out.append({"id": id, "text": text, "at": (l[0].position + (tile - l[1].position) * l[2]).round(), "reach": reach, "icon": icon})
 	for p in map.places:
-		add.call(p["id"], p["name"], Vector2(p["at"]), 8.0, true)
+		if p["id"] != "hideout" or _her() == null or _her().kept.has("found"):      # (the one place she sends you to look for)
+			add.call(p["id"], p["name"], Vector2(p["at"]), 8.0, true)
+	for m in _her().marks() if _her() != null else []:
+		add.call(m["id"], m["text"], m["at"], m["r"] * 0.6, false)
 	add.call("scrapyard", "The Scrapyard's back", Vector2(map.scrap.get_center()), 8.0, true)
 	_set_apart(out, l[0])
 	for e in map.entries:
@@ -93,6 +96,10 @@ static func _words_for(s: Dictionary) -> String:
 	return Things.KINDS[s["what"] if s["kind"] == "site" else s["kind"]][0] + inside
 
 
+func _her():
+	return game.get("herbalist")
+
+
 func _draw_icon(ci: CanvasItem, id: String, c: Vector2) -> void:
 	var k: int = (Art.json("forest/signs.json").get("order", []) as Array).find(Signs.SIGNS.get(id, id))
 	ci.draw_texture_rect_region(Art.texture("forest/icons.png"), Rect2(c - Vector2(8, 8), Vector2(16, 16)), Rect2(16.0 * k, 0, 16, 16))
@@ -105,6 +112,8 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 		var at := r.position + (Vector2(s["at"]) + Vector2(0.5, 0.5) - top_left) * scale
 		if inside.has_point(at) and not under.any(func(p): return (p["at"] as Vector2).distance_to(at) < 8.0):
 			_dot(ci, at.round(), s["kind"])
+	for m in _her().marks() if _her() != null else []:
+		Herbalist.draw_mark(ci, m, r, top_left, scale)
 	super(ci, r, top_left, scale)
 
 

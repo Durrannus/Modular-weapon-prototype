@@ -2,7 +2,7 @@ extends RefCounted
 ## Who lives where in a Hollowoak Forest (30 December 2026). The land has pegged its fights already (map.spots, "fight":
 ## forest_fill.gd sees to it that there is always something round the corner), so the enemies stand at those pegs and nowhere
 ## else; besides them, elves lie by a few of the way's traps and by the way into their camp (the Bible: "near their camp and
-## traps"). The camp's middle is left free: that fight is the Trapper's.
+## traps"), and a few in the small hideout, over the herbalist's satchel. The camp's middle is left free: that fight is the Trapper's.
 ##
 ## What a peg holds goes by its ground, and by how deep in the forest it is; never the same as the two nearest pegs. The plan
 ## has dice of its own, started from the forest's number: the same forest always has the same enemies, and the land's own dice
@@ -20,7 +20,7 @@ const BANDS := {
 	"grabbers": [[GRAB, GRAB, GRAB, GRAB], 0.0], "pack": [[GRAB, GRAB, GRAB, GRAB, GRAB], 0.4],
 	"stump": [[STUMP], 0.0], "stumps": [[STUMP, STUMP], 0.6], "elf": [[ELF], 0.0], "elves": [[ELF, ELF], 0.45],
 	"stump and roots": [[STUMP, GRAB, GRAB, GRAB], 0.3], "elf and roots": [[ELF, GRAB, GRAB, GRAB, GRAB], 0.45],
-	"stump and elf": [[STUMP, ELF], 0.55]}
+	"stump and elf": [[STUMP, ELF], 0.55], "guards": [[ELF, ELF, ELF], 0.0]}
 ## How likely each is, by the ground.
 const BY_GROUND := {
 	ForestMap.OLD_WOODS: {"grabbers": 2.0, "pack": 2.0, "elf": 1.0, "elves": 1.0, "elf and roots": 2.0, "stump and roots": 1.0},
@@ -31,6 +31,7 @@ const BY_GROUND := {
 	ForestMap.EDGE: {"grabbers": 3.0, "stump": 2.0, "elf": 1.5}}
 const TRAP_GROUNDS := [ForestMap.OLD_WOODS, ForestMap.THORNS, ForestMap.FERNS]
 static var AT_TRAPS := 3             # so many of the way's traps have an elf lying by them
+static var GUARDS := 3               # elves over the herbalist's satchel, in the hideout (herbalist.gd)
 
 
 static func make(map) -> Array:
@@ -49,6 +50,7 @@ static func make(map) -> Array:
 		_add(out, at, 6.0 if s["where"] == "glade" else 4.0, band, s)
 	_by_the_traps(map, out)
 	_by_the_camp(map, out)
+	_in_the_hideout(map, out)            # (last, so that everybody before it is who they were)
 	return out
 
 
@@ -100,3 +102,14 @@ static func _by_the_camp(map, out: Array) -> void:
 		if p["id"] == "camp":
 			var way := (Vector2(p["door"]) - Vector2(p["at"])).normalized()
 			_add(out, Vector2(p["at"]) + way * (float(p["half"].y) + 7.0), 6.0, "elves", {})
+
+
+static func _in_the_hideout(map, out: Array) -> void:
+	for p in map.places:
+		if p["id"] == "hideout" and int(GUARDS) > 0:
+			_add(out, Vector2(p["at"]), 4.0, "guards", {})
+			var who: Array = out[-1]["members"]
+			while who.size() > int(GUARDS):
+				who.pop_back()
+			while who.size() < int(GUARDS):
+				who.append([ELF, false])

@@ -202,6 +202,9 @@ const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scr
 const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze",
 	"text": "He teaches you to mix bronze bars at the smelter, from copper and tin ore. He wants a goat-hide rug for his floor."}}
 const RUG := "goat_rug"            # what he wants for bronze (made at the workbench: stations.gd)
+## What in his stock waits for a gift (ui/shop.gd draws what it is made of): the gift, `found`'s word once he has it, what the tag
+## says while you carry one.
+const GIFTS := {"blueprint_bronze": {"gift": RUG, "given": "rug", "give": "give your rug"}}
 const RUG_LINE := "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."
 
 const INK := Color("#e8e4bc")
@@ -230,6 +233,11 @@ class Actor extends Node2D:
 	var shadow_at := Vector2(3, 1) # that shadow's middle from the feet, in its pictures' pixels
 	var shadow_k := 1.0            # how dark that shadow is (the hanging cage's darker: CAGE_SHADOW)
 	var under := ""                # a shadow piece under the feet, as a player's (Art's "shadow_m"; version 132)
+	var ahead := 0.0:              # drawn this much higher than where they stand in the world's order (in the doorway of a house, before it)
+		set(v):
+			if ahead != v:
+				ahead = v
+				queue_redraw()
 	var _shown := -1
 
 	func play(name: String, loop_ := true, again := false) -> void:
@@ -269,13 +277,13 @@ class Actor extends Node2D:
 		var fw := float(box[2]) / float(frames())
 		_shown = frame()
 		if under != "":
-			Art.draw_piece(self, under, 0, Vector2(0, LIFT))
+			Art.draw_piece(self, under, 0, Vector2(0, LIFT - ahead))
 		if shadow != Vector2.ZERO:
 			# the ground darkened under it, as the painted land's objects (painted_land.gd _oval): two flat tones
-			draw_set_transform(Vector2(shadow_at.x * PX * size, LIFT + shadow_at.y * PX * size), 0.0, Vector2(PX, PX) * size)
+			draw_set_transform(Vector2(shadow_at.x * PX * size, LIFT - ahead + shadow_at.y * PX * size), 0.0, Vector2(PX, PX) * size)
 			_ellipse(shadow, Color(0, 0, 0, 0.2 * shadow_k))
 			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13 * shadow_k))
-		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(PX, PX) * size)
+		draw_set_transform(Vector2(0, LIFT - ahead), 0.0, Vector2(PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -1018,12 +1026,12 @@ func _look_at_rooms(homes) -> void:
 	var opening := _room_seen < 0 and room_bed >= 0        # (the world was just opened, with him in his room)
 	_room_seen = int(homes.touched)
 	_rooms = Helpers.rooms(homes, "pip")
-	var home := Helpers.home(_rooms, room_bed)
+	var home := Helpers.home(_rooms, room_bed, Helpers.taken(homes, NAME))
 	room_ok = not home.is_empty()
 	if room_ok:
 		var new_room := room_bed < 0
 		room_bed = int(home["bed"])
-		homes.lived_in = {room_bed: NAME}
+		Helpers.lives(homes, NAME, room_bed)
 		if room_tile == LandMap.NOWHERE or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
 			var to := Helpers.stand(homes, home)
 			_go_to(homes, to if to != LandMap.NOWHERE else homes.tile_at(room_bed), opening)
@@ -1044,12 +1052,12 @@ func _look_at_rooms(homes) -> void:
 	if room_bed >= 0 and str((homes.things.get(room_bed, {}) as Dictionary).get("id", "")) != "bedroll":
 		# His bed is gone: back to the cave mouth.
 		room_bed = -1
-		homes.lived_in = {}
+		Helpers.lives(homes, NAME, -1)
 		_go_to(homes, LandMap.NOWHERE, opening)
 
 
 func _go_to(homes, tile: Vector2i, now: bool) -> void:
-	homes.standers = {homes.key(tile): true} if tile != LandMap.NOWHERE else {}
+	Helpers.stands_on(homes, NAME, tile)
 	if now:
 		room_tile = tile
 		_place_pip()
@@ -1205,6 +1213,12 @@ func price(item: String) -> int:
 const NET_NAME := "folk"
 const NET_ACTS := ["buy", "sell_part", "asked"]
 var said_next := ""            # what he says to what was just bought, where it is more than his usual line
+
+
+## His shop has just been shown to player i, and with it what the gift he waits for is made of (shop.gd): the workbench has it now.
+func gifts_shown(i: int) -> void:
+	if not found.has("rug") and not blueprints_for(i).is_empty():
+		found["rug_asked"] = true
 
 
 ## Player i sells him a spare part (pips_trade.gd): ["" or why not, what he says to it].
@@ -2049,6 +2063,8 @@ func _redraw() -> void:
 ## tracker). The steps between those that the game has and the Bible's list does not are Claude's words, as short.
 ## "": nothing to show (Rattlecrown beaten: what the Bible's later lines send you to is not built).
 func aim() -> String:
+	if _biomes() != null and _biomes().aim_there() != "":
+		return _biomes().aim_there()
 	if pip < 3:
 		if pip == 0 and found.has("roost") or pip == 1 and not freed_said:
 			return "Clear the roost and break Pip's cage."
@@ -2062,6 +2078,8 @@ func aim() -> String:
 	# (His room first; never in the way of a fight with Rattlecrown that is open, or of what he left.)
 	if not shop_open() and (c == null or not (c.gate_open or c.fighting() or str(q.get("id", "")) in ["hoard", "twice"])):
 		return ROOM_AIM
+	if (c == null or not c.fighting() and not str(q.get("id", "")) in ["hoard", "twice"]) and _biomes() != null and _biomes().aim_home() != "":
+		return _biomes().aim_home()
 	if c == null:
 		return "Find a way into the Scrapyard."
 	if q.is_empty():
@@ -2078,6 +2096,11 @@ func aim() -> String:
 		return journal
 	var hint: String = game.levels.hints.aim(q, pieces()) if game != null and "levels" in game and game.levels != null else ""
 	return hint if hint != "" else "Find a way into the Scrapyard."
+
+
+## (What Hollowoak Forest's people ask for: biomes.gd.)
+func _biomes():
+	return game.biomes if game != null and "biomes" in game else null
 
 
 const AIM_ROOM := 118.0            # how wide the aim's words may run before they go onto a second line

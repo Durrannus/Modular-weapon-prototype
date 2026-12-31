@@ -30,6 +30,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Breath := preload("res://scripts/breath.gd")
 const Net := preload("res://scripts/net/net.gd")
 
+const HOME := 40.0                    # tiles from the cave: there, what is asked of your base is the goal
 const IN_SIGHT := 40.0                # tiles: whoever is this near a way to a biome may have seen it
 const SEEN_FROM := 700.0              # world units: whoever is this near a fall of rock hears it give way
 const STIR := 34                      # ticks from one stone of it that stirs to the next, while what lies behind is being made
@@ -50,7 +51,7 @@ static var ROWS := 6                  # rows of tiles put onto the land in one t
 signal came(id: String)               # a biome is there from now on
 
 var game
-var all: Array = []                   # [{id, box, at: its own top left corner, state, row, ready: the computers that are, been, kept: somebody has been near, form, ways, stones: the boulders that shut them until it is there, changes, job, own, view}]
+var all: Array = []                   # [{id, box, at: its own top left corner, state, row, ready: the computers that are, been, kept: somebody has been near, form, ways, stones: the boulders that shut them until it is there, changes, job, own, view, life, favour: what the herbalist wants there (herb_plan.gd), folk: what the save has of its people}]
 
 
 # --- As a world is opened (highlands.gd `lay_land`; it may be on a thread) --------------------------------------------------
@@ -69,7 +70,7 @@ static func plan(map: LandMap, crown: Dictionary, saved: Dictionary) -> Array:
 	map.make_room(FOREST, box)
 	# (Laid by a newer game in a way this one does not know: it stays shut, and the save keeps it as it is.)
 	return [{"id": FOREST, "box": box, "at": at, "state": "far" if known else "unknown", "row": 0, "ready": {}, "been": been, "kept": known and not its.is_empty(),
-		"form": its.get("form", FORM), "ways": its.get("ways"), "forest": forest, "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null, "life": null}]
+		"form": its.get("form", FORM), "ways": its.get("ways"), "forest": forest, "stones": [], "changes": its.get("changes") if been else null, "job": null, "own": null, "view": null, "life": null, "favour": {}, "folk": its.get("folk")}]
 
 
 ## Above all of the Highlands, from the row of chunks where they begin: behind the Scrapyard, where that is what lies north
@@ -105,7 +106,7 @@ static func _kept(map: LandMap, saved: Dictionary) -> Dictionary:
 	if at == null or not LandMap.WHOLE.encloses(_box(at)) or _box(at).intersects(map.region) or not said.get("ways") is Array:
 		return {}
 	var ways := Ways.read(said["ways"])
-	return {} if ways.size() != said["ways"].size() else {"at": at, "form": int(said["form"]), "ways": ways, "changes": said.get("changes")}
+	return {} if ways.size() != said["ways"].size() else {"at": at, "form": int(said["form"]), "ways": ways, "changes": said.get("changes"), "folk": said.get("folk")}
 
 
 static func _tile(v):
@@ -350,6 +351,7 @@ func _show(b: Dictionary) -> void:
 	b["view"] = v
 	if game.charts != null:
 		game.charts.land_came(b["job"].on_map, b["own"])
+	b["favour"] = b["job"].favour
 	b["job"] = null
 	game.add_child(v)
 	var ground: Rect2i = game.map.all_ground()
@@ -363,7 +365,7 @@ func enliven() -> void:
 			b["life"] = ForestLife.new()
 			b["life"].name = "ForestLife"
 			add_child(b["life"])
-			b["life"].setup(game, b["own"], b["view"])
+			b["life"].setup(game, b["own"], b["view"], b["favour"], b["folk"])
 
 
 ## A tile has been dug (highlands.gd `dug_at`).
@@ -373,6 +375,40 @@ func dug(tile: Vector2i) -> void:
 			b["edge"].dug(tile)
 		if b["life"] != null and b["box"].has_point(tile):
 			b["life"].dug(tile)
+
+
+# --- Its people (forest_life.gd) --------------------------------------------------------------------------------------------
+
+func _life() -> ForestLife:
+	for b: Dictionary in all:
+		if b["life"] != null:
+			return b["life"]
+	return null
+
+
+func herbalist() -> Object:
+	return _life().herbalist if _life() != null else null
+
+
+## What they ask for, as the goal's line (folk.gd `aim`): on the forest's own ground ...
+func aim_there() -> String:
+	return _life().aim() if _life() != null and all.any(func(b): return b["state"] == "here" and _nearest(b["box"]) <= 0.0) else ""
+
+
+## ... and, near your cave, the room the woodcutter would like there.
+func aim_home() -> String:
+	var his = _life().woodcutter if _life() != null else null
+	var home := Vector2(game.map.mouth) * TILE
+	return his.aim() if his != null and his.kept.has("asked") and game.players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(home) < HOME * TILE) else ""
+
+
+## What they have drawn on the maps, and whether the elves' hideout has been found (it is on no map before).
+func marks() -> Array:
+	return _life().herbalist.marks() if _life() != null else []
+
+
+func has_found(place: String) -> bool:
+	return place != "hideout" or _life() != null and _life().herbalist.kept.has("found")
 
 
 # --- Saves and the other computer -------------------------------------------------------------------------------------------
@@ -386,6 +422,7 @@ func world_data() -> Dictionary:
 			out[b["id"]] = {"form": b["form"], "at": [b["at"].x, b["at"].y], "ways": Ways.words(b["ways"])}
 			if b["been"]:
 				out[b["id"]]["changes"] = b["own"].changes()
+				out[b["id"]]["folk"] = b["life"].world_data() if b["life"] != null else b["folk"]
 	return {} if out.is_empty() else {"biomes": out}
 
 

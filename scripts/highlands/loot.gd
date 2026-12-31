@@ -1357,7 +1357,7 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 	if d.get("learned") is Array:
 		purse.learned = []
 		for what in d["learned"]:
-			if what is String and what in ["bronze"] and not what in purse.learned:
+			if what is String and what in ["bronze", "mossweave"] and not what in purse.learned:
 				purse.learned.append(what)
 
 

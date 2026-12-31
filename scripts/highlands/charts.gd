@@ -41,6 +41,7 @@ extends Node
 
 const Net := preload("res://scripts/net/net.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Herbalist := preload("res://scripts/forest/herbalist.gd")
 const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Hud := preload("res://scripts/ui/hud.gd")
@@ -687,8 +688,10 @@ func pins(beyond := false) -> Array:
 	if deep.get("ok", false) and shows(deep["front"].x, deep["front"].y):
 		add.call("deep", "Deep Quarry", Vector2(deep["front"]) + Vector2(0.5, 0.5), 8.0, true)
 	for p in _woods_map.places if _woods_map != null else []:       # (Hollowoak Forest's, by the same rule)
-		if shows(floori(p["at"].x), floori(p["at"].y)):
+		if shows(floori(p["at"].x), floori(p["at"].y)) and game.biomes.has_found(p["id"]):
 			add.call(p["id"], p["name"], Vector2(p["at"]), 8.0, true)
+	for m in _asked_for():
+		add.call(m["id"], m["text"], m["at"], m["r"] * scale)
 	var ways = game.waystones if game != null and "waystones" in game else null
 	if ways != null:
 		for m in ways.marks(true):
@@ -1061,6 +1064,8 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((c as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_cross(ci, at.round())
+	for m in _asked_for():
+		Herbalist.draw_mark(ci, m, r, top_left, scale)
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -1072,6 +1077,11 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			col = Color(col, 0.5)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), PLATE)
 		ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), col)
+
+
+## What the forest's herbalist has drawn on the maps (biomes.gd).
+func _asked_for() -> Array:
+	return game.biomes.marks() if game != null and "biomes" in game and game.biomes != null else []
 
 
 ## A waystone's mark at `c` (screen pixels): a standing stone, grey while it is broken, its spiral amber once it is lit.

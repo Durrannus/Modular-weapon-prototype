@@ -1750,18 +1750,15 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
 ## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
-		or (errands != null and errands.smith.screen.is_open) \
+	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) \
+		or _own_screens().any(func(s): return s != null and s.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
 ## Is one of the Highlands' own screens open on this computer (scripts/net/net.gd `screen_up` asks)? Online its player stands
 ## still then (scripts/net/session.gd).
 func screen_open() -> bool:
-	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
-		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
+	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or _own_screens().any(func(s): return s != null and s.is_open)
 
 
 ## The game goes on behind an open chest, and online behind every screen. Whoever is hurt, or taken hold of, with one of
@@ -1787,8 +1784,7 @@ func _shut_screens(i: int) -> void:
 		return                       # (the others stop the game: nothing can have happened behind them)
 	if charts != null and charts.is_open:
 		charts.close()
-	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+	for s in _own_screens():
 		if s != null and s.is_open:
 			s.close()
 
@@ -1812,10 +1808,16 @@ func in_the_dark() -> bool:
 const DARK_FROM := 0.3
 
 
-## Is one of the menus made of its own station open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
+## The menus made of their own station: a station's, the smith's, Pip's and the herbalist's shops, the forge's own, the waystones'.
+func _own_screens() -> Array:
+	var hers = biomes.herbalist() if biomes != null else null
+	return [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null, stations.screen if stations != null else null,
+		errands.smith.screen if errands != null else null, hers.shop if hers != null else null]
+
+
+## Is one of them open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
 func crafted_open() -> bool:
-	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+	for s in _own_screens():
 		if s != null and s.is_open:
 			return true
 	return charts != null and charts.is_open
@@ -2232,6 +2234,7 @@ func net_system(name: String) -> Object:
 		"hall": return hall
 		"waystones": return waystones
 		"biomes": return biomes
+		"herbalist": return biomes.herbalist() if biomes != null else null
 		"trees_wait": return levels.trees_wait if levels != null else null
 	return null
 

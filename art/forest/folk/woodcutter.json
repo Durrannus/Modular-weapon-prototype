@@ -1,0 +1,153 @@
+{
+ "note": "The woodcutter of Hollowoak Forest and what is cut from before his door: the art thread's STAND-INS (hollowoak-folk-v1) by tools/new_art/make_woodcutter.py. One picture pixel to one window pixel. Side views face right.",
+ "actors": {
+  "woodcutter": {
+   "cell": [
+    64,
+    64
+   ],
+   "origin_feet": [
+    32,
+    60
+   ],
+   "strips": {
+    "idle": {
+     "box": [
+      0,
+      0,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "blink": {
+     "box": [
+      0,
+      64,
+      64,
+      64
+     ],
+     "frames": 1,
+     "fps": 8,
+     "loop": false
+    },
+    "talk": {
+     "box": [
+      0,
+      128,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "turn": {
+     "box": [
+      0,
+      192,
+      192,
+      64
+     ],
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "idle_side": {
+     "box": [
+      0,
+      256,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "idle_back": {
+     "box": [
+      0,
+      320,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "walk_down": {
+     "box": [
+      0,
+      384,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 14,
+     "loop": true
+    },
+    "walk_side": {
+     "box": [
+      0,
+      448,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 14,
+     "loop": true
+    },
+    "walk_up": {
+     "box": [
+      0,
+      512,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 14,
+     "loop": true
+    },
+    "step_out": {
+     "box": [
+      0,
+      576,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    }
+   }
+  }
+ },
+ "pieces": {
+  "cuttings_1": {
+   "rect": [
+    0,
+    641,
+    117,
+    24
+   ],
+   "from_foot": [
+    -74,
+    5
+   ]
+  },
+  "cuttings_2": {
+   "rect": [
+    0,
+    666,
+    206,
+    36
+   ],
+   "from_foot": [
+    -135,
+    5
+   ]
+  }
+ }
+}

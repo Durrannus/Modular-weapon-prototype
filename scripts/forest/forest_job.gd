@@ -8,6 +8,7 @@ const ForestGen := preload("res://scripts/forest/forest_gen.gd")
 const ForestMap := preload("res://scripts/forest/forest_map.gd")
 const Ready := preload("res://scripts/forest/forest_ready.gd")
 const OnMap := preload("res://scripts/forest/forest_on_map.gd")
+const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const Breath := preload("res://scripts/breath.gd")
 
 static var SLOW := 0.0          # (the checks: seconds a computer dawdles before it is done)
@@ -15,6 +16,7 @@ static var SLOW := 0.0          # (the checks: seconds a computer dawdles before
 var map: ForestMap               # once it is laid (null: not yet, or given up)
 var made: Ready
 var on_map: OnMap                # its colours on the maps
+var favour := {}                 # the herbalist's (herb_plan.gd): worked out from the land as it was made, so nothing that is dug or felled ever moves it
 var took := {}                   # how long each part took, seconds
 var _stop: Array = []            # something in it: nobody wants the land any more
 var _thread: Thread
@@ -37,6 +39,7 @@ func _work(number: int, at: Vector2i, changes, ins, _form: int) -> void:
 	var its := ForestGen.make(number, at, _stop, ins)
 	if its == null:
 		return
+	favour = HerbPlan.make(its)
 	if changes is Dictionary:
 		its.apply_changes(changes)
 	took["land"] = float(Time.get_ticks_usec() - from) / 1000000.0

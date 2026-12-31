@@ -6,6 +6,7 @@ extends Node
 ##   finds    forest_finds.gd: roots, honey, mushrooms, hoards and the small things, on the Highlands' lists of what can be used and struck
 ##   chests   the Highlands' own chests (loot.gd), theirs to fill, open and keep
 ##   Sparks   the Highlands' own (forge_sparks.gd): three in the rock, two at the foot of an old tree
+##   people   the herbalist and the lost woodcutter (herbalist.gd, woodcutter.gd): their words, her shop, his room at the players' base
 ##   enemies  the forest's groups (foes/forest_plan.gd) join the land's, and what they do besides hurting (ills.gd) is ticked here
 ## biomes.gd makes it in the tick the forest's ground is all there, on both computers in the same one; so it is part of the
 ## game's rules, and nothing in it goes by how a computer draws.
@@ -16,7 +17,10 @@ const Finds := preload("res://scripts/forest/forest_finds.gd")
 const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Plan := preload("res://scripts/forest/foes/forest_plan.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
+const Herbalist := preload("res://scripts/forest/herbalist.gd")
+const Woodcutter := preload("res://scripts/forest/woodcutter.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 
 const CHEST_ID := 11000               # its chests' own numbers in the world's save (the ways' go from 9400 to 9699, a hundred a way)
 const CHEST_KIND := {"secret": "hidden", "place": "site"}      # what a chest holds, as the Highlands' of that kind (else a plain one)
@@ -28,10 +32,13 @@ var map: ForestMap
 var view                              # forest_view.gd
 var tools: Tools
 var finds: Finds
+var herbalist: Herbalist
+var woodcutter: Woodcutter
 var groups := []                      # its groups' numbers among the land's
 
 
-func setup(game_, map_: ForestMap, view_) -> void:
+## `favour`: what the herbalist wants (herb_plan.gd; {}: worked out now). `kept`: what the save has of its people.
+func setup(game_, map_: ForestMap, view_, favour := {}, kept = null) -> void:
 	game = game_
 	map = map_
 	view = view_
@@ -54,6 +61,7 @@ func setup(game_, map_: ForestMap, view_) -> void:
 	game.loot.more(chests(map, game.world_seed), game.world_save)
 	game.sparks.more(sparks(map))
 	_people()
+	_folk(favour, kept)
 
 
 ## Its chests, as loot_plan.gd's entries. Ore of the forest's own, iron, is in them where the Highlands' hold tin and copper.
@@ -104,11 +112,48 @@ func _people() -> void:
 		p.knocked_out.connect(func(who): Ills.of(who).fell())
 
 
+## The herbalist and the woodcutter. He may live at the players' base already: he is there from the first moment.
+func _folk(favour: Dictionary, kept) -> void:
+	herbalist = Herbalist.new()
+	herbalist.name = "Herbalist"
+	herbalist.plan = favour
+	woodcutter = Woodcutter.new()
+	woodcutter.name = "Woodcutter"
+	woodcutter.land = view
+	woodcutter.foes = game.foes
+	woodcutter.homes = game.homes
+	for one in [herbalist, woodcutter]:
+		one.game = game
+		one.map = map
+		one.world = game.world
+		one.players = game.players
+		one.tools = game.tools
+		one.ui = game.ui
+		one.loot = game.loot
+		one.set_world_data(kept)
+		add_child(one)
+		one.setup()
+		game.interactables.append_array(one.uses)
+	herbalist.shop.root.visibility_changed.connect(game.screens_changed)
+
+
+## What is asked of whoever is in the forest: her satchel first, he can wait.
+func aim() -> String:
+	return herbalist.aim() if herbalist.aim() != "" else woodcutter.aim()
+
+
+func world_data() -> Dictionary:
+	return herbalist.world_data().merged(woodcutter.world_data())
+
+
 func tick(delta: float) -> void:
 	finds.tick(delta, false)
+	herbalist.tick(delta)
+	woodcutter.tick(delta)
 	for i in game.players.size():
 		var p = game.players[i]
 		if is_instance_valid(p):
+			Ills.of(p).mossy = game.gear.boots_of(i) == Wares.MOSSWEAVE
 			Ills.of(p).tick(p, game.map, delta)
 			p.ailing = Ills.of(p).pace() * finds.pace(i)
 
@@ -133,5 +178,5 @@ func dug(tile: Vector2i) -> void:
 
 
 func net_state() -> Array:
-	return finds.net_state() + game.players.map(func(p): return Ills.of(p).net_state()) \
+	return finds.net_state() + herbalist.net_state() + woodcutter.net_state() + game.players.map(func(p): return Ills.of(p).net_state()) \
 		+ [map.things.size(), map.dug.size(), map.opened.size(), map.picked.size(), map.regrow.size(), groups.size()]

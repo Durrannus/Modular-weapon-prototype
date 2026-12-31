@@ -1,0 +1,245 @@
+{
+ "note": "The herbalist's satchel, the wood elves' steps (by the way walked, as seen on the screen) and what fell from it: the art thread's STAND-INS (hollowoak-folk-v1/dropin/things) by tools/new_art/make_herbalist.py. 40 pixels to a tile.",
+ "pieces": {
+  "satchel": {
+   "rect": [
+    0,
+    0,
+    36,
+    34
+   ],
+   "foot": [
+    19,
+    23
+   ]
+  },
+  "sprig_0": {
+   "rect": [
+    38,
+    0,
+    24,
+    9
+   ],
+   "foot": [
+    11,
+    2
+   ]
+  },
+  "sprig_1": {
+   "rect": [
+    64,
+    0,
+    19,
+    11
+   ],
+   "foot": [
+    11,
+    3
+   ]
+  },
+  "sprig_2": {
+   "rect": [
+    85,
+    0,
+    22,
+    6
+   ],
+   "foot": [
+    11,
+    1
+   ]
+  },
+  "steps_e_0": {
+   "rect": [
+    109,
+    0,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_e_1": {
+   "rect": [
+    141,
+    0,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_se_0": {
+   "rect": [
+    173,
+    0,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_se_1": {
+   "rect": [
+    205,
+    0,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_s_0": {
+   "rect": [
+    0,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_s_1": {
+   "rect": [
+    32,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_sw_0": {
+   "rect": [
+    64,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_sw_1": {
+   "rect": [
+    96,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_w_0": {
+   "rect": [
+    128,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_w_1": {
+   "rect": [
+    160,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_nw_0": {
+   "rect": [
+    192,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_nw_1": {
+   "rect": [
+    224,
+    36,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_n_0": {
+   "rect": [
+    0,
+    68,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_n_1": {
+   "rect": [
+    32,
+    68,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_ne_0": {
+   "rect": [
+    64,
+    68,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "steps_ne_1": {
+   "rect": [
+    96,
+    68,
+    30,
+    30
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  }
+ }
+}
