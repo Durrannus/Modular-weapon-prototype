@@ -4663,6 +4663,20 @@ Darren, 28 November: "We also need a standard goblin enemy that's in between a s
 - It goes about its day like the other goblins: wanders, stands, sits, gets busy whetting its cleaver (sparks), and is startled when its group notices you.
 - **The lab** has a "Goblin Warrior" group (health, speed, what a chop does, the warning, the rest, the shortest and longest wait, its reach, and how many chop at once), a row for how many of the goblin ground's slingers are Goblin Warriors (50%), and its Memory. It is on the test arena's spawn list.
 
+### He can be stunned (for version 179, 1 January 2027)
+
+Nothing could stun a Goblin Warrior: what nothing pushes nothing stunned either, while the runes' own texts say "stunned". Darren, asked whether he should be: "Yes" (1 January; the Overseer read it as covering this).
+
+- **What stuns him now, each for as long as it stuns a slinger:** Stagger's break, a hammer's full Force, Leap, Quake, Bulwark's burst, Arrow Rain when it pins (Saved Up), electrified lightning, and a Warden's Shoulder Charge. The falchion's cleave staggers him for its 0.8 seconds, as it does others.
+- **Hook** still can't drag him: you go to him, and he is stunned as you arrive.
+- **Ordinary blows** still neither hold nor push him. A hit still spoils his chop.
+- **What you see:** he sways with his head thrown back, from every side, with stars over him while it is a stun. A chop he was winding up is off.
+- **Bosses**, the Shale Wyrm, the forge guardian and the practice post stay as they were, and so does a goblin under a shaman's ward or at the market.
+
+**Claude's choices:** that he sways between two frames of his own "hit" (no new picture); that a blow which holds others 0.8 seconds or more (`STAGGERS`: the cleave, a powder keg) holds him too, and a hammer's third blow (0.6 to 0.7) does not; that after a stun he waits 0.6 seconds before he may wind up again; that the goblin who has your Memory and the runaway with the sack, who are Warriors, can be stunned too, and that a stun ends the rune your rival is in the middle of. His health and his blows are as they were.
+
+**How it is built.** `enemy.gd can_be_stunned()` says whether a stun takes hold (what nothing shoves nothing stuns, unless its kind says otherwise); `goblin.gd` says yes, and its `_reels()` is where he lets go of what he was doing. Checks: `tests/warrior_stuns.gd`.
+
 ## The players and their weapons in the new look, and packmates kept apart (version 80, 28 November)
 
 Darren, 28 November: the players "look like a different game" next to the redrawn land and goblins, with hands as small fists, not dots. The Art builder redrew both, and Darren saw the before and after.

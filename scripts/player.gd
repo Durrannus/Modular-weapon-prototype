@@ -2722,6 +2722,7 @@ func _hook(size: float, hit: float, saved: bool, col: Color, quick := false, aga
 			lunge_timer = (float(ticks) - 0.5) * tick
 			lunge_speed = travel / (float(ticks) * tick)
 			_dust(global_position + FEET)
+		best.apply_stun(HOOK_STUN + (SwingBuild.HOOK_SAVED_STUN if saved else 0.0))      # (what can be stunned though it can't be dragged: a Goblin Warrior)
 		_word_up("TOO HEAVY!", col)
 		return false
 	if best.dead:

@@ -308,6 +308,15 @@ func _on_hit() -> void:
 		super._on_hit()
 
 
+## Stunned in the middle of a rune (or before it, or springing back for it), he has lost it.
+func _reels() -> void:
+	if mode in ["rune_up", "rune", "spring"]:
+		_set_mode("close")
+		_rune_in = maxf(_rune_in, 1.6)
+		wait = 0.6
+	super._reels()
+
+
 func _stand_down() -> void:
 	super._stand_down()
 	_rune_in = RUNE_FIRST

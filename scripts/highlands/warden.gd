@@ -156,7 +156,7 @@ func shoulder(i: int, p) -> void:
 		e.knock = (p.dodge_dir as Vector2) * SHOVE * float(e.knock_resist)
 		taunt(i, p, [e], ["dodge", p.dodge_started])
 		if small(e):
-			e.stun_time = maxf(float(e.stun_time), FLAT)
+			e.apply_stun(FLAT)
 		Sfx.play(roles.game, "thud", -8.0, 1.2)
 
 

@@ -9,6 +9,10 @@ extends "res://scripts/foes/foe.gd"
 ## (Darren on the Brute's shield: "uncommon so the shield doesn't get annoying"). At most CROWD of its group chop at
 ## the same player at once; the rest circle at the sides, waiting for a gap. It has no elite.
 ##
+## STUNNED (1 January 2027, Darren: "Yes"): an ordinary blow neither holds him nor pushes him, but what says it stuns stuns him, for as
+## long as anybody (before this nothing did, as nothing pushes him). It stops a chop he is winding up. A blow that holds others for STAGGERS or
+## more (the falchion's cleave) holds him as long. Held so, he sways with his head thrown back, whichever way he faces.
+##
 ## (All Claude's, from the plan of 28 November: every number, the circling, that it has no elite, its Memory.)
 
 static var HP := 38.0  # (30 until 26 December 2026; Darren: "enemies are too easy")
@@ -23,6 +27,9 @@ static var CROWD := 2                 # how many of a group chop at one player a
 const CHOP_TIME := 0.3                # the chop strip: three frames, the first of them the blow
 const CHOP_ARC := 1.0                 # the blow lands this far to each side of where it faces (radians)
 const LOCK_TIME := 0.15               # the last of the wind-up: it no longer turns
+static var STAGGERS := 0.8            # a blow that holds others at least this long holds him too
+const SWAY := 0.22                    # stunned: how long each way
+const REELS := {"": [2, 3], "_back": [1, 2], "_front": [1, 2]}      # ... and between which frames of his "hit", by the side he is seen from
 const FLANK := 40.0                   # one waiting its turn keeps this much further off than its reach
 
 var wait := 0.6                 # seconds before it may chop again
@@ -121,6 +128,36 @@ func _chop() -> void:
 			p.take_damage(CHOP, global_position, self)
 
 
+func can_be_stunned() -> bool:
+	return true
+
+
+func apply_stun(duration: float) -> void:
+	super.apply_stun(duration)
+	if stun_time > 0.0:
+		_reels()
+
+
+func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
+	var was := hp
+	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
+	if stun >= STAGGERS - 0.001 and hp < was and not dead:
+		hit_stun = maxf(hit_stun, stun)
+		_reels()
+
+
+## Stunned, he lets go of what he was about to do.
+func _reels() -> void:
+	if mode == "windup" or mode == "chop" and not chopped:
+		_set_mode("close")
+		wait = 0.6
+
+
+## Does a stun or a stagger hold him just now?
+func reeling() -> bool:
+	return stunned() or hit_stun > 0.0
+
+
 ## A hit while the cleaver is up spoils the chop.
 func _on_hit() -> void:
 	if mode == "windup":
@@ -136,6 +173,8 @@ func _stand_down() -> void:
 func _anim() -> Array:
 	var strips: Dictionary = _art_info().get("strips", {})
 	var hit_strip: Dictionary = strips.get("hit", {})
+	if reeling() and not hit_strip.is_empty():
+		return ["hit", _sway(hit_strip), false]
 	if not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
 		return ["hit", hit_anim, false]
 	var doing := _life_anim()
@@ -153,3 +192,17 @@ func _anim() -> Array:
 	if velocity.length() > 15.0:
 		return ["move", anim_time, true]
 	return ["idle", anim_time, true]
+
+
+## Seconds into his "hit" that show the frame he sways to now.
+func _sway(strip: Dictionary) -> float:
+	_look()
+	var pair: Array = REELS["_back" if back_now else ("_front" if front_now else "")]
+	var n: int = pair[int(anim_time / SWAY) % 2]
+	var ms: Array = strip.get("ms", [])
+	if ms.size() <= n:
+		return (float(n) + 0.5) / maxf(float(strip.get("fps", 10)), 0.01)
+	var t := float(ms[n]) * 0.5
+	for i in n:
+		t += float(ms[i])
+	return t / 1000.0

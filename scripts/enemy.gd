@@ -601,8 +601,13 @@ func apply_slow(amount: float, duration: float) -> void:
 	slow_time = maxf(slow_time, duration)
 
 
+## Does a stun take hold of it at all? What nothing shoves nothing stuns, unless its kind says otherwise (goblin.gd).
+func can_be_stunned() -> bool:
+	return kind != "dummy" and knock_resist > 0.0
+
+
 func apply_stun(duration: float) -> void:
-	if kind == "dummy" or knock_resist <= 0.0:
+	if not can_be_stunned():
 		return
 	stun_time = maxf(stun_time, duration)
 
