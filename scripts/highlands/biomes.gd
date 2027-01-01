@@ -224,11 +224,28 @@ func _draw_once() -> void:
 	speck.material = ShaderMaterial.new()
 	_shader = load(ForestReady.SHADER)
 	speck.material.shader = _shader
+	_dress(speck.material)
 	speck.scale = Vector2(8, 8)             # (less than a pixel would not be drawn at all)
 	speck.z_as_relative = false
 	speck.z_index = -60
 	game.players[0].add_child(speck)
 	get_tree().create_timer(2.0).timeout.connect(speck.queue_free)
+
+
+## Tiny pictures for that speck, of the same kinds as the forest's own (forest_ready.gd `step`): a computer may make a shader
+## ready once more for pictures of another kind, and then the game stands still where the forest comes into sight after all.
+static func _dress(m: ShaderMaterial) -> void:
+	var kinds := {"soft_a": [3, Image.FORMAT_RGBA8], "off_them": [3, Image.FORMAT_R8], "noise": [4, Image.FORMAT_RGBA8], "tiles": [16, Image.FORMAT_RGBA8], "ground": [4, Image.FORMAT_RGB8]}
+	var like := {"soft_b": "soft_a", "sharp": "soft_a", "stone": "soft_a", "ores": "soft_a", "face": "ground"}
+	var made := {}
+	for name: String in kinds:
+		var img := Image.create(kinds[name][0], kinds[name][0], false, kinds[name][1])
+		made[name] = ImageTexture.create_from_image(img)
+		if name == "ground":
+			made[name] = Texture2DArray.new()
+			made[name].create_from_images([img, img])
+	for name: String in made.keys() + like.keys():
+		m.set_shader_parameter(name, made[like.get(name, name)])
 
 
 func _exit_tree() -> void:
