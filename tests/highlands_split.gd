@@ -570,6 +570,7 @@ func _market() -> void:
 	await _peace(g)
 	await _end(g)
 	# A world of a build in which there were seven traders.
+	kept["split"].erase("found")
 	kept["split"]["market"] = {"came": {"kegs": true, "maps": true, "hides": false, "barrel": true, "peddler": true}, "sold": {"barrel": 1}, "told": [], "rags": kept["split"]["market"]["rags"]}
 	g = _game(_beaten(1, kept))
 	await _frames(20)
@@ -589,13 +590,15 @@ func _walkable(g, home: Vector2) -> void:
 func _found(g, mark: Callable) -> void:
 	var s = g.split
 	var m = s.market
+	var clues: Dictionary = m.CLUES
+	_check(clues.keys() == ["hollowoak"], "Pip has a clue for each land whose goblin there is to be found, and for no other")
 	m.CLUES = {"hollowoak": "a clue", "highlands": "none"}
 	_check(s.news() == "", "of a land nobody has seen a place of, Pip has no clue")
 	Split.SEEN = {"forest": 1}
 	_check(s.news() == "a clue" and s.news() == "", "  and one clue once somebody has")
 	_stand(g.players[0], m.foot_of(Market.row_of("hollowoak")) + Vector2(0, 44))
 	await _frames(10)
-	m.find("hollowoak")
+	s.find("hollowoak")
 	await _frames(60)
 	_check(m.bare.has("hollowoak") and not m.stalls.has("hollowoak"), "the forest's goblin found: his stall stays bare while you look at it")
 	_stand(g.players[0], Vector2(g.map.mouth) * TILE + Vector2(0, 60))
@@ -603,7 +606,7 @@ func _found(g, mark: Callable) -> void:
 	_check(m.stalls.has("hollowoak") and not m.bare.has("hollowoak") and m.dress.hung.has("bunting_hollowoak_highlands") and mark.call(), "  and is his the next time, with a string of bunting across")
 	_check(s.news() == s.NEW_FACE and s.news() == "", "  Pip has heard of him, once")
 	Split.SEEN = {}
-	m.CLUES = {}
+	m.CLUES = clues
 
 
 ## Nobody is hurt in there, whoever tries.

@@ -179,7 +179,7 @@ static func finish(list: Array, map: LandMap) -> void:
 
 static func _start(b: Dictionary, number: int, stop: Array, gently: bool) -> void:
 	b["job"] = ForestJob.new()
-	b["job"].start(number, b["shape"], b["changes"], stop, gently, b["ways"].map(Ways.gate_of), b["form"])
+	b["job"].start(number, b["shape"], b["changes"], stop, gently, b["ways"].map(Ways.gate_of), b["form"], b["folk"])
 	b["kept"] = true
 
 

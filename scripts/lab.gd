@@ -46,7 +46,7 @@ const SCRIPTS := {
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
 	"farm": "res://scripts/highlands/farm.gd", "biomes": "res://scripts/highlands/biomes.gd", "breath": "res://scripts/breath.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "forest_looks": "res://scripts/forest/forest_looks.gd", "forest_finds": "res://scripts/forest/forest_finds.gd", "forest": "res://scripts/forest/forest.gd", "herbalist": "res://scripts/forest/herbalist.gd", "herb_plan": "res://scripts/forest/herb_plan.gd", "woodcutter": "res://scripts/forest/woodcutter.gd", "stuck_goblin": "res://scripts/forest/stuck_goblin.gd", "forest_foes": "res://scripts/forest/foes/forest_foes.gd", "forest_plan": "res://scripts/forest/foes/forest_plan.gd", "ills": "res://scripts/forest/foes/ills.gd", "walking_stump": "res://scripts/forest/foes/walking_stump.gd", "root_grabber": "res://scripts/forest/foes/root_grabber.gd", "wood_elf": "res://scripts/forest/foes/wood_elf.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -1541,6 +1541,7 @@ static func _split_rows(p: String) -> void:
 	_add(p, g, "... or an iron bar", "loot:GROWN_BAR", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "... more coins from an elite, a step", "loot:GROWN_COINS", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "Market: every goblin found, all stock (1)", "goblin_market:EVERYBODY", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Market: Hollowoak's goblin calls from (tiles)", "stuck_goblin:CALLS", "", 1.0, 0.0, 99.0)
 	_add(p, g, "Market: a blasting keg", "goblin_trade:KEG_PRICE", "", 1.0, 0.0, 999.0)
 	_add(p, g, "Market: a place on your map", "goblin_trade:MARK_PRICE", "", 1.0, 0.0, 999.0)
 	_add(p, g, "Market: the Rusted Warhorn", "goblin_trade:HORN_PRICE", "", 1.0, 0.0, 999.0)

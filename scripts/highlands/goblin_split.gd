@@ -60,6 +60,7 @@ var feels := {"brute": 0, "shaman": 0}
 var beaten := {"brute": 0, "shaman": 0}      # the day one of that gang's RIVALS was last beaten
 var kings := {}                      # "brute", "shaman" -> the day he fell, while nobody has his place
 var dawn := 0                        # the last day that has been reckoned with
+var found := {}                      # the lands whose goblin somebody has found (a stall's id), also while there is no market yet
 var said := {}                       # what Pip has told of each gang: its mood (folk.gd)
 var market                           # goblin_market.gd, once it is there
 var gate                             # and with it the gate behind it, Rattlecrown's own (his_gate.gd)
@@ -81,6 +82,8 @@ func setup(saved, relaid := false) -> void:
 	_kept_market = told.get("market")
 	_kept_gate = told.get("gate")
 	new_face = bool(told.get("new_face", false))
+	for id in told.get("found") if told.get("found") is Array else []:
+		found[str(id)] = true
 	for side in GANGS:
 		feels[side] = clampi(int(_of(told, "feels", side, 0)), 0, MOST)
 		beaten[side] = int(_of(told, "beaten", side, day()))
@@ -248,6 +251,7 @@ func _open_market() -> void:
 		market.set(k, get(k))
 	market.split = self
 	market.setup(_kept_market)
+	market.found.merge(found)
 	add_child(market)
 	market.begin()
 	gate = HisGate.new()
@@ -259,6 +263,17 @@ func _open_market() -> void:
 	gate.begin()
 	foes.keep_out(Rect2(foes.yard.position.x, gate.at().y, foes.yard.size.x, foes.yard.end.y - gate.at().y))
 	_marks()
+
+
+## That land's goblin is found, or freed (its own code says so, as often as it likes): he has his stall, from its first day if there
+## is no market yet. (On the tick, on every computer.)
+func find(id: String) -> void:
+	if found.has(id):
+		return
+	found[id] = true
+	if market != null:
+		market.find(id)
+	game.save_now()
 
 
 ## Player i buys one of the things a trader has: "" it is theirs, else why not. (On both computers, on the same tick.)
@@ -547,12 +562,12 @@ static func _rank(of: String) -> int:
 
 func world_data() -> Dictionary:
 	if not on:
-		return {}
-	return {"split": {"camps": camps.map(func(c): return [c["pocket"], c["side"], c["king"], c["stubborn"], c["mood"], _pairs(c["rags"])]),
+		return {} if found.is_empty() else {"split": {"found": found.keys()}}
+	return {"split": {"found": found.keys(), "camps": camps.map(func(c): return [c["pocket"], c["side"], c["king"], c["stubborn"], c["mood"], _pairs(c["rags"])]),
 		"feels": feels.duplicate(), "beaten": beaten.duplicate(), "kings": kings.duplicate(), "dawn": dawn, "said": said.duplicate(),
 		"market": market.data() if market != null else _kept_market, "gate": gate.data() if gate != null else _kept_gate, "new_face": new_face}}
 
 
 ## Online: what must be the same on both computers.
 func net_state() -> Array:
-	return [on, feels, beaten, kings, dawn, said, _hands.keys(), _waiting.size(), _creatures.size(), new_face, market.net_state() if market != null else [], gate.net_state() if gate != null else [], camps.map(func(c): return [c["pocket"], c["band"], c["mood"], c.has("there"), c.has("heir")])]
+	return [on, found.keys(), feels, beaten, kings, dawn, said, _hands.keys(), _waiting.size(), _creatures.size(), new_face, market.net_state() if market != null else [], gate.net_state() if gate != null else [], camps.map(func(c): return [c["pocket"], c["band"], c["mood"], c.has("there"), c.has("heir")])]

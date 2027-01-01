@@ -7,7 +7,8 @@ extends "res://scripts/highlands/place.gd"
 ## FIVE STALLS, ONE FOR EACH LAND (Darren, 31 December: "I only want one stand per biome so have the others empty till you find the
 ## hidden goblins in each biome. Some u save and some are hidden etc"; "Yes stall for each biome total"). The Highlands' is open from
 ## the first day, one trader with all there is of that land, and has more as you find its places (`more`). The others stand bare, and
-## are nothing but wood to anybody, until that land's own goblin has been found: how is that land's own code, which then calls `find`.
+## are nothing but wood to anybody, until that land's own goblin has been found: how is that land's own code, which then calls
+## goblin_split.gd `find`.
 ## He comes while nobody could see it, and stays. "Each biome stall sell boss item after boss is defeated": a row's `boss`.
 ##
 ## They all face you, and the way through from the front gate to Rattlecrown's own (his_gate.gd) is between them. Nobody fights in
@@ -40,9 +41,9 @@ const TRADERS := [
 const BARE := "stall_waiting"
 ## The Highlands' stall as it fills: which of its pictures shows once he has that.
 const LOOKS := [["trinkets", "charms"], ["barrel", "barrel"], ["", "open"]]
-## What Pip says, once, when somebody has seen a place of a land whose goblin nobody has found yet: a stall's id -> his line. (Empty until
-## there is somebody to be found: a line about nobody would send you looking for nothing.)
-static var CLUES := {}
+## What Pip says, once, when somebody has seen a place of a land whose goblin nobody has found yet: a stall's id -> his line. (None for a
+## land whose goblin is not made yet: a line about nobody would send you looking for nothing.)
+static var CLUES := {"hollowoak": "Forest stall’s still empty. Heard the peddler went after mushrooms in them woods and never came back."}
 static var EVERYBODY := 0            # the lab: 1, everybody there is has come, with all he can have
 const REACH := 62.0
 const BEEN := 80.0                   # so near a stall and somebody has been to it (world units)
@@ -148,11 +149,9 @@ static func keys_of(id: String) -> Array:
 	return [id] + row_of(id).get("more", []).map(func(m): return m[0])
 
 
-## That land's goblin has been found, or freed: he has his stall from the next time nobody is looking. (On the tick, on every computer.)
+## That land's goblin has been found, or freed: he has his stall from the next time nobody is looking. (goblin_split.gd `find`, which keeps it.)
 func find(id: String) -> void:
-	if not found.has(id):
-		found[id] = true
-		game.save_now()
+	found[id] = true
 
 
 ## Has he a stall here to come to, and is he free to come?

@@ -11,6 +11,7 @@ const OnMap := preload("res://scripts/forest/forest_on_map.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const Shape := preload("res://scripts/highlands/world_shape.gd")
 const Breath := preload("res://scripts/breath.gd")
+const StuckGoblin := preload("res://scripts/forest/stuck_goblin.gd")
 
 static var SLOW := 0.0          # (the checks: seconds a computer dawdles before it is done)
 
@@ -26,14 +27,15 @@ var _gently := false             # the game is played meanwhile: it draws breath
 
 ## `stop`: whoever holds this list may put something in it, and the land is given up. `gently`: the game is played meanwhile.
 ## `gates`: where the ways from the Highlands come to it (forest_ways.gd). `form`: the form it is laid in (one so far: biomes.gd `FORMS`).
-func start(number: int, shape: Shape, changes, stop: Array = [], gently := false, gates: Array = [], form := 1) -> void:
+## `folk`: what the save has of its people (stuck_goblin.gd: where he was).
+func start(number: int, shape: Shape, changes, stop: Array = [], gently := false, gates: Array = [], form := 1, folk = null) -> void:
 	_stop = stop
 	_gently = gently
 	_thread = Thread.new()
-	_thread.start(_work.bind(number, shape.twin(), changes, gates, form), Thread.PRIORITY_LOW)
+	_thread.start(_work.bind(number, shape.twin(), changes, gates, form, folk.get("stuck") if folk is Dictionary else null), Thread.PRIORITY_LOW)
 
 
-func _work(number: int, shape: Shape, changes, gates: Array, _form: int) -> void:
+func _work(number: int, shape: Shape, changes, gates: Array, _form: int, his_place) -> void:
 	if _gently:
 		Breath.begin()
 	var from := Time.get_ticks_usec()
@@ -41,6 +43,7 @@ func _work(number: int, shape: Shape, changes, gates: Array, _form: int) -> void
 	if its == null:
 		return
 	favour = HerbPlan.make(its)
+	StuckGoblin.lay(its, his_place, favour.get("trails", []))      # (before the save's own changes: that his roots are cut is one of them)
 	if changes is Dictionary:
 		its.apply_changes(changes)
 	took["land"] = float(Time.get_ticks_usec() - from) / 1000000.0

@@ -1,0 +1,36 @@
+{
+ "roots_a": {
+  "file": "forest/folk/stuck_goblin_a.png",
+  "frame": [
+   67,
+   64
+  ],
+  "origin_feet": [
+   31,
+   60
+  ],
+  "frames": 6,
+  "fps": 5.0,
+  "feet_from_piece_foot": [
+   1,
+   -56
+  ]
+ },
+ "roots_b": {
+  "file": "forest/folk/stuck_goblin_b.png",
+  "frame": [
+   67,
+   64
+  ],
+  "origin_feet": [
+   31,
+   60
+  ],
+  "frames": 6,
+  "fps": 5.0,
+  "feet_from_piece_foot": [
+   0,
+   -54
+  ]
+ }
+}

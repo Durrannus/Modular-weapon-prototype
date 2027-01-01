@@ -9,6 +9,7 @@ extends "res://tests/online_highlands.gd"
 
 const Spots := preload("res://tests/forest_spots.gd")
 const Biomes := preload("res://scripts/highlands/biomes.gd")
+const Finds := preload("res://scripts/forest/forest_finds.gd")
 const ForestJob := preload("res://scripts/forest/forest_job.gd")
 
 var files := {}
@@ -19,6 +20,7 @@ var in_at := -1
 
 func _initialize() -> void:
 	Biomes.ON = true
+	Finds.ROOT_AXE = 1.0              # (the axe they have goes through the goblin's roots)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		match kv[0]:
@@ -129,6 +131,7 @@ func _deeds(its) -> void:
 		await _favour()
 	else:
 		await _chop_out()
+		await _cut_loose()
 	await _go(_me().spawn_point)                          # (nothing of the forest about while they come together)
 	for weapon in ["sword", "bow"]:
 		await _fight(["forest"], weapon, true)
@@ -173,6 +176,20 @@ func _chop_out() -> void:
 		if await _tool("axe"):
 			await _work((his.hut["at"] + Vector2(-0.15, -0.3)) * TILE, func(): return his.kept.has("free"))
 	_count("woodcutter cut out" if his.kept.has("free") else "woodcutter NOT cut out")
+
+
+## ... and the goblin in the roots, whom the other sees walk off.
+func _cut_loose() -> void:
+	var his = g.biomes.all[0]["life"].stuck
+	var at: Vector2 = his.roots["stands"]["at"]
+	for turn in 4:
+		if over or his.roots["cut"]:
+			break
+		await _go((at + Vector2(0, 0.7)) * TILE)
+		if await _tool("axe"):
+			await _work((at - Vector2(0, 0.6)) * TILE, func(): return his.roots["cut"])
+	await _rest(200)
+	_count("goblin cut loose" if his.roots["cut"] and g.split.found.has("hollowoak") else "goblin NOT cut loose")
 
 
 ## A tile of this ore that can be stood in front of.

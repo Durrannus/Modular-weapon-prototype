@@ -1338,6 +1338,20 @@ Darren, 31 December: "For the crafting stations we need an upgrade path for them
 
 **How it is built.** `scripts/highlands/station_steps.gd` is the table (a later land is a row under each station, its pictures, and recipes with `"step": 3`). A better station is a piece of its own ("smelter_2"), so it is taken down, carried, saved and sent to the other player as that. The three by the cave are no built pieces: the world remembers their steps ("station_steps"). `stations.gd` has the recipes (`"step"`), the coal (`fires`) and `better(place, id)`; `build_fence.gd` the fences; `steel_helms.gd` what the helms do, called by `player.gd`, `meters.gd` and `ills.gd`; `scripts/forest/steel_lesson.gd` the lesson, asked by `woodcutter.gd`. Lab: "Steel" and "Better stations". Checks: `highlands_steps`, `highlands_steel`, and two players: `online_steel`.
 
+## The goblin in the roots (the second builder, 1 January, for version 178)
+
+Hollowoak's stall at the goblins' market stands empty until somebody frees its trader. Darren, 31 December: "I only want one stand per biome so have the others empty till you find the hidden goblins in each biome. Some u save and some are hidden etc"; "I want all goblins to be found doffferent so this idea is fine for hollowoak". The Game Bible has him in the Highlands doc, the Rattlecrown tab.
+
+**What you see, what you do, what tells you it worked.** You hear him before you see him: within 15 tiles he shouts, "Oi! Over here! The roots have got me!", and then calls every few seconds while you look for him. He sits waist-deep in a great knot of roots at the edge of the wood, waving. Take an axe to it: one that is too poor rings off with the same words as at any ancient roots, an iron one is through in three swings. The roots fall apart, he comes out, waves, thanks you and walks off the way you came. The next time nobody is at the market his stall is his: his sign on the roof, his lantern bright, and Pip has heard of a new face. One rescue counts for everybody in the world.
+
+**Freed before Rattlecrown has fallen,** he has his stall from the market's first day. **If you never heard him,** Pip gives the clue once, when you have seen a place of the forest and the stall is still bare: "Forest stall’s still empty. Heard the peddler went after mushrooms in them woods and never came back."
+
+**Where he is.** He brings his own roots, because some forests have no ancient ones. His place is chosen once from the finished forest: in the further half of it, with his back to the wood, beside a side way and at least eight tiles off the ones many feet have worn, off everybody's place and fight, and never where a way would be shut or made longer. It is kept in the world's save. No forest is laid in a new way for him, nothing that was there has moved, and a world that was first opened without him has him too.
+
+**To try it:** it takes a walk; the lab ("The goblins split") says from how far he calls.
+
+**What is Claude's here:** that his roots are his own; where he may be; how often he calls; his thanks; that he walks off towards the forest's way in and is gone once nobody can see him; that the stall fills the next time nobody looks, not at dawn; that he has no lantern among the roots (the Bible's first idea; the picture has him wave instead). His pictures are stand-ins. **New checks:** `tests/forest_stuck.gd` (`seeds=200` by hand for more forests), and `tests/online_biomes.sh`, where one cuts him loose and the other looks on.
+
 ## Your rival, the goblin who takes the Memory you dropped (the second builder, 31 December)
 
 Darren, 31 December: "let's do the rival"; "Don't make it get stronger over time"; "Make all these new systems intuitive". The Game Bible has it in the Progression doc, "Memory rival".
@@ -1393,7 +1407,7 @@ Hit a friendly band and that band fights. The two camps of each side farthest fr
 | Greystone Highlands | from the first day | A blasting keg, 12 coins: it stands beside his stall, three at most. The nearest place nobody has seen, marked on your map, 5 coins; it counts as found once somebody has been there. The Rusted Warhorn, 10 coins, one at a time for the squad. On the counter's other side he buys meat (1), gut (2), small hides (2) and large ones (5) |
 | | 7 places of the Highlands found | and a barrel: one found weapon part a day, 15, 35 or 70 coins by its rarity |
 | | every place of the Highlands found | and charms: one of the Highlands' accessories a day, 180 coins |
-| Hollowoak Forest | once its goblin is freed (not made yet: he is to be stuck in the forest's ancient roots) | The forest's goods for the Highlands', no coins; potions, 30 and 35 coins |
+| Hollowoak Forest | once its goblin is freed from his roots (below) | The forest's goods for the Highlands', no coins; potions, 30 and 35 coins |
 | three later lands | not made yet | |
 
 **What calls a boss back is sold at his own land's stall, once he has fallen** (Darren: "Each biome stall sell boss item after boss is defeated"): the horn is the Highlands'; Hollowoak's waits for its boss. If he has fallen and the stall is still bare, it is there when its goblin is.

@@ -133,7 +133,7 @@ func _roots(k: int) -> void:
 	var r: Dictionary = map.roots[k]
 	var from: Vector2i = r["tiles"][0]
 	var to := from
-	for t: Vector2i in r["tiles"]:
+	for t: Vector2i in r.get("all", r["tiles"]):      # (the goblin's own are struck anywhere: stuck_goblin.gd)
 		from = from.min(t)
 		to = to.max(t)
 	tools.extras.append({"box": Rect2(Vector2(from) * TILE, Vector2(to - from + Vector2i.ONE) * TILE), "tool": "axe",
