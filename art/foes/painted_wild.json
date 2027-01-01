@@ -1,14 +1,14 @@
 {
- "note": "The animals and the bat in the painted look (version 129, tools/new_art/cut_wild.py): the art thread's one still of each (batch2-v1, Claude's picks), every strip made from it (a bob, hops, a lift, a recoil, a fall onto its back, the badger's sink). Facing right; the bat from the front. px 0.8.",
+ "note": "The animals and the bat in the painted look (version 129, tools/new_art/cut_wild.py): the art thread's one still of each (batch2-v1, Claude's picks), every strip made from it (a bob, hops, a lift, a recoil, a fall onto its back, the badger's sink). Facing right; the bat from the front. px 0.8. Group 3 (1 Jan 2027, Darren 'Side-on walks only'): each one's walk (the hare's hop, the bat's wingbeat) is a real 8-frame PixelLab animation of its own still (art/highlands-proper-art-v1/animals-v1/code/wild.py), in place of the bobbed still.",
  "actors": {
   "rock_hare": {
    "frame": [
     42,
-    51
+    54
    ],
    "origin_feet": [
     19,
-    48
+    51
    ],
    "px": 0.8,
    "sheet": "foes/painted_wild.png",
@@ -19,9 +19,9 @@
      "fps": 2,
      "box": [
       0,
-      0,
+      3056,
       42,
-      51
+      54
      ]
     },
     "hit": {
@@ -29,9 +29,9 @@
      "fps": 12,
      "box": [
       0,
-      51,
+      3110,
       84,
-      51
+      54
      ]
     },
     "death": {
@@ -39,19 +39,19 @@
      "fps": 6,
      "box": [
       0,
-      102,
+      3164,
       84,
-      51
+      54
      ]
     },
     "run": {
-     "frames": 4,
-     "fps": 10,
+     "frames": 8,
+     "fps": 12,
      "box": [
       0,
-      153,
-      168,
-      51
+      2600,
+      336,
+      54
      ]
     }
    }
@@ -80,12 +80,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 10,
      "box": [
       0,
-      254,
-      172,
+      2654,
+      344,
       50
      ]
     },
@@ -155,12 +155,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 10,
      "box": [
       0,
-      554,
-      172,
+      2704,
+      344,
       50
      ]
     },
@@ -230,12 +230,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 9,
      "box": [
       0,
-      877,
-      268,
+      2754,
+      536,
       73
      ]
     },
@@ -295,12 +295,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 10,
      "box": [
       0,
-      1236,
-      272,
+      2827,
+      544,
       67
      ]
     },
@@ -370,12 +370,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 10,
      "box": [
       0,
-      1617,
-      204,
+      2894,
+      408,
       46
      ]
     },
@@ -445,12 +445,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 10,
      "box": [
       0,
-      1906,
-      204,
+      2940,
+      408,
       59
      ]
     },
@@ -520,12 +520,12 @@
      ]
     },
     "move": {
-     "frames": 4,
-     "fps": 8,
+     "frames": 8,
+     "fps": 12,
      "box": [
       0,
-      2258,
-      208,
+      2999,
+      416,
       57
      ]
     },
@@ -550,12 +550,12 @@
      ]
     },
     "fly": {
-     "frames": 4,
+     "frames": 8,
      "fps": 12,
      "box": [
       0,
-      2429,
-      208,
+      2999,
+      416,
       57
      ]
     },

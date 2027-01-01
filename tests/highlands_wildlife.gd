@@ -37,6 +37,7 @@ const Goat := preload("res://scripts/foes/goat.gd")
 const Grouse := preload("res://scripts/foes/capercaillie.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Herd := preload("res://scripts/highlands/herd.gd")
+const HerdLook := preload("res://scripts/highlands/herd_look.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 static var WALK: float = 220.0 * Highlands.PLAYER_PACE      # how fast you walk in the Highlands (player.gd MOVE_SPEED)
@@ -70,6 +71,7 @@ func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
 	_art()
+	_hare_sits()
 	_items()
 	_where()
 	await _arena_open()
@@ -630,8 +632,116 @@ func _herd() -> void:
 		var was: float = Herd.CROW_BACK
 		await _wait(func(): return c.mode == "calm", int((was + 6.0) * 60.0))
 		_check(c.mode == "calm" and c.visible and c.feet == at, "it comes back once you have been gone a while (%s)" % c.mode)
+	await _from_standing(g)
+	await _old_pictures(g)
 	g.queue_free()
 	await _frames(3)
+
+
+## Version 180, the painted cow and crow: after a fright each begins its calm life from standing. (Until then it went on
+## with the step it was scared in: a cow scared as it grazed had its head on the ground at once when it calmed down.)
+func _from_standing(g) -> void:
+	for kind in ["cow", "crow"]:
+		var b := _far_beast(g, kind)
+		var n = b["node"]
+		_check(n.look.there(), "the %s is drawn from the painted pictures" % kind)
+		var low := func(): return n.look.strip == "chew" if kind == "cow" else n.look.strip == "peck"
+		var t := await _wait(low, 600)
+		_check(t >= 0, "left alone, the %s has its head down (%s)" % [kind, n.look.strip])
+		var step: int = n.step
+		n.scare(n.feet + Vector2(60, 0))
+		n._look = 0.0
+		if kind == "crow":
+			await _wait(func(): return n.mode == "gone", 200)
+			n.mode_t = 0.0
+		await _wait(func(): return n.mode == ("look" if kind == "cow" else "land"), 300)
+		n.mode_t = minf(n.mode_t, 0.2)
+		await _wait(func(): return n.mode == "calm", 60)
+		_check(step != 0 and n.step == 0 and n.look.strip == "idle" and n._frame() == 0, "after a fright the %s begins from standing (step %d, %s)" % [kind, n.step, n.look.strip])
+		var stood := 0
+		while n.mode == "calm" and n.look.strip == "idle" and stood < 300:
+			await physics_frame
+			stood += 1
+		_check(stood > int(float(n.steps[0][1]) * 60.0) - 4, "and stands as long as it always does (%d ticks)" % stood)
+		_check(not n.look.strip in ["chew", "rise", "peck"], "its head then goes down through the drawn move, or its tail swings (%s)" % n.look.strip)
+		# A move plays to its end though the kit's step for it is over sooner.
+		for step_name in {"cow": ["tail", "graze"], "crow": ["hop"]}[kind]:
+			n.look.play("idle")
+			n.look.begin(step_name)
+			var seen := {}
+			for i in int(n.look.long(step_name) * 60.0) + 2:
+				if n.look.strip == step_name:
+					seen[n.look.frame()] = true
+				n.look.tick(1.0 / 60.0, true)
+			_check(seen.size() == int(n.look.book["strips"][step_name]["frames"]) and n.look.strip != step_name, "the %s's %s is seen whole (%d frames), then it is over" % [kind, step_name, seen.size()])
+
+
+## One of `kind` with its picture up, and nobody near enough to scare it.
+func _far_beast(g, kind: String) -> Dictionary:
+	var b := _beast_near(g, kind)
+	_stand(g, _free_by(g, b["home"], 700.0))
+	if b["node"] == null:
+		g.herd.tick(0.0)
+	return b
+
+
+## Every cow and crow made anew when next somebody is near.
+func _no_nodes(g) -> void:
+	for b in g.herd.beasts:
+		if b["node"] != null:
+			b["node"].free()
+			b["node"] = null
+
+
+## Without the painted pictures (switched off, the sheet missing, or its book) the old ones are drawn, and nothing breaks.
+func _old_pictures(g) -> void:
+	for how in ["off", "no sheet", "no book"]:
+		var tex = Art._cache.get(HerdLook.SHEET)
+		var book = Art._json_cache.get(HerdLook.BOOK)
+		match how:
+			"off": HerdLook.ON = false
+			"no sheet": Art._cache[HerdLook.SHEET] = null
+			"no book": Art._json_cache[HerdLook.BOOK] = {}
+		_no_nodes(g)
+		for kind in ["cow", "crow"]:
+			var n = _far_beast(g, kind)["node"]
+			_check(not n.look.there() and HerdLook.of(kind).is_empty(), "%s: the %s is drawn from the old pictures" % [how, kind])
+			var frames := {}
+			for i in 400:
+				await physics_frame
+				frames[n._frame()] = true
+			_check(frames.size() >= 3, "and lives its old life (%d pictures)" % frames.size())
+			n.scare(n.feet + Vector2(60, 0))
+			await _frames(30)
+			_check(n.mode in ["run", "fly", "look"], "and runs or flies (%s)" % n.mode)
+		_no_nodes(g)
+		HerdLook.ON = true
+		Art._cache[HerdLook.SHEET] = tex
+		Art._json_cache[HerdLook.BOOK] = book
+	_check(not HerdLook.of("cow").is_empty(), "and the painted ones are back")
+
+
+## Version 180: the hare's frames are taller, for its ears as it runs. In every move it stands on its own feet's row
+## (its shadow and its fall go by that), and standing, hit and dead its picture is as high as it was.
+func _hare_sits() -> void:
+	var info: Dictionary = Creature.actors_of(Creature.PAINTED_BOOK)["rock_hare"]
+	var at := int(info["origin_feet"][1])
+	var fw := int(info["frame"][0])
+	for strip in ["idle", "hit", "death", "run"]:
+		var tex := Creature.strip_tex(info["strips"][strip]["box"], str(info["sheet"]))
+		var img := tex.get_image()
+		var n := int(info["strips"][strip]["frames"])
+		var low := 0
+		var tops := {}
+		for f in n:
+			var r := img.get_region(Rect2i(f * fw, 0, fw, img.get_height())).get_used_rect()
+			low = maxi(low, r.end.y - 1)
+			tops[at - r.position.y] = true
+			_check(r.position.y > 0, "the hare's %s %d isn't cut off at the top" % [strip, f])
+		_check(low == at, "the hare's %s stands on its feet's row (%d, %d)" % [strip, low, at])
+		if strip != "run":
+			_check(tops.keys() == [30], "and is as tall as ever (%s)" % str(tops.keys()))
+	_check(int(info["strips"]["run"]["frames"]) == 8, "its run is eight drawn frames")
 
 
 func _free_by(g, at: Vector2, d: float) -> Vector2:

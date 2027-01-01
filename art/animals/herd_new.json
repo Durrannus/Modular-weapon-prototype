@@ -1,0 +1,160 @@
+{
+ "note": "Group 3 (Darren 1 Jan 2027 17:35Z): the cow and the crow in the painted look (PixelLab stills in the style of the approved wild animals, moves by PixelLab animate-with-text-v3), facing right, px 0.8. art/highlands-proper-art-v1/animals-v1/code/herd_sheet.py",
+ "kinds": {
+  "cow": {
+   "frame": [
+    112,
+    86
+   ],
+   "feet": [
+    57,
+    84
+   ],
+   "px": 0.8,
+   "shadow": [
+    -11.0,
+    32.0
+   ],
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 1,
+     "box": [
+      0,
+      0,
+      112,
+      86
+     ],
+     "once": false
+    },
+    "graze": {
+     "frames": 5,
+     "fps": 8,
+     "box": [
+      0,
+      86,
+      560,
+      86
+     ],
+     "once": true
+    },
+    "chew": {
+     "frames": 6,
+     "fps": 6,
+     "box": [
+      0,
+      172,
+      672,
+      86
+     ],
+     "once": false
+    },
+    "rise": {
+     "frames": 5,
+     "fps": 8,
+     "box": [
+      0,
+      258,
+      560,
+      86
+     ],
+     "once": true
+    },
+    "walk": {
+     "frames": 8,
+     "fps": 8,
+     "box": [
+      0,
+      344,
+      896,
+      86
+     ],
+     "once": false
+    },
+    "run": {
+     "frames": 5,
+     "fps": 10,
+     "box": [
+      0,
+      430,
+      560,
+      86
+     ],
+     "once": false
+    },
+    "tail": {
+     "frames": 6,
+     "fps": 10,
+     "box": [
+      0,
+      516,
+      672,
+      86
+     ],
+     "once": true
+    }
+   }
+  },
+  "crow": {
+   "frame": [
+    41,
+    37
+   ],
+   "feet": [
+    21,
+    35
+   ],
+   "px": 0.8,
+   "shadow": [
+    3.0,
+    7.0
+   ],
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 1,
+     "box": [
+      0,
+      602,
+      41,
+      37
+     ],
+     "once": false
+    },
+    "hop": {
+     "frames": 4,
+     "fps": 16,
+     "box": [
+      0,
+      639,
+      164,
+      37
+     ],
+     "once": true
+    },
+    "peck": {
+     "frames": 6,
+     "fps": 10,
+     "box": [
+      0,
+      676,
+      246,
+      37
+     ],
+     "once": true
+    },
+    "fly": {
+     "frames": 8,
+     "fps": 16,
+     "box": [
+      0,
+      713,
+      328,
+      37
+     ],
+     "once": false
+    }
+   }
+  }
+ }
+}

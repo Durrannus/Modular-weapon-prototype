@@ -613,6 +613,28 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Painted cows and crows, and animals that walk (the art thread and Builder 3, 1 January, for version 180)
+
+Darren saw them as they are now and as they would be on 1 January and said "Yep"; earlier that day Darren picked "Side-on walks only". They are stand-ins, like all the art made here.
+
+**The cow is a painted Highland cow, the crow a hooded crow.** The cow puts its head down, chews, lifts it again, swings its tail and gallops off; the crow stands, hops, pecks and flies with beating wings. Until now they were the last of the first small pictures walking about on the painted land. The crows at a fresh kill are the same bird now.
+
+**The eight wild animals really walk.** Hare, both ptarmigan, goat, boar, badger, capercaillie and bat have eight drawn frames for it, where one still bobbed or hopped. Everything else about their pictures is as it was.
+
+**Only the look is new.** What they see and hear, when they run, how fast and how far, and what they leave are the same.
+
+**A cow or crow that has calmed down begins from standing.** It used to go on with what it was doing when you scared it, so a cow scared as it grazed had its nose on the ground in the same moment it was calm again.
+
+**How it is built.** `scripts/highlands/herd_look.gd` says which move shows and draws it; `herd.gd` and `scenes/kill.gd` ask it. The moves are longer than the old pictures' steps (a swing of the tail 0.6 seconds, its step 0.3), so a step only starts a move and the move plays to its end. Where the new pictures are missing, the old ones are drawn. `tools/new_art/cut_animals.py` brings the art in, and must run after `cut_wild.py`.
+
+**Checks.** `tests/highlands_wildlife.gd`: a cow and a crow scared with their heads down begin from standing, and stand as long as they always do; a tail's swing, a head going down and a hop are seen whole; with the pictures switched off, without the sheet and without the book the old ones are drawn and nothing breaks; the hare, whose frames are taller now, stands on its feet's row in every move and is as tall as before standing, hit and dead.
+
+### Choices made here that nobody has confirmed
+- They are drawn one dot of the picture to one dot of the screen, like everything painted. In the film Darren saw, the cow and the crow were drawn at four fifths of that, which drops every fifth row and column; so both are a quarter bigger than in the film.
+- The crows at a fresh kill are the new crow too, stand a little further apart (they are bigger), and have a small shadow as they go up.
+- After a fright each stands its usual time and up to a second and a half more, each its own, so that cows that ran together don't graze in step.
+- When a crow flutters on the spot it beats its wings once, whole.
+
 ## The opening redone: the island's cliffs, the boat from behind (the intro thread, 31 December, for version 177)
 
 Darren asked on 31 December for "a cutscene for the beginning", in the game, with no AI video. The 34 second opening keeps its shots, times, captions, sounds, skipping and the hand-over into the cave (two players online too), and changes where he said it was wrong:
@@ -4134,7 +4156,7 @@ This list was written at version 115 and was brought up to date at version 141. 
 
 - **The players:** they stand, walk and attack with the approved frames (version 117), hold whatever they forged (version 121), keep walking under a blow (version 126) and are drawn grabbed and thrown (version 122). Still made do: rune poses show standing, the dodge is the walk, being knocked out is the standing picture laid on its back; no choice of hair; worn armour is not shown on the new bodies. Mining, chopping and the mallet have their approved moves (version 139: made by code, said yes to by Darren; the views facing you and facing away get PixelLab bodies after 3 January).
 - **The goblins:** standing, walking, attacking, being hurt and dying are drawn (version 118). Blocking, a brute's Open after a bash, the elite brute's shield bash, the elite shaman's ward, noticing you, sitting and their busy moments are the standing or walking frames moved a pixel or two. A Scrap Brute whose shield has broken is drawn without it since version 141 (the art thread's approved frames, made by code from his approved ones, and the shield's tumbling pieces); the Warlord still carries his in his pictures (his frames wait for 3 January).
-- **The animals and bats:** each is one painted still that bobs or hops (version 129); no walks or facings. Nib the pup is not drawn.
+- **The animals and bats:** each has a drawn walk, side on (version 180); its other moves are one painted still that bobs or hops (version 129), and it has no other facings. The cows and the crows are painted too (version 180). Nib the pup is not drawn.
 - **On the land:** the ground, rock, water, snow, pines, rowans, boulders, cairns, standing stones, bracken, gorse, reeds, cotton grass, heather, flowers, the stations, the waystone and the cave mouth are the painted look (versions 128 to 131), the lantern post and the trees' fall and stumps since version 138. The rubble, bones, scrap heaps, marker posts and barrels are the painted look too since 23 December, but only the barrel is drawn art: the rest are stand-ins put together from approved pieces by code. A rockslide's rock shows as rock wall. The falling snow is made by code.
 - **The chest's lid:** chest 1 opens, but its lid lifting and lying open was made by code from its one picture, not drawn. Rattlecrown's hoard chest is the old one.
 - **Things on the ground (version 120):** an icon made small by code; the beam, the pool of light and the motes are made by code.

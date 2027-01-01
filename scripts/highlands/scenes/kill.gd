@@ -2,6 +2,8 @@ extends "res://scripts/highlands/scenes/scene.gd"
 ## A FRESH KILL: a goat lies dead by the way and the crows are at it; beside it a traveller's pack, dropped in a hurry.
 ## The crows go up as you come. In the pack is a potion, some gut and a hide, or a few coins.
 
+const Look := preload("res://scripts/highlands/herd_look.gd")
+
 const CROWS := 5
 const UP := 150.0                    # somebody this near and they all go up
 const FINDS := [["potion", 1], ["gut", 3], ["hide_small", 2], ["coins", 14]]
@@ -28,7 +30,7 @@ func start() -> void:
 	_ask(by, 44.0, 34.0, "Search the pack", func(_i): return not searched, _search)
 	for k in CROWS:
 		var a := TAU * (float(k) + Sim.between(0.1, 0.7)) / float(CROWS)
-		var c := {"foot": at + Vector2(cos(a) * 36.0, sin(a) * 15.0 + 3.0), "way": -signf(cos(a)), "off": float(k) * 1.37, "up": -1.0}
+		var c := {"foot": at + Vector2(cos(a) * 44.0, sin(a) * 18.0 + 3.0), "way": -signf(cos(a)), "off": float(k) * 1.37, "up": -1.0}
 		c["node"] = _own(_stand(c["foot"], func(n: Piece) -> void: _draw_crow(n, c)))
 		crows.append(c)
 
@@ -36,6 +38,10 @@ func start() -> void:
 ## A crow pecks, looks up, hops; and on the wing beats up and away from whoever came.
 func _draw_crow(n: Piece, c: Dictionary) -> void:
 	var t: float = clock + c["off"]
+	var book := Look.of("crow")
+	if not book.is_empty():
+		_draw_painted(n, c, book, t)
+		return
 	if c["up"] < 0.0:
 		var pecks := fmod(t, 3.1) < 2.0 and fmod(t, 0.5) < 0.26
 		var hop := -2.0 * PX if fmod(t, 5.3) < 0.12 else 0.0
@@ -46,6 +52,27 @@ func _draw_crow(n: Piece, c: Dictionary) -> void:
 	var gone: float = c["up"]
 	n.draw_set_transform(Vector2(0, SORT_BIAS - 170.0 * gone * minf(gone + 0.3, 1.0)), 0.0, Vector2(c["way"], 1.0))
 	_put(n, "crow_2" if fmod(t, 0.24) < 0.12 else "crow_3", Vector2.ZERO, Color(1, 1, 1, clampf(2.2 - gone, 0.0, 1.0)))
+
+
+## The same from the painted crow (herd_look.gd): three pecks running, a look about, and every second time a hop.
+func _draw_painted(n: Piece, c: Dictionary, book: Dictionary, t: float) -> void:
+	var name := "idle"
+	var into := 0.0
+	var high := 0.0
+	var shows := 1.0
+	if c["up"] >= 0.0:
+		name = "fly"
+		into = t                                       # (each beats its wings in its own time)
+		high = 170.0 * c["up"] * minf(c["up"] + 0.3, 1.0)
+		shows = clampf(2.2 - c["up"], 0.0, 1.0)
+	elif fmod(t, 3.1) < 1.8:
+		name = "peck"
+		into = fmod(fmod(t, 3.1), 0.6)
+	elif fmod(t, 6.2) > 2.4 and fmod(t, 6.2) < 2.65:
+		name = "hop"
+		into = fmod(t, 6.2) - 2.4
+	var small := 1.0 - 0.6 * clampf(high / UP, 0.0, 1.0)
+	Look.draw(n, book, name, Look.frame_at(book, name, into), Vector2(0, SORT_BIAS), c["way"] < 0.0, high, small, Color(1, 1, 1, shows))
 
 
 ## The goat on its side in the grass, dark ground under it.

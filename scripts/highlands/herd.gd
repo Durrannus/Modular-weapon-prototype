@@ -8,15 +8,16 @@ extends Node
 ## Still only scenery: nothing hits them and they leave nothing. (The hares, the ptarmigan, the goats and the
 ## capercaillie are the ones to hunt: scripts/foes/wild.gd.) They use a small dice of their own, never the game's.
 ##
-## THEIR PICTURES are still the old kit's (things "cow" and "crow", art/highlands/things.png), stand-ins: the cow has no
-## running frames, so its legs are its own standing legs moved a pixel fore and aft under a rocking body. (All of this,
-## and the numbers, are Claude's.)
+## THEIR PICTURES are the painted ones since version 180: herd_look.gd. Where those are missing it is the old kit's
+## (things "cow" and "crow", art/highlands/things.png), whose cow has no running frames: its legs are its own standing
+## legs moved a pixel fore and aft under a rocking body. (All of this, and the numbers, are Claude's.)
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Look := preload("res://scripts/highlands/herd_look.gd")
 
 const KINDS := ["cow", "crow"]
 static var COW_SEES := 230.0      # a cow runs from somebody this near, in plain sight (world units; a tile is 32)
@@ -125,7 +126,7 @@ class Beast extends Node2D:
 	var mode := "calm"             # calm, run, look (a cow); calm, fly, gone, land (a crow)
 	var mode_t := 0.0
 	var from := Vector2.ZERO       # what it runs from
-	var steps: Array = []          # [[frame, seconds], ...] of its calm life
+	var steps: Array = []          # [[frame, seconds, the step's name], ...] of its calm life (the old kit's)
 	var step := 0
 	var step_t := 0.0
 	var run_t := 0.0
@@ -137,6 +138,7 @@ class Beast extends Node2D:
 	var _turn_t := 0.0
 	var _dir := Vector2.RIGHT
 	var _drawn := []
+	var look: Look                 # its painted move
 	var dice := RandomNumberGenerator.new()
 
 	func start() -> void:
@@ -150,7 +152,8 @@ class Beast extends Node2D:
 		var info: Dictionary = Painter.things[kind]
 		var order: Array = info.get("order", [])
 		for t in info.get("times", []):
-			steps.append([order.find(t[0]), float(t[1])])
+			steps.append([order.find(t[0]), float(t[1]), str(t[0])])
+		look = Look.new(kind)
 		step_t = dice.randf() * 3.0
 		queue_redraw()
 
@@ -185,15 +188,18 @@ class Beast extends Node2D:
 	func tick(delta: float) -> void:
 		mode_t -= delta
 		_look -= delta
-		var look := _look <= 0.0
-		if look:
+		var looks := _look <= 0.0
+		if looks:
 			_look = SEES_EVERY
 		if kind == "crow":
-			_crow(delta, look)
+			_crow(delta, looks)
 		else:
-			_cow(delta, look)
+			_cow(delta, looks)
 		position = feet - Vector2(0, SORT_BIAS)
-		var now := [mode, _frame(), left, int(run_t * 10.0), roundi(lift)]
+		if mode != "calm":
+			look.play({"run": "run", "look": "idle"}.get(mode, "fly"))
+		look.tick(delta, mode == "calm")
+		var now := [mode, _frame(), left, int(run_t * 10.0), roundi(lift), look.strip, look.frame()]
 		if now != _drawn:
 			_drawn = now
 			queue_redraw()
@@ -203,20 +209,32 @@ class Beast extends Node2D:
 		if step_t <= 0.0 and not steps.is_empty():
 			step = (step + 1) % steps.size()
 			step_t += float(steps[step][1])
+			look.begin(steps[step][2])
 
-	func _cow(delta: float, look: bool) -> void:
+	## Calm again after a fright: its life begins anew from standing. (It went on from the step it was scared in, so a
+	## cow scared as it grazed had its head on the ground at once.) A little longer on its feet than the step says,
+	## each its own, so those that ran together don't graze in step.
+	func _afresh() -> void:
+		mode = "calm"
+		step = 0
+		step_t = fposmod(home.x * 0.37 + home.y * 0.61, 1.5)
+		if not steps.is_empty():
+			step_t += float(steps[0][1])
+		look.play("idle")
+
+	func _cow(delta: float, looks: bool) -> void:
 		match mode:
 			"calm", "look":
 				if mode == "calm":
 					_live(delta)
 				elif mode_t <= 0.0:
-					mode = "calm"
-				if look:
+					_afresh()
+				if looks:
 					var a := _alarm(herd.COW_SEES)
 					if a != Vector2.INF:
 						scare(a)
 			"run":
-				if look:
+				if looks:
 					var a := _alarm(herd.COW_SAFE)
 					if a != Vector2.INF:
 						from = a
@@ -252,11 +270,11 @@ class Beast extends Node2D:
 				return off.rotated(t)
 		return Vector2.ZERO
 
-	func _crow(delta: float, look: bool) -> void:
+	func _crow(delta: float, looks: bool) -> void:
 		match mode:
 			"calm":
 				_live(delta)
-				if look:
+				if looks:
 					var a := _alarm(herd.CROW_SEES)
 					if a != Vector2.INF or perch > 0.0 and not stays.call():
 						scare(a if a != Vector2.INF else feet)
@@ -272,7 +290,7 @@ class Beast extends Node2D:
 					feet = home
 					visible = false
 			"gone":
-				if look:
+				if looks:
 					for p in herd.players:
 						if is_instance_valid(p) and home.distance_to(p.global_position) < herd.CROW_SEES * 2.0:
 							mode_t = maxf(mode_t, herd.CROW_BACK)
@@ -289,7 +307,7 @@ class Beast extends Node2D:
 				feet = home - Vector2(-1.0 if left else 1.0, 0.0) * 130.0 * k
 				modulate.a = clampf((CLIMB - mode_t) / 0.4, 0.0, 1.0)
 				if mode_t <= 0.0:
-					mode = "calm"
+					_afresh()
 					feet = home
 					lift = perch
 					modulate.a = 1.0
@@ -304,6 +322,16 @@ class Beast extends Node2D:
 		return maxi(int(steps[step][0]), 0)
 
 	func _draw() -> void:
+		if not look.there():
+			_draw_old()
+			return
+		var small := 1.0 - 0.6 * clampf(lift / RISE, 0.0, 1.0)
+		if perch > 0.0 and mode == "calm":
+			small = 0.0                               # (up on a stone: no shadow of its own on the ground)
+		Look.draw(self, look.book, look.strip, look.frame(), Vector2(0.0, SORT_BIAS), left, lift, small)
+
+	## From the old kit's pictures.
+	func _draw_old() -> void:
 		var art: Dictionary = Painter.art[kind]
 		var tex: Texture2D = herd.land.thing_texture(kind, _frame())
 		var u: float = herd.land.UNIT

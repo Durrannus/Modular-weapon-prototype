@@ -11,6 +11,9 @@ Writes art/foes/painted_wild.png and painted_wild.json: one book of "actors" by 
 form ("frame", "origin_feet", "strips" of boxes), with "px" 0.8 (one picture pixel to 0.8 world units, the new look)
 and "sheet" (the picture the boxes are in).
 
+Since version 180 the walks (the hare's "run", "move", the bat's "fly") are drawn ones. This writes the bobbing
+ones back, so run tools/new_art/cut_animals.py after it.
+
     python3 tools/new_art/cut_wild.py
 """
 import json

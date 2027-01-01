@@ -135,8 +135,9 @@ func _art_tex(anim: String) -> Texture2D:
 
 
 ## THE PAINTED LOOK (version 129): the art thread's one still of each animal, every strip made from it by
-## tools/new_art/cut_wild.py (art/foes/painted_wild.json: its own "sheet", "px" 0.8). A kind with a second picture
-## ("<kind>_b") shows it on every other one. {} while PAINTED is off or the book has no such kind (the old sheets then).
+## tools/new_art/cut_wild.py, except the walks, which are drawn since version 180 (cut_animals.py). The book is
+## art/foes/painted_wild.json: its own "sheet", "px" 0.8. A kind with a second picture ("<kind>_b") shows it on every
+## other one. {} while PAINTED is off or the book has no such kind (the old sheets then).
 static var PAINTED := true
 const PAINTED_BOOK := "foes/painted_wild.json"
 
