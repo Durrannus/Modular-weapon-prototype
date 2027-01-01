@@ -19,6 +19,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const PIECES := "ui/trees/pieces.png"
 const ICONS := "roles/perk_icons.png"        # 16 x 16, white and grey, a tree a row in Perks.TREES' order (perk_lights.gd's too)
@@ -96,7 +97,7 @@ static func move(hall, dx: int, dy: int) -> void:
 	r = clampi(r - dy, 0, Perks.CAPSTONE)
 	hall.place = 0 if r == 0 else (7 if r == Perks.CAPSTONE else 1 + (r - 1) * 2 + side)
 	hall.note = ""
-	Sfx.play(hall, "click", -16.0)
+	Sounds.play(hall, "ui_move", "click", -16.0)
 
 
 ## A on the perk the cursor is on. Nothing while the smith has no journal: the tag says why.
@@ -106,7 +107,7 @@ static func press(hall) -> void:
 	var id: String = hall.perk_on()
 	hall.ask("learn", id, func(why):
 		if str(why) == "":
-			Sfx.play(hall, "pickup", -8.0, 1.2)
+			Sounds.play(hall, "ui_wear", "pickup", -8.0, 1.2)
 			hall.note = ""
 		else:
 			hall._no(str(why)))

@@ -317,7 +317,7 @@ func fill(i: int) -> int:
 		bag.add(EMPTY, n - got)        # (no slot for them all: the rest stay empty, in the room they had)
 	if got <= 0:
 		tools._tell(players[i], tools.hands[i], "Inventory full", true)
-		Sfx.play(game, "click", -10.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -10.0, 0.6)
 		return 0
 	tools.hands[i].gained[FULL] = tools.clock
 	Sounds.say(players[i], "bottle_fill")

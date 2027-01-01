@@ -28,6 +28,7 @@ extends Node
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Fires := preload("res://scripts/highlands/yard_fires.gd")
@@ -478,7 +479,7 @@ func take_key() -> bool:
 	if stage != 3:
 		return false
 	stage = 4
-	Sfx.play(crown.game, "pickup", -8.0, 1.0)
+	Sounds.play(crown.game, "pick_up", "pickup", -8.0, 1.0)
 	if crown.loot != null:
 		crown.loot.say("The crane house key")
 	_crane_look()
@@ -490,7 +491,7 @@ func unlock() -> bool:
 	if opened.has("house"):
 		return false
 	if stage < 4:
-		Sfx.play(crown.game, "click", -8.0, 0.6)
+		Sounds.play(crown.game, "ui_no", "click", -8.0, 0.6)
 		return false
 	Sfx.play(crown.game, "click", -5.0, 1.3)
 	set_gate("house", true)

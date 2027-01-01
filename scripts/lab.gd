@@ -98,6 +98,7 @@ const SCRIPTS := {
 	"trade": "res://scripts/highlands/pips_trade.gd",
 	"boat_intro": "res://scripts/cave/boat_intro.gd",
 	"sounds": "res://scripts/sounds.gd",
+	"footsteps": "res://scripts/footsteps.gd",
 }
 
 ## How a number is shown and stepped:
@@ -1415,6 +1416,9 @@ static func _build_rows() -> void:
 	if FileAccess.file_exists("res://art/cutscene/intro/f_000.png"):      # (a packed copy leaves its pictures out: version 158)
 		_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
+	_add("Sounds", "Footsteps", "Footsteps are heard (0 = off)", "footsteps:HEARD", "n", 1.0, 0.0, 1.0)
+	_add("Sounds", "Footsteps", "The other player's, online", "footsteps:THEIRS", "db")
+	_add("Sounds", "Blows and shots", "Quieter just after an enemy's warning, by", "sounds:GIVE_WAY", "db")
 	var book: Dictionary = load(SCRIPTS["sounds"]).get("BOOK")
 	for name in book:
 		_add("Sounds", str(book[name]["group"]), str(book[name]["name"]), "sounds:BOOK/%s/db" % name, "db")

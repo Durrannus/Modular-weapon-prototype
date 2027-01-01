@@ -164,19 +164,19 @@ func _cast(to: Vector2) -> void:
 		"leap":
 			_to = target.global_position
 			Runes.play(self, "leap_trail", at, to.angle(), 0.8)
-			Sfx.play(self, "swing", -6.0, 0.9)
+			Sounds.play(self, "foe_swing", "swing", -6.0, 0.9)
 		"ghostwield":
 			_ghost = Runes.GHOST
 			Runes.play(self, "spectre_appear", at + _feet())
-			Sfx.play(self, "swing", -8.0, 0.7)
+			Sounds.play(self, "foe_swing", "swing", -8.0, 0.7)
 		"volley":
 			for turn in [-0.3, 0.0, 0.3]:
 				Runes.make(self, "shot", rune, at + facing * 14.0, {"dir": facing.rotated(turn), "speed": 330.0, "left": 300.0, "strip": "orbit_orb"})
 			Runes.play(self, "volley_fan", at + facing * 14.0 + Vector2(0, -10), facing.angle(), 0.8)
-			Sfx.play(self, "bow", -6.0, 1.1)
+			Sounds.play(self, "bow_loose", "bow", -6.0, 1.1)
 		"snipe":
 			Runes.make(self, "shot", rune, at + facing * 14.0, {"dir": facing, "speed": 640.0, "left": 520.0, "strip": "snipe_trail"})
-			Sfx.play(self, "bow", -3.0, 0.8)
+			Sounds.play(self, "bow_heavy", "bow", -3.0, 0.8)
 		"arrow_rain":
 			Runes.make(self, "rain", rune, target.global_position)
 			Sfx.play(self, "bow", -6.0, 0.7)
@@ -246,7 +246,7 @@ func _casting(to: Vector2, delta: float) -> Vector2:
 				var n := Runes.play(self, "whirlwind_spin", global_position, to.angle(), Runes.SPIN / (36.0 * Art.PIXEL))
 				if n != null:
 					n.follow = self
-				Sfx.play(self, "swing", -7.0, 1.1)
+				Sounds.play(self, "foe_swing", "swing", -7.0, 1.1)
 			facing = facing.rotated(delta * TAU * 2.2)
 			v = to.normalized() * minf(to.length() * 4.0, 118.0) / pace()
 		"leap":
@@ -266,7 +266,7 @@ func _casting(to: Vector2, delta: float) -> Vector2:
 
 
 func _chop() -> void:
-	Sfx.play(self, "swing", -7.0, 1.2)
+	Sounds.play(self, "foe_swing", "swing", -7.0, 1.2)
 	Sounds.foe(self, "attack")
 	for p in players():
 		var rel: Vector2 = p.global_position - global_position
@@ -279,7 +279,7 @@ func _chop() -> void:
 func _echo_chop() -> void:
 	var at := global_position + facing * 34.0
 	Runes.play(self, "cleave_echo", at + Vector2(0, -6), facing.angle())
-	Sfx.play(self, "swing", -9.0, 0.8)
+	Sounds.play(self, "foe_swing", "swing", -9.0, 0.8)
 	for p in players():
 		var rel: Vector2 = p.global_position - global_position
 		if rel.length() < REACH + 12.0 and absf(facing.angle_to(rel)) <= CHOP_ARC:

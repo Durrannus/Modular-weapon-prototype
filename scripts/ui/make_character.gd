@@ -19,6 +19,7 @@ signal back
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Look := preload("res://scripts/look.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
@@ -141,7 +142,7 @@ func choose(id: String, k: int) -> void:
 		look[id] = to
 	look = Look.clean(look, body())
 	Look.keep_only([look])
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 ## The name as it will be: what was typed, or "Character 3".
@@ -329,7 +330,7 @@ func step(way: Vector2i) -> void:
 		close_letters()
 	if way.y != 0:
 		row = posmod(row + way.y, rows().size())
-		Sfx.play(self, "click", -18.0)
+		Sounds.play(self, "ui_move", "click", -18.0)
 	elif not choices(on()).is_empty():
 		choose(on(), chosen_of(on()) + way.x)
 
@@ -342,7 +343,7 @@ func accept() -> void:
 	match on():
 		"name":
 			open_letters()
-			Sfx.play(self, "click", -12.0)
+			Sounds.play(self, "ui_choose", "click", -12.0)
 		"chance": by_chance()
 		"done": finish()
 		_: choose(on(), chosen_of(on()) + 1)
@@ -352,19 +353,19 @@ func go_back() -> void:
 	if typing:
 		close_letters()
 		return
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	back.emit()
 
 
 func finish() -> void:
 	typing = false
-	Sfx.play(self, "pickup", -10.0, 1.2)
+	Sounds.play(self, "ui_choose", "pickup", -10.0, 1.2)
 	made.emit(look.duplicate(), Look.clean_name(called))
 
 
 func turn_by(way: int) -> void:
 	turn = posmod(turn + way, TURNS.size())
-	Sfx.play(self, "click", -18.0)
+	Sounds.play(self, "ui_move", "click", -18.0)
 
 
 ## Another look by chance, of the same body (the name stays).
@@ -374,7 +375,7 @@ func by_chance() -> void:
 	look = Look.by_chance(body(), dice)
 	chance_look = look.duplicate()
 	Look.keep_only([look])
-	Sfx.play(self, "click", -10.0, 1.1)
+	Sounds.play(self, "ui_choose", "click", -10.0, 1.1)
 
 
 ## Is this look the dice's, untouched, so that the one picked by hand can come back?
@@ -389,7 +390,7 @@ func undo_chance() -> bool:
 	look = own_look
 	own_look = {}
 	Look.keep_only([look])
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_back", "click", -10.0, 0.8)
 	return true
 
 
@@ -453,7 +454,7 @@ func _move_key(way: Vector2i) -> void:
 			break
 	if best >= 0:
 		key_at = best
-		Sfx.play(self, "click", -20.0)
+		Sounds.play(self, "ui_move", "click", -20.0)
 
 
 func press_key() -> void:
@@ -471,12 +472,12 @@ func press_key() -> void:
 ## One more letter. After the first the small letters come up by themselves, after a space the big ones.
 func add_letter(ch: String) -> void:
 	if called.length() >= Look.NAME_MOST or (ch == " " and (called == "" or called.ends_with(" "))) or not Plain.font_of("bold").has_char(ch.unicode_at(0)):
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
 	called += ch
 	if page < 2:
 		_to_page(0 if ch == " " else 1)
-	Sfx.play(self, "click", -14.0, 1.2)
+	Sounds.play(self, "ui_move", "click", -14.0, 1.2)
 
 
 func take_back() -> void:
@@ -484,12 +485,12 @@ func take_back() -> void:
 		called = called.left(called.length() - 1)
 		if page < 2 and (called == "" or called.ends_with(" ")):
 			_to_page(0)
-		Sfx.play(self, "click", -14.0, 0.8)
+		Sounds.play(self, "ui_back", "click", -14.0, 0.8)
 
 
 func other_page() -> void:
 	_to_page((page + 1) % PAGES.size())
-	Sfx.play(self, "click", -14.0)
+	Sounds.play(self, "ui_page", "click", -14.0)
 
 
 ## Turns to a page; the cursor stays on the key it is on, by its place.
@@ -502,7 +503,7 @@ func _to_page(to: int) -> void:
 func close_letters() -> void:
 	typing = false
 	called = Look.clean_name(called)
-	Sfx.play(self, "click", -12.0)
+	Sounds.play(self, "ui_choose", "click", -12.0)
 
 
 # --- Drawing ---------------------------------------------------------------------------------------

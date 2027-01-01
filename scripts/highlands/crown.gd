@@ -37,6 +37,7 @@ extends Node
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Voice := preload("res://scripts/voice.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
@@ -783,7 +784,7 @@ func use_gate(_i: int) -> bool:
 		return true
 	if not horn:
 		# (The prompt over the gate already says what it wants: no second line on top of it.)
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	gate_open = true
 	gate_in = HORN_WAIT
@@ -1188,8 +1189,7 @@ func open_hoard(_by := -1) -> bool:
 	if game != null and "ui" in game and game.ui != null and str(game.ui.hint) == HOARD_TIP:
 		_tip("")
 	_show()
-	Sfx.play(game, "click", -7.0, 0.7)
-	Sfx.play(game, "thud", -12.0, 1.3)
+	Sounds.mix(game, "chest_open", [["click", -7.0, 0.7], ["thud", -12.0, 1.3]])
 	keep()
 	return true
 

@@ -34,6 +34,7 @@ extends Node
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -283,7 +284,7 @@ func take(d: Dictionary, i: int) -> bool:
 		got = tools.bag_of(i).add(item, n)
 		if got <= 0:
 			loot.say("Your inventory is full")
-			Sfx.play(game, "click", -14.0, 0.7)
+			Sounds.play(game, "ui_no", "click", -14.0, 0.7)
 			return false
 		if Taught.once(i, "part_to_forge"):      # (30 December, Darren: a find says nothing unless it is a quest thing; the rule once)
 			loot.say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
@@ -304,14 +305,14 @@ func take(d: Dictionary, i: int) -> bool:
 		got = tools.bag_of(i).add(item, n)
 		if got <= 0:
 			loot.say("Your inventory is full")
-			Sfx.play(game, "click", -14.0, 0.7)
+			Sounds.play(game, "ui_no", "click", -14.0, 0.7)
 			return false
 		if Accessories.has(item):
 			if loot._gear() != null:
 				loot._gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
 	if i < tools.hands.size():
 		tools.hands[i].gained[item] = tools.clock
-	Sfx.play(game, "pickup", -8.0, 1.2 if Rarity.of(item) != "" else 1.0)
+	Sounds.play(game, "pick_up", "pickup", -8.0, 1.2 if Rarity.of(item) != "" else 1.0)
 	if got >= n:
 		_lift(d)
 	else:
@@ -337,7 +338,7 @@ func let_go(i: int, item: String, n: int, way := Vector2.ZERO) -> int:
 	if way.length() > 0.1:
 		dir = way.normalized()
 	drop(item, n, p.global_position + dir * LET_GO * Vector2(1.0, 0.8), false, p.global_position + Vector2(0, -10))
-	Sfx.play(game, "click", -9.0, 0.8)
+	Sounds.play(game, "ui_put", "click", -9.0, 0.8)
 	_keep()
 	return n
 

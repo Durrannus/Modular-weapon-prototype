@@ -7,7 +7,7 @@ extends Node
 ## drawn in front are there at once. It is a child of the sprite, so a piece taken down (or drawn again) in mid-drop
 ## takes it along. The numbers are Claude's (lab: Highlands base).
 
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 static var DROP := 9.0             # how far it drops (world units; 0: nothing settles)
 static var FALL := 0.11            # seconds it takes to land
@@ -39,7 +39,7 @@ static func down(pic: Node2D, puffs: Array, tools_, noise := "thud", share := 1.
 		return
 	if float(DROP) <= 0.0:
 		if noise != "":
-			Sfx.play(pic, noise, -9.0, 1.1)
+			_thump(pic, noise)
 		return
 	var n = load("res://scripts/highlands/settle.gd").new()
 	n.s = pic
@@ -57,11 +57,16 @@ static func down(pic: Node2D, puffs: Array, tools_, noise := "thud", share := 1.
 	n._look()
 
 
+## How it lands: "thud" or "click", and "/stone" after it for what is made of stone.
+static func _thump(from: Node, noise: String) -> void:
+	Sounds.play(from, "build_stone" if noise.ends_with("/stone") else "build_wood", noise.get_slice("/", 0), -9.0, 1.1)
+
+
 ## Only the dust and the sound (a floor, raw stone put down as rock: part of the land's own picture).
 static func puff(tools_, at: Vector2, noise: String) -> void:
 	if tools_ == null:
 		return
-	Sfx.play(tools_, noise, -9.0, 1.1)
+	_thump(tools_, noise)
 	if float(DROP) > 0.0:
 		tools_._dust(at, PUFF, EARTH)
 
@@ -71,7 +76,7 @@ func _process(delta: float) -> void:
 	if t >= float(FALL) and not landed:
 		landed = true
 		if sound != "":
-			Sfx.play(s, sound, -9.0, 1.1)
+			_thump(s, sound)
 		if tools != null:
 			for at in dust:
 				tools._dust(at, PUFF, EARTH)

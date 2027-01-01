@@ -447,7 +447,7 @@ func _turn_seed(i: int, way: int) -> void:
 	if next != "":
 		h.items[h.slot - FIRST_ITEM] = next
 		h.picked_at = clock
-		Sfx.play(game, "click", -10.0, 1.3)
+		Sounds.play(game, "ui_lift", "click", -10.0, 1.3)
 
 
 ## Where a thing that comes into the inventory goes on the bar by itself: the slot it had, else the first free one (-1).
@@ -977,7 +977,7 @@ func _choose(i: int, k: int) -> void:
 	h.picked_at = clock
 	h.target = {}
 	players[i].stowed = k != WEAPON_SLOT
-	Sfx.play(game, "click", -10.0, 1.3)
+	Sounds.play(game, "weapon_swap", "click", -10.0, 1.3)
 
 
 ## The weapon back in player i's hand (a rune's button with a tool in it, the test kit's swap button).
@@ -1010,7 +1010,7 @@ func use(i: int) -> bool:
 		return false
 	if h.bag.count(id) <= 0:
 		_tell(p, h, "None left", id == "potion")         # (the words over your head hold about 17 letters: version 100)
-		Sfx.play(game, "click", -10.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -10.0, 0.6)
 		return false
 	match id:
 		"potion":
@@ -1044,7 +1044,7 @@ func use(i: int) -> bool:
 			var why: String = game.loot.put_down(i, id) if game != null and "loot" in game and game.loot != null else "Nowhere to put it"
 			if why != "":
 				_tell(p, h, why)
-				Sfx.play(game, "click", -10.0, 0.6)
+				Sounds.play(game, "ui_no", "click", -10.0, 0.6)
 				return false
 			h.bag.take(id, 1)
 			h.gained[id] = clock
@@ -1061,7 +1061,7 @@ func use(i: int) -> bool:
 			var why: String = game.homes.place(i, id)
 			if why != "":
 				_tell(p, h, why)
-				Sfx.play(game, "click", -10.0, 0.6)
+				Sounds.play(game, "ui_no", "click", -10.0, 0.6)
 				return false
 			h.bag.take(id, 1)
 			h.gained[id] = clock
@@ -1272,10 +1272,10 @@ func _strike(i: int) -> void:
 		return
 	if tool == "mallet":
 		_tell(p, h, "Nothing to take down")
-		Sfx.play(game, "swing", -14.0, 0.8)
+		Sounds.play(game, "tool_miss", "swing", -14.0, 0.8)
 		return
 	if t.is_empty():
-		Sfx.play(game, "swing", -14.0, 0.9)
+		Sounds.play(game, "tool_miss", "swing", -14.0, 0.9)
 		return
 	var at := _tip(p, h, t)
 	var what := _stuff(t)
@@ -1283,8 +1283,7 @@ func _strike(i: int) -> void:
 		if t.get("granite", false):
 			_tell_granite()
 		_tell(p, h, "Too hard to dig")
-		Sfx.play(game, "click", -6.0, 0.5)
-		Sfx.play(game, "anvil", -20.0, 2.2)
+		Sounds.mix(game, "too_hard", [["click", -6.0, 0.5], ["anvil", -20.0, 2.2]])
 		_spark(at, 0.6)
 		_chip(at, p.global_position, 2, _cols(what))
 		h.pause = HIT_STOP
@@ -1421,8 +1420,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
 		if game != null and "delver" in game and game.delver != null:
 			game.delver.mined(i, tile, int(t["kind"]))
-		Sfx.play(game, "slam", -13.0, 1.5)
-		Sfx.play(game, "thud", -8.0, 0.9)
+		Sounds.mix(game, "rock_breaks", [["slam", -13.0, 1.5], ["thud", -8.0, 0.9]])
 		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}.get(what, "rock"), at):
 			_dust(at)
 		_burst(at, 6, _cols(what))
@@ -1443,8 +1441,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			if left != "":
 				map.add_thing({"n": left, "x": int(thing["x"]), "y": int(thing["y"]), "f": left != "pine_stump" and bool(thing.get("f", false))})
 				map.regrow_at(thing, map.age + tree_wait())
-			Sfx.play(game, "slam", -14.0, 1.3)
-			Sfx.play(game, "swing", -10.0, 0.6)
+			Sounds.mix(game, "tree_cracks", [["slam", -14.0, 1.3], ["swing", -10.0, 0.6]])
 			at = lands[0]
 			after = lands[1]
 			later.append({"t": after, "tile": ground, "at": at, "i": i})
@@ -1456,8 +1453,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 				map.remove_thing(thing)
 			if str(t["class"]) == "stump" and thing_class(map.taken(LandMap.thing_key(thing))) in TREES:
 				map.regrow_at(thing, LandMap.NEVER)
-			Sfx.play(game, "slam", -13.0, 1.5)
-			Sfx.play(game, "thud", -8.0, 0.8)
+			Sounds.mix(game, "wood_breaks" if what == "wood" else "rock_breaks", [["slam", -13.0, 1.5], ["thud", -8.0, 0.8]])
 			at = (foot + Vector2(0, -6)) * UNIT
 			if what == "wood" or not _play("burst_rock", at):
 				_dust(at)
@@ -1504,7 +1500,7 @@ func full(i: int, words := "Your inventory is full") -> void:
 	hands[i].full_at = clock
 	if game != null and "loot" in game and game.loot != null and (not Net.online() or i == Net.me()):
 		game.loot.say(words)
-	Sfx.play(game, "click", -10.0, 0.6)
+	Sounds.play(game, "ui_no", "click", -10.0, 0.6)
 
 
 ## A heather bush or a flower is gathered (version 84): it goes in the inventory and flies to you, a few sprigs or
@@ -1526,8 +1522,7 @@ func _gather(i: int, t: Dictionary) -> void:
 	var cols := _cols(item)
 	_burst(at, 5, cols)
 	_chip(at, p.global_position, 4, cols)
-	Sfx.play(game, "swing", -12.0, 1.6)
-	Sfx.play(game, "pickup", -14.0, 1.4)
+	Sounds.mix(game, "gather_plant", [["swing", -12.0, 1.6], ["pickup", -14.0, 1.4]])
 	p.squash = Vector2(1.03, 0.97)
 	var got := won(i, item, int(GATHER_EACH), at)
 	var away: Vector2 = (at - p.global_position).normalized()
@@ -1789,20 +1784,16 @@ func _spark(at: Vector2, size: float) -> void:
 	Art.play_piece(self, "hit_spark", at, dice.randf_range(0.0, TAU), size * 0.7)
 
 
-## The sound of a blow. Stand-ins made from the game's own sounds: a stone tick, a ring for ore, a thock for wood.
+## The sound of a blow: recorded (sounds.gd), or while there is no recording made of the game's own: a stone tick, a ring for ore, a thock for wood.
 func _sound(what: String) -> void:
 	var lift := dice.randf_range(-0.06, 0.06)      # no two blows quite the same
 	match what:
 		"wood":
-			Sfx.play(game, "thud", -6.0, 1.35 + lift)
-			Sfx.play(game, "click", -11.0, 0.5 + lift)
+			Sounds.mix(game, "chop_wood", [["thud", -6.0, 1.35 + lift], ["click", -11.0, 0.5 + lift]])
 		"tin_ore", "copper_ore":
-			Sfx.play(game, "click", -5.0, 0.7 + lift)
-			Sfx.play(game, "hit", -10.0, 0.8 + lift)
-			Sfx.play(game, "anvil", -17.0, 1.9 if what == "tin_ore" else 1.6)
+			Sounds.mix(game, "pick_ore", [["click", -5.0, 0.7 + lift], ["hit", -10.0, 0.8 + lift], ["anvil", -17.0, 1.9 if what == "tin_ore" else 1.6]])
 		_:
-			Sfx.play(game, "click", -5.0, 0.7 + lift)
-			Sfx.play(game, "hit", -9.0, 0.75 + lift)
+			Sounds.mix(game, "pick_rock", [["click", -5.0, 0.7 + lift], ["hit", -9.0, 0.75 + lift]])
 
 
 func _dust(at: Vector2, size := 1.4, tint := Color.WHITE) -> void:
@@ -2154,8 +2145,7 @@ func _process(delta: float) -> void:
 			# The pine is down: its crown breaks up where it lies, and its shadow goes from the ground.
 			_play("burst_wood", l["at"])
 			_burst(l["at"], 6, _cols("wood"))
-			Sfx.play(game, "thud", -7.0, 0.8)
-			Sfx.play(game, "click", -12.0, 0.45)
+			Sounds.mix(game, "tree_lands", [["thud", -7.0, 0.8], ["click", -12.0, 0.45]])
 			land.changed(l["tile"], true)
 			if int(l["i"]) < players.size():
 				players[int(l["i"])].shake = maxf(players[int(l["i"])].shake, 2.0)
@@ -2164,7 +2154,7 @@ func _process(delta: float) -> void:
 		f["t"] += delta
 		if f["t"] >= HOP + float(f["wait"]) + FLY and int(f["i"]) < hands.size():
 			(hands[int(f["i"])] as Hand).gained[str(f["item"])] = clock      # its count lights as it arrives
-			Sfx.play(game, "click", -13.0, 1.5 + 0.12 * float(dice.randi() % 4))
+			Sounds.play(game, "pick_up", "click", -13.0, 1.5 + 0.12 * float(dice.randi() % 4))
 	flies = flies.filter(func(f): return f["t"] < HOP + float(f["wait"]) + FLY)
 	news.tick(self, clock)
 	queue_redraw()

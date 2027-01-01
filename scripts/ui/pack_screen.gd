@@ -83,6 +83,7 @@ const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -291,7 +292,7 @@ func open(i: int, chest := -1) -> bool:
 	v.opened_at = t
 	v.shut_at = -1.0
 	root.visible = true
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 	return true
 
 
@@ -323,7 +324,7 @@ func close(i: int) -> void:
 	var alone := not stops       # (the others played on meanwhile)
 	_settle()
 	_redraw_hud()
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	root.visible = any_open()
 	closed.emit(i, alone)
 
@@ -985,7 +986,7 @@ func move(i: int, d: Vector2i) -> void:
 	if not v.held.is_empty():
 		v.note = ""              # ("It does not fit there" was about where it was)
 	_keep_in(i)
-	Sfx.play(self, "click", -18.0)
+	Sounds.play(self, "ui_move", "click", -18.0)
 
 
 ## The bar slot nearest under a place across the screen.
@@ -1053,7 +1054,7 @@ func _press(i: int) -> void:
 			return
 		if not Accessories.has(u["id"]):
 			say(i, "Only accessories go in the satchel.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
 		if v.side == 0:
 			# Out of the inventory: it is shown where it would first fit, ready to be put down.
@@ -1069,7 +1070,7 @@ func _press(i: int) -> void:
 			v.cell = Vector2i(int(w["x"]), int(w["y"]))
 		v.note = ""
 		_keep_in(i)
-		Sfx.play(self, "click", -9.0, 1.2)
+		Sounds.play(self, "ui_lift", "click", -9.0, 1.2)
 		return
 	var id := str(v.held["id"])
 	var from_bag := str(v.held["from"]) == "bag"
@@ -1077,15 +1078,15 @@ func _press(i: int) -> void:
 		var ok: bool = gear.wear(i, id, v.cell.x, v.cell.y, int(v.held["rot"])) if from_bag else gear.shift(i, int(v.held["from"]), v.cell.x, v.cell.y, int(v.held["rot"]))
 		if not ok:
 			say(i, "It does not fit there.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
-		Sfx.play(self, "pickup", -9.0, 1.1)
+		Sounds.play(self, "ui_wear", "pickup", -9.0, 1.1)
 	elif not from_bag:
 		if not gear.stow(i, int(v.held["from"])):
 			say(i, "Your inventory is full.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
-		Sfx.play(self, "click", -9.0, 0.9)
+		Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 	v.held = {}
 	_keep_in(i)
 
@@ -1115,7 +1116,7 @@ func _make(i: int) -> void:
 		return
 	var did: Array = BuildLights.make(tools, i)
 	say(i, did[0])
-	Sfx.play(self, "pickup" if did[1] else "click", -9.0 if did[1] else -14.0, 1.1 if did[1] else 0.7)
+	Sounds.play(self, "ui_wear" if did[1] else "ui_no", "pickup" if did[1] else "click", -9.0 if did[1] else -14.0, 1.1 if did[1] else 0.7)
 
 
 ## A thing for the bar is picked up: from its slot of the bar (the cursor is on it), or out of the inventory, where
@@ -1126,7 +1127,7 @@ func _bar_lift(i: int) -> void:
 	if v.side == 2:
 		if u.has("tool"):
 			say(i, FIXED_SLOTS)
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
 		if str(u.get("id", "")) == "":
 			return
@@ -1138,7 +1139,7 @@ func _bar_lift(i: int) -> void:
 		v.side = 2
 		v.bar = on if on >= 0 else _free_slot(i)
 	v.note = ""
-	Sfx.play(self, "click", -9.0, 1.2)
+	Sounds.play(self, "ui_lift", "click", -9.0, 1.2)
 
 
 ## The first slot of the bar with nothing in it (of those that are not the weapon's or the tools'), or the first of
@@ -1160,15 +1161,15 @@ func _bar_drop(i: int) -> void:
 	if v.side == 2:
 		if v.bar < tools.FIRST_ITEM:
 			say(i, FIXED_SLOTS)
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
 		var ok: bool = tools.move_on(i, from, v.bar) if from >= 0 else tools.put_on(i, id, v.bar) >= 0
 		if not ok:
 			return
-		Sfx.play(self, "pickup", -9.0, 1.1)
+		Sounds.play(self, "ui_wear", "pickup", -9.0, 1.1)
 	elif from >= 0:
 		tools.take_off(i, id)
-		Sfx.play(self, "click", -9.0, 0.9)
+		Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 	v.held = {}
 	_keep_in(i)
 
@@ -1189,17 +1190,17 @@ func _turn(i: int) -> void:
 			v.held["rot"] = posmod(int(v.held["rot"]) + 1, 4)
 			v.note = ""
 			_keep_in(i)
-			Sfx.play(self, "click", -12.0, 1.4)
+			Sounds.play(self, "ui_lift", "click", -12.0, 1.4)
 		return
 	var u := under_cursor(i)
 	if u.is_empty() or not bool(u["worn"]) or not Accessories.turns(str(u["id"])):
 		return
 	var w: Dictionary = gear.kits[i].worn[int(u["k"])]
 	if gear.shift(i, int(u["k"]), int(w["x"]), int(w["y"]), int(w["rot"]) + 1):
-		Sfx.play(self, "click", -12.0, 1.4)
+		Sounds.play(self, "ui_lift", "click", -12.0, 1.4)
 	else:
 		say(i, "No room to turn it there. Pick it up first.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 
 
 ## The quick way: an accessory in the inventory goes to the first place it fits in the satchel; a piece in the
@@ -1227,9 +1228,9 @@ func _quick(i: int) -> void:
 		# On the bar: what is in the slot comes off it (it stays in the inventory). The tools stay.
 		if u.has("tool"):
 			say(i, FIXED_SLOTS)
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		elif str(u["id"]) != "" and tools.take_off(i, str(u["id"])):
-			Sfx.play(self, "click", -9.0, 0.9)
+			Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 		return
 	var id := str(u["id"])
 	if _for_hotbar(id):
@@ -1240,20 +1241,20 @@ func _quick(i: int) -> void:
 		return
 	if not Accessories.has(id):
 		say(i, "Only accessories go in the satchel.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 	elif bool(u["worn"]):
 		if gear.stow(i, int(u["k"])):
-			Sfx.play(self, "click", -9.0, 0.9)
+			Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 		else:
 			say(i, "Your inventory is full.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 	else:
 		var fit: Array = gear.first_fit(i, id)
 		if not fit.is_empty() and gear.wear(i, id, int(fit[0]), int(fit[1]), int(fit[2])):
-			Sfx.play(self, "pickup", -9.0, 1.1)
+			Sounds.play(self, "ui_wear", "pickup", -9.0, 1.1)
 		else:
 			say(i, "No room in the satchel. Move or turn something.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 	_keep_in(i)
 
 
@@ -1289,7 +1290,7 @@ func _drop(i: int) -> void:
 	var by_chest: bool = v.chest >= 0 and v.chest < loot.chests.size()
 	var went: int = loot.drops.let_go(i, id, n, players[i].global_position - loot.mouth_of(v.chest) if by_chest else Vector2.ZERO)
 	if went <= 0:
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
 	if _for_hotbar(id) and _bag(i).count(id) <= 0 and tools.hotbar_slot(i, id) >= 0:
 		tools.take_off(i, id)      # (none left: its slot on the bar is free again)
@@ -1302,12 +1303,12 @@ func _drop(i: int) -> void:
 func _wear(i: int, id: String) -> void:
 	if Wares.is_boots(id):
 		if gear.boots_on(i, id):
-			Sfx.play(self, "pickup", -9.0, 1.1)
+			Sounds.play(self, "ui_wear", "pickup", -9.0, 1.1)
 			_keep_in(i)
 		return
 	if not gear.put_on(i, id):
 		return
-	Sfx.play(self, "pickup", -9.0, 1.1)
+	Sounds.play(self, "ui_wear", "pickup", -9.0, 1.1)
 	_keep_in(i)
 
 
@@ -1320,30 +1321,30 @@ func _equip(i: int) -> void:
 			return
 		var empty := not _hands_empty(i)
 		game.set_hands_empty(i, empty)
-		Sfx.play(self, "click" if empty else "pickup", -9.0, 0.9 if empty else 1.1)
+		Sounds.play(self, "ui_put" if empty else "ui_wear", "click" if empty else "pickup", -9.0, 0.9 if empty else 1.1)
 		return
 	if v.eq == BOOTS_SPOT:
 		var pair: String = gear.boots_of(i)
 		if pair == "":
 			say(i, "No boots are worn. Pip has a pair to sell.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		elif gear.boots_off(i):
-			Sfx.play(self, "click", -9.0, 0.9)
+			Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 		else:
 			say(i, "Your inventory is full.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
 	var slot := eq_slot(v.eq)
 	var id: String = gear.worn_in(i, slot)
 	if id == "":
 		say(i, "Nothing is worn on your %s." % slot)
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
 	if not gear.take_off(i, slot):
 		say(i, "Your inventory is full.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
-	Sfx.play(self, "click", -9.0, 0.9)
+	Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 
 
 ## The screen turns to its other page, the inventory or the Character page (C, LB or RB, or a click on a tab); to
@@ -1363,7 +1364,7 @@ func flip(i: int, to := -1) -> void:
 		v.side = 0
 	_keep_in(i)
 	_redraw_hud()                # (version 141: the satchel's belt is only on the inventory page)
-	Sfx.play(self, "click", -12.0, 1.2)
+	Sounds.play(self, "ui_page", "click", -12.0, 1.2)
 
 
 ## Is it something that goes on the hotbar?
@@ -1384,18 +1385,18 @@ func _hotbar(i: int, id: String, k := -1) -> void:
 	var name := Bag.name_of(id)
 	if k < 0 and tools.hotbar_slot(i, id) >= 0:
 		tools.take_off(i, id)
-		Sfx.play(self, "click", -9.0, 0.9)
+		Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 		return
 	if k >= 0 and k < tools.FIRST_ITEM:
 		say(i, FIXED_SLOTS)
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
 	var got: int = tools.put_on(i, id, k)
 	if got < 0:
 		say(i, "The bar is full. Take something off first.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
-	Sfx.play(self, "pickup", -9.0, 1.1)
+	Sounds.play(self, "ui_wear", "pickup", -9.0, 1.1)
 
 
 ## With a chest open: the stack under the cursor goes into your inventory (coins into your purse), as much as fits.
@@ -1405,7 +1406,7 @@ func _take(i: int) -> void:
 	if v.side == 0:
 		if not in_store(i):
 			say(i, "Things go only into a chest put down at your base.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
 		# Into the base's chest (version 97): the stack the cursor is on, as much of it as fits.
 		var s := in_slot(i, v.slot)
@@ -1414,11 +1415,11 @@ func _take(i: int) -> void:
 		var went: int = loot.put_in(v.chest, i, v.slot)
 		if went <= 0:
 			say(i, "The chest is full.")
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
 		if went < int(s[1]):
 			say(i, "The chest is full: the rest stays with you.")
-		Sfx.play(self, "pickup", -9.0, 0.9)
+		Sounds.play(self, "ui_put", "pickup", -9.0, 0.9)
 		_keep_in(i)
 		return
 	var c := in_chest_slot(i, v.cslot)
@@ -1427,11 +1428,11 @@ func _take(i: int) -> void:
 	var got: int = loot.take(v.chest, i, v.cslot)
 	if got <= 0:
 		say(i, "Your inventory is full.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
 	if got < int(c[1]):
 		say(i, "Your inventory is full: the rest stays in the chest.")
-	Sfx.play(self, "pickup", -9.0, 1.1)
+	Sounds.play(self, "ui_lift", "pickup", -9.0, 1.1)
 	_emptied(i)
 
 
@@ -1444,9 +1445,9 @@ func _take_all(i: int) -> void:
 	if not loot.take_all(v.chest, i):
 		var moved := _held_in(i) < before
 		say(i, "Your inventory is full: the rest stays in the chest." if moved else "Your inventory is full.")
-		Sfx.play(self, "pickup" if moved else "click", -9.0 if moved else -14.0, 1.1 if moved else 0.7)
+		Sounds.play(self, "ui_lift" if moved else "ui_no", "pickup" if moved else "click", -9.0 if moved else -14.0, 1.1 if moved else 0.7)
 		return
-	Sfx.play(self, "pickup", -9.0, 1.1)
+	Sounds.play(self, "ui_lift", "pickup", -9.0, 1.1)
 	_emptied(i)
 
 
@@ -1480,7 +1481,7 @@ func back(i: int) -> void:
 		v.bar = int(v.held.get("k", v.bar))
 	v.held = {}
 	_keep_in(i)
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 
 
 # --- The controls ---------------------------------------------------------------------------

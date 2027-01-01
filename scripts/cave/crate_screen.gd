@@ -12,6 +12,7 @@ extends CanvasLayer
 const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Pad := preload("res://scripts/input_setup.gd")
 const MeterRow := preload("res://scripts/ui/meter_row.gd")
 
@@ -69,7 +70,7 @@ func open(i: int) -> void:
 	var has: int = weapons().find(held(i))
 	l["at"] = has if has >= 0 else 0
 	visible = any_shown()
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 
 
 func shut(i: int) -> void:
@@ -78,7 +79,7 @@ func shut(i: int) -> void:
 	looks[i]["open"] = false
 	looks[i]["just"] = true
 	cave.players[i].need_release = true
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 
 
 ## The weapons in it, each in a slot of its own that stays empty while it is in your hands.
@@ -151,7 +152,7 @@ func step(i: int, way: Vector2i) -> void:
 	var y := clampi(n / COLS + way.y, 0, ROWS - 1)
 	if y * COLS + x != n:
 		looks[i]["at"] = y * COLS + x
-		Sfx.play(self, "click", -18.0, 1.3)
+		Sounds.play(self, "ui_move", "click", -18.0, 1.3)
 
 
 ## Take what the cursor is on (the one you had goes back into its slot). On the one you already hold: done.

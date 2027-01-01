@@ -30,6 +30,7 @@ const HerbShop := preload("res://scripts/forest/herb_shop.gd")
 const FarmPlants := preload("res://scripts/highlands/farm_plants.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const NAME := "The herbalist"
 const FACE := "forest/folk/herbalist_portrait.png"
@@ -195,7 +196,7 @@ func take(i: int) -> void:
 	tools.bag_of(i).put_back(SATCHEL)     # (it always finds room)
 	var at: Vector2 = plan["lies"] * TILE
 	tools.flies.append({"from": at + Vector2(0, -8), "spot": at, "i": i, "t": 0.0, "wait": 0.1, "item": SATCHEL})
-	Sfx.play(game, "pickup", -6.0, 0.8)
+	Sounds.play(game, "pick_up", "pickup", -6.0, 0.8)
 	if _here(i):
 		loot.say("You took the herbalist's satchel." if kept.has("asked") else "Somebody's satchel, full of plants.")
 

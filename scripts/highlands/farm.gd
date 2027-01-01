@@ -38,6 +38,7 @@ const Trees := preload("res://scripts/forest/forest_trees.gd")
 const Art := preload("res://scripts/art.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 
 const NET_NAME := "farm"
@@ -367,7 +368,7 @@ func turn_back(i: int, t: Vector2i) -> void:
 				map_at(t).pick(g["x"], g["y"], tools.REGROW)
 		_land_changed(t)
 	tools._burst(foot(t), 7, EARTH)
-	Sfx.play(game, "thud", -9.0, 1.35)
+	Sounds.play(game, "hoe", "thud", -9.0, 1.35)
 
 
 func sow(i: int, t: Vector2i, id: String) -> bool:
@@ -401,8 +402,7 @@ func harvest(i: int, t: Vector2i) -> void:
 	_put(t, b)
 	_petals(b["left"], at)
 	tools._burst(at, 5, tools._cols(item))
-	Sfx.play(game, "swing", -12.0, 1.6)
-	Sfx.play(game, "pickup", -14.0, 1.4)
+	Sounds.mix(game, "gather_plant", [["swing", -12.0, 1.6], ["pickup", -14.0, 1.4]])
 	_give(i, got, int(GIVES), at)
 	_give(i, Plants.seed_of(item), 2 if Sim.chance() < float(SEED_AGAIN) else 1, at)
 

@@ -153,7 +153,7 @@ func _throw() -> void:
 	r.nav = nav
 	r.by = self
 	get_parent().add_child(r)
-	Sfx.play(self, "swing", -9.0, 1.4 if not elite else 0.8)
+	Sounds.play(self, "foe_throw", "swing", -9.0, 1.4 if not elite else 0.8)
 	Sounds.foe(self, "attack")
 
 

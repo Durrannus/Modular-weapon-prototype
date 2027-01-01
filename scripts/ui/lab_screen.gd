@@ -390,7 +390,7 @@ func _make_row(row: Dictionary) -> Control:
 	var name_label := _words(str(row["label"]), INK)
 	name_label.custom_minimum_size = Vector2(LABEL_W, 16)
 	name_label.clip_text = true
-	if str(row["unit"]) == "db":      # (a sound: a button to hear it)
+	if id.begins_with("sounds:BOOK/"):      # (a sound: a button to hear it)
 		name_label.custom_minimum_size.x -= 41.0
 		var play := _button("Play", 38.0, 16.0)
 		play.pressed.connect(func(): _say(Sounds.try_out(self, id.get_slice("/", 1))))

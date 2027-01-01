@@ -66,6 +66,7 @@ const GrownFoot := preload("res://scripts/highlands/grown_foot.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Trade := preload("res://scripts/highlands/pips_trade.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
@@ -807,7 +808,7 @@ func strike_cage(i: int, worth := 1.0) -> bool:
 		return false
 	if not roost_clear():
 		_tell(i, "Clear the roost first")
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	cage_hits = minf(cage_hits + worth, float(int(CAGE_BLOWS)))      # (never more than it takes: a slow swing may count past it)
 	Sfx.play(game, "anvil", -12.0, 1.7)
@@ -1422,7 +1423,7 @@ func mend(i: int) -> bool:
 	var need := stone_needs()
 	if not StonePlan.pay(tools, players, i, need):
 		loot.say("Not enough yet. %s" % StonePlan.have_words(tools, players, need, Bag))
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	stones[str(plan["stone"]["id"])] = true
 	found["watch"] = true
@@ -1465,7 +1466,7 @@ func go(to: Vector2, i := 0) -> bool:
 	var why := cannot_travel(i)
 	if why != "":
 		_tell(i, why)
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	if Net.online():
 		journeys[i] = {"to": to, "t": 0.0, "moved": false}

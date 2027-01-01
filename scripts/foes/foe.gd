@@ -697,6 +697,8 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 func _death_sound() -> void:
 	if not Sounds.foe(self, "die"):
 		super._death_sound()
+	elif Sounds.has("foe_falls"):
+		Sounds.say(self, "foe_falls")      # (its body, under its voice)
 
 
 ## One of the market's (goblin_market.gd): nothing whatever hurts him, holds him or throws him about.

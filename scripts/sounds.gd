@@ -7,6 +7,9 @@ extends RefCounted
 ##   Sounds.say(self, "keg_blast")            once
 ##   Sounds.foe(self, "hurt")                 an enemy's own voice, by its kind
 ##   Sounds.hum(self, "fuse_loop", 1.0)       a loop: asked for again each tick, it fades away once nobody asks
+##   Sounds.play(self, "ui_back", "click", -14.0, 0.7)
+##                                            an everyday sound (1 January 2027, art/sounds/everyday/, sounds-v5-everyday/),
+##                                            with the sound made in code it took over from, for when its file is missing
 ##
 ## TO SWAP A SOUND, change its line in BOOK: "files" are its takes (one is picked at random each time, never the same
 ## twice running), "db" how much louder or quieter than it was made (0: as it was levelled). The lab's Sounds page has
@@ -169,6 +172,74 @@ static var BOOK := {
 		"files": ["places/drink"]},
 	"bottle_fill": {"db": 0.0, "crowd": "", "group": "Weapons and potions", "name": "Filling a bottle",
 		"files": ["places/bottle_fill"]},
+	# --- The everyday sounds (version 181). Where one has no file yet, what was always there is heard instead (`play`).
+	"step_grass": {"db": -5.0, "crowd": "steps", "group": "Footsteps", "name": "On grass", "files": _takes("everyday/step_grass", 6)},
+	"step_path": {"db": -2.0, "crowd": "steps", "group": "Footsteps", "name": "On a dirt path", "files": _takes("everyday/step_path", 6)},
+	"step_rock": {"db": -1.0, "crowd": "steps", "group": "Footsteps", "name": "On rock and stone", "files": _takes("everyday/step_rock", 6)},
+	"step_scree": {"db": 0.0, "crowd": "steps", "group": "Footsteps", "name": "On loose stones", "files": _takes("everyday/step_scree", 6)},
+	"step_snow": {"db": -1.0, "crowd": "steps", "group": "Footsteps", "name": "On snow", "files": _takes("everyday/step_snow", 6)},
+	"step_wood": {"db": -3.0, "crowd": "steps", "group": "Footsteps", "name": "On a wooden floor", "files": _takes("everyday/step_wood", 6)},
+	"step_leaves": {"db": 0.0, "crowd": "steps", "group": "Footsteps", "name": "On leaves", "files": _takes("everyday/step_leaves", 6)},
+	"step_water": {"db": -1.0, "crowd": "steps", "group": "Footsteps", "name": "In shallow water", "files": _takes("everyday/step_water", 6)},
+	"swing_light": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A light blade swung", "files": _takes("everyday/swing_light", 4)},
+	"swing_heavy": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A heavy blade swung", "files": _takes("everyday/swing_heavy", 4)},
+	"swing_hammer": {"db": -1.0, "crowd": "", "group": "Blows and shots", "name": "A hammer swung", "files": _takes("everyday/swing_hammer", 4)},
+	"finisher_hit": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "The last blow lands", "files": _takes("everyday/finisher_hit", 3)},
+	"finisher_miss": {"db": -6.0, "crowd": "", "group": "Blows and shots", "name": "The last blow misses", "files": _takes("everyday/finisher_miss", 2)},
+	"hit_flesh": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A blade lands", "files": _takes("everyday/hit_flesh", 5)},
+	"hit_wood": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A blow on wood", "files": _takes("everyday/hit_wood", 4)},
+	"hit_metal": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A blow on a shield", "files": _takes("everyday/hit_metal", 4)},
+	"hit_stone": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A blow on stone", "files": _takes("everyday/hit_stone", 4)},
+	"hammer_flesh": {"db": -1.0, "crowd": "", "group": "Blows and shots", "name": "A hammer lands", "files": _takes("everyday/hammer_flesh", 4)},
+	"hammer_metal": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A hammer on a shield", "files": _takes("everyday/hammer_metal", 4)},
+	"hammer_stone": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A hammer on stone", "files": _takes("everyday/hammer_stone", 4)},
+	"bow_loose": {"db": -2.0, "crowd": "", "group": "Blows and shots", "name": "An arrow loosed", "files": _takes("everyday/bow_loose", 4)},
+	"bow_heavy": {"db": -2.0, "crowd": "", "group": "Blows and shots", "name": "A heavy arrow loosed", "files": _takes("everyday/bow_heavy", 3)},
+	"bow_reload": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "Filling the quiver", "files": _takes("everyday/bow_reload", 2)},
+	"arrow_hit": {"db": -2.0, "crowd": "", "group": "Blows and shots", "name": "An arrow lands", "files": _takes("everyday/arrow_hit", 4)},
+	"staff_cast": {"db": -7.0, "crowd": "", "group": "Blows and shots", "name": "A bolt cast", "files": _takes("everyday/staff_cast", 4)},
+	"staff_heavy": {"db": -3.0, "crowd": "", "group": "Blows and shots", "name": "A heavy bolt cast", "files": _takes("everyday/staff_heavy", 3)},
+	"bolt_hit": {"db": -3.0, "crowd": "", "group": "Blows and shots", "name": "A bolt lands", "files": _takes("everyday/bolt_hit", 4)},
+	"dodge_roll": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A roll", "files": _takes("everyday/dodge_roll", 4)},
+	"player_hit": {"db": -5.0, "crowd": "", "group": "Blows and shots", "name": "You are struck", "files": _takes("everyday/player_hit", 3)},
+	"foe_falls": {"db": -2.0, "crowd": "", "group": "Blows and shots", "name": "An enemy falls", "files": _takes("everyday/foe_falls", 4)},
+	"weapon_swap": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "Another weapon in hand", "files": _takes("everyday/weapon_swap", 2)},
+	"foe_swing": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "An enemy's blade swung", "files": _takes("everyday/swing_heavy", 4)},
+	"foe_heave": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A brute's swing", "files": _takes("everyday/swing_hammer", 4)},
+	"foe_throw": {"db": 0.0, "crowd": "", "group": "Blows and shots", "name": "A slinger's throw", "files": _takes("everyday/swing_light", 4)},
+	"chop_wood": {"db": 0.0, "crowd": "", "group": "Tools", "name": "The axe on wood", "files": _takes("everyday/chop_wood", 5)},
+	"pick_rock": {"db": 0.0, "crowd": "", "group": "Tools", "name": "The pickaxe on rock", "files": _takes("everyday/pick_rock", 5)},
+	"pick_ore": {"db": 0.0, "crowd": "", "group": "Tools", "name": "The pickaxe on ore", "files": _takes("everyday/pick_ore", 3)},
+	"rock_breaks": {"db": 0.0, "crowd": "", "group": "Tools", "name": "Rock breaks", "files": _takes("everyday/rock_breaks", 4)},
+	"tree_cracks": {"db": 0.0, "crowd": "", "group": "Tools", "name": "A tree gives way", "files": _takes("everyday/tree_cracks", 2)},
+	"tree_lands": {"db": 0.0, "crowd": "", "group": "Tools", "name": "A tree comes down", "files": _takes("everyday/tree_lands", 2)},
+	"wood_breaks": {"db": 0.0, "crowd": "", "group": "Tools", "name": "A stump or log breaks", "files": _takes("everyday/chop_wood", 5)},
+	"tool_miss": {"db": -6.0, "crowd": "", "group": "Tools", "name": "A tool swung at nothing", "files": _takes("everyday/tool_miss", 3)},
+	"too_hard": {"db": 0.0, "crowd": "", "group": "Tools", "name": "Too hard for the tool", "files": _takes("everyday/too_hard", 3)},
+	"gather_plant": {"db": 0.0, "crowd": "", "group": "Tools", "name": "A plant gathered", "files": _takes("everyday/gather_plant", 4)},
+	"hoe": {"db": 0.0, "crowd": "", "group": "Tools", "name": "Hoe and shovel in the earth", "files": _takes("everyday/hoe", 3)},
+	"water": {"db": 0.0, "crowd": "", "group": "Tools", "name": "The can pours", "files": _takes("everyday/water", 2)},
+	"pick_up": {"db": -3.0, "crowd": "", "group": "Picking up", "name": "Into the bag", "files": _takes("everyday/pick_up", 4)},
+	"coin": {"db": 0.0, "crowd": "", "group": "Picking up", "name": "A coin", "files": _takes("everyday/coin", 4)},
+	"chest_open": {"db": 0.0, "crowd": "", "group": "Picking up", "name": "A chest opened", "files": _takes("everyday/chest_open", 2)},
+	"ui_move": {"db": 0.0, "crowd": "", "group": "Menus", "name": "The cursor moves", "files": _takes("everyday/ui_move", 4)},
+	"ui_choose": {"db": 0.0, "crowd": "", "group": "Menus", "name": "Chosen", "files": _takes("everyday/ui_choose", 3)},
+	"ui_open": {"db": 0.0, "crowd": "", "group": "Menus", "name": "A menu opens", "files": _takes("everyday/ui_open", 2)},
+	"ui_back": {"db": 0.0, "crowd": "", "group": "Menus", "name": "Back, or closed", "files": _takes("everyday/ui_back", 2)},
+	"ui_no": {"db": 0.0, "crowd": "", "group": "Menus", "name": "No, that can't be", "files": _takes("everyday/ui_no", 2)},
+	"ui_page": {"db": 0.0, "crowd": "", "group": "Menus", "name": "A page turned", "files": _takes("everyday/ui_page", 3)},
+	"ui_lift": {"db": 0.0, "crowd": "", "group": "Menus", "name": "A thing taken up", "files": _takes("everyday/ui_lift", 3)},
+	"ui_put": {"db": 0.0, "crowd": "", "group": "Menus", "name": "A thing put down", "files": _takes("everyday/ui_put", 3)},
+	"ui_wear": {"db": 0.0, "crowd": "", "group": "Menus", "name": "Put on, or fitted", "files": _takes("everyday/ui_wear", 2)},
+	"ui_coins": {"db": -2.0, "crowd": "", "group": "Menus", "name": "Bought or sold", "files": _takes("everyday/ui_coins", 3)},
+	"build_wood": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "Something wooden set down", "files": _takes("everyday/build_wood", 3)},
+	"build_stone": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "Something of stone set down", "files": _takes("everyday/build_stone", 3)},
+	"build_take": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "Taken down again", "files": _takes("everyday/build_take", 2)},
+	"door_open": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "A door opens", "files": _takes("everyday/door_open", 2)},
+	"door_shut": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "A door shuts", "files": _takes("everyday/door_shut", 2)},
+	"make_anvil": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "Made at the anvil", "files": _takes("everyday/make_anvil", 2)},
+	"make_bench": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "Made at the workbench", "files": _takes("everyday/make_bench", 2)},
+	"make_smelter": {"db": 0.0, "crowd": "", "group": "Building and making", "name": "Made at the smelter", "files": _takes("everyday/make_smelter", 2)},
 }
 
 ## How many may sound at once, and the seconds before the next may start, so five goblins are not a noise. Those of one
@@ -177,8 +248,15 @@ const CROWDS := {
 	"spot": [2, 0.5], "attack": [3, 0.1], "hurt": [2, 0.3], "die": [3, 0.1],
 	"man_attack": [1, 0.5], "woman_attack": [1, 0.5], "guardian_hurt": [1, 1.5], "acid_splash": [3, 0.05], "bell": [6, 0.0],
 	"mite_gnaw": [2, 0.4],
+	"steps": [4, 0.0], "pick_up": [3, 0.05], "coin": [3, 0.04], "arrow_hit": [3, 0.05], "bolt_hit": [3, 0.05],
+	"ui_move": [2, 0.05], "foe_swing": [3, 0.1], "foe_falls": [2, 0.1], "build_wood": [3, 0.05], "build_stone": [3, 0.05],
 }
 const ALONE := [2, 0.08]
+
+## An enemy about to strike (its "warn", or its voice of the "attack" crowd) is the clearest thing in a fight: what is heard
+## of the everyday sounds in the GIVE_TIME seconds after it is GIVE_WAY dB quieter.
+static var GIVE_WAY := 6.0
+const GIVE_TIME := 0.3
 
 ## Which voice an enemy has, by its `kind`. One that is not here has none (the moor's animals, the bats, Rattlecrown).
 const FOES := {"goblin": "goblin_warrior", "slinger": "slinger", "scrap_brute": "brute", "shaman": "shaman", "hound": "hound", "scrap_hound": "hound"}
@@ -227,12 +305,43 @@ static func say(from: Node, name: String, pitch := 1.0, db := 0.0, place := Vect
 	_next[crowd] = now + ceili(float(rule[1]) * Engine.physics_ticks_per_second)
 	var p := _player(from, s)
 	p.volume_db = level(name) + db - less
+	if crowd == "attack":
+		Sfx.warned = now
+	elif is_everyday(name) and now - Sfx.warned <= GIVE_TIME * Engine.physics_ticks_per_second:
+		p.volume_db -= GIVE_WAY
 	p.pitch_scale = pitch * randf_range(1.0 - WOBBLE, 1.0 + WOBBLE)
 	p.set_meta("sound", name)
 	with.append(p)
 	p.finished.connect(p.queue_free)
 	p.play()
 	return p
+
+
+static func _takes(file: String, n: int) -> Array:
+	return range(1, n + 1).map(func(k): return "%s_%d" % [file, k])
+
+
+## The sound of an everyday moment: the recording, or while that has no file the sound made in code that was there before
+## (`kind`, `volume_db` and `pitch` as Sfx.play has them). How loud a recording is the book says; `lift` is its pitch.
+static func play(from: Node, name: String, kind: String, volume_db := -6.0, pitch := 1.0, lift := 1.0) -> void:
+	mix(from, name, [[kind, volume_db, pitch]], lift)
+
+
+## The same where several of the sounds made in code were needed for it: [[kind, volume_db, pitch], ...].
+static func mix(from: Node, name: String, made: Array, lift := 1.0) -> void:
+	if has(name):
+		say(from, name, lift)
+		return
+	for m in made:
+		Sfx.play(from, m[0], m[1], m[2])
+
+
+static func is_everyday(name: String) -> bool:
+	return str(BOOK[name]["files"][0]).begins_with("everyday/")
+
+
+static func has(name: String) -> bool:
+	return ON and BOOK.has(name) and stream(name) != null
 
 
 ## An enemy's voice: `what` is "notice", "attack", "cast", "hurt" or "die". False for a kind that has none.

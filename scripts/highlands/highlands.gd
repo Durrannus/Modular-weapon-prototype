@@ -136,7 +136,6 @@ const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
 const OnlineSave := preload("res://scripts/net/online_save.gd")
-const Sounds := preload("res://scripts/sounds.gd")
 
 ## Seconds of play between two saves the game makes by itself. Short on purpose: a game stopped from the Godot editor's
 ## Stop button is killed where it stands and cannot save, so this is the most that can ever be lost.
@@ -1338,6 +1337,17 @@ func _rules() -> void:
 	SwingBuild.DAMAGE_SHARE = DAMAGE_DEALT
 
 
+## (Down in the forge room it is their double that walks.)
+func _walkers() -> Array:
+	return range(players.size()).map(func(i): return [i, room.doubles.get(i, players[i]) if room != null else players[i]])
+
+
+func ground_under(p) -> String:
+	if room != null and room.doubles.values().has(p):
+		return "step_rock"
+	return Footsteps.on_land(map, p.global_position, streams, farm.beds if farm != null else {})
+
+
 ## Where this computer's players hear the recorded sounds from (sounds.gd): down in the forge room, from there.
 func _ears() -> Array:
 	if Net.online():
@@ -1506,7 +1516,7 @@ func swap_weapon(i: int, to := "") -> void:
 			set_hands_empty(i, false)      # (with empty hands the swap button takes the weapon back up first)
 			if tools != null:
 				tools.hold_weapon(i)
-			Sfx.play(self, "click", -8.0)
+			Sounds.play(self, "weapon_swap", "click", -8.0)
 			return
 		super.swap_weapon(i, to)
 		if tools != null and to == "":

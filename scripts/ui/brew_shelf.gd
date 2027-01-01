@@ -14,6 +14,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const COLS := 8
 const ONE := Vector2(34, 34)            # a heather's slip ...
@@ -105,7 +106,7 @@ func step(dx: int, dy: int) -> bool:
 	else:
 		var to := at / COLS + dy
 		at = -1 if to < 0 or to >= lines else mini(to * COLS + at % COLS, all.size() - 1)
-	Sfx.play(screen, "click", -16.0)
+	Sounds.play(screen, "ui_move", "click", -16.0)
 	return true
 
 
@@ -117,9 +118,9 @@ func press() -> bool:
 	var stays: String = mix[1]
 	if _left(id) + (1 if mix[0] == id else 0) > 0:
 		mix = [stays, id]
-		Sfx.play(screen, "pickup", -13.0, 1.25)
+		Sounds.play(screen, "ui_put", "pickup", -13.0, 1.25)
 	else:
-		Sfx.play(screen, "click", -14.0, 0.7)
+		Sounds.play(screen, "ui_no", "click", -14.0, 0.7)
 	return true
 
 

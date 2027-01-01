@@ -9,6 +9,7 @@ const RATE := 22050
 ## The storm sounds of the opening cutscene, and how long each is in seconds.
 const WEATHER := {"thunder": 2.6, "wave": 1.8, "crash": 1.2, "rockfall": 1.8, "storm": 4.0}
 
+static var warned := -1000        # the tick an enemy's warning was last heard (sounds.gd GIVE_WAY: the everyday sounds make room for it)
 static var _cache := {}
 
 ## Online in the Highlands the two of you may be far apart, so what happens far from this computer's player is quieter,
@@ -39,6 +40,8 @@ static func play(from: Node, kind: String, volume_db := -6.0, pitch := 1.0) -> v
 	var less := _far(from)
 	if less == INF:
 		return
+	if kind == "warn":
+		warned = Engine.get_physics_frames()
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(kind)
 	p.volume_db = volume_db - less

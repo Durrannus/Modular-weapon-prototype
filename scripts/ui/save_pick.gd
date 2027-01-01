@@ -28,6 +28,7 @@ signal back
 const Art := preload("res://scripts/art.gd")
 const Turns := preload("res://scripts/ui/turns.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Save := preload("res://scripts/save.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -253,7 +254,7 @@ func wheel(who: int, by: int) -> void:
 	else:
 		world_top = to
 		world_cursor += to - was
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 func _under_mouse() -> Array:
@@ -276,7 +277,7 @@ func move(who: int, dy: int) -> void:
 		last_moved = who
 	else:
 		world_cursor = posmod(world_cursor + dy, worlds.size() + 1)
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 ## The other player who has already picked this row's character (-1: nobody).
@@ -298,7 +299,7 @@ func confirm(who: int) -> void:
 			return
 		var row := int(cursor[who])
 		if row < characters.size() and (characters[row].get("newer", false) or taken_by(row, who) >= 0):
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
 		if row >= characters.size():
 			_open_maker(who, drafts.get(who, {"look": Look.clean({}, BODIES[who % BODIES.size()]), "name": ""}), new_name(who), "NEW CHARACTER")
@@ -310,16 +311,16 @@ func confirm(who: int) -> void:
 		_lock(who)
 		return
 	if world_cursor < worlds.size() and worlds[world_cursor].get("newer", false):
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		return
-	Sfx.play(self, "click", -8.0)
+	Sounds.play(self, "ui_choose", "click", -8.0)
 	leaving = [picked_characters(), picked_world()]
 	leave_t = 0.0
 
 
 func _lock(who: int) -> void:
 	locked[who] = true
-	Sfx.play(self, "pickup", -10.0, 1.2)
+	Sounds.play(self, "ui_choose", "pickup", -10.0, 1.2)
 	if not (false in locked) and only_who:
 		leaving = [picked_characters(), {}]
 		leave_t = 0.0
@@ -354,7 +355,7 @@ func _open_maker(who: int, from: Dictionary, given: String, heading: String) -> 
 	maker.pad_last = pad_last if who == 0 else (who < inputs.size() and inputs[who].kind == "pad")
 	maker.back.connect(_close_maker, CONNECT_DEFERRED)
 	add_child(maker)
-	Sfx.play(self, "click", -10.0)
+	Sounds.play(self, "ui_choose", "click", -10.0)
 
 
 func _close_maker() -> void:
@@ -412,7 +413,7 @@ func picked_world() -> Dictionary:
 
 
 func go_back(who: int) -> void:
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	if not asking.is_empty():
 		asking = {}
 	elif step == 1:
@@ -437,7 +438,7 @@ func ask_delete(who: int) -> void:
 	elif world_cursor < worlds.size():
 		asking = {"kind": Save.WORLDS, "id": str(worlds[world_cursor]["id"]), "name": str(worlds[world_cursor]["name"])}
 	if not asking.is_empty():
-		Sfx.play(self, "click", -12.0, 0.8)
+		Sounds.play(self, "ui_choose", "click", -12.0, 0.8)
 
 
 func _delete_now() -> void:
@@ -455,7 +456,7 @@ func _delete_now() -> void:
 				row = i
 		cursor[p] = row
 	world_cursor = mini(world_cursor, worlds.size())
-	Sfx.play(self, "click", -8.0, 0.6)
+	Sounds.play(self, "ui_choose", "click", -8.0, 0.6)
 
 
 # --- What a row says --------------------------------------------------------------
