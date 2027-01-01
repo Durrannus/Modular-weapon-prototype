@@ -14,6 +14,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const Glint := preload("res://scripts/fx/glint.gd")
 const SteelHelms := preload("res://scripts/highlands/steel_helms.gd")
 
@@ -137,6 +138,7 @@ func _fill_by(share: float) -> void:
 		fill = 1.0
 	_shine(1.0)
 	Sounds.say(p, "focus_full" if kind == "sword" else "force_full")
+	Rumble.feel(p, "ready")
 
 
 ## A share of the bar on top (a Striker's Close Call). Focused already: that much longer, up to a whole FOCUS_TIME.
@@ -162,6 +164,7 @@ var spent_tick := -1
 
 func _spend(e) -> void:
 	spent_tick = Engine.get_physics_frames()
+	Rumble.feel(p, "break")
 	fill = 0.0
 	flash = 0.35
 	# (Small, warm and soft: Darren does not want white bursts.)

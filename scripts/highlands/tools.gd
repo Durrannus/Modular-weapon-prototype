@@ -71,6 +71,7 @@ const Traces := preload("res://scripts/highlands/traces.gd")
 const FarmWork := preload("res://scripts/highlands/farm_work.gd")
 const Ills := preload("res://scripts/forest/foes/ills.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const NewOnBar := preload("res://scripts/highlands/new_on_bar.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
@@ -652,6 +653,8 @@ func tick(delta: float, busy: bool) -> void:
 		if not h.struck and h.swing >= strike_at(h.length):
 			h.struck = true
 			_for(p, h.dir)._strike(i)
+			if h.pause >= HIT_STOP:      # (it bit: a miss, or a plant picked, is not felt)
+				Rumble.feel(p, "tool")
 		if h.swing >= swing_of(h):
 			if work:
 				_for(p, p.aim_dir)._begin(p, h)      # held down: the next swing follows at once, where you aim now

@@ -60,6 +60,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
@@ -723,6 +724,7 @@ func _blast(keg: Keg) -> void:
 	keg.state = "spent"
 	_place(keg)
 	Sounds.say(game, "keg_blast", 1.0, 0.0, w)
+	Rumble.near(w, "keg")
 	Heard.make(w, HEARD)           # (every animal within earshot is off: version 142)
 	for p in players:
 		if not is_instance_valid(p):

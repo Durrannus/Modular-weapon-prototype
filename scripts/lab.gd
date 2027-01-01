@@ -99,6 +99,7 @@ const SCRIPTS := {
 	"boat_intro": "res://scripts/cave/boat_intro.gd",
 	"sounds": "res://scripts/sounds.gd",
 	"footsteps": "res://scripts/footsteps.gd",
+	"rumble": "res://scripts/rumble.gd",
 }
 
 ## How a number is shown and stepped:
@@ -107,6 +108,7 @@ const SCRIPTS := {
 ##   "d"  a distance in screen dots (the screen is 640 across)
 ##   "n"  a whole number
 ##   "db" how much louder or quieter a sound is than it was made (decibels: 6 is about twice as strong)
+##   "feel" how strong a rumble is, as a share of what it was made
 ##   ""   a plain number (health, damage)
 const UNITS := {
 	"%": {"step": 0.05, "lo": 0.0, "hi": 10.0},
@@ -114,10 +116,11 @@ const UNITS := {
 	"d": {"step": 5.0, "lo": 0.0, "hi": 3000.0},
 	"n": {"step": 1.0, "lo": 1.0, "hi": 20.0},
 	"db": {"step": 1.0, "lo": -40.0, "hi": 12.0},
+	"feel": {"step": 0.1, "lo": 0.0, "hi": 2.0},
 	"": {"step": 1.0, "lo": 0.0, "hi": 100000.0},
 }
 
-const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm", "Sounds"]
+const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm", "Sounds", "Rumble"]
 
 ## A line under a page's name, where one helps.
 const PAGE_NOTES := {
@@ -142,6 +145,7 @@ const PAGE_NOTES := {
 	"Forge guardian": "The tutorial cave's boss. You can also put him in the arena: see Spawn.",
 	"Shale Wyrm": "The boss under the Old Quarry. It is in the arena too: see Spawn.",
 	"Sounds": "Play goes through a sound's takes one by one. The number makes it louder (+) or quieter (-).",
+	"Rumble": "Play it on your controller, then make it stronger or weaker, longer or shorter.",
 }
 
 ## The search: other words people use for the lab's own. Typing the left one
@@ -1416,12 +1420,21 @@ static func _build_rows() -> void:
 	if FileAccess.file_exists("res://art/cutscene/intro/f_000.png"):      # (a packed copy leaves its pictures out: version 158)
 		_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
+	_sounds_and_rumble()
+
+
+## The Sounds page and the Rumble page: a row for everything in their books, the button beside it plays it.
+static func _sounds_and_rumble() -> void:
 	_add("Sounds", "Footsteps", "Footsteps are heard (0 = off)", "footsteps:HEARD", "n", 1.0, 0.0, 1.0)
 	_add("Sounds", "Footsteps", "The other player's, online", "footsteps:THEIRS", "db")
 	_add("Sounds", "Blows and shots", "Quieter just after an enemy's warning, by", "sounds:GIVE_WAY", "db")
 	var book: Dictionary = load(SCRIPTS["sounds"]).get("BOOK")
 	for name in book:
 		_add("Sounds", str(book[name]["group"]), str(book[name]["name"]), "sounds:BOOK/%s/db" % name, "db")
+	book = load(SCRIPTS["rumble"]).get("BOOK")
+	for what in book:
+		_add("Rumble", str(book[what]["group"]), str(book[what]["name"]), "rumble:BOOK/%s/share" % what, "feel")
+		_add("Rumble", str(book[what]["group"]), str(book[what]["name"]) + ": how long", "rumble:BOOK/%s/secs" % what, "s", 0.01, 0.02, 0.5)
 
 
 ## Iron, the step after bronze (31 December 2026): what it takes, how much it stops, what its helms give. How hard it hits
@@ -1829,7 +1842,7 @@ static func _apply_all() -> void:
 ## A number the way the lab shows it: "80%", "0.45 s", "520".
 static func words(id: String, v: float) -> String:
 	match str(by_id[id]["unit"]):
-		"%":
+		"%", "feel":
 			return "%s%%" % _trim(v * 100.0)
 		"s":
 			return "%s sec" % _trim(v)
@@ -1854,7 +1867,7 @@ static func typed(id: String, text: String) -> float:
 	if not t.is_valid_float():
 		return NAN
 	var v := t.to_float()
-	return v / 100.0 if by_id[id]["unit"] == "%" else v
+	return v / 100.0 if by_id[id]["unit"] in ["%", "feel"] else v
 
 
 ## Every change as plain lines, to copy and send (Darren, 15 November: "save the

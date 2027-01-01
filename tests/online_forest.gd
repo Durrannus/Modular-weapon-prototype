@@ -36,7 +36,7 @@ func _make_game(_mode: String) -> void:
 	g.inputs = [PlayerInput.make("net"), PlayerInput.make("net")]
 	root.add_child(g)
 	session.attach(g)
-	session.local = PlayerInput.make("script")
+	session.local = PlayerInput.make("script") if me == 0 else Held.new()
 	session.local.tools = true
 	session.local.using_pad = me == 1
 	session.sampling.connect(_watch)
@@ -201,6 +201,10 @@ func _hut() -> void:
 	await _until(func(): return range(2).all(func(i): return g.tools.bag_of(i).count("mossweave_boots") == 1), 60 * 40)
 	_say_if(range(2).all(func(i): return g.tools.bag_of(i).count("mossweave_boots") == 1), "not both of them have a pair")
 	_count("boots")
+	# (Another press opens his shop: shut, or they stand in it through every fight that follows, as they did until version 181.)
+	if him.shop.is_open:
+		him.shop.close()
+	await _rest(20)
 
 
 func _until(so: Callable, most: int) -> void:

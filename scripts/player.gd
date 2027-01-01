@@ -36,6 +36,7 @@ const FxNew := preload("res://scripts/fx/fx_new.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Blows := preload("res://scripts/blow_sounds.gd")      # (what a weapon sounds like)
+const Rumble := preload("res://scripts/rumble.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -1106,6 +1107,7 @@ func _hold(delta: float) -> void:
 				glint.follow = self
 				glint.follow_offset = at
 			Sfx.play(self, "click", -9.0, 1.7)
+			Rumble.feel(self, "ready")
 		return
 	hold_done = true
 	held_share = clampf(hold_t / maxf(SwingBuild.HOLD_TIME, 0.001), 0.0, 1.0)
@@ -1298,7 +1300,7 @@ func _do_move(move: String) -> void:
 		hit_list.append(f[1])
 		_add_stagger(f[1], float(info["power"]))
 	finishing = false
-	var hits := hit_list.size()
+	var hits := _landed(hit_list)
 	_add_momentum(hits)
 	_momentum_split(hit_list, dmg, dir)
 	unique_fx.swung(dir, hit_list, dmg, current_step == _steps().size() - 1 and _steps().size() > 1)      # (the Faultline Blade's rocks)
@@ -1374,6 +1376,13 @@ func _do_move(move: String) -> void:
 
 
 const FINISHER_PAUSE := 0.07
+
+
+## How many this swing struck; whoever swung feels it land, once (rumble.gd).
+func _landed(struck: Array) -> int:
+	if not struck.is_empty():
+		Rumble.blow(self, current_step == _steps().size() - 1 and _steps().size() > 1)
+	return struck.size()
 
 
 # --- The bow --------------------------------------------------------------------
@@ -1585,6 +1594,8 @@ func arrow_hit(a, e) -> void:
 	if float(a.slow) > 0.0 and is_instance_valid(e) and e.has_method("apply_slow"):
 		e.apply_slow(float(a.slow), float(a.slow_time))     # (barbed arrows, version 101)
 	Blows.shot(self, e, "arrow_hit", a.heavy, 1.0 if a.heavy else 1.25)
+	if not copied:
+		Rumble.feel(self, "heavy" if a.heavy else "hit")
 	if a.quiet:
 		return      # (a double shot's second arrow: runes and perks go by the first)
 	# A bow's finisher is its last, heavy shot: the role trees' perks hang on it where it lands.
@@ -1646,6 +1657,7 @@ func _update_mana(delta: float) -> void:
 	overflow_charge = overflow_charge + delta if mana_full() else 0.0
 	if overflow_charged() and not was_ready and _is_staff():
 		Sfx.play(self, "click", -6.0, 1.6)
+		Rumble.feel(self, "ready")
 
 
 func _cast_cost(info: Dictionary) -> float:
@@ -1769,6 +1781,8 @@ func _bolt_hit(a, e) -> void:
 	var copied: bool = float(a.copy) > 0.0   # a Spectre's copy of a bolt (see arrow_hit)
 	_hit_enemy(e, a.damage, a.dir, a.knock, a.stun, a.freeze, {}, copied, a)
 	Blows.shot(self, e, "bolt_hit", a.heavy, 1.1 if a.heavy else 1.4)
+	if not copied:
+		Rumble.feel(self, "heavy" if a.heavy else "hit")
 	var hits: Array = [e]
 	if a.splash > 0.0:
 		hits.append_array(_bolt_burst(a, at, {e.get_instance_id(): true}))
@@ -1986,6 +2000,7 @@ func _rune_arrow_hit(a, e, dmg: float) -> void:
 	if a.rune == "snipe":
 		_strip("snipe_hit", at, a.dir.angle())
 		shake = maxf(shake, 9.0)
+		Rumble.feel(self, "rune")
 		Sfx.play(self, "finisher", -5.0, 1.3)
 	else:
 		if _strip("arrow_hit", at, a.dir.angle()) == null:
@@ -2518,6 +2533,7 @@ func _add_stagger(e, points: float) -> void:
 			o.stagger_break(time * SwingBuild.SPLIT_STUN)
 			_strip("stagger_break", o.global_position + Vector2(0, -float(o.radius) * 0.3), 0.0, 0.7)
 	shake = maxf(shake, 8.0)
+	Rumble.feel(self, "break")
 	Sfx.play(self, "finisher", -5.0, 1.6)
 	if game_time - stagger_said > 0.3:
 		stagger_said = game_time
@@ -2577,6 +2593,8 @@ func _run_rumbles() -> void:
 			e.take_hit(float(r["dmg"]), rel.normalized() if rel.length() > 1.0 else Vector2.UP, 110.0, false, r["col"], SwingBuild.AFTERSHOCK_STUN, 0.05)
 			struck += 1
 		shake = maxf(shake, (6.0 if struck > 0 else 3.0) * minf(patch, 2.0))
+		if struck > 0:
+			Rumble.feel(self, "rune")
 		Sfx.play(self, "slam", -9.0 if struck > 0 else -15.0, 1.3 / sqrt(maxf(patch, 0.5)))
 
 
@@ -2653,6 +2671,8 @@ func _run_quakes(delta: float) -> void:
 			hit += 1
 		if hit > 0:
 			shake = maxf(shake, 9.0 * minf(float(q["size"]), 1.6))
+			if struck.size() == hit:      # (the first it reaches: one crack is one rumble)
+				Rumble.feel(self, "rune")
 			Sfx.play(self, "slam", -5.0, 1.1 / sqrt(float(q["size"])))
 		if front >= length:
 			quakes.erase(q)
@@ -2705,6 +2725,7 @@ func _hook(size: float, hit: float, saved: bool, col: Color, quick := false, aga
 	Sfx.play(self, "hook", -4.0)
 	_dealt()
 	best.take_hit(hit, toward, 0.0, false, col)
+	Rumble.feel(self, "rune")
 	if best.is_boss() or float(best.knock_resist) <= 0.0:
 		# Too heavy: you go to it. Never right up against it.
 		var travel := clampf(d - float(best.radius) - HOOK_KEEP, 0.0, HOOK_TUG)
@@ -2945,6 +2966,7 @@ func _bulwark_burst(col: Color) -> void:
 		e.apply_stun(stun)
 		e.knock = (rel.normalized() if rel.length() > 0.5 else Vector2.RIGHT) * 220.0 * float(e.knock_resist)
 	shake = maxf(shake, 10.0)
+	Rumble.feel(self, "break")
 	Sfx.play(self, "slam", -6.0, 1.5)
 	_word_up("SHIELD BURST!", col)
 
@@ -3379,6 +3401,8 @@ func _nova(size: float, power: float, col: Color, at: Vector2) -> void:
 		e.take_hit(dmg, rel.normalized() if rel.length() > 4.0 else aim_dir, SwingBuild.NOVA_KNOCK, false, col, SwingBuild.NOVA_STUN, 0.06)
 		struck += 1
 	shake = maxf(shake, (8.0 if struck > 0 else 4.0) * minf(size, 1.6))
+	if struck > 0:
+		Rumble.feel(self, "rune")
 	squash = Vector2(1.08, 0.93)
 	Sfx.play(self, "shockwave", -4.0 if struck > 0 else -9.0, 1.3 / sqrt(size))
 
@@ -3982,6 +4006,7 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			# (The break is the hit's spark: it plays in place of the usual crit spark.)
 			Art.play_piece(self, "weak_break", spot_at, 0.0, 1.0 + 0.25 * minf(float(mark["power"]), 3.0))
 			shake = maxf(shake, 9.0 + 2.0 * minf(float(mark["power"]), 3.0))
+			Rumble.feel(self, "rune")
 			hit_pause = maxf(hit_pause, 0.05)
 			Sfx.play(self, "finisher", -3.0, 1.5)
 			_word_up("WEAK POINT!", col)
@@ -4706,12 +4731,7 @@ func _update_abilities(delta: float) -> void:
 			var before := snipe_t
 			snipe_t += delta
 			if before < SwingBuild.SNIPE_CHARGE and snipe_t >= SwingBuild.SNIPE_CHARGE:
-				# The ring has closed: now is the moment.
-				var blink := _strip("snipe_sweet", global_position + SNIPE_RING)
-				if blink != null:
-					blink.follow = self
-					blink.follow_offset = SNIPE_RING
-				Sfx.play(self, "click", -6.0, 1.8)
+				_snipe_ready()
 			if not input.ability_held[snipe_button] or snipe_t >= SwingBuild.SNIPE_HOLD:
 				_loose_snipe()
 	if not rune_shot.is_empty():
@@ -4778,6 +4798,16 @@ func _update_abilities(delta: float) -> void:
 				Sfx.play(self, "swing", -14.0, 0.8)
 		else:
 			_rune_off(b)
+
+
+## The Snipe's ring has closed: now is the moment.
+func _snipe_ready() -> void:
+	var blink := _strip("snipe_sweet", global_position + SNIPE_RING)
+	if blink != null:
+		blink.follow = self
+		blink.follow_offset = SNIPE_RING
+	Sfx.play(self, "click", -6.0, 1.8)
+	Rumble.feel(self, "ready")
 
 
 ## A press rune goes off: its button's meter and mana are spent and its runes are set going.
@@ -5259,6 +5289,7 @@ func _run_leap() -> void:
 		return_t = RETURN_TIME
 	if struck > 0:
 		shake = maxf(shake, 8.0)
+		Rumble.feel(self, "rune")
 		Sfx.play(self, "hit", -6.0)
 
 
@@ -5615,6 +5646,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := 
 	invuln = 0.8
 	hurt_flash = 0.12
 	shake = maxf(shake, 7.0)
+	Rumble.hurt(self, amount, from, by)
 	if hp > 0.0:
 		Sounds.body(self, "hurt")
 	Sounds.say(self, "player_hit")
@@ -5661,6 +5693,7 @@ func _fall() -> void:
 		hurt_vel = Vector2.ZERO
 		return
 	hp = 0.0
+	Rumble.still(self)
 	fell_at = global_position
 	Sounds.body(self, "down")
 	_reset_combo()

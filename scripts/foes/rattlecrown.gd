@@ -29,6 +29,7 @@ extends "res://scripts/foes/foe.gd"
 ## in those views).
 
 const CrownFx := preload("res://scripts/foes/crown_fx.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 
 signal attack_started(kind, twice)     # "spin", "grab" or "pound", as he begins it
 signal gave_up(again)                  # he could not get near enough to grab; `again`: the red form tries once more
@@ -817,6 +818,7 @@ func _smash() -> void:
 		if str(p.carried) == "" and p.global_position.distance_to(at) <= float(SMASH_REACH) and p.can_be_hit(self):
 			p.take_damage(_hard(float(SMASH_HURT)), global_position, self)
 	Sfx.play(self, "slam", -9.0, 0.9)
+	Rumble.near(at, "crown", 0.6)
 	for p in players():
 		if p.rig != null:
 			p.rig.add_shake(2.0)
@@ -848,6 +850,7 @@ func _slam() -> void:
 		ring.most = 520.0
 	Sfx.play(self, "slam", -4.0, 0.7)
 	Sfx.play(self, "rumble", -14.0, 1.5)
+	Rumble.near(at, "crown")
 	for p in players():
 		if p.rig != null:
 			p.rig.add_shake(4.0)

@@ -14,6 +14,7 @@ const Pad := preload("res://scripts/input_setup.gd")
 const Lab := preload("res://scripts/lab.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 
 signal closed
 
@@ -390,10 +391,10 @@ func _make_row(row: Dictionary) -> Control:
 	var name_label := _words(str(row["label"]), INK)
 	name_label.custom_minimum_size = Vector2(LABEL_W, 16)
 	name_label.clip_text = true
-	if id.begins_with("sounds:BOOK/"):      # (a sound: a button to hear it)
+	if id.begins_with("sounds:BOOK/") or str(row["unit"]) == "feel":      # (a sound or a rumble: a button to try it)
 		name_label.custom_minimum_size.x -= 41.0
 		var play := _button("Play", 38.0, 16.0)
-		play.pressed.connect(func(): _say(Sounds.try_out(self, id.get_slice("/", 1))))
+		play.pressed.connect(func(): _say(Rumble.try_out(id.get_slice("/", 1)) if row["unit"] == "feel" else Sounds.try_out(self, id.get_slice("/", 1))))
 		box.add_child(play)
 	box.add_child(name_label)
 	var less := _button("-", 16.0, 16.0)

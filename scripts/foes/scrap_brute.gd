@@ -63,6 +63,7 @@ var break_anim := 9.0          # seconds since it broke: the first crack shows o
 var pieces: Node2D = null      # the shield's pieces, flying or lying (a thing of their own in the world: shield_pieces.gd)
 const BROKEN_ART := "brute_broken"   # the plain brute's own pictures without the shield (Darren, 22 December: "yes hes good")
 const ShieldPieces := preload("res://scripts/foes/shield_pieces.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const PIECES_FLASH := 0.9            # the break's flash where pieces fly (it was 1.6: see `_break_shield`)
 var _rune_last := -99.0        # when a rune's effect last landed on the shield (seconds of play)
 
@@ -289,6 +290,7 @@ func _break_shield() -> void:
 	if mode in ["bash_windup", "bash"]:
 		_set_mode("advance")
 	super.apply_stun(BREAK_STUN)
+	Rumble.feel(Threat.dealer, "break")
 	_word_t = 0.0
 	_say("SHIELD BROKEN", Color("#ffc850"))
 	Sfx.play(self, "anvil", -6.0, 0.8)

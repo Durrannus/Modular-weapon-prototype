@@ -6,9 +6,10 @@ extends RefCounted
 const DamageNumber := preload("res://scripts/fx/damage_number.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 
 const PATH := "user://settings.cfg"
-const DEFAULTS := {"damage_numbers": true, "words": false, "shake": 1.0, "fullscreen": true, "music": 1.0, "sounds": 1.0, "voices": 1.0, "crash_reports": true}
+const DEFAULTS := {"damage_numbers": true, "words": false, "shake": 1.0, "rumble": 1.0, "fullscreen": true, "music": 1.0, "sounds": 1.0, "voices": 1.0, "crash_reports": true}
 
 static var values := DEFAULTS.duplicate()
 static var file := PATH     # (the checks keep theirs elsewhere)
@@ -51,6 +52,7 @@ static func apply(window := false) -> void:
 	DamageNumber.SHOWN = bool(values["damage_numbers"])
 	Words.SHOWN = 1 if bool(values["words"]) else 0
 	CameraRig.SHAKE = clampf(float(values["shake"]), 0.0, 1.0)
+	Rumble.set_strength(float(values["rumble"]))
 	_volume("Music", float(values["music"]))
 	_volume("Sounds", float(values["sounds"]))
 	_volume("Voices", float(values["voices"]))
