@@ -14,6 +14,9 @@ const Gen := preload("res://scripts/forest/forest_gen.gd")
 const HerbPlan := preload("res://scripts/forest/herb_plan.gd")
 const Plan := preload("res://scripts/forest/foes/forest_plan.gd")
 const Stuck := preload("res://scripts/forest/stuck_goblin.gd")
+const Plants := preload("res://scripts/highlands/farm_plants.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const SOWN := "yarrow"
 const TILE := 32.0
 const SEED := 7
 
@@ -198,6 +201,7 @@ func _game() -> void:
 	await _open(old)
 	it = b["life"].stuck
 	_check(it.him != null and not it.roots["cut"] and it.roots["place"] == place, "a world whose forest was been in before he was made has him too, in the same place")
+	await _in_his_way(old, place)
 	g.queue_free()
 	await _frames(3)
 
@@ -214,3 +218,28 @@ func _after(kept: Dictionary, place: Vector2i) -> void:
 	_check(m != null and m.stalls.has("hollowoak") and not m.bare.has("hollowoak") and g.split.news() != g.split.NEW_FACE, "Rattlecrown falls: the market opens with his stall kept from the first day")
 	var again: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
 	_check(again["split"]["found"] == ["hollowoak"] and "hollowoak" in again["split"]["market"]["found"], "and the save has both")
+
+
+## Such a world, where a torch, a lantern and planted beds are on the very tiles his roots take now; and one of each on the ground before them.
+func _in_his_way(old: Dictionary, place: Vector2i) -> void:
+	var built: Dictionary = old["built"]
+	var on := [["ground_torch", place + Vector2i(2, 0)], ["tin_lantern", place + Vector2i(3, -1)], ["ground_torch", place + Vector2i(1, 1)]]
+	for r in on:
+		built["things"] = (built.get("things", []) as Array) + [[r[0], r[1].x, r[1].y, 0]]
+	var in_roots := place + Vector2i(3, 0)
+	var before := LandMap.NOWHERE                        # (the nearest tile before them that can be dug at all)
+	for n in 60:
+		var t := place + Vector2i(n % 6, 1 + n / 6)
+		if before == LandMap.NOWHERE and n != 1 and g.farm.why_hoe(t) == "":
+			before = t
+	old["farm"] = {"beds": []}
+	for t: Vector2i in [in_roots, before]:
+		old["farm"]["beds"].append([t.x, t.y, SOWN, 0.5, 0.0, 0.0, 0, 0])
+	await _open(JSON.parse_string(JSON.stringify(old)))
+	var homes = g.homes
+	var it = b["life"].stuck
+	var bag = g.tools.bag_of(0)
+	_check(it.him != null and it.roots["place"] == place and it.roots["all"].all(func(t): return not g.map.walkable(t.x, t.y) and not homes.things.has(LandMap.key(t.x, t.y)) and not homes.taken.has(LandMap.key(t.x, t.y)) and not g.farm.beds.has(t)),
+		"a torch, a lantern and a planted bed where his roots now lie: he is there, and nothing of it is left in the roots")
+	_check(homes.things.has(LandMap.key(place.x + 1, place.y + 1)) and g.farm.beds.has(before) and g.map.kind(in_roots.x, in_roots.y) in g.farm.SOIL, "  what stood before them stands")
+	_check(bag.count("wall_torch") == 1 and bag.count("tin_lantern") == 1 and bag.count(Plants.seed_of(SOWN)) == 1, "  and the torch, the lantern and the seed are the player's again (%s)" % [[bag.count("wall_torch"), bag.count("tin_lantern"), bag.count(Plants.seed_of(SOWN))]])

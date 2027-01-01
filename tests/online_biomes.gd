@@ -92,11 +92,11 @@ func _life() -> void:
 		print("FAIL: they were in it, and it is not known or not to be seen")
 	await _deeds(its)
 	await _rest(120)
-	_write("end")
 	Net.command(["test_done"])
 	while not over and through.size() < g.players.size():
 		await _step()
 	over = true
+	_write("end")                                         # (once the other is done as well: the ground is not left before)
 	print("[%s] the forest's ground as left: %d" % [role, _ground(box)])
 	_report(b["state"] == "here" and b["been"])
 
