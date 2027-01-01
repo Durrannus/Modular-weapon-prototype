@@ -2844,7 +2844,7 @@ Two builders made this version side by side; the base building thread joined it,
 The Bible: potions are short buffs, all of them indirect, no damage potions; *"brewed at the Brewing Stand"* in *"a glass bottle of water"*, with heather and one special thing. **Every picture here is a stand-in.**
 
 - **Water.** Pip's empty bottles are filled at the water's edge or at a **well**: walk up with a bottle and press the use button (E, or A on a controller); one press fills all you carry. Open water is rare and far (of six lands looked at, one has none and in four the nearest is over 100 tiles from the cave), so the well is the way: made at the workbench, stood on any open ground, and it never runs dry.
-- **The brewing stand** is made at the workbench too, and stood like any piece.
+- **The brewing stand** is made at the workbench too, and stood like any piece. It is a copper still with a coil on a bench since version 178 (the one Darren picked; a stand-in like the rest), and its better step is the same one bound in iron.
 
 | Made | Takes |
 |---|---|

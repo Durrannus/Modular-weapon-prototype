@@ -53,7 +53,7 @@ const PIECES := {
 	"anvil": {"kind": "station"},
 	"goat_rug": {"kind": "thing", "size": [2, 1], "pic": "goat_rug", "foot": [40, 47], "at": [38, 53], "flat": true, "under": true},   # (Pip's: helpers.gd)
 	# Potions (brews.gd): the stand opens its own screen, the well fills bottles.
-	"brewing_stand": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand", "snowy": "brewing_stand_snow", "foot": [20, 34], "at": [25, 64], "solid": [44, 16], "block": true},
+	"brewing_stand": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand", "snowy": "brewing_stand_snow", "foot": [20, 34], "at": [35, 59], "solid": [60, 16], "block": true},
 	"well": {"kind": "thing", "size": [2, 1], "pic": "well", "foot": [40, 37], "at": [34, 71], "solid": [58, 26], "block": true},
 	# The Delver's Field Anvil (delver.gd): it comes with the perk, so it is no item and gives none back ("gift").
 	"field_anvil": {"kind": "thing", "size": [1, 1], "pic": "field_anvil", "foot": [20, 33], "at": [15, 31], "solid": [30, 12], "block": true, "gift": true},
@@ -65,7 +65,7 @@ const PIECES := {
 	"workbench_2": {"kind": "station"},
 	"smelter_2": {"kind": "station"},
 	"anvil_2": {"kind": "station"},
-	"brewing_stand_2": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand_2", "snowy": "brewing_stand_2_snow", "foot": [20, 34], "at": [25, 78], "solid": [44, 16], "block": true},
+	"brewing_stand_2": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand_2", "snowy": "brewing_stand_2_snow", "foot": [20, 34], "at": [35, 59], "solid": [60, 16], "block": true},
 	# What the better workbench builds: oak bound in iron (the fence and its gate: build_fence.gd).
 	"wall_oak": {"kind": "wall", "mat": OAK},
 	"door_oak": {"kind": "door"},
