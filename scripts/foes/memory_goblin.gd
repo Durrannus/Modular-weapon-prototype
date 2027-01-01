@@ -295,6 +295,12 @@ func _echo_chop() -> void:
 			p.take_damage(Runes.HURT["ghostwield"], global_position, self)
 
 
+## He is a fight of his own, like a boss: nothing stuns him. (1 January 2027: stunned like his kind he hardly came to his rune, and cost the
+## bot half the health.)
+func can_be_stunned() -> bool:
+	return false
+
+
 ## A hit while the spear is up spoils the rune, as it does his blow; the next one after it goes through.
 func _on_hit() -> void:
 	if mode == "rune_up":
@@ -306,15 +312,6 @@ func _on_hit() -> void:
 		wait = 0.6
 	else:
 		super._on_hit()
-
-
-## Stunned in the middle of a rune (or before it, or springing back for it), he has lost it.
-func _reels() -> void:
-	if mode in ["rune_up", "rune", "spring"]:
-		_set_mode("close")
-		_rune_in = maxf(_rune_in, 1.6)
-		wait = 0.6
-	super._reels()
 
 
 func _stand_down() -> void:

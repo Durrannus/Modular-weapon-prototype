@@ -213,7 +213,7 @@ func _burn(delta: float) -> void:
 	dir = by.facing
 	global_position = by.global_position
 	_next -= delta
-	if left <= 0.0 or by.mode != "rune":      # (a stun has stopped him)
+	if left <= 0.0:
 		queue_free()
 		return
 	if _next > 0.0:

@@ -4671,9 +4671,9 @@ Nothing could stun a Goblin Warrior: what nothing pushes nothing stunned either,
 - **Hook** still can't drag him: you go to him, and he is stunned as you arrive.
 - **Ordinary blows** still neither hold nor push him. A hit still spoils his chop.
 - **What you see:** he sways with his head thrown back, from every side, with stars over him while it is a stun. A chop he was winding up is off.
-- **Bosses**, the Shale Wyrm, the forge guardian and the practice post stay as they were, and so does a goblin under a shaman's ward or at the market.
+- **Bosses**, the Shale Wyrm, the forge guardian, the practice post and the rival who has your Memory stay as they were, and so does a goblin under a shaman's ward or at the market.
 
-**Claude's choices:** that he sways between two frames of his own "hit" (no new picture); that a blow which holds others 0.8 seconds or more (`STAGGERS`: the cleave, a powder keg) holds him too, and a hammer's third blow (0.6 to 0.7) does not; that after a stun he waits 0.6 seconds before he may wind up again; that the goblin who has your Memory and the runaway with the sack, who are Warriors, can be stunned too, and that a stun ends the rune your rival is in the middle of. His health and his blows are as they were.
+**Claude's choices:** that he sways between two frames of his own "hit" (no new picture); that a blow which holds others 0.8 seconds or more (`STAGGERS`: the cleave, a powder keg) holds him too, and a hammer's third blow (0.6 to 0.7) does not; that after a stun he waits 0.6 seconds before he may wind up again; that the runaway with the sack, a Warrior, can be stunned too; that the rival who has your Memory can't (tried: stunned like his kind he hardly came to his rune, and cost the bot about half the health, 48 to 25 with Stagger and Hook, 17 to 6 with Leap). His health and his blows are as they were.
 
 **How it is built.** `enemy.gd can_be_stunned()` says whether a stun takes hold (what nothing shoves nothing stuns, unless its kind says otherwise); `goblin.gd` says yes, and its `_reels()` is where he lets go of what he was doing. Checks: `tests/warrior_stuns.gd`.
 

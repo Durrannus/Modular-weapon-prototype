@@ -141,7 +141,7 @@ func apply_stun(duration: float) -> void:
 func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
 	var was := hp
 	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
-	if stun >= STAGGERS - 0.001 and hp < was and not dead:
+	if stun >= STAGGERS - 0.001 and can_be_stunned() and hp < was and not dead:
 		hit_stun = maxf(hit_stun, stun)
 		_reels()
 

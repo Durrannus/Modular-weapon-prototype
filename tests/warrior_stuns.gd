@@ -307,26 +307,21 @@ func _never() -> void:
 	_check(not ward.reeling(), "nor a Goblin Warrior under a shaman's ward")
 
 
-## The goblin who has your Memory is one of his kind: a stun ends the rune he is doing.
+## The goblin who has your Memory is a fight of his own: nothing stuns him, and he goes on with his rune.
 func _the_rival() -> void:
-	for rune in ["whirlwind", "lance", "leap"]:
-		await _clear()
-		p.unhurt = false
-		var w = _foe("rival", Vector2(150 if rune == "leap" else 100, 0), false)
-		w.holds(rune, 0, true)
-		w.hp = w.max_hp
-		w._rune_in = 0.0
-		for i in 400:
-			await physics_frame
-			p.hp = p.max_hp
-			if w.mode == "rune":
-				break
-		_check(w.mode == "rune", "(he does his %s)" % rune)
-		await _frames(3)
-		w.apply_stun(1.0)
+	await _clear()
+	p.unhurt = false
+	var w = _foe("rival", Vector2(100, 0), false)
+	w.holds("whirlwind", 0, true)
+	w.hp = w.max_hp
+	w._rune_in = 0.0
+	for i in 400:
+		await physics_frame
 		p.hp = p.max_hp
-		p.invuln = 0.0
-		_check(w.mode == "close", "a stun ends the rival's %s" % rune)
-		await _frames(50)
-		_check(p.hp == p.max_hp and w.stunned(), "  and nothing more of it hurts you")
+		if w.mode == "rune":
+			break
+	_check(w.mode == "rune", "(your rival does his whirlwind)")
+	w.apply_stun(1.0)
+	w.take_hit(1.0, Vector2.RIGHT, 0.0, false, BLOW, 2.0, 0.0)
+	_check(not w.reeling() and w.mode == "rune", "nothing stuns your rival: he goes on with it")
 	p.unhurt = true

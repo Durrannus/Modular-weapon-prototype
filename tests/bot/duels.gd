@@ -228,7 +228,7 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	g.foes.world.add_child(e)
 	pack.members.append(e)
 	if rune != "":
-		e.holds(0, rune)
+		e.holds(rune, 0)
 	for m in range(1, many):
 		var e2 = Make.make(mix[m % mix.size()])
 		var at2: Vector2 = _beside(at, float(m) * 2.1)
