@@ -48,6 +48,7 @@ const SCREEN := Vector2(640, 360)
 ## Where things are, in dots (the menus thread's numbers: its kit's layout.json).
 const COLS := 5
 const ROWS := 3                                  # rows of slips shown at once; more scroll
+const RESTS := 12.0            # (the screen's dots) the pick is the mouse's again once it has gone so far from where it lay
 const BOARD := Rect2(22, 46, 398, 40)            # its top and the band its name is on; ROW_H more for each row of slips
 const SLIP_AT := Vector2(34, 86)
 const SLIP := Vector2(70, 76)
@@ -70,6 +71,7 @@ var note := ""                # a line of news (what a press did, or why it did 
 var note_until := -9.0
 var t := 0.0
 var opened_at := 0.0
+var rests := Vector2.INF       # the board has just turned to something by itself: where the mouse lay then (RESTS)
 var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
 var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot)
@@ -183,6 +185,7 @@ func open(i: int, which: String, where := -1) -> void:
 	shelf.open()
 	note = ""
 	opened_at = t
+	rests = Vector2.INF
 	root.visible = true
 	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
@@ -228,6 +231,9 @@ func _input(event: InputEvent) -> void:
 	if not _mine(event) or Net.hold(self, event):
 		return
 	if event is InputEventMouseMotion:
+		if root.get_local_mouse_position().distance_to(rests) < RESTS:
+			return
+		rests = Vector2.INF
 		var hit := _under_mouse()
 		if not shelf.point(root.get_local_mouse_position()) and hit >= 0:
 			shelf.at = -1
@@ -395,6 +401,8 @@ func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 		if key.begins_with(Steps.UP):
 			Sfx.play(self, "anvil", -8.0, 0.8)
 			key = _first_new()
+			rests = root.get_local_mouse_position()
+			opened_at = t + 0.25      # (the second press of a double click makes nothing)
 		elif kind == "brew":
 			Sounds.say(self, "brew")
 			words = _brewed_words(words)
@@ -644,9 +652,8 @@ func _draw_screen() -> void:
 		for n in got.size():
 			tab_rects.append([got[n], n])
 	Crafted.piece(root, str(BOARDS.get(kind, "board_anvil")), board)
-	var title := str(stations.NAMES.get(kind, kind)) if step_here() < 2 else str(stations._step_name(stations.id_at(place)))
-	var plate := Rect2(board.position + Vector2(10, 9), Vector2(Crafted.plate_width(title), 20))
-	Crafted.plate(root, plate, title)
+	var plate := Rect2(board.position + Vector2(10, 9), Vector2(Crafted.plate_width(title()), 20))
+	Crafted.plate(root, plate, title())
 	Plain.text(root, Vector2(plate.end.x + 8.0, plate.position.y + 3.0), _what(), "text", Crafted.PALE)
 	Crafted.whose(root, Vector2(board.position.x + 12.0, plate.position.y + 4.0), stations.players, who, board.size.x - 24.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -670,9 +677,13 @@ func _draw_screen() -> void:
 	foot = Plain.foot(root, FOOT, prompts(pad))
 
 
-## What the station does, beside its name.
+func title() -> String:
+	return str(stations.NAMES.get(kind, kind)) if step_here() < 2 else str(stations._step_name(stations.id_at(place)))
+
+
+## What the station does, beside its name. A better one's longer name leaves no room for it ("Hollowoak brewing stand").
 func _what() -> String:
-	var said := str(stations.WHAT.get(kind, ""))
+	var said := str(stations.WHAT.get(kind, "")) if step_here() < 2 else ""
 	return said.left(1).to_upper() + said.substr(1)
 
 

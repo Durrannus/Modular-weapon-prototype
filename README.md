@@ -1324,7 +1324,7 @@ Darren, 31 December: "For the crafting stations we need an upgrade path for them
 | Anvil | 6 iron bars, 5 oak wood | Steel armour, weapon parts and, once the woodcutter has shown you, tools |
 | Brewing stand | 3 iron bars, 5 oak wood | The herbalist's poison cure (a bottle of water, 2 bog myrtle, a coltsfoot) |
 
-**Seen, done, answered** (Darren's rule). *Seen:* once iron can be smelted the first slip on the board, on the page it opens at, is the better station's picture. The cursor waits on the slip after it, so nobody who presses twice for a bar pays for the station by accident. *Done:* pick it and press the button that makes everything else. *Answered:* its board turns to the first new thing it makes, and as you leave it the better station stands there, bigger and different. If something is short the card shows it in red, as with any recipe.
+**Seen, done, answered** (Darren's rule). *Seen:* once iron can be smelted the first slip on the board, on the page it opens at, is the better station's picture. The cursor waits on the slip after it, so nobody who presses twice for a bar pays for the station by accident. *Done:* pick it and press the button that makes everything else. *Answered:* its board turns to the first new thing it makes, and as you leave it the better station stands there, bigger and different. With the mouse that thing stays picked until the mouse goes to another slip, and a double click makes nothing more. If something is short the card shows it in red, as with any recipe.
 
 **The smelter shows what it is about to burn** as a picture in what the recipe takes: a piece of coal with how many smeltings are left in the fire, or wood when there is no coal. Wood goes on working.
 

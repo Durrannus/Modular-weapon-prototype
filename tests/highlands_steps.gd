@@ -17,6 +17,9 @@ const Spots := preload("res://tests/forest_spots.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
+const Presses := preload("res://tests/presses.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const PARTS := ["table", "pressed", "cave", "built", "coal", "stand", "tub", "oak", "fence", "chest", "forest", "saved"]
 
 var fails := 0
@@ -96,6 +99,15 @@ func _to(kind: String, built := false) -> int:
 	return -1
 
 
+## Its name, and the line beside it if there is one, end before the player's own (two players).
+func _heading(screen: Object) -> void:
+	var board: Rect2 = screen.BOARD
+	var ends: float = board.position.x + 10.0 + Crafted.plate_width(screen.title())
+	if screen._what() != "":
+		ends += 8.0 + Plain.width(screen._what())
+	_check(ends + 4.0 <= board.end.x - 12.0 - Plain.width("PLAYER 2", "caps"), "%s: its heading leaves room for whose board it is (%d)" % [screen.title(), ends])
+
+
 ## Every step has a piece, a name, a price, a picture and one in the snow, on the land and in the hand.
 func _table() -> void:
 	var bad: Array = []
@@ -117,11 +129,27 @@ func _table() -> void:
 	_check(Steps.after("smelter_2") == "" and Steps.after("smelter") == "smelter_2" and Steps.after("chair") == "", "the last step has none after it, and a chair has none")
 
 
+## It was made better with the mouse, which lies where the board's first slip was. What the board points at stays picked
+## until the mouse goes somewhere, and a second press of a double click makes nothing.
+func _mouse_rests(hands: Presses) -> void:
+	var first: int = st.screen.top * 5
+	var at: Vector2 = st.screen.slip_rect(first).get_center()
+	bag.add("wood", 9)
+	await hands.click(at)
+	_check(bag.count("wood") == 9 and str(st.screen.keys()[st.screen.row]) == "wall_oak", "... a double click makes nothing more")
+	await hands.point(at + Vector2(3, 2))
+	_check(str(st.screen.keys()[st.screen.row]) == "wall_oak", "... the hand on the mouse shakes: it still points at the new thing")
+	await hands.point(st.screen.slip_rect(first + 1).get_center())
+	_check(st.screen.row == first + 1 and st.screen.top * 5 == first, "... the mouse goes to another slip: that one is picked")
+	bag.set_data([])
+
+
 ## The ready-made ones by the cave.
 func _cave() -> void:
 	g.loot.forge_twice = false
 	_check(not "up:smelter_2" in st.keys_for("smelter", 0), "before iron nothing speaks of a better smelter")
 	g.loot.forge_twice = true
+	var hands := Presses.new(self)
 	for kind in Stations.KINDS:
 		var id := Steps.id_at(kind, 2)
 		var key := Steps.UP + id
@@ -131,16 +159,24 @@ func _cave() -> void:
 		await _frames(2)
 		_check(st.screen.keys().size() > 0 and str(st.screen.keys()[0]) == key and st.screen.page == st.screen.home, "%s: the better one is the first thing on its board, with nothing in the pack" % kind)
 		_check(st.screen.row == (1 if st.screen.keys().size() > 1 else 0), "... and the cursor is on the thing after it, if there is one")
+		_heading(st.screen)
 		_check(st.screen.mark_of(key)[0] == "need %d" % int(Steps.NEEDS[id].values()[0]) and st.make(0, key, place) != "" and st.id_at(place) == kind, "... it says what is short, and nothing comes of a press")
 		_pay(id)
 		st.screen.row = 0
 		_check(st.make(0, key, -1) != "" and st.make(0, key, place + 1) != "", "... not made anywhere but there")
-		st.screen.confirm()
-		await _frames(2)
+		if kind == "workbench":
+			await _frames(12)
+			await hands.click(st.screen.slip_rect(0).get_center())
+		else:
+			st.screen.confirm()
+			await _frames(2)
 		_check(st.id_at(place) == id and bag.slots.is_empty() and int(st.steps.get(kind, 0)) == 2, "... paid: it is the %s, and what it took is gone" % st.name_of(key))
 		_check(st.screen.is_open and st.screen.step_here() == 2 and not key in st.screen.keys(), "... its board is still open, without that slip")
+		_heading(st.screen)
 		var on := str(st.screen.keys()[st.screen.row])
 		_check(on == {"workbench": "wall_oak", "smelter": "steel_bar"}.get(kind, on) and (kind != "anvil" or st.screen.row == 0 and st.screen.page == 0), "... and points at the first new thing it makes (%s)" % on)
+		if kind == "workbench":
+			await _mouse_rests(hands)
 		st.screen.close()
 		await _frames(3)
 		var sprite = g.land.sprite_of(st._thing_at(place))
@@ -284,6 +320,7 @@ func _stand() -> void:
 	g.brews.use(0)
 	await _frames(2)
 	_check(st.screen.is_open and st.screen.place == place and str(st.screen.keys()[0]) == "up:brewing_stand_2", "its board opens with the better one first")
+	_heading(st.screen)
 	_pay("brewing_stand_2")
 	st.screen.row = 0
 	st.screen.confirm()
@@ -294,6 +331,7 @@ func _stand() -> void:
 	g.brews.use(0)
 	await _frames(2)
 	_check(st.screen.is_open and st.screen.step_here() == 2 and not "up:brewing_stand_2" in st.screen.keys(), "and it still brews")
+	_heading(st.screen)
 	st.screen.close()
 	await _frames(2)
 	_check(g.homes.take_down({"what": "thing", "k": place, "tile": at}, 0) and bag.count("brewing_stand_2") == 1, "taken up, it is the better one in the pack")
