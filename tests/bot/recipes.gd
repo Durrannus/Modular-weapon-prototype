@@ -19,6 +19,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
+const Steps := preload("res://scripts/highlands/station_steps.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -30,6 +31,7 @@ const HUNT := {"rock_hare": ["hide_small", "gut"], "ptarmigan": ["feather"], "go
 var b                            # play.gd
 var sources := {}                # item -> {count, nearest (tiles walked), where (tile), guards: [what], note}
 var timings := {}                # item -> {seconds, got, note}: what the bot really spent getting it
+var stand := -1                  # the brewing stand put up for its later step
 var made: Array = []             # one per recipe: {key, name, station, needs, gives, ok, why}
 var walk_speed := 220.0
 
@@ -332,12 +334,32 @@ static func every_recipe() -> Array:
 	return out
 
 
+## Where a recipe of a later step is made: that station, made better. (-1: anywhere.)
+func _better_place(st, key: String) -> int:
+	var step := int(Stations.recipe(key).get("step", 1))
+	if step < 2:
+		return -1
+	var kind := Stations._place_kind(key)
+	var g = _g()
+	for r in range(2, 14):          # (a brewing stand is only there once it is built)
+		for dx in range(-r, r + 1):
+			if kind == "brew" and st.spot_of(kind).is_empty() and stand < 0 and g.homes.put("brewing_stand", Nav.tile_of(g.players[0].global_position) + Vector2i(dx, r)) == "":
+				stand = Stations.place_of(Nav.tile_of(g.players[0].global_position) + Vector2i(dx, r))
+	var place: int = stand if kind == "brew" else Stations.place_of(st.spot_of(kind)["tile"])
+	if st.step_at(kind, place) < step:
+		st.better(place, Steps.id_at(kind, step))
+	g.players[0].global_position = (Vector2(LandMap.tile(place)) + Vector2(0.5, 1.4)) * TILE      # (it has to be in reach)
+	return place
+
+
 func make_all() -> void:
 	var g = _g()
 	var st = g.stations
 	var bag = g.tools.bag_of(0)
 	var i := 0
-	g.loot.learn(0, "bronze")          # Pip's bronze blueprint (bought from him in a real game)
+	for what in ["bronze", "mossweave", "watering_can", "steel_tools"]:      # (Pip's blueprint, bought from him in a real game; the woodcutter's)
+		g.loot.learn(0, what)
+	g.loot.forge_twice = true
 	for pair in every_recipe():
 		var key: String = pair[1]
 		var r := Stations.recipe(key)
@@ -359,7 +381,7 @@ func make_all() -> void:
 			(g.levels.perks[0] as Array).append(perk)
 			row["learn"] = "perk " + perk
 		var before := _what_is(r)
-		var why: String = st.make(0, key)
+		var why: String = st.make(0, key, _better_place(st, key))
 		if had and not (g.owned[0] as Array).has(str(r["id"])):
 			(g.owned[0] as Array).append(str(r["id"]))
 		var after := _what_is(r)

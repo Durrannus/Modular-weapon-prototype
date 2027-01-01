@@ -37,7 +37,7 @@ const WHAT := {KIND: "a better metal for a part you have"}
 const PAGES := {KIND: ["sword", "bow", "hammer", "staff"]}
 const PAGE_NAMES := {"sword": "Swords", "bow": "Bows", "hammer": "Hammers", "staff": "Staffs"}
 const BREAK := "break:"                      # (no such rows here)
-const STEP := {"copper": 1, "bronze": 2, "iron": 3}     # what a found part's Memory is multiplied by
+const STEP := {"copper": 1, "bronze": 2, "iron": 3, "steel": 4}     # what a found part's Memory is multiplied by
 
 static var MEMORY := {"common": 40, "rare": 80, "epic": 120}
 static var LESS := 0.33                      # with the tongs: this much less of everything
@@ -235,6 +235,10 @@ func opener(_key: String) -> String:
 	return ""
 
 
+func short_of(_key: String, _step: int) -> String:
+	return ""
+
+
 func later(_key: String) -> bool:
 	return false
 
@@ -303,7 +307,7 @@ func text_of(key: String) -> String:
 
 
 ## The smith remakes it: the bars and the Memory are gone, and so is the old part, everywhere it was. "" or why not.
-func make(i: int, key: String) -> String:
+func make(i: int, key: String, _place := -1) -> String:
 	var why := why_not(i, key)
 	if why != "":
 		return why

@@ -79,7 +79,7 @@ func bronze_due(i: int) -> bool:
 static func _is_bronze(build) -> bool:
 	var shot := str(build.arrows)        # (a bow hits with its arrows' metal, a staff with its crystal's)
 	var by: Dictionary = SwingBuild.ARROWS.get(shot, SwingBuild.CRYSTALS.get(shot, SwingBuild.head_part(build.blade)))
-	return str(by.get("metal", "")) in ["bronze", "iron"]
+	return str(by.get("metal", "")) in ["bronze", "iron", "steel"]
 
 
 # --- 3. The pickaxe at the first ore -------------------------------------------------------------

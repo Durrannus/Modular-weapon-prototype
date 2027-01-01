@@ -524,7 +524,7 @@ func _run() -> void:
 
 	# --- Copper and bronze; what the anvil makes -----------------------------------------------------
 	var mt: Dictionary = SwingBuild.METALS
-	_check(mt["wood"] < mt["tin"] and mt["tin"] < mt["copper"] and mt["copper"] < mt["bronze"] and mt["iron"] >= mt["bronze"] * 1.2 and mt["iron"] <= mt["bronze"] * 1.25, "the metals in order: wood, tin, copper, bronze, and iron 20 to 25%% over bronze %s" % [mt])
+	_check(mt["wood"] < mt["tin"] and mt["tin"] < mt["copper"] and mt["copper"] < mt["bronze"] and mt["iron"] >= mt["bronze"] * 1.2 and mt["iron"] <= mt["bronze"] * 1.25 and mt["steel"] >= mt["iron"] * 1.2 and mt["steel"] <= mt["iron"] * 1.25, "the metals in order: wood, tin, copper, bronze, iron 20 to 25%% over bronze and steel as much over iron %s" % [mt])
 	_check(_near(SwingBuild.blade_info("copper_broadsword")["damage"], SwingBuild.blade_info("tin_blade")["damage"] * 1.2) and _near(SwingBuild.blade_info("bronze_broadsword")["damage"], SwingBuild.blade_info("tin_blade")["damage"] * 1.45), "a copper blade hits a fifth harder than the same tin one, a bronze one 45% harder")
 	_check(SwingBuild.hammer_info("bronze_maul")["damage"] > SwingBuild.hammer_info("copper_maul")["damage"] and SwingBuild.hammer_info("copper_maul")["damage"] > SwingBuild.hammer_info("tin_maul")["damage"], "and a bronze one harder again")
 	var parts_bad: Array = []
@@ -540,7 +540,7 @@ func _run() -> void:
 				elif str(pl[1]) in ["head", "grip"] and int(e.get("slots", 0)) != 1:
 					parts_bad.append(id + " (seats)")
 	# (Three heads, a grip and a pommel-type part for each weapon, less the bow's string, plus arrows and a crystal: 21 a metal.)
-	_check(parts_bad.is_empty() and made_n == 84, "the anvil's parts: three heads, one grip and one pommel-type part of each weapon in tin, copper, bronze and iron, plain arrows and a point crystal, each named, said and with one seat (%d) %s" % [made_n, parts_bad])
+	_check(parts_bad.is_empty() and made_n == 105, "the anvil's parts: three heads, one grip and one pommel-type part of each weapon in tin, copper, bronze, iron and steel, plain arrows and a point crystal, each named, said and with one seat (%d) %s" % [made_n, parts_bad])
 	_check(SwingBuild.STRINGS.has("gut_string") and SwingBuild.rarity("gut_string") == "" and float(SwingBuild.part_mods([SwingBuild.STRINGS["gut_string"]]).size()) == 0.0, "a bow's one crafted string is the workbench's gut string, with no bonus")
 	var tin_sw := _stats(["tin_blade", "tin_grip", "tin_knob", [""]])
 	var cop_sw := _stats(["tin_blade", "copper_grip", "copper_knob", [""]])
@@ -599,7 +599,7 @@ func _run() -> void:
 	var bits: Dictionary = SwingBuild.found_bits(rid)
 	_check(rid == "rapier~epic~bronze~4~damage" and bits == {"base": "rapier", "rarity": "epic", "metal": "bronze", "roll": 0.04, "effect": "damage"}, "what was rolled is the id: %s reads back as %s" % [rid, bits])
 	var wrong: Array = []
-	for bad_id in ["rapier~epic~bronze", "rapier~mythic~bronze~0", "rapier~rare~steel~0", "rapier~rare~bronze~x", "claymore~rare~bronze~0",
+	for bad_id in ["rapier~epic~bronze", "rapier~mythic~bronze~0", "rapier~rare~mithril~0", "rapier~rare~bronze~x", "claymore~rare~bronze~0",
 			"rapier~rare~bronze~0~damage", "rapier~epic~bronze~0~grit", "ochre_grip~epic~bronze~0~earth", "slingstone_pommel~epic~bronze~0~crit",
 			"twisted_sinew~epic~bronze~0~arc", "rapier~epic~bronze~0~damage~more"]:
 		if not SwingBuild.found_bits(bad_id).is_empty() or SwingBuild.know(bad_id) or not SwingBuild.part_entry(bad_id).is_empty():

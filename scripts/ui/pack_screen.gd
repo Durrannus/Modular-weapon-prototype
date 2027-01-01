@@ -2058,6 +2058,9 @@ func _draw_sat_prompts(i: int) -> Vector2:
 	var rows := sat_prompts(i)
 	var top := sat_prompts_top(rows.size())
 	var left := sat_prompts_left(rows)
+	var chest := _sat_chest(i) if chest_look(i) else {}
+	if not chest.is_empty() and float(chest["x"]) + float(chest["w"]) - 8.0 > left:      # (a big chest reaches over there: under it)
+		top = maxf(top, float(chest["y"]) + float(chest["h"]) + 4.0)
 	for n in rows.size():
 		foot += Plain.foot(root, Vector2(left, top + float(col[2]) * float(n)), rows[n])
 	return Vector2(left, top + float(col[2]) * float(rows.size()))
@@ -2228,6 +2231,8 @@ func card_of(i: int) -> Dictionary:
 			out["kind"] = "worn on the %s" % Armour.slot_of(id)      # (the row says its defence: the line under its name says where it goes)
 		if not ArmourGifts.row_of(id).is_empty():
 			rows.append(ArmourGifts.row_of(id))
+		if not ArmourGifts.more_of(id).is_empty():
+			rows.append(ArmourGifts.more_of(id))
 	out["rows"] = rows
 	return out
 

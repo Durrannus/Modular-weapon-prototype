@@ -25,7 +25,8 @@ const W := T * 3                  # the window worked in: the tile, and one each
 const H := 100                    # ... from 58 px above the tile to 2 px under it
 const UP := 58
 const INK := [11, 10, 9]
-const LIT := {Pieces.WOOD: [129, 89, 58], Pieces.STONE: [90, 103, 109]}
+const LIT := {Pieces.WOOD: [129, 89, 58], Pieces.STONE: [90, 103, 109], Pieces.OAK: [158, 125, 78]}
+const NAMES := {Pieces.WOOD: "wood", Pieces.STONE: "stone", Pieces.OAK: "oak"}
 
 static var ready := false
 static var tex := {}              # name -> [PackedByteArray RGBA, width, height]
@@ -35,7 +36,7 @@ static var _pics := {}            # a picture of art/build/ -> its texture (made
 static func load_art() -> void:
 	if ready:
 		return
-	for n in ["wood_wall_face", "stone_wall_face", "wood_wall_top", "wood_wall_top_upright", "stone_wall_top"]:
+	for n in ["wood_wall_face", "stone_wall_face", "wood_wall_top", "wood_wall_top_upright", "stone_wall_top", "oak_wall_face", "oak_wall_top", "oak_wall_top_upright"]:
 		var im := Art.image("res://art/build/%s.png" % n)
 		if im == null:
 			return
@@ -50,18 +51,18 @@ static func load_art() -> void:
 static func pic(name: String) -> Texture2D:
 	if _pics.has(name):
 		return _pics[name]
-	var im := Art.image("res://art/build/%s.png" % ("door_front" if name == "door_leaf" else name))
+	var im := Art.image("res://art/build/%s.png" % ("door_front" if name == "door_leaf" else ("oak_door_front" if name == "oak_door_leaf" else name)))
 	var t: Texture2D = null
 	if im != null:
 		im = im.duplicate()
 		im.convert(Image.FORMAT_RGBA8)
-		if name == "door_open_front":
+		if name.ends_with("door_open_front"):
 			for y in im.get_height():
 				for x in range(8, im.get_width()):
 					var c := im.get_pixel(x, y)
 					if c.a > 0.0 and c.r8 + c.g8 + c.b8 < 60:
 						im.set_pixel(x, y, Color(0, 0, 0, 0))
-		if name == "door_leaf":
+		if name.ends_with("door_leaf"):
 			im.flip_x()
 		t = ImageTexture.create_from_image(im)
 	_pics[name] = t
@@ -110,7 +111,7 @@ static func tile_image(walled: Dictionary, x: int, y: int, grass: bool) -> Image
 	for ty in range(y - 1, y + 3):
 		for tx in range(x - 1, x + 2):
 			var c := Pieces.piece(walled, tx, ty)
-			if c < Pieces.WOOD or c > Pieces.DOOR:
+			if c == 0 or c == Pieces.SIDE_DOOR:
 				continue
 			n += 1
 			mats.append(Pieces.mat_of(walled, tx, ty))
@@ -121,9 +122,10 @@ static func tile_image(walled: Dictionary, x: int, y: int, grass: bool) -> Image
 		return null
 	var mat := Pieces.mat_of(walled, x, y)
 	var lit: Array = LIT[mat]
-	var face_t: Array = tex["stone_wall_face" if mat == Pieces.STONE else "wood_wall_face"]
-	var top_t: Array = tex["stone_wall_top" if mat == Pieces.STONE else "wood_wall_top"]
-	var top_up: Array = tex["stone_wall_top" if mat == Pieces.STONE else "wood_wall_top_upright"]
+	var of := str(NAMES[mat])
+	var face_t: Array = tex[of + "_wall_face"]
+	var top_t: Array = tex[of + "_wall_top"]
+	var top_up: Array = tex.get(of + "_wall_top_upright", top_t)
 	var out := PackedByteArray()
 	out.resize(T * (T + FH) * 4)
 	var seen := false

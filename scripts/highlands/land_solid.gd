@@ -161,9 +161,17 @@ func boxes_of(at: Vector2i) -> Array:
 	for t in map.things_in(at.x, at.y):
 		var info := info_of(map, t)
 		if info.has("solid") and info.has("rect"):
-			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
-			out.append(Rect2(Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size))
+			var box := box_of(Vector2(float(t["x"]), float(t["y"])), info)
+			out.append(Rect2(box.get_center(), box.size))
 	return out
+
+
+## What stops you of a thing whose foot is at `foot` (the map's pixels), in the world. ("solid_x": how far to the right of the foot its
+## middle is, for a thing that is wider on one side: the better anvil's tub.)
+static func box_of(foot: Vector2, info: Dictionary) -> Rect2:
+	var solid: Array = info.get("solid", [0, 0])
+	var size := Vector2(float(solid[0]), float(solid[1]))
+	return Rect2((foot + Vector2(float(info.get("solid_x", 0.0)) - size.x * 0.5, -size.y)) * MAP_UNIT, size * MAP_UNIT)
 
 
 ## What the kit says of a thing where it stands: in the snow a thing with a snowy picture of its own has its own box.

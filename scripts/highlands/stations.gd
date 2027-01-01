@@ -68,6 +68,9 @@ const NET_NAME := "stations"         # what their screen may ask of them online 
 const NET_ACTS := ["make", "brew"]
 const Traces := preload("res://scripts/highlands/traces.gd")      # (what the heather a potion takes was touched by)
 const Sim := preload("res://scripts/sim.gd")
+const Solid := preload("res://scripts/highlands/land_solid.gd")
+const Settle := preload("res://scripts/highlands/settle.gd")
+const Steps := preload("res://scripts/highlands/station_steps.gd")     # (a station made better where it stands)
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
@@ -87,6 +90,7 @@ const CLEAR := 40.0              # art pixels from any other thing standing on t
 const NEAR := 8
 const FAR := 14
 const RULE := 2
+const BODY := 16.0               # half as wide as a player
 const REACH := 56.0              # how near (world units) a player stands to use one
 static var LIT := 6.0            # seconds the smelter glows after a bar is made
 
@@ -99,6 +103,7 @@ const RECIPES := {
 		{"key": "copper_bar", "gives": "item", "id": "copper_bar", "n": 1},
 		{"key": "bronze_bar", "gives": "item", "id": "bronze_bar", "n": 2, "learn": "bronze"},
 		{"key": "iron_bar", "gives": "item", "id": "iron_bar", "n": 1, "after": "twice"},
+		{"key": "steel_bar", "gives": "item", "id": "steel_bar", "n": 1, "step": 2},
 	],
 	"workbench": [
 		# (The Hide Pack and the Hide Satchel are sewn by Pip now, in his shop: pips_wares.gd.)
@@ -108,7 +113,7 @@ const RECIPES := {
 		# Version 137, the Bible's goat-hide rug: Pip teaches bronze for it (folk.gd). Shown once he has asked for it.
 		# "One pair, kept and upgraded through the game ... at the workbench": the pair you have, worn or not, becomes these.
 		{"key": "feathered_boots", "gives": "boots", "id": "feathered_boots", "n": 1},
-		{"key": "mossweave_boots", "gives": "item", "id": "mossweave_boots", "n": 1, "learn": "mossweave", "shown": "learned"},      # (woodcutter.gd)
+		{"key": "mossweave_boots", "gives": "item", "id": "mossweave_boots", "n": 1, "learn": "mossweave", "shown": "learned", "step": 2},      # (woodcutter.gd)
 		{"key": "goat_rug", "gives": "item", "id": "goat_rug", "n": 1, "asked": "rug"},
 	],
 	"anvil": [
@@ -133,6 +138,13 @@ const RECIPES := {
 		{"key": "iron_guard_helm", "gives": "item", "id": "iron_guard_helm", "n": 1},
 		{"key": "iron_cuirass", "gives": "item", "id": "iron_cuirass", "n": 1},
 		{"key": "iron_legplates", "gives": "item", "id": "iron_legplates", "n": 1},
+		{"key": "steel_sword_helm", "gives": "item", "id": "steel_sword_helm", "n": 1, "step": 2},
+		{"key": "steel_hammer_helm", "gives": "item", "id": "steel_hammer_helm", "n": 1, "step": 2},
+		{"key": "steel_bow_helm", "gives": "item", "id": "steel_bow_helm", "n": 1, "step": 2},
+		{"key": "steel_staff_helm", "gives": "item", "id": "steel_staff_helm", "n": 1, "step": 2},
+		{"key": "steel_guard_helm", "gives": "item", "id": "steel_guard_helm", "n": 1, "step": 2},
+		{"key": "steel_cuirass", "gives": "item", "id": "steel_cuirass", "n": 1, "step": 2},
+		{"key": "steel_legplates", "gives": "item", "id": "steel_legplates", "n": 1, "step": 2},
 		{"key": "tin_pickaxe", "gives": "tool", "id": "pickaxe", "make": "tin"},
 		{"key": "tin_axe", "gives": "tool", "id": "axe", "make": "tin"},
 		{"key": "copper_pickaxe", "gives": "tool", "id": "pickaxe", "make": "copper"},
@@ -141,6 +153,8 @@ const RECIPES := {
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
 		{"key": "iron_pickaxe", "gives": "tool", "id": "pickaxe", "make": "iron"},
 		{"key": "iron_axe", "gives": "tool", "id": "axe", "make": "iron"},
+		{"key": "steel_pickaxe", "gives": "tool", "id": "pickaxe", "make": "steel", "learn": "steel_tools", "shown": "learned", "step": 2},      # (steel_lesson.gd)
+		{"key": "steel_axe", "gives": "tool", "id": "axe", "make": "steel", "learn": "steel_tools", "shown": "learned", "step": 2},
 		{"key": "watering_can", "gives": "item", "id": "watering_can", "n": 1, "learn": "watering_can", "shown": "learned"},      # (woodcutter.gd; what is done with it: farm.gd)
 	],
 	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
@@ -163,6 +177,12 @@ const RECIPES := {
 		{"key": "chest", "gives": "item", "id": "chest", "n": 1},
 		{"key": "brewing_stand", "gives": "item", "id": "brewing_stand", "n": 1},
 		{"key": "well", "gives": "item", "id": "well", "n": 1},
+		# ("step": only at the better one, station_steps.gd)
+		{"key": "wall_oak", "gives": "item", "id": "wall_oak", "n": 4, "step": 2},
+		{"key": "door_oak", "gives": "item", "id": "door_oak", "n": 1, "step": 2},
+		{"key": "fence_oak", "gives": "item", "id": "fence_oak", "n": 4, "step": 2},
+		{"key": "gate_oak", "gives": "item", "id": "gate_oak", "n": 1, "step": 2},
+		{"key": "chest_oak", "gives": "item", "id": "chest_oak", "n": 1, "step": 2},
 	],
 	"hand": [
 		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
@@ -174,12 +194,14 @@ const RECIPES := {
 		{"key": "ironhide", "gives": "item", "id": "ironhide", "n": 1},
 		{"key": "mending", "gives": "item", "id": "mending", "n": 1},
 		{"key": "night_eye", "gives": "item", "id": "night_eye", "n": 1},
+		{"key": "poison_cure", "gives": "item", "id": "poison_cure", "n": 1, "step": 2},      # (as the herbalist's)
 	],
 }
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
 static var NEEDS := {
 	# (Base building: the smelter burns wood, a piece for each smelting. The Bible's "Crafting": wood as its fuel.)
 	"tin_bar": {"tin_ore": 2, "wood": 1}, "copper_bar": {"copper_ore": 2, "wood": 1}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1, "wood": 1}, "iron_bar": {"iron_ore": 2, "wood": 1},
+	"steel_bar": {"iron_bar": 1, "coal": 2},      # (the coal that goes into it burns too: no other fuel)
 	"wall_wood": {"wood": 2}, "wall_stone": {"stone": 4}, "floor_plank": {"wood": 1}, "floor_stone": {"stone": 2}, "door_wood": {"wood": 6},
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
@@ -198,14 +220,23 @@ static var NEEDS := {
 	"iron_bow_helm": {"iron_bar": 4, "hide_large": 1}, "iron_staff_helm": {"iron_bar": 4, "hide_large": 1},
 	"iron_guard_helm": {"iron_bar": 4, "goat_horn": 1},
 	"iron_cuirass": {"iron_bar": 6, "goat_horn": 1}, "iron_legplates": {"iron_bar": 4, "goat_horn": 1},
+	# (Steel: the same again.)
+	"steel_sword_helm": {"steel_bar": 4, "goat_horn": 1}, "steel_hammer_helm": {"steel_bar": 4, "goat_horn": 1},
+	"steel_bow_helm": {"steel_bar": 4, "hide_large": 1}, "steel_staff_helm": {"steel_bar": 4, "hide_large": 1},
+	"steel_guard_helm": {"steel_bar": 4, "goat_horn": 1},
+	"steel_cuirass": {"steel_bar": 6, "goat_horn": 1}, "steel_legplates": {"steel_bar": 4, "goat_horn": 1},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
 	"iron_pickaxe": {"iron_bar": 2, "oak_wood": 1}, "iron_axe": {"iron_bar": 2, "oak_wood": 1},      # (oak: the Overseer's, 31 December)
+	"steel_pickaxe": {"steel_bar": 2, "oak_wood": 1}, "steel_axe": {"steel_bar": 2, "oak_wood": 1},      # (Darren, 31 December: "just keep as now")
 	"watering_can": {"iron_bar": 2, "oak_wood": 1},      # (the Bible's, 31 December)
+	"wall_oak": {"oak_wood": 2, "iron_bar": 1}, "door_oak": {"oak_wood": 4, "iron_bar": 1}, "fence_oak": {"oak_wood": 2}, "gate_oak": {"oak_wood": 3},
+	"chest_oak": {"oak_wood": 8, "iron_bar": 2},      # (Claude's: as the wooden ones, in oak, bound in iron)
 	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
 	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
 	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
+	"poison_cure": {"water_bottle": 1, "bog_myrtle": 2, "coltsfoot": 1},      # (Claude's: forest plants, no heather)
 }
 ## The anvil's pages (version 103): "" is its armour and tools (and breaking armour down); the rest are weapon parts in
 ## every metal, by what they are (`made_keys`). Other stations have one page.
@@ -220,7 +251,7 @@ static var PART_NEEDS := {
 	"grip": {"bar": 1, "wood": 1}, "butt": {"bar": 1},
 }
 
-## What an iron part takes in place of it (Claude's: as the iron tools).
+## What an iron or a steel part takes in place of it (Claude's: as their tools).
 const OF_THE_FOREST := {"wood": "oak_wood"}
 
 ## What a locked recipe waits for, by what it needs taught (version 137: Pip teaches bronze for a goat-hide rug).
@@ -230,9 +261,12 @@ const AFTER := {"twice": "Not until the forge has Rattlecrown's Twice thread."}
 ## And the thing that opens it: its picture stands first on the card in what the recipe takes, "0 / 1", so it is seen and not only read
 ## (Darren, 31 December: "Make all these new systems intuitive").
 const OPENS := {"twice": "twice_thread"}
+const COAL := "coal"
+const COAL_FROM := 2              # the smelter's step from which it burns coal
+static var COAL_LASTS := 4        # how many smeltings a piece of coal lasts (a piece of wood: one)
 ## A metal of a later biome, and what is done in the world before anybody goes there. Until then a station does not count
 ## its recipes among the ones still to be found ("9 more"), and the smith says nothing of it (reforge.gd).
-const LATER := {"iron": "twice"}
+const LATER := {"iron": "twice", "steel": "twice"}
 static var SCRAP_BARS := 1        # tin bars a piece of scrap armour breaks down into (it was never made from bars)
 const BREAK := "break:"           # a break-down row's key: "break:tin_mail"
 
@@ -246,6 +280,8 @@ var spots: Array = []             # [{kind, tile: Vector2i, foot: Vector2 (art p
 var screen                        # station_screen.gd
 var clock := 0.0
 var lit_until := -1.0             # the smelter glows until then
+var steps := {}                   # a ready-made station by the cave -> the step it stands at, from 2 up (one that was built is its own piece)
+var fires := {}                   # a station's place (`place_of`) -> how many smeltings the coal in it still lasts
 var last_made := {}               # a player -> the last thing they made, by its whole name (what became of a toadstool's trace)
 
 
@@ -363,20 +399,57 @@ func _ready() -> void:
 
 
 ## Each station can be used from where you stand beside it.
-func setup(where: Array) -> void:
+func setup(where: Array, kept = null) -> void:
 	spots = where
+	for s in spots:
+		if int(s.get("step", 1)) > 1:
+			steps[str(s["kind"])] = int(s["step"])
+	set_world_data(kept)
 	if game == null or not ("interactables" in game):
 		return
 	for s in spots:
 		var kind := str(s["kind"])
-		var info: Dictionary = Painter.things[kind]
+		var info: Dictionary = Painter.things[str(s["thing"]["n"])]
+		var place := place_of(s["tile"])
 		var foot: Vector2 = s["foot"]
 		game.interactables.append({"at": foot * UNIT - Vector2(0, 6), "radius": REACH, "lift": float(info["rect"][3]) * UNIT + 12.0,
-			"text": "Use the " + str(NAMES[kind]).to_lower(), "can": func(_i): return Net.online() or not screen.is_open, "use": func(i): open(i, kind)})
+			"text": "Use the " + str(NAMES[kind]).to_lower(), "can": func(_i): return Net.online() or not screen.is_open, "use": func(i): open(i, kind, place)})
 
 
-func open(i: int, kind: String) -> void:
-	screen.open(i, kind)
+func open(i: int, kind: String, place := -1) -> void:
+	screen.open(i, kind, place)
+
+
+## A station's place on the land, as one number: what it is told apart by from the others of its kind.
+static func place_of(tile: Vector2i) -> int:
+	return LandMap.key(tile.x, tile.y)
+
+
+## The station that stands there, by its whole name ("smelter_2"), or "" if no station does.
+func id_at(place: int) -> String:
+	for s in spots:
+		if place_of(s["tile"]) == place:
+			return str(s["thing"]["n"])
+	if place < 0 or game == null or not "homes" in game or game.homes == null:
+		return ""
+	if game.homes.benches.has(place):
+		return str(game.homes.benches[place]["kind"])
+	var id := str((game.homes.things.get(place, {}) as Dictionary).get("id", ""))
+	return id if Steps.step_of(id) > 0 else ""
+
+
+## The step a station of this kind stands at there (1 where none is named, and for what is made by hand).
+func step_at(kind: String, place: int) -> int:
+	var id := id_at(place)
+	return Steps.step_of(id) if Steps.kind_of(id) == kind else 1
+
+
+## Can player i reach the station that stands there?
+func _beside(i: int, place: int) -> bool:
+	if i < 0 or i >= players.size() or not is_instance_valid(players[i]):
+		return true
+	var at := (Vector2(LandMap.tile(place)) + Vector2(0.5, 0.6)) * float(LandMap.TILE_PX) * UNIT
+	return (players[i].global_position as Vector2).distance_to(at) < REACH * 2.0
 
 
 func _process(delta: float) -> void:
@@ -385,16 +458,23 @@ func _process(delta: float) -> void:
 	for s in spots:
 		if str(s["kind"]) != "smelter" or land == null:
 			continue
+		var cold := str(s["thing"]["n"])
 		var sprite: Sprite2D = land.sprite_of(s["thing"])
-		if sprite == null or not Painter.things.has("smelter_lit"):
+		if sprite == null or not Painter.things.has(lit_name(cold)):
 			continue
-		var want: String = "smelter_lit" if working() else "smelter"
-		if str(sprite.get_meta("shown", "smelter")) != want:
-			sprite.texture = land.thing_texture(want)
+		var lit := working() or int(fires.get(place_of(s["tile"]), 0)) > 0       # (coal goes on burning)
+		var want := lit_name(cold) if lit else cold
+		if str(sprite.get_meta("shown", cold)) != want:
+			sprite.texture = land.thing_texture(want, 0, sprite.has_meta("snow"))
 			sprite.set_meta("shown", want)
 			# (version 129, batch 3: the painted fire is a light of its own, so the dark does not dim it while it burns)
-			sprite.set_meta("glows", want == "smelter_lit")
-			sprite.modulate = Color.WHITE if want == "smelter_lit" else land.light_at(sprite.position + Vector2(0, land.SORT_BIAS))
+			sprite.set_meta("glows", lit)
+			sprite.modulate = Color.WHITE if lit else land.light_at(sprite.position + Vector2(0, land.SORT_BIAS))
+
+
+## A smelter with its fire lit: "smelter_2" -> "smelter_lit_2".
+static func lit_name(id: String) -> String:
+	return id.replace("smelter", "smelter_lit")
 
 
 ## Is the smelter glowing (a bar was made in the last LIT seconds)?
@@ -435,17 +515,19 @@ static func _add_made(id: String, page: String, metal: String) -> void:
 	var r := {"key": id, "gives": "part", "id": id, "page": page, "metal": metal}
 	if metal == "bronze":
 		r["learn"] = "bronze"
+	elif metal == "steel":
+		r["step"] = 2                # (at the better anvil)
 	_made[id] = r
 
 
 ## The keys one of the anvil's weapon pages lists, top first: tin, then copper, then bronze, each in the order of
-## its types.
-static func made_keys(page: String) -> Array:
+## its types. `step`: only what an anvil of that step makes.
+static func made_keys(page: String, step := 99) -> Array:
 	var out: Array = []
 	for metal in SwingBuild.CRAFT_METALS:
 		for id in made_recipes():
 			var r: Dictionary = _made[id]
-			if str(r["page"]) == page and str(r["metal"]) == metal:
+			if str(r["page"]) == page and str(r["metal"]) == metal and int(r.get("step", 1)) <= step:
 				out.append(id)
 	return out
 
@@ -453,6 +535,8 @@ static func made_keys(page: String) -> Array:
 static func recipe(key: String) -> Dictionary:
 	if made_recipes().has(key):
 		return _made[key]
+	if key.begins_with(Steps.UP):
+		return Steps.recipe(key)
 	if key.begins_with(BREAK) and Armour.has(key.trim_prefix(BREAK)):
 		var id := key.trim_prefix(BREAK)
 		return {"key": key, "gives": "bars", "id": id, "bar": bars_of(id)[0], "n": bars_of(id)[1]}
@@ -466,12 +550,14 @@ static func recipe(key: String) -> Dictionary:
 static func needs_of(key: String) -> Dictionary:
 	if key.begins_with(BREAK):
 		return {key.trim_prefix(BREAK): 1}
+	if key.begins_with(Steps.UP):
+		return Steps.NEEDS.get(key.trim_prefix(Steps.UP), {})
 	if made_recipes().has(key):
 		var r: Dictionary = _made[key]
 		var out := {}
 		var want: Dictionary = PART_NEEDS.get(str(r.get("needs", r["page"])), {})
 		for item in want:
-			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(OF_THE_FOREST.get(str(item), item)) if str(r["metal"]) == "iron" else str(item)] = int(want[item])
+			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(OF_THE_FOREST.get(str(item), item)) if LATER.has(str(r["metal"])) else str(item)] = int(want[item])
 		return out
 	return NEEDS.get(key, {})
 
@@ -487,6 +573,21 @@ static func brew_needs(key: String, mix: Array) -> Dictionary:
 			continue
 		for h in mix:
 			out[h] = int(out.get(h, 0)) + 1
+	return out
+
+
+## The same at a station that stands somewhere. A smelter that burns coal takes a piece in place of the wood, and none
+## while the last one still burns; with no coal about it burns wood as it always did.
+func needs_at(i: int, key: String, mix: Array = [], place := -1) -> Dictionary:
+	var out := brew_needs(key, mix)
+	if place < 0 or not out.has("wood") or _station_of(key) != "smelter" or step_at("smelter", place) < COAL_FROM:
+		return out
+	out = out.duplicate()
+	if int(fires.get(place, 0)) > 0:
+		out.erase("wood")
+	elif tools != null and (have(i, COAL) > 0 or have(i, "wood") < int(out["wood"])):
+		out.erase("wood")
+		out[COAL] = 1
 	return out
 
 
@@ -525,14 +626,15 @@ static func bars_of(id: String) -> Array:
 
 ## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
 ## kind of armour in their inventory (in the order armour.gd lists the pieces).
-func keys_for(kind: String, i: int, page := "") -> Array:
-	var out := all_keys(kind, i, page)
+## `step`: what the station stands at (station_steps.gd): one that was made better makes more, and the next step is first.
+func keys_for(kind: String, i: int, page := "", step := 1) -> Array:
+	var out := all_keys(kind, i, page, step)
 	if tools == null or i < 0:
 		return out
 	# (Only what player i has held everything for: near_chests.gd.)
 	var bag: Bag = tools.bag_of(i)
 	var near := chests_by(i)
-	return out.filter(func(key): return recipe(key).has("asked") or recipe(key).has("shown") or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
+	return out.filter(func(key): return recipe(key).has("asked") or recipe(key).has("shown") or key.begins_with(Steps.UP) or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
 
 
 func _loot():
@@ -551,11 +653,11 @@ func have(i: int, item: String) -> int:
 
 
 ## What making it would take out of the chests nearby: {item: how many}.
-func from_chests(i: int, key: String, mix: Array = []) -> Dictionary:
+func from_chests(i: int, key: String, mix: Array = [], place := -1) -> Dictionary:
 	var out := {}
 	if key.begins_with(BREAK) or tools == null:
 		return out
-	var needs := brew_needs(key, mix)
+	var needs := needs_at(i, key, mix, place)
 	for item in needs:
 		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))) - (1 if gear != null and Wares.is_boots(str(item)) and str(gear.boots_of(i)) == str(item) else 0), Near.inside(_loot(), chests_by(i), str(item)))
 		if more > 0:
@@ -563,15 +665,23 @@ func from_chests(i: int, key: String, mix: Array = []) -> Dictionary:
 	return out
 
 
+## The slip of the station made better than one of this kind at this step, "" if there is none (yet).
+func up_of(kind: String, step: int) -> String:
+	var next := Steps.after(Steps.id_at(kind, step)) if Steps.STEPS.has(kind) else ""
+	return Steps.UP + next if next != "" and not later(Steps.UP + next) else ""
+
+
 ## Every row, whether player i has held what it takes or not.
-func all_keys(kind: String, i: int, page := "") -> Array:
+func all_keys(kind: String, i: int, page := "", step := 1) -> Array:
+	var up := up_of(kind, step) if page == "" else ""
+	var first: Array = [up] if up != "" else []
 	if RECIPES.has(page):
 		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
 	elif page != "":
-		return made_keys(page)
-	var out: Array = []
+		return made_keys(page, step)
+	var out: Array = first
 	for r in RECIPES.get(kind, []):
-		if r.has("asked") and not _asked_for(str(r["asked"])) or r.has("shown") and not knows(i, str(r["key"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
+		if int(r.get("step", 1)) > step and not (r.has("learn") and knows(i, str(r["key"]))) or r.has("asked") and not _asked_for(str(r["asked"])) or r.has("shown") and not knows(i, str(r["key"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
 			continue
 		out.append(str(r["key"]))
 	if kind == "anvil" and tools != null and i >= 0:
@@ -593,6 +703,11 @@ func _asked_for(what: String) -> bool:
 	if folk == null or what != "rug":
 		return false
 	return folk.found.has("rug_asked") and not folk.found.has("rug")
+
+
+## The station itself was made better: what the new one is called.
+static func _step_name(id: String) -> String:
+	return Steps.name_of(id, str(NAMES[Steps.kind_of(id)]))
 
 
 ## The station a thing is made at, in words ("" if none makes it).
@@ -620,6 +735,13 @@ func waits(key: String) -> String:
 ## The thing that opens what still waits ("" for nothing, or once it is done), for its picture on the card.
 func opener(key: String) -> String:
 	return str(OPENS[str(recipe(key)["after"])]) if waits(key) != "" else ""
+
+
+## The better station a recipe waits for, at one of this step ("" for none). Only what somebody has taught you shows before you have that
+## station (`all_keys`): so nobody looks for it in vain, and the card has that station's picture first in what it takes.
+func short_of(key: String, step: int) -> String:
+	var r := recipe(key)
+	return Steps.id_at(_place_kind(key), int(r["step"])) if int(r.get("step", 1)) > step and str(r["gives"]) != "station" else ""
 
 
 ## Has this been done in the world? "twice": its forge has Rattlecrown's rings (loot.gd). The forest's test yard, which
@@ -672,6 +794,8 @@ static func part_icon(id: String) -> Texture2D:
 func name_of(key: String) -> String:
 	var r := recipe(key)
 	match str(r.get("gives", "")):
+		"station":
+			return _step_name(str(r["id"]))
 		"field_anvil":
 			return "Field Anvil"
 		"part":
@@ -692,6 +816,8 @@ func text_of(key: String) -> String:
 	var r := recipe(key)
 	var id := str(r.get("id", ""))
 	match str(r.get("gives", "")):
+		"station":
+			return "It keeps what it makes. %s" % str(Steps.row(id)["more"])
 		"field_anvil":
 			return "Anyone can change parts and runes at it. Setting it up again moves it."
 		"part":
@@ -753,13 +879,17 @@ func has_it(i: int, key: String) -> bool:
 	return false
 
 
-## Why player i cannot make it now ("" if they can).
-func why_not(i: int, key: String, mix: Array = []) -> String:
+## Why player i cannot make it now ("" if they can), at the station that stands at `place` (-1: a plain one).
+func why_not(i: int, key: String, mix: Array = [], place := -1) -> String:
 	var r := recipe(key)
 	if r.is_empty() or tools == null:
 		return "That cannot be made here."
 	if r.has("perk"):
 		return _delver().why_no_anvil(i) if _delver() != null else "That cannot be made here."
+	if (str(r["gives"]) == "station" or int(r.get("step", 1)) > 1) and not _beside(i, place) or str(r["gives"]) == "station" and Steps.after(id_at(place)) != str(r["id"]):
+		return "That cannot be made here."
+	if short_of(key, step_at(_place_kind(key), place)) != "":
+		return "You need a better %s first." % str(NAMES[_place_kind(key)]).to_lower()
 	if has_it(i, key):
 		if str(r["gives"]) == "part" and not (game.owned[i] is Array):
 			return "This character can use every part already."
@@ -769,7 +899,7 @@ func why_not(i: int, key: String, mix: Array = []) -> String:
 	if waits(key) != "":
 		return waits(key)
 	var bag: Bag = tools.bag_of(i)
-	var needs := brew_needs(key, mix)
+	var needs := needs_at(i, key, mix, place)
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
 		return "Not in your inventory. Take a worn one off first."
 	for item in needs:
@@ -799,26 +929,26 @@ func _on_feet(i: int, r: Dictionary, needs: Dictionary) -> bool:
 
 ## Player i makes one: what it takes comes out of their inventory and what it makes is theirs. "" if it was made,
 ## otherwise why not (and nothing changes).
-func make(i: int, key: String) -> String:
-	return _make(i, key, [])
+func make(i: int, key: String, place := -1) -> String:
+	return _make(i, key, [], place)
 
 
 ## The same for a potion, with these two heathers in it. A toadstool's trace turns into another's as it brews.
-func brew(i: int, key: String, mix: Array) -> String:
+func brew(i: int, key: String, mix: Array, place := -1) -> String:
 	if not key in Traces.POTIONS or mix.size() != Traces.PLACES or mix.any(func(h): return not h is String or Traces.base(h) != Traces.HEATHER or not Traces.makes_sense(h)):
 		return "That cannot be made here."
-	return _make(i, key, mix)
+	return _make(i, key, mix, place)
 
 
-func _make(i: int, key: String, mix: Array) -> String:
-	var why := why_not(i, key, mix)
+func _make(i: int, key: String, mix: Array, place: int) -> String:
+	var why := why_not(i, key, mix, place)
 	if why != "":
 		return why
 	var r := recipe(key)
 	if r.has("perk"):
 		return _delver().set_up(i)
 	var bag: Bag = tools.bag_of(i)
-	var needs := brew_needs(key, mix)
+	var needs := needs_at(i, key, mix, place)
 	var near := chests_by(i)
 	var worn := _on_feet(i, r, needs)
 	for item in needs:
@@ -847,12 +977,112 @@ func _make(i: int, key: String, mix: Array) -> String:
 			tools.give_tool(i, id, str(r["make"]))
 		"bars":
 			bag.add(str(r["bar"]), int(r["n"]))
+		"station":
+			better(place, id)
+	if _station_of(key) == "smelter" and int(needs_of(key).get("wood", 0)) > 0 and step_at("smelter", place) >= COAL_FROM and not needs.has("wood"):
+		fires[place] = (int(COAL_LASTS) if needs.has(COAL) else int(fires.get(place, 0))) - 1
+		if int(fires[place]) <= 0:
+			fires.erase(place)
 	if spot_of(_station_of(key)).get("kind", "") == "smelter":
 		lit_until = clock + float(LIT)
 	return ""
 
 
+## The kind of station a recipe is made at (the workbench's pages are the workbench's).
+static func _place_kind(key: String) -> String:
+	var kind := _station_of(key)
+	return "workbench" if kind == "build" else kind
+
+
+## The station that stands at `place` becomes `id`, where it stands: its picture, what stops you, and what it makes.
+func better(place: int, id: String) -> void:
+	var homes = game.homes if game != null and "homes" in game else null
+	var foot := Vector2.ZERO
+	for s in spots:
+		if place_of(s["tile"]) != place:
+			continue
+		var was: Dictionary = s["thing"]
+		foot = s["foot"]
+		map.things.erase(was)
+		LandMap._take_out(map._things_by_chunk, LandMap.chunk_of(int(was["x"]), int(was["y"])), was)
+		s["thing"] = was.duplicate()       # (a new one: a painting thread may be reading the old)
+		s["thing"]["n"] = id
+		s["step"] = Steps.step_of(id)
+		map.stamp_thing(s["thing"])
+		if bool(s.get("built", false)) and homes != null:
+			homes.benches[place]["kind"] = id
+			homes.benches[place]["thing"] = s["thing"]
+		else:
+			steps[Steps.kind_of(id)] = Steps.step_of(id)
+		if homes != null:
+			homes._station_changed(s["tile"], foot)
+		elif land != null:
+			land.things_changed(foot)
+			land.changed(s["tile"])
+	if foot == Vector2.ZERO and homes != null:
+		homes.better(place, id)
+	else:
+		_stand_aside(foot, id)
+		if land != null:
+			Settle.down(land.sprite_of(_thing_at(place)), [foot * UNIT], tools)
+
+
+func _thing_at(place: int) -> Dictionary:
+	for s in spots:
+		if place_of(s["tile"]) == place:
+			return s["thing"]
+	return {}
+
+
+## Whoever stands where the better station is wider than the old one (the anvil's tub) is put just below it, so nobody
+## is shut in. (Nothing built can be there: a station has three tiles to itself, and none reaches past them.)
+func _stand_aside(foot: Vector2, id: String) -> void:
+	var box: Rect2 = Solid.box_of(foot, Painter.things.get(id, {}))
+	for p in players:
+		if is_instance_valid(p) and box.grow(BODY).has_point(p.global_position):
+			p.global_position.y = box.end.y + BODY
+
+
+# --- What the world remembers -------------------------------------------------------------
+
+## The ready-made stations' steps, and the coal still burning.
+func world_data() -> Dictionary:
+	var burning: Array = []
+	for place in fires:
+		var t := LandMap.tile(int(place))
+		burning.append([t.x, t.y, int(fires[place])])
+	return {"station_steps": {"steps": steps.duplicate(), "fires": burning}}
+
+
+## `d`: what a save has of it. Fires whose smelter is gone (the land was laid out again) are out.
+func set_world_data(d) -> void:
+	fires = {}
+	if d is Dictionary and d.get("fires") is Array:
+		for r in d["fires"]:
+			if r is Array and r.size() == 3 and int(r[2]) > 0 and step_at("smelter", LandMap.key(int(r[0]), int(r[1]))) >= COAL_FROM:
+				fires[LandMap.key(int(r[0]), int(r[1]))] = int(r[2])
+
+
+## What both computers must agree on.
+func net_state() -> Array:
+	return [steps, fires]
+
+
+## The ready-made stations stand again at the step they had, before the land is painted. `d`: as `world_data` gave it.
+static func restep(where: Array, d) -> Array:
+	if not d is Dictionary or not d.get("steps") is Dictionary:
+		return where
+	for s in where:
+		var step := int(d["steps"].get(str(s["kind"]), 1))
+		if step > 1:
+			s["thing"]["n"] = Steps.id_at(str(s["kind"]), step)
+			s["step"] = Steps.step_of(str(s["thing"]["n"]))
+	return where
+
+
 static func _station_of(key: String) -> String:
+	if key.begins_with(Steps.UP):
+		return Steps.kind_of(key.trim_prefix(Steps.UP))
 	if key.begins_with(BREAK) or made_recipes().has(key):
 		return "anvil"
 	for kind in RECIPES:

@@ -15,6 +15,7 @@ extends RefCounted
 const Art := preload("res://scripts/art.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Glint := preload("res://scripts/fx/glint.gd")
+const SteelHelms := preload("res://scripts/highlands/steel_helms.gd")
 
 static var OTHERS := 0.34             # each further enemy a swing hits, against the first
 static var FOCUS_HITS := 14.0         # a broadsword's hits to fill it
@@ -97,7 +98,7 @@ func landed(hits: Array) -> void:
 			if not is_instance_valid(e) or e.dead or e.is_boss():
 				continue
 			var was := float(e.stun_time)
-			e.apply_stun(FORCE_STUN)
+			e.apply_stun(FORCE_STUN * SteelHelms.stun(p))
 			if float(e.stun_time) > was:
 				_spend(e)
 				return

@@ -20,6 +20,7 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
+const SteelLesson := preload("res://scripts/forest/steel_lesson.gd")
 const TILE := 32.0
 const LANDS := [1, 2, 3, 7, 77, 412]
 
@@ -432,15 +433,49 @@ func _his_tick() -> void:
 func _makes() -> void:
 	var needs: Dictionary = g.stations.needs_of("mossweave_boots")
 	check("made from hide, moor moss and bog myrtle (%s)" % [needs], needs.keys().all(func(id): return Bag.name_of(id) != "") and needs.size() == 3)
-	check("not without them", g.stations.make(0, "mossweave_boots") != "")
+	var up := false      # (this land has none by the cave: one is put up)
+	for r in range(2, 14):
+		for dx in range(-r, r + 1):
+			up = up or g.homes.put("workbench", Vector2i((p.global_position / TILE).floor()) + Vector2i(dx, r)) == ""
+	await _frames(3)
+	var spot: Dictionary = g.stations.spot_of("workbench")
+	var bench: int = g.stations.place_of(spot["tile"])
+	var stood: Vector2 = p.global_position
+	p.global_position = (spot["foot"] as Vector2) * Art.PIXEL + Vector2(0, 26)
+	g.stations.screen.kind = "workbench"
+	g.stations.screen.place = bench
+	var plain: Array = g.stations.screen.card_of("mossweave_boots")["needs"]
+	check("a plain workbench shows them with the better one's picture first (%s)" % [plain], plain[0] == ["workbench_2", 1] and plain.size() == 4 and g.stations.screen.mark_of("mossweave_boots")[0] == "not here"
+		and g.stations.make(0, "mossweave_boots", bench) == "You need a better workbench first.")
+	g.stations.better(bench, "workbench_2")
+	check("not without them", g.stations.make(0, "mossweave_boots", bench) != "")
 	for id in needs:
 		g.tools.bag_of(0).add(id, needs[id])
-	check("with them, a pair is made", g.stations.make(0, "mossweave_boots") == "" and g.tools.bag_of(0).count("mossweave_boots") == 1)
+	check("with them, a pair is made", g.stations.make(0, "mossweave_boots", bench) == "" and g.tools.bag_of(0).count("mossweave_boots") == 1)
+	await _shows_steel()
+	p.global_position = stood
 	check("worn, they are the pair on your feet, and you are no faster", g.gear.boots_on(0, "mossweave_boots") and g.gear.boots_of(0) == "mossweave_boots" and is_equal_approx(g.gear.pace(p), 1.0))
 	var purse: Dictionary = g.loot.purse_data(0)
 	g.loot.purses[0].learned = []
 	g.loot.set_purse_data(0, purse)
 	check("what he taught is in the character's save", g.loot.knows(0, "mossweave") and g.loot.knows(0, "watering_can"))
+
+
+## Steel tools are his to teach: with the first steel bar in your pack he does it as you talk to him, and gives it back.
+func _shows_steel() -> void:
+	his.talk(0)
+	check("without a steel bar he only opens his shop", his.shop.is_open and not g.loot.knows(0, "steel_axe") and not his.kept.has("steel"))
+	his.shop.close()
+	await _frames(5)
+	g.tools.bag_of(0).add("steel_bar", 1)
+	his.talk(0)
+	check("with one he shows how steel tools are made, and gives it back", (await _hear()) == SteelLesson.SAYS and g.loot.knows(0, "steel_tools") and g.loot.said == SteelLesson.TAUGHT and g.tools.bag_of(0).count("steel_bar") == 1 and his.kept.has("steel"))
+	g.tools.bag_of(0).take("steel_bar", 1)
+	check("the anvil lists them, before it is a better one", g.stations.keys_for("anvil", 0).has("steel_axe") and g.stations.short_of("steel_axe", 1) == "anvil_2")
+	his.talk(0)
+	check("after that it is his shop again", his.shop.is_open)
+	his.shop.close()
+	await _frames(5)
 
 
 ## A world opened again with him in his room, and Pip without one: Pip does not take it.

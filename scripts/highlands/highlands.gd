@@ -390,7 +390,7 @@ func lay_land() -> void:
 		var keep: Array = chest_tiles.duplicate()
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
-		station_spots = Stations.stamp(map, keep, station_rule)
+		station_spots = Stations.restep(Stations.stamp(map, keep, station_rule), null if new_world else world_save.get("station_steps"))
 	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging.
 	var spoken: Array = chest_tiles.duplicate()          # (every tile that is somebody's, for whoever comes after)
 	Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
@@ -1064,7 +1064,7 @@ func _ready() -> void:
 	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Use the forge",
 		"words": func(i): return forge_words(i), "can": func(_i): return true, "use": func(i): _use_forge(i)})
 	if stations != null:
-		stations.setup(station_spots)
+		stations.setup(station_spots, null if new_world else world_save.get("station_steps"))
 	# The keepers' finds (version 110): the Wider thread at the Watchpost, the Split thread in the Old Quarry's cut, the
 	# Shale Limbs in Echo Gorge.
 	finds = Finds.new()
@@ -1589,6 +1589,8 @@ func _world_now() -> Dictionary:
 	if farm != null:
 		world_save["farm"] = farm.data()
 	world_save.merge(delver.world_data(), true)
+	if stations != null:
+		world_save.merge(stations.world_data(), true)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)

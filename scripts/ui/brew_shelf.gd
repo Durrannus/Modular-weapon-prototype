@@ -78,6 +78,11 @@ func whole(id: String) -> String:
 	return screen.stations.brewed(id, mix) if screen.kind == "brew" and id in Traces.POTIONS else id
 
 
+## The heather that goes into a recipe: none into what is no potion of the moor's (the better stand's poison cure), nor into a better stand.
+func into(key: String) -> Array:
+	return mix if screen.kind == "brew" and key in Traces.POTIONS else []
+
+
 ## What it does besides, in lines ([] plain). What a good pair does more is not told: the bottle glints.
 func says() -> Array:
 	return Traces.lines(Traces.plants(whole(Traces.POTIONS[0])), false)

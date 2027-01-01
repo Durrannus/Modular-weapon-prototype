@@ -41,6 +41,7 @@ const Taught := preload("res://scripts/highlands/taught.gd")     # (tips taught 
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const PartStats := preload("res://scripts/ui/part_stats.gd")
+const Steps := preload("res://scripts/highlands/station_steps.gd")
 const Shelf := preload("res://scripts/ui/brew_shelf.gd")          # (the brewing stand's: which heather goes in)
 
 const SCREEN := Vector2(640, 360)
@@ -62,6 +63,7 @@ const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "br
 var stations                  # scripts/highlands/stations.gd
 var who := 0                  # the player who has the screen
 var kind := "smelter"         # whose screen it is
+var place := -1               # which one it is: where it stands (stations.gd `place_of`; -1: none in particular)
 var is_open := false
 var row := 0
 var note := ""                # a line of news (what a press did, or why it did nothing)
@@ -72,6 +74,7 @@ var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
 var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot)
 var top := 0                  # a long page: the first row of slips shown (`row` is the picked slip, counted along the rows)
+var home := 0                 # the page it opened at
 var column := 0               # the column the cursor keeps to when it goes up and down past a short row
 var note_bad := false         # the news is why nothing happened (red), not what was made (green)
 var page := 0                 # which of the station's pages is shown (version 103: the anvil's)
@@ -93,9 +96,20 @@ func _ready() -> void:
 
 
 ## What this station makes, top row first (its recipes' keys; at the anvil, then a row to break down each kind of
-## armour the player carries).
+## armour the player carries). The station made better comes first on the page the board opened at (`home`).
 func keys() -> Array:
-	return stations.keys_for(kind, who, page_key())
+	var out: Array = stations.keys_for(kind, who, page_key(), step_here())
+	var up: String = stations.up_of(kind, step_here()) if home > 0 else ""
+	if up != "":
+		out.erase(up)
+		if page == home:
+			out.push_front(up)
+	return out
+
+
+## The step this station stands at (station_steps.gd).
+func step_here() -> int:
+	return stations.step_at(kind, place)
 
 
 ## The station's pages: "" for its own recipes, and at the anvil the weapon parts' pages (version 103).
@@ -109,12 +123,12 @@ func page_key() -> String:
 
 
 ## Which page a station opens on: its first with a thing on it (version 161: a new character's workbench opened on a
-## page with nothing but "2 more"), else the first.
+## page with nothing but "2 more"; the station made better alone is not one), else the first.
 func first_page() -> int:
 	var all := pages()
 	if all.size() > 1:
 		for k in all.size():
-			if not stations.keys_for(kind, who, str(all[k])).is_empty():
+			if stations.keys_for(kind, who, str(all[k]), step_here()).any(func(key): return not str(key).begins_with(Steps.UP)):
 				return k
 	return 0
 
@@ -124,10 +138,24 @@ func flip(dir: int) -> void:
 	if pages().size() <= 1:
 		return
 	page = posmod(page + dir, pages().size())
-	row = 0
-	top = 0
-	column = 0
+	_to_first()
 	Sfx.play(self, "click", -12.0, 1.1)
+
+
+## The cursor on the page's first slip that is not the station made better, so nobody who presses twice for a bar spends
+## his iron on that. (On it if there is nothing else.)
+func _to_first() -> void:
+	row = _first_row()
+	top = 0
+	column = row % COLS
+
+
+func _first_row() -> int:
+	var made := keys()
+	for k in made.size():
+		if not str(made[k]).begins_with(Steps.UP):
+			return k
+	return 0
 
 
 ## The slips' names, in order.
@@ -140,18 +168,18 @@ func cells() -> int:
 	return keys().size() + (1 if unseen() > 0 else 0)
 
 
-func open(i: int, which: String) -> void:
+func open(i: int, which: String, where := -1) -> void:
 	if Net.away(i):
 		return                 # (online: it opens on their own computer)
 	if is_open or stations == null or not stations.RECIPES.has(which):
 		return
 	who = i
 	kind = which
+	place = where
 	is_open = true
-	row = 0
-	top = 0
-	column = 0
-	page = first_page()
+	home = first_page()
+	page = home
+	_to_first()
 	shelf.open()
 	note = ""
 	opened_at = t
@@ -329,35 +357,51 @@ func confirm() -> void:
 	var key := str(made[row])
 	var words := _made_words(key)
 	var lent := lent_of(key)
-	if kind == "brew":
-		Net.act(stations, "brew", who, [key, shelf.mix], func(why): _answer(key, words, lent, str(why)))
+	if not shelf.into(key).is_empty():
+		Net.act(stations, "brew", who, [key, shelf.into(key), place], func(why): _answer(key, words, lent, str(why)))
 	else:
-		Net.act(stations, "make", who, [key], func(why): _answer(key, words, lent, str(why)))
+		Net.act(stations, "make", who, [key, place], func(why): _answer(key, words, lent, str(why)))
 
 
 ## What it takes, what of that comes out of a chest, and why it cannot be made: at the brewing stand with the heather that is in.
 func needs_for(key: String) -> Dictionary:
-	return stations.brew_needs(key, shelf.mix) if kind == "brew" else stations.needs_of(key)
+	return stations.needs_at(who, key, shelf.into(key), place)
 
 
 func lent_of(key: String) -> Dictionary:
-	return stations.from_chests(who, key, shelf.mix) if kind == "brew" else stations.from_chests(who, key)
+	return stations.from_chests(who, key, shelf.into(key), place)
 
 
 func why_not(key: String) -> String:
-	return stations.why_not(who, key, shelf.mix) if kind == "brew" else stations.why_not(who, key)
+	return stations.why_not(who, key, shelf.into(key), place)
+
+
+## The station has just been made better: the board turns to the first thing it can make now that it could not before, and this is it.
+## (None that shows yet: its first page, and "".)
+func _first_new() -> String:
+	var all := pages()
+	for n in all.size():
+		for key in stations.keys_for(kind, who, str(all[n]), step_here()):
+			if int(stations.recipe(key).get("step", 1)) == step_here() and not key.begins_with(Steps.UP):
+				page = n
+				return key
+	page = 0
+	return ""
 
 
 ## What came of it ("" it is made, else why not).
 func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 	if why == "":
-		if kind == "brew":
+		if key.begins_with(Steps.UP):
+			Sfx.play(self, "anvil", -8.0, 0.8)
+			key = _first_new()
+		elif kind == "brew":
 			Sounds.say(self, "brew")
 			words = _brewed_words(words)
 			shelf.again()
 		else:
 			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
-		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
+		row = keys().find(key) if key in keys() else _first_row()      # (a recipe that shows now may have come in above it)
 		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, maxi(keys().size() - 1, 0))      # (the last of a piece broken down: its slip has gone)
 		column = row % COLS
@@ -379,6 +423,8 @@ func _made_words(key: String) -> String:
 	var r: Dictionary = stations.recipe(key)
 	var name: String = stations.name_of(key)
 	match str(r.get("gives", "")):
+		"station":
+			return "This is a %s now." % name
 		"part":
 			return "Made the %s. It is at the forge now." % name
 		"pack", "satchel":
@@ -407,7 +453,7 @@ static func list_words(what: Dictionary) -> String:
 ## How many of this page's recipes are not shown yet (something they take was never held). A later biome's are not told of.
 func unseen() -> int:
 	var shown := keys()
-	return stations.all_keys(kind, who, page_key()).filter(func(key): return not key in shown and not stations.later(key)).size()
+	return stations.all_keys(kind, who, page_key(), step_here()).filter(func(key): return not key in shown and not stations.later(key) and not key.begins_with(Steps.UP)).size()
 
 
 # --- Drawing ------------------------------------------------------------------------------
@@ -455,9 +501,11 @@ func sort_of(key: String) -> String:
 	var r: Dictionary = stations.recipe(key)
 	var id := str(r.get("id", ""))
 	match str(r.get("gives", "")):
+		"station":
+			return "This station, made better"
 		"part":
-			var place: Array = stations.part_place(id)
-			return "%s part: %s" % [str(place[1]).capitalize(), str(place[0])] if place.size() == 2 else "Weapon part"
+			var goes: Array = stations.part_place(id)
+			return "%s part: %s" % [str(goes[1]).capitalize(), str(goes[0])] if goes.size() == 2 else "Weapon part"
 		"pack":
 			return "Backpack"
 		"satchel":
@@ -505,6 +553,8 @@ func slip_name(key: String) -> String:
 func mark_of(key: String) -> Array:
 	if stations.has_it(who, key):
 		return ["have it", Crafted.INK2]
+	if stations.short_of(key, step_here()) != "":
+		return ["not here", Crafted.BAD]
 	if stations.locked(who, key):
 		return ["not yet" if stations.waits(key) != "" else "not taught", Crafted.BAD]
 	if why_not(key) == "":
@@ -538,10 +588,37 @@ func draw_made_big(key: String, mid: Vector2) -> void:
 	if str(stations.recipe(key).get("gives", "")) == "part":
 		Crafted.part(root, str(stations.recipe(key)["id"]), mid - Vector2(0, 2), 2.0, 48.0)
 		return
+	if str(stations.recipe(key).get("gives", "")) == "station" and _better_picture(str(stations.recipe(key)["id"]), mid):
+		return
 	root.draw_set_transform(mid, 0.0, Vector2(2, 2))
 	draw_made(key, Rect2(-20, -20, 40, 40))
 	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	shelf.glint(root, mid)
+
+
+## How much taller than the others' a card's picture is (a better station's: it is as it will stand there).
+func picture_more(key: String) -> float:
+	var its := _picture_of(key.trim_prefix(Steps.UP)) if key.begins_with(Steps.UP) else []
+	return maxf(float(its[1][3]) - 44.0, 0.0) if not its.is_empty() else 0.0
+
+
+## [its sheet, where on it] of a better station's picture, [] if it has none.
+func _picture_of(id: String) -> Array:
+	var box: Array = Art.json("highlands/painted/stations2.json").get(id, {}).get("rect", [])
+	if box.size() == 4:
+		return [Art.texture("highlands/painted/stations2.png"), box]
+	var tex := Art.texture("build/%s.png" % id) if Steps.step_of(id) > 1 else null
+	return [tex, [0, 0, tex.get_width(), tex.get_height()]] if tex != null else []
+
+
+func _better_picture(id: String, mid: Vector2) -> bool:
+	var its := _picture_of(id)
+	if its.is_empty():
+		return false
+	var box: Array = its[1]
+	var size := Vector2(float(box[2]), float(box[3]))
+	root.draw_texture_rect_region(its[0], Rect2((mid - size * 0.5).floor(), size), Rect2(Vector2(float(box[0]), float(box[1])), size))
+	return true
 
 
 ## The names on this station's tabs.
@@ -567,7 +644,7 @@ func _draw_screen() -> void:
 		for n in got.size():
 			tab_rects.append([got[n], n])
 	Crafted.piece(root, str(BOARDS.get(kind, "board_anvil")), board)
-	var title := str(stations.NAMES.get(kind, kind))
+	var title := str(stations.NAMES.get(kind, kind)) if step_here() < 2 else str(stations._step_name(stations.id_at(place)))
 	var plate := Rect2(board.position + Vector2(10, 9), Vector2(Crafted.plate_width(title), 20))
 	Crafted.plate(root, plate, title)
 	Plain.text(root, Vector2(plate.end.x + 8.0, plate.position.y + 3.0), _what(), "text", Crafted.PALE)
@@ -617,14 +694,15 @@ func slip_under(_key: String) -> String:
 
 ## One paper slip: what it makes, its name on two lines at most, and how you stand with it.
 func _draw_slip(key: String, r: Rect2, picked: bool, pointed := true) -> void:
-	var untaught: bool = stations.locked(who, key)
+	var untaught: bool = stations.locked(who, key) or stations.short_of(key, step_here()) != ""
 	r = Crafted.slip(root, r, picked, untaught)
-	var breaking := key.begins_with(stations.BREAK)
+	var better := key.begins_with(Steps.UP)
+	var breaking := key.begins_with(stations.BREAK) or better
 	var under := slip_under(key)
 	var mid := r.position + Vector2(floorf(r.size.x * 0.5), 27.0 if breaking else (24.0 if under == "" else 21.0))
 	draw_made(key, Rect2(mid - Vector2(20, 20), Vector2(40, 40)), Color(1, 1, 1, 0.45) if untaught else Color.WHITE)
 	if breaking:
-		Crafted.ink(root, r.position + Vector2(0, 6), "Break down", "caps", Crafted.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		Crafted.ink(root, r.position + Vector2(0, 6), "Better" if better else "Break down", "caps", Crafted.GOOD if better else Crafted.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	var said := Crafted.name_lines(slip_name(key), "small", r.size.x - 4.0)
 	var foot := 40.0 if under == "" else 36.0
 	for n in said.size():
@@ -677,12 +755,19 @@ static func against_words(n: Dictionary) -> String:
 func card_of(key: String) -> Dictionary:
 	var w := TAG.size.x - TAG_IN * 2.0
 	var needs := needs_for(key).duplicate()
+	if stations.short_of(key, step_here()) != "":
+		needs = {stations.short_of(key, step_here()): 1}.merged(needs)
 	if stations.opener(key) != "":      # (what opens it, before what it takes; making it never takes that)
 		needs = {stations.opener(key): 1}.merged(needs)
 	var n := numbers_of(key)
 	return {"numbers": n.get("rows", []), "against": Plain.lines(against_words(n), "small", w) if not n.is_empty() else [],
 		"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),
-		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w) + (_more_lines(w) if kind == "brew" else []), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])])}
+		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w) + (_more_lines(w) if not shelf.into(key).is_empty() else []), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])]), "lit": lit_for(key)}
+
+
+## How many smeltings the coal in the fire still lasts, for a thing the fire is needed for (0: it has to be fed first).
+func lit_for(key: String) -> int:
+	return int(stations.fires.get(place, 0)) if kind == "smelter" and stations.needs_of(key).has("wood") else 0
 
 
 ## What the plants in the heather do besides, for the card.
@@ -695,7 +780,7 @@ func _more_lines(w: float) -> Array:
 
 ## How far down the card the last of what a thing takes reaches, without what a chest lends (`c`: a card with less on it).
 func card_length(key: String, c := card_of(key)) -> float:
-	return 70.0 + 13.0 * float((c["name"] as Array).size()) + 12.0 * float((c["sort"] as Array).size() + (c["about"] as Array).size()) + 24.0 + 19.0 * float((c["needs"] as Array).size()) + numbers_length(c)
+	return 70.0 + picture_more(key) + 13.0 * float((c["name"] as Array).size()) + 12.0 * float((c["sort"] as Array).size() + (c["about"] as Array).size()) + 24.0 + 19.0 * float((c["needs"] as Array).size() + (1 if int(c["lit"]) > 0 else 0)) + numbers_length(c)
 
 
 static func numbers_length(c: Dictionary) -> float:
@@ -735,10 +820,10 @@ func fits(key: String, news: int, lent := 0, c := card_of(key)) -> bool:
 func _draw_tag(key: String) -> void:
 	var r := Rect2(TAG.position, Vector2(TAG.size.x, tag_height()))
 	Crafted.tag(root, r)
-	draw_made_big(key, Vector2(floorf(r.get_center().x), r.position.y + 46.0))
+	draw_made_big(key, Vector2(floorf(r.get_center().x), r.position.y + 46.0 + floorf(picture_more(key) * 0.5)))
 	var x := r.position.x + TAG_IN
 	var w := r.size.x - TAG_IN * 2.0
-	var y := r.position.y + 70.0
+	var y := r.position.y + 70.0 + picture_more(key)
 	var c := card_of(key)
 	var bag = stations.tools.bag_of(who) if stations.tools != null else null
 	var lent: Dictionary = lent_of(key) if bag != null else {}
@@ -776,6 +861,11 @@ func _draw_tag(key: String) -> void:
 			Crafted.mark(root, "from_chest", Vector2(x + 22.0, y + 15.0))
 			Crafted.ink(root, Vector2(x + 34.0, y + 12.0), "%d from chest" % int(lent[item]), "text", Crafted.LENT)
 			y += 7.0
+		y += 19.0
+	if int(c["lit"]) > 0:      # (the coal that burns already stands in the fuel's place, and costs nothing)
+		Crafted.small(root, ItemArt, stations.COAL, Rect2(x - 1.0, y - 2.0, 18, 18))
+		Crafted.ink(root, Vector2(x + 22.0, y + 1.0), "Burning")
+		Crafted.ink(root, Vector2(x, y + 1.0), "%d left" % int(c["lit"]), "text", Crafted.GOOD, HORIZONTAL_ALIGNMENT_RIGHT, w)
 		y += 19.0
 
 	# At its foot: news of the last press, or why it cannot be made. Above it, if there is room, how many you carry.

@@ -1568,7 +1568,7 @@ func _no_loose_hand() -> void:
 					if px.a > 0.0 and px.to_html(false) in skin[who]:
 						scraps.append("%s %s step %d" % [who, tool, step])
 						break
-	_check(sheets == 28 and scraps.is_empty(), "walking down with a tool, no scrap of a hand beside the hip on any step (%d sheets; %s)" % [sheets, ", ".join(scraps)])
+	_check(sheets == 32 and scraps.is_empty(), "walking down with a tool, no scrap of a hand beside the hip on any step (%d sheets; %s)" % [sheets, ", ".join(scraps)])
 
 
 ## Which of a sheet's columns are shown in so many ticks with the stick this way, all of them in this row.
@@ -2021,7 +2021,7 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 ## 2, a pine still 5), and a bronze tool's blow is worth two basic ones. Nothing gives a bronze tool yet.
 func _bronze() -> void:
 	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4, "stump": 4, "oak": 12, "thin": 2, "iron": 4, "coal": 3}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5; granite takes 4, of a bronze pickaxe alone (%s)" % str(Tools.NEED))
-	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and Tools.POWER == {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0, "iron": 4.0}, "a tin tool's blow is worth one and a half of a basic one's, a copper one's two, a bronze one's three, an iron one's four (%s)" % str(Tools.POWER))
+	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and Tools.POWER == {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0, "iron": 4.0, "steel": 5.0}, "a tin tool's blow is worth one and a half of a basic one's, a copper one's two, a bronze one's three, an iron one's four (%s)" % str(Tools.POWER))
 	var each_better := true
 	for pair in [["tin", "copper"], ["copper", "bronze"]]:
 		for tool in [["rock", "tin", "copper", "boulder"], ["pine"]]:

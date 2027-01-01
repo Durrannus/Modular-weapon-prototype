@@ -274,6 +274,45 @@
      ]
     }
    },
+   "steel_arrows": {
+    "fly": {
+     "nock": [
+      0,
+      2
+     ],
+     "size": [
+      16,
+      5
+     ],
+     "tip": [
+      16,
+      2
+     ]
+    },
+    "forge": {
+     "nock": [
+      0,
+      6
+     ],
+     "size": [
+      56,
+      14
+     ]
+    },
+    "icon": {
+     "size": [
+      28,
+      7
+     ]
+    },
+    "stuck": {
+     "frames": 2,
+     "size": [
+      10,
+      5
+     ]
+    }
+   },
    "tin_arrows": {
     "fly": {
      "nock": [
@@ -657,6 +696,30 @@
      "size": [
       7,
       11
+     ],
+     "slots": [
+      [
+       0,
+       0
+      ]
+     ]
+    }
+   },
+   "steel_bow_grip": {
+    "forge": {
+     "centre": [
+      14,
+      12
+     ],
+     "size": [
+      30,
+      26
+     ]
+    },
+    "hand": {
+     "size": [
+      7,
+      9
      ],
      "slots": [
       [
@@ -4220,6 +4283,354 @@
      ]
     }
    },
+   "steel_flatbow": {
+    "draw": {
+     "frame": [
+      18,
+      65
+     ],
+     "frames": 3,
+     "grip_at": [
+      10,
+      32
+     ],
+     "tips": [
+      [
+       [
+        3,
+        2
+       ],
+       [
+        3,
+        62
+       ]
+      ],
+      [
+       [
+        2,
+        2
+       ],
+       [
+        2,
+        62
+       ]
+      ],
+      [
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        62
+       ]
+      ]
+     ]
+    },
+    "forge": {
+     "grip_at": [
+      20,
+      64
+     ],
+     "size": [
+      36,
+      130
+     ],
+     "tips": [
+      [
+       6,
+       4
+      ],
+      [
+       6,
+       124
+      ]
+     ]
+    },
+    "hand": {
+     "frame": [
+      9,
+      37
+     ],
+     "frames": 3,
+     "grip_at": [
+      6,
+      18
+     ],
+     "pull": 5,
+     "slots": [],
+     "tips": [
+      [
+       [
+        -4,
+        -17
+       ],
+       [
+        -4,
+        18
+       ]
+      ],
+      [
+       [
+        -5,
+        -17
+       ],
+       [
+        -5,
+        18
+       ]
+      ],
+      [
+       [
+        -6,
+        -17
+       ],
+       [
+        -6,
+        18
+       ]
+      ]
+     ]
+    },
+    "icon": {
+     "size": [
+      64,
+      11
+     ]
+    }
+   },
+   "steel_shortbow": {
+    "draw": {
+     "frame": [
+      19,
+      49
+     ],
+     "frames": 3,
+     "grip_at": [
+      11,
+      24
+     ],
+     "tips": [
+      [
+       [
+        4,
+        2
+       ],
+       [
+        4,
+        46
+       ]
+      ],
+      [
+       [
+        2,
+        2
+       ],
+       [
+        2,
+        46
+       ]
+      ],
+      [
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        46
+       ]
+      ]
+     ]
+    },
+    "forge": {
+     "grip_at": [
+      22,
+      48
+     ],
+     "size": [
+      38,
+      98
+     ],
+     "tips": [
+      [
+       8,
+       4
+      ],
+      [
+       8,
+       92
+      ]
+     ]
+    },
+    "hand": {
+     "frame": [
+      9,
+      28
+     ],
+     "frames": 3,
+     "grip_at": [
+      6,
+      14
+     ],
+     "pull": 5,
+     "slots": [],
+     "tips": [
+      [
+       [
+        -4,
+        -13
+       ],
+       [
+        -4,
+        12
+       ]
+      ],
+      [
+       [
+        -5,
+        -13
+       ],
+       [
+        -5,
+        12
+       ]
+      ],
+      [
+       [
+        -6,
+        -13
+       ],
+       [
+        -6,
+        12
+       ]
+      ]
+     ]
+    },
+    "icon": {
+     "size": [
+      48,
+      11
+     ]
+    }
+   },
+   "steel_warbow": {
+    "draw": {
+     "frame": [
+      21,
+      75
+     ],
+     "frames": 3,
+     "grip_at": [
+      13,
+      37
+     ],
+     "tips": [
+      [
+       [
+        5,
+        2
+       ],
+       [
+        5,
+        72
+       ]
+      ],
+      [
+       [
+        3,
+        2
+       ],
+       [
+        3,
+        72
+       ]
+      ],
+      [
+       [
+        0,
+        2
+       ],
+       [
+        0,
+        72
+       ]
+      ]
+     ]
+    },
+    "forge": {
+     "grip_at": [
+      26,
+      74
+     ],
+     "size": [
+      42,
+      150
+     ],
+     "tips": [
+      [
+       10,
+       4
+      ],
+      [
+       10,
+       144
+      ]
+     ]
+    },
+    "hand": {
+     "frame": [
+      11,
+      44
+     ],
+     "frames": 3,
+     "grip_at": [
+      8,
+      22
+     ],
+     "pull": 6,
+     "slots": [],
+     "tips": [
+      [
+       [
+        -5,
+        -20
+       ],
+       [
+        -5,
+        20
+       ]
+      ],
+      [
+       [
+        -6,
+        -20
+       ],
+       [
+        -6,
+        20
+       ]
+      ],
+      [
+       [
+        -8,
+        -20
+       ],
+       [
+        -8,
+        20
+       ]
+      ]
+     ]
+    },
+    "icon": {
+     "size": [
+      75,
+      12
+     ]
+    }
+   },
    "tin_flatbow": {
     "draw": {
      "frame": [
@@ -4811,6 +5222,20 @@
    "icon_size": [
     9,
     9
+   ]
+  },
+  "steel_crystal": {
+   "forge_size": [
+    18,
+    22
+   ],
+   "hand_size": [
+    6,
+    7
+   ],
+   "icon_size": [
+    9,
+    11
    ]
   },
   "tin_crystal": {
@@ -5644,6 +6069,90 @@
      ]
     }
    },
+   "steel_maul": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      46,
+      38
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      15,
+      11
+     ]
+    },
+    "icon": {
+     "size": [
+      20,
+      23
+     ]
+    }
+   },
+   "steel_spiked": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      54,
+      36
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      17,
+      10
+     ]
+    },
+    "icon": {
+     "size": [
+      19,
+      27
+     ]
+    }
+   },
+   "steel_warhammer": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      66,
+      32
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      19,
+      9
+     ]
+    },
+    "icon": {
+     "size": [
+      17,
+      28
+     ]
+    }
+   },
    "tin_maul": {
     "forge": {
      "at": [
@@ -6330,6 +6839,50 @@
      ]
     }
    },
+   "steel_haft": {
+    "forge": {
+     "at": [
+      0,
+      -2
+     ],
+     "pivot": [
+      19.0,
+      15.0
+     ],
+     "pommel_at": [
+      0,
+      52
+     ],
+     "size": [
+      38,
+      52
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      -1
+     ],
+     "pivot": [
+      6.5,
+      4.5
+     ],
+     "pommel_at": [
+      0,
+      15
+     ],
+     "size": [
+      13,
+      15
+     ]
+    },
+    "icon": {
+     "size": [
+      7,
+      28
+     ]
+    }
+   },
    "studded_haft": {
     "forge": {
      "at": [
@@ -6912,6 +7465,34 @@
      ]
     }
    },
+   "steel_weight": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      38,
+      22
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      13,
+      7
+     ]
+    },
+    "icon": {
+     "size": [
+      9,
+      11
+     ]
+    }
+   },
    "tin_weight": {
     "forge": {
      "at": [
@@ -7191,6 +7772,27 @@
   "spire@epic_earth": "approved",
   "spire@epic_wind": "approved",
   "spire@rare": "approved",
+  "steel_apprentice": "stand-in",
+  "steel_arrows": "stand-in",
+  "steel_bow_grip": "stand-in",
+  "steel_broadsword": "stand-in",
+  "steel_cap": "stand-in",
+  "steel_crystal": "stand-in",
+  "steel_falchion": "stand-in",
+  "steel_flatbow": "stand-in",
+  "steel_fork": "stand-in",
+  "steel_grip": "stand-in",
+  "steel_haft": "stand-in",
+  "steel_knob": "stand-in",
+  "steel_knot": "stand-in",
+  "steel_maul": "stand-in",
+  "steel_sabre": "stand-in",
+  "steel_shaft": "stand-in",
+  "steel_shortbow": "stand-in",
+  "steel_spiked": "stand-in",
+  "steel_warbow": "stand-in",
+  "steel_warhammer": "stand-in",
+  "steel_weight": "stand-in",
   "studded_haft": "made",
   "tin_apprentice": "approved",
   "tin_arrows": "made",
@@ -8455,6 +9057,114 @@
      ]
     }
    },
+   "steel_apprentice": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "crystal_at": [
+      37.0,
+      23.0
+     ],
+     "size": [
+      50,
+      54
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "crystal_at": [
+      11.5,
+      6.5
+     ],
+     "size": [
+      17,
+      16
+     ]
+    },
+    "icon": {
+     "size": [
+      28,
+      15
+     ]
+    }
+   },
+   "steel_fork": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "crystal_at": [
+      15.0,
+      19.0
+     ],
+     "size": [
+      30,
+      54
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "crystal_at": [
+      4.5,
+      5.5
+     ],
+     "size": [
+      9,
+      16
+     ]
+    },
+    "icon": {
+     "size": [
+      28,
+      15
+     ]
+    }
+   },
+   "steel_knot": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "crystal_at": [
+      17.0,
+      23.0
+     ],
+     "size": [
+      34,
+      54
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "crystal_at": [
+      5.5,
+      7.5
+     ],
+     "size": [
+      11,
+      17
+     ]
+    },
+    "icon": {
+     "size": [
+      28,
+      16
+     ]
+    }
+   },
    "tin_apprentice": {
     "forge": {
      "at": [
@@ -9173,6 +9883,50 @@
      ]
     }
    },
+   "steel_shaft": {
+    "forge": {
+     "at": [
+      0,
+      -2
+     ],
+     "pivot": [
+      19.0,
+      27.0
+     ],
+     "pommel_at": [
+      0,
+      72
+     ],
+     "size": [
+      38,
+      72
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      -1
+     ],
+     "pivot": [
+      6.5,
+      7.5
+     ],
+     "pommel_at": [
+      0,
+      20
+     ],
+     "size": [
+      13,
+      20
+     ]
+    },
+    "icon": {
+     "size": [
+      5,
+      38
+     ]
+    }
+   },
    "tin_shaft": {
     "forge": {
      "at": [
@@ -9755,6 +10509,34 @@
      ]
     }
    },
+   "steel_cap": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      38,
+      16
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      13,
+      5
+     ]
+    },
+    "icon": {
+     "size": [
+      7,
+      8
+     ]
+    }
+   },
    "tin_cap": {
     "forge": {
      "at": [
@@ -9817,7 +10599,28 @@
   "hammer grips iron_haft: the bronze one in an iron ramp (make_iron.py)",
   "hammer pommels iron_weight: the bronze one in an iron ramp (make_iron.py)",
   "sword grips iron_grip: the bronze one in an iron ramp (make_iron.py)",
-  "sword pommels iron_knob: the bronze one in an iron ramp (make_iron.py)"
+  "sword pommels iron_knob: the bronze one in an iron ramp (make_iron.py)",
+  "sword blades steel_sabre: the bronze one in a steel ramp (make_steel.py)",
+  "sword blades steel_broadsword: the bronze one in a steel ramp (make_steel.py)",
+  "sword blades steel_falchion: the bronze one in a steel ramp (make_steel.py)",
+  "sword grips steel_grip: the bronze one in a steel ramp (make_steel.py)",
+  "sword pommels steel_knob: the bronze one in a steel ramp (make_steel.py)",
+  "bow limbs steel_shortbow: the bronze one in a steel ramp (make_steel.py)",
+  "bow limbs steel_flatbow: the bronze one in a steel ramp (make_steel.py)",
+  "bow limbs steel_warbow: the bronze one in a steel ramp (make_steel.py)",
+  "bow grips steel_bow_grip: the bronze one in a steel ramp (make_steel.py)",
+  "bow arrows steel_arrows: the bronze one in a steel ramp (make_steel.py)",
+  "hammer blades steel_maul: the bronze one in a steel ramp (make_steel.py)",
+  "hammer blades steel_warhammer: the bronze one in a steel ramp (make_steel.py)",
+  "hammer blades steel_spiked: the bronze one in a steel ramp (make_steel.py)",
+  "hammer grips steel_haft: the bronze one in a steel ramp (make_steel.py)",
+  "hammer pommels steel_weight: the bronze one in a steel ramp (make_steel.py)",
+  "staff blades steel_apprentice: the bronze one in a steel ramp (make_steel.py)",
+  "staff blades steel_fork: the bronze one in a steel ramp (make_steel.py)",
+  "staff blades steel_knot: the bronze one in a steel ramp (make_steel.py)",
+  "staff grips steel_shaft: the bronze one in a steel ramp (make_steel.py)",
+  "staff pommels steel_cap: the bronze one in a steel ramp (make_steel.py)",
+  "staff crystals steel_crystal: the bronze one in a steel ramp (make_steel.py)"
  ],
  "strings": {
   "goathair_string": [
@@ -10703,6 +11506,90 @@
      ]
     }
    },
+   "steel_broadsword": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      18,
+      78
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      7,
+      22
+     ]
+    },
+    "icon": {
+     "size": [
+      40,
+      9
+     ]
+    }
+   },
+   "steel_falchion": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      22,
+      66
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      7,
+      19
+     ]
+    },
+    "icon": {
+     "size": [
+      34,
+      9
+     ]
+    }
+   },
+   "steel_sabre": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      66,
+      86
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      19,
+      25
+     ]
+    },
+    "icon": {
+     "size": [
+      44,
+      20
+     ]
+    }
+   },
    "tin_blade": {
     "forge": {
      "at": [
@@ -11477,6 +12364,50 @@
      ]
     }
    },
+   "steel_grip": {
+    "forge": {
+     "at": [
+      0,
+      -2
+     ],
+     "pivot": [
+      19.0,
+      23.0
+     ],
+     "pommel_at": [
+      0,
+      36
+     ],
+     "size": [
+      38,
+      36
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      -1
+     ],
+     "pivot": [
+      6.5,
+      6.5
+     ],
+     "pommel_at": [
+      0,
+      10
+     ],
+     "size": [
+      13,
+      10
+     ]
+    },
+    "icon": {
+     "size": [
+      18,
+      20
+     ]
+    }
+   },
    "tin_grip": {
     "forge": {
      "at": [
@@ -12056,6 +12987,34 @@
      "size": [
       11,
       13
+     ]
+    }
+   },
+   "steel_knob": {
+    "forge": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      38,
+      14
+     ]
+    },
+    "hand": {
+     "at": [
+      0,
+      0
+     ],
+     "size": [
+      13,
+      5
+     ]
+    },
+    "icon": {
+     "size": [
+      7,
+      7
      ]
     }
    },

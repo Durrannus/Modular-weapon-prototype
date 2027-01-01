@@ -39,12 +39,12 @@ const PACKS := [
 ]
 
 ## What can be carried in stacks so far, in the order the screen lists it.
-const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "iron_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
+const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "iron_bar", "steel_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
 	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds", "blank_stone",
 	"iron_ore", "coal", "oak_wood", "wood_sorrel", "fiddlehead", "bog_myrtle", "sloe", "foxglove", "coltsfoot", "herb_satchel", "mossweave_boots",
 	"iron_hoe", "watering_can"] + FarmPlants.SEEDS
-const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar", "iron_bar": "Iron bar",
+const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar", "iron_bar": "Iron bar", "steel_bar": "Steel bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "blank_stone": "Blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
@@ -54,7 +54,8 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
 	"wall_torch": "Torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
-	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil",
+	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil", "workbench_2": "Hollowoak workbench", "smelter_2": "Hollowoak smelter", "anvil_2": "Hollowoak anvil",
+	"brewing_stand_2": "Hollowoak brewing stand", "wall_oak": "Oak wall", "door_oak": "Oak door", "fence_oak": "Oak fence", "gate_oak": "Oak gate", "chest_oak": "Big oak chest",
 	# Getting around: granite, and what Pip sells besides.
 	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
 	"cache_map": "Buried-cache map",
@@ -80,7 +81,7 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"tin_bar": "A bar of smelted tin.", "copper_bar": "A bar of smelted copper.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
 	"bronze_bar": "Copper and tin, smelted together.",
-	"iron_bar": "A bar of smelted iron.",
+	"iron_bar": "A bar of smelted iron.", "steel_bar": "Iron and coal, smelted together.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	# Version 124 (Darren, 14 December): the hoard's one stone is carried to the forge and handed in for everybody.
 	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",
@@ -154,6 +155,9 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"hare_foot": "A rock hare's foot.",
 	"moor_moss": "Damp moss from the moor.",
 	"brewing_stand": "A stand for brewing potions.",
+	"workbench_2": "A bench of oak and iron.", "smelter_2": "A smelter bound in iron.", "anvil_2": "An anvil with a quenching tub.", "brewing_stand_2": "A stand with an iron rack.",
+	"wall_oak": "Oak bound in iron.", "door_oak": "Enemies cannot open it.", "fence_oak": "Joins the fence beside it.", "gate_oak": "Opens and shuts.",
+	"chest_oak": "Holds 35 stacks.",
 	"well": "A stone well.",
 	"swiftfoot": "You walk a little faster for a few minutes.",
 	"ironhide": "Hits hurt a little less for a few minutes.",

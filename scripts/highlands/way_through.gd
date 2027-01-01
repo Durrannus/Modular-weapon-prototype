@@ -27,7 +27,7 @@ static func box_of(t: Dictionary) -> Rect2:
 	if not info.has("solid"):
 		return Rect2()
 	var size := Vector2(float(info["solid"][0]), float(info["solid"][1]))
-	return Rect2(float(t["x"]) - size.x * 0.5, float(t["y"]) - size.y, size.x, size.y)
+	return Rect2(float(t["x"]) + float(info.get("solid_x", 0.0)) - size.x * 0.5, float(t["y"]) - size.y, size.x, size.y)
 
 
 ## Would (or does) `box` part ground that is one stretch without it, with no way round? `solids`: boxes that stand there

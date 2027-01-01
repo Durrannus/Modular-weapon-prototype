@@ -159,6 +159,10 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/goblin_split.gd`, `goblin_deal.gd`, `goblin_camp.gd`, `goblin_market.gd`, `goblin_trade.gd`, `his_gate.gd`, `ui/stall.gd` | THE GOBLINS SPLIT once Rattlecrown has fallen: the two gangs and how each feels about the players (0 to 6), who camps where, their rags, the market in the Scrapyard's Gatehouse (a stall for each land: `TRADERS`), Rattlecrown's own gate behind it for a rematch, how far the goblins have grown (`step`). A band's behaviour is `pack.gd` `mood`. |
 | `scripts/highlands/market_dress.gd` | The goblin market's bunting (a string hangs once its traders have come) and what stands about in it; README, "The goblins split" |
 | `scripts/highlands/memory_rival.gd` | THE RIVAL: at dark a goblin comes for the Memory you dropped; who comes, where he is, who has what (`dropped`, `marks`); README, "Your rival" |
+| `scripts/highlands/station_steps.gd` | BETTER STATIONS: the table of what each station becomes, a row a land (`STEPS`, `NEEDS`, `id_at`, `after`); recipes of a step are in `stations.gd` (`"step"`); README, "Better stations, and steel" |
+| `scripts/highlands/build_fence.gd` | Oak fences and their gate: how they join (`join`), what stops you, a gate's opening (`use`). |
+| `scripts/highlands/steel_helms.gd` | What each steel helm does more than iron's (`crit`, `stun`, `spared`, `kill`, `off`); how much: `armour_gifts.gd` `MORE_MUCH`. |
+| `scripts/forest/steel_lesson.gd` | The woodcutter shows how steel tools are made (`shows`, asked by `woodcutter.gd` `talk`). |
 | `scripts/foes/memory_goblin.gd` | That goblin: an ordinary warrior on his way, your rival once he has it (`holds`). |
 | `scripts/foes/goblin_runes.gd` | The twelve active runes at a goblin's size (`FROM`, `HURT`, `play`, `make`). |
 | `scripts/highlands/scenes/gangs.gd`, `scripts/foes/brute_king.gd`, `shaman_king.gd`, `scripts/ui/gang_row.gd` | The gangs' fights near the line, the two would-be kings, Pip's row of faces. |

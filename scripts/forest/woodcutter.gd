@@ -2,7 +2,7 @@ extends Node
 ## THE LOST WOODCUTTER OF HOLLOWOAK FOREST (31 December 2026; the Game Bible, forest tab). The forest has grown his hut shut. Any
 ## axe chops him out, but the noise draws root grabbers. He wants a room at your base, as Pip did, and then teaches the
 ## Mossweave Boots (Darren, 27 December: "you can make mossweave boots or feathered mossweave boots"). Steel tools are his to teach
-## later; so far he only says so.
+## once somebody brings him a steel bar: steel_lesson.gd.
 ##
 ## THE WEE FARM (Darren, 31 December: "can we also get a hoe and the ability to craft a watering can from him so you can clear ground to
 ## plant trees and flowers"): with the boots he hands over his hoe, to everybody who has none, and teaches the watering can (at an anvil:
@@ -32,6 +32,7 @@ const Sim := preload("res://scripts/sim.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const WoodShop := preload("res://scripts/forest/wood_shop.gd")
 const Work := preload("res://scripts/highlands/farm_work.gd")
+const SteelLesson := preload("res://scripts/forest/steel_lesson.gd")
 
 const WHO := "woodcutter"
 const NAME := "The woodcutter"
@@ -44,7 +45,7 @@ const UNIT := Art.NEW_PX
 const BOOTS := "mossweave_boots"
 const TEACH := ["mossweave", Work.CAN]      # what he teaches, as loot.gd keeps it
 const SAPLINGS := ["pine_sapling", "rowan_sapling", "oak_sapling"]
-const WORDS := ["heard", "half", "free", "asked", "taught"]
+const WORDS := ["heard", "half", "free", "asked", "taught", "steel"]
 
 static var BLOWS := 64.0             # blows of a shoddy axe: eight swings of an iron one
 static var FIRST := 3                # root grabbers that come at the first noise ...
@@ -462,7 +463,7 @@ func talk(i: int) -> void:
 			loot.say(TAUGHT)
 			shop.open(i))
 		_save()
-	else:
+	elif not SteelLesson.shows(self, i):
 		_teach()                             # (somebody who came to this world later)
 		if _hands(i, [Work.HOE]):
 			_say(HOE_TOO, i, func(): shop.open(i))

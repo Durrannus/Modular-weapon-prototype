@@ -480,25 +480,25 @@ func _scroll_tray(by: float) -> void:
 ## plan) the anvil makes each weapon's three middle types and one grip and one pommel-type part, and a found part,
 ## whose id says what was rolled (SwingBuild.BASES), comes after its row's own (`_found_owned`).
 const ALL_BLADES := ["wooden_blade", "tin_sabre", "tin_blade", "tin_falchion", "copper_sabre", "copper_broadsword",
-	"copper_falchion", "bronze_sabre", "bronze_broadsword", "bronze_falchion", "wrought_sabre", "wrought_broadsword", "wrought_falchion", "iron_dagger", "iron_sabre",
+	"copper_falchion", "bronze_sabre", "bronze_broadsword", "bronze_falchion", "wrought_sabre", "wrought_broadsword", "wrought_falchion", "steel_sabre", "steel_broadsword", "steel_falchion", "iron_dagger", "iron_sabre",
 	"iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword", "faultline_blade"]
-const ALL_GRIPS := ["wooden_grip", "tin_grip", "copper_grip", "bronze_grip", "iron_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
+const ALL_GRIPS := ["wooden_grip", "tin_grip", "copper_grip", "bronze_grip", "iron_grip", "steel_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
 const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "tin_flatbow", "tin_warbow", "copper_shortbow", "copper_flatbow",
-	"copper_warbow", "bronze_shortbow", "bronze_flatbow", "bronze_warbow", "wrought_shortbow", "wrought_flatbow", "wrought_warbow", "iron_shortbow", "iron_longbow", "iron_recurve",
+	"copper_warbow", "bronze_shortbow", "bronze_flatbow", "bronze_warbow", "wrought_shortbow", "wrought_flatbow", "wrought_warbow", "steel_shortbow", "steel_flatbow", "steel_warbow", "iron_shortbow", "iron_longbow", "iron_recurve",
 	"cliffstone_limbs"]
-const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "copper_bow_grip", "bronze_bow_grip", "iron_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
+const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "copper_bow_grip", "bronze_bow_grip", "iron_bow_grip", "steel_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
 const ALL_HEADS := ["wooden_maul", "tin_maul", "tin_warhammer", "tin_spiked", "copper_maul", "copper_warhammer",
-	"copper_spiked", "bronze_maul", "bronze_warhammer", "bronze_spiked", "wrought_maul", "wrought_warhammer", "wrought_spiked", "iron_maul", "iron_warhammer", "iron_spiked",
+	"copper_spiked", "bronze_maul", "bronze_warhammer", "bronze_spiked", "wrought_maul", "wrought_warhammer", "wrought_spiked", "steel_maul", "steel_warhammer", "steel_spiked", "iron_maul", "iron_warhammer", "iron_spiked",
 	"iron_sledge", "cairn_head"]
-const ALL_HAFTS := ["wooden_haft", "tin_haft", "copper_haft", "bronze_haft", "iron_haft", "bound_haft", "studded_haft"]
+const ALL_HAFTS := ["wooden_haft", "tin_haft", "copper_haft", "bronze_haft", "iron_haft", "steel_haft", "bound_haft", "studded_haft"]
 ## (The storm head is in the lab only since version 101: an old save that has it keeps it, but the forge never shows it.)
 const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "tin_fork", "tin_knot", "copper_apprentice", "copper_fork",
-	"copper_knot", "bronze_apprentice", "bronze_fork", "bronze_knot", "wrought_apprentice", "wrought_fork", "wrought_knot", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
-const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "copper_shaft", "bronze_shaft", "iron_shaft", "carved_shaft", "twisted_shaft"]
+	"copper_knot", "bronze_apprentice", "bronze_fork", "bronze_knot", "wrought_apprentice", "wrought_fork", "wrought_knot", "steel_apprentice", "steel_fork", "steel_knot", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
+const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "copper_shaft", "bronze_shaft", "iron_shaft", "steel_shaft", "carved_shaft", "twisted_shaft"]
 const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string"]
-const ALL_POMMELS := ["plain_pommel", "tin_knob", "copper_knob", "bronze_knob", "iron_knob", "keen_pommel", "heavy_pommel", "light_pommel"]
-const ALL_WEIGHTS := ["plain_weight", "tin_weight", "copper_weight", "bronze_weight", "iron_weight", "keen_weight", "heavy_weight", "light_weight"]
-const ALL_CAPS := ["plain_cap", "tin_cap", "copper_cap", "bronze_cap", "iron_cap", "keen_cap", "heavy_cap", "light_cap"]
+const ALL_POMMELS := ["plain_pommel", "tin_knob", "copper_knob", "bronze_knob", "iron_knob", "steel_knob", "keen_pommel", "heavy_pommel", "light_pommel"]
+const ALL_WEIGHTS := ["plain_weight", "tin_weight", "copper_weight", "bronze_weight", "iron_weight", "steel_weight", "keen_weight", "heavy_weight", "light_weight"]
+const ALL_CAPS := ["plain_cap", "tin_cap", "copper_cap", "bronze_cap", "iron_cap", "steel_cap", "keen_cap", "heavy_cap", "light_cap"]
 ## What the test arena's forge offers: the test parts, each found base as a rare one at no roll (version 121; it was
 ## version 105's found parts) and the Highlands' unique parts, to try them.
 const ARENA_BLADES := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword",
@@ -526,9 +526,9 @@ const ARENA_SHAFTS := ["wooden_shaft", "carved_shaft", "twisted_shaft",
 const ARENA_CAPS := ["plain_cap", "keen_cap", "heavy_cap", "light_cap",
 	"ptarmigan_cap~rare~bronze~0", "old_keepers_cap~rare~bronze~0", "cairnstone_cap~rare~bronze~0"]
 const ARENA_CRYSTALS := ["iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring", "geode_crystal"]
-const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "copper_arrows", "bronze_arrows", "iron_arrows", "iron_broadhead",
+const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "copper_arrows", "bronze_arrows", "iron_arrows", "steel_arrows", "iron_broadhead",
 	"iron_bodkin", "iron_fletched", "iron_barbed"]
-const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "copper_crystal", "bronze_crystal", "iron_crystal", "iron_cluster", "iron_shard",
+const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "copper_crystal", "bronze_crystal", "iron_crystal", "steel_crystal", "iron_cluster", "iron_shard",
 	"iron_spike", "iron_ring", "geode_crystal"]
 
 ## The rows of the first tab for each weapon, top to bottom:

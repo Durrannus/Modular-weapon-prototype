@@ -245,7 +245,7 @@ func _remake() -> void:
 	var fits := true
 	for id in g.owned[0] + SwingBuild.BASES.keys().map(func(b): return SwingBuild.found_id(b, "common", "tin", -10)):
 		SwingBuild.know(id)
-		for metal in ["copper", "bronze", "iron"]:
+		for metal in ["copper", "bronze", "iron", "steel"]:
 			if Reforge.becomes(id, metal) != "":
 				fits = fits and scr.card_length(id + ">" + metal) + 24.0 <= scr.TAG_MOST and Crafted.name_lines(scr.slip_name(id + ">" + metal), "small", scr.SLIP.x - 4.0).size() <= 2
 	_check(fits, "every part's name fits its slip, and what he says of it his card, with two lines of news under it")

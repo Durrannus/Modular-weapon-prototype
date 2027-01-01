@@ -198,6 +198,8 @@ const CHEST_COLS := 4              # a chest's own small inventory (version 60)
 const CHEST_ROWS := 2
 const STORE_COLS := 5              # a chest put down at the base: storage (version 97)
 const STORE_ROWS := 4
+const BIG := "chest_oak"           # the big oak chest (the better workbench's, 31 December 2026): storage with more room
+const BIG_GRID := Vector2i(7, 5)
 const STORE_IDS := 100000          # a placed chest's id: this and up (the land's chests are numbered by their places)
 static var CHEST_BLOWS := 2        # blows of the pickaxe that take a chest up
 static var STORE_REACH := 24.0     # how far from the cave mouth a chest may be put down, in tiles (the base's hills)
@@ -356,10 +358,13 @@ func _frame(name: String, frame := 0) -> AtlasTexture:
 
 func _stand(c: Dictionary) -> void:
 	var foot: Vector2 = c["foot"]
+	var big := bool(c.get("big", false))
 	var f: Array = _chest_book().get("foot", [9, 20])
 	var px := _chest_px()
 	var s := Sprite2D.new()
-	s.texture = _frame("chest", 0)
+	s.texture = Art.texture("loot/chest_oak.png") if big else _frame("chest", 0)
+	if big:
+		f = [s.texture.get_width() / 2, f[1]]
 	s.centered = false
 	s.offset = Vector2(-float(f[0]), -float(f[1]) + SORT_BIAS / px)
 	s.scale = Vector2(px, px)
@@ -370,7 +375,7 @@ func _stand(c: Dictionary) -> void:
 	var veiled := _unseen(c)
 	s.visible = not veiled
 	var solid: Array = _chest_book().get("solid", [16, 5])
-	var size := Vector2(float(solid[0]), float(solid[1])) * UNIT
+	var size := Vector2(float(solid[0]) + (4.0 if big else 0.0), float(solid[1])) * UNIT
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
 	box.size = size
@@ -404,7 +409,7 @@ func _in_earth(s: Sprite2D, foot: Vector2, f: Array) -> void:
 	var at := foot * UNIT / Art.NEW_PX
 	if not PaintedLand.near_way(map, at):
 		return
-	var pic := (s.texture as AtlasTexture).get_image()
+	var pic := s.texture.get_image()
 	if pic == null:
 		return
 	if pic.is_compressed():
@@ -1379,7 +1384,7 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 	if d.get("learned") is Array:
 		purse.learned = []
 		for what in d["learned"]:
-			if what is String and what in ["bronze", "mossweave", "watering_can"] and not what in purse.learned:
+			if what is String and what in ["bronze", "mossweave", "watering_can", "steel_tools"] and not what in purse.learned:
 				purse.learned.append(what)
 
 
@@ -1460,7 +1465,14 @@ func is_store(k: int) -> bool:
 
 ## How many slots chest k's inventory has, as [columns, rows]: a land's chest a player's share's, storage more.
 func grid_of(k: int) -> Vector2i:
+	if is_big(k):
+		return BIG_GRID
 	return Vector2i(STORE_COLS, STORE_ROWS) if is_store(k) else Vector2i(CHEST_COLS, CHEST_ROWS)
+
+
+## Is it a big oak one?
+func is_big(k: int) -> bool:
+	return is_store(k) and bool(chests[k]["plan"].get("big", false))
 
 
 ## Player i's pickaxe strikes chest k (tools.gd: it is one of the `extras`). `worth`: how many of CHEST_BLOWS the
@@ -1481,7 +1493,7 @@ func strike_chest(k: int, i: int, _where: Vector2, worth := 1.0) -> void:
 	Sfx.play(game, "thud", -9.0, 1.1)
 	if float(ch["hits"]) < float(int(CHEST_BLOWS)) - 0.001:
 		return
-	if tools.bag_of(i).room("chest") < 1:
+	if tools.bag_of(i).room(BIG if is_big(k) else "chest") < 1:
 		ch["hits"] = maxf(float(int(CHEST_BLOWS)) - worth, 0.0)
 		tools.full(i, "Your inventory is full: no room for the chest")
 		return
@@ -1505,9 +1517,10 @@ func take_up(k: int, i: int) -> bool:
 		ch["left"] = []
 		mined[int(ch["plan"]["id"])] = true
 	_gone(k)
-	tools.bag_of(i).add("chest", 1)
+	var item := BIG if is_big(k) else "chest"
+	tools.bag_of(i).add(item, 1)
 	if i < tools.hands.size():
-		tools.hands[i].gained["chest"] = tools.clock
+		tools.hands[i].gained[item] = tools.clock
 	Sfx.play(game, "slam", -12.0, 1.4)
 	Sfx.play(game, "pickup", -9.0, 0.9)
 	var screen = _screen()
@@ -1544,7 +1557,7 @@ func _gone(k: int) -> void:
 ## Player i puts a chest down in front of them (the bar's chest, tools.gd `use`). "" if it was put down; otherwise
 ## why not. It stands on the open tile the way they face, within the base's hills, clear of every other chest and
 ## thing.
-func put_down(i: int) -> String:
+func put_down(i: int, item := "chest") -> String:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or map == null:
 		return "Nowhere to put it"
 	var p = players[i]
@@ -1552,7 +1565,7 @@ func put_down(i: int) -> String:
 	var why := no_store(tile)
 	if why != "":
 		return why
-	_store_at(tile)
+	_store_at(tile, item == BIG)
 	var foot: Vector2 = (chests[-1]["plan"]["foot"] as Vector2) * UNIT
 	var wait := PutMove.seen_after(p)
 	Settle.down(chests[-1]["sprite"], [foot + Vector2(-11, 0), foot + Vector2(11, 0)], tools, "thud", 1.0 if wait <= 0.0 else 0.5, wait,
@@ -1581,8 +1594,8 @@ func no_store(tile: Vector2i) -> String:
 
 
 ## An empty chest for storage stands on this tile now.
-func _store_at(tile: Vector2i) -> void:
-	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0})
+func _store_at(tile: Vector2i, big := false) -> void:
+	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "big": big, "items": [], "coins": 0, "memory": 0})
 	next_store += 1
 	if game != null and "farm" in game and game.farm != null:
 		game.farm.built_on([tile])
@@ -1658,7 +1671,7 @@ func put_in(k: int, i: int, n: int) -> int:
 	var many := int(bag.slots[n][1])
 	var slots: Array = chests[k]["slots"]
 	var stack := Bag.stack_of(id)
-	var cap := STORE_COLS * STORE_ROWS
+	var cap := grid_of(k).x * grid_of(k).y
 	var left := many
 	for s in slots:
 		if left <= 0:
@@ -1707,7 +1720,7 @@ func stores_data() -> Array:
 	for ch in chests:
 		if bool(ch["store"]) and not bool(ch["gone"]):
 			var t: Vector2i = ch["plan"]["tile"]
-			out.append({"x": t.x, "y": t.y, "slots": (ch["slots"] as Array).duplicate(true)})
+			out.append({"x": t.x, "y": t.y, "slots": (ch["slots"] as Array).duplicate(true)}.merged({"big": true} if bool(ch["plan"]["big"]) else {}))
 	return out
 
 
@@ -1719,12 +1732,13 @@ func set_stores(d) -> void:
 		if not (e is Dictionary) or not (e.get("x") is int or e.get("x") is float) or not (e.get("y") is int or e.get("y") is float):
 			continue
 		var tile := Vector2i(int(e["x"]), int(e["y"]))
-		_store_at(tile)
+		_store_at(tile, e.get("big") == true)
+		var most := grid_of(chests.size() - 1)
 		var slots: Array = []
 		if e.get("slots") is Array:
 			for row in e["slots"]:
 				var slot := Bag.saved(row)
-				if not slot.is_empty() and slot[0] != "coins" and slots.size() < STORE_COLS * STORE_ROWS:
+				if not slot.is_empty() and slot[0] != "coins" and slots.size() < most.x * most.y:
 					slots.append([slot[0], mini(slot[1], Bag.stack_of(slot[0]))])
 		chests[chests.size() - 1]["slots"] = slots
 
@@ -1740,9 +1754,10 @@ func _process(delta: float) -> void:
 		if s.has_node("Feet"):
 			# (one just put down drops onto its spot, settle.gd: the earth is against it once it stands)
 			(s.get_node("Feet") as Sprite2D).visible = s.self_modulate.a > 0.0 and absf(s.offset.y - (SORT_BIAS / _chest_px() - float(_chest_book().get("foot", [9, 20])[1]))) < 0.5
-		s.offset.x = -float(_chest_book().get("foot", [9, 20])[0]) + (roundf(sin(jolt * 60.0)) * UNIT / _chest_px() if jolt < 0.18 else 0.0)
+		s.offset.x = -(float(s.texture.get_width() / 2) if ch["plan"].get("big") == true else float(_chest_book().get("foot", [9, 20])[0])) + (roundf(sin(jolt * 60.0)) * UNIT / _chest_px() if jolt < 0.18 else 0.0)
 		if bool(ch["store"]):
-			s.texture = _frame("chest", 0)      # (a chest put down: shut, whatever is in it)
+			if not bool(ch["plan"]["big"]):
+				s.texture = _frame("chest", 0)      # (a chest put down: shut, whatever is in it)
 			continue
 		match int(ch["state"]):
 			1:
@@ -1774,8 +1789,9 @@ func _draw_under(ci: Node2D) -> void:
 			var r: Array = new_chest["shadow"]
 			var at: Array = new_chest["shadow_at"]
 			var px := _chest_px()
-			ci.draw_texture_rect_region(new_sheet, Rect2((ch["plan"]["foot"] as Vector2) * UNIT + Vector2(float(at[0]), float(at[1])) * px,
-				Vector2(float(r[2]), float(r[3])) * px), Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+			var more := 5.0 if ch["plan"].get("big") == true else 0.0
+			ci.draw_texture_rect_region(new_sheet, Rect2((ch["plan"]["foot"] as Vector2) * UNIT + Vector2(float(at[0]) - more, float(at[1])) * px,
+				Vector2(float(r[2]) + more * 2.0, float(r[3])) * px), Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
 			continue
 		Art.draw_piece(ci, "shadow_m", 0, (ch["plan"]["foot"] as Vector2) * UNIT + Vector2(0, -3))
 

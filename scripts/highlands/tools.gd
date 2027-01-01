@@ -86,7 +86,7 @@ const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inven
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
 const FULL_AGAIN := 4.0             # seconds between two lines that say the inventory is full
 const BY_HAND := ["stone"] + FarmPlants.SEEDS      # goes on the hotbar too, but only when somebody puts it there (version 172; the first seeds: `_seeds_on_bar`)
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure", FarmWork.HOE, FarmWork.CAN] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const USABLE := ["potion", "chest", "chest_oak"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye", Shovel.ID, "poison_cure", FarmWork.HOE, FarmWork.CAN] + BY_HAND # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -106,8 +106,8 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"} 
 ##   granite     -     -      -       2
 ## Iron (30 December 2026) is Hollowoak Forest's: the lab gives an axe of it there to cut the
 ## ancient roots with (scripts/forest/forest_finds.gd). Since 31 December the anvil makes both of it (its pictures: Claude's
-## stand-ins, tools_iron.png and body/tools/*_iron_*.png). LOOKS_LIKE is for a make with no pictures of its own.
-static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0, "iron": 4.0}
+## stand-ins, tools_iron.png and body/tools/*_iron_*.png), and steel's at the better one, once the woodcutter has shown how. LOOKS_LIKE is for a make with no pictures of its own.
+static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0, "iron": 4.0, "steel": 5.0}
 const LOOKS_LIKE := {}
 ## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
 ## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
@@ -302,7 +302,8 @@ var sheet: Texture2D              # the tool pictures (art/tools/tools.png) ...
 var boxes := {}                   # ... and where each one is on it: name -> {box: [x, y, w, h], pivot, strike, foot}
 var metal_sheet: Texture2D        # the tin and copper tools (version 86: art/tools/tools_metal.png; their boxes say "metal")
 var bronze_sheet: Texture2D       # the bronze ones (version 97: Claude's stand-ins, art/tools/tools_bronze.png; "bronze")
-var iron_sheet: Texture2D         # the iron ones (stand-ins: art/tools/tools_iron.png; "iron")
+var iron_sheet: Texture2D         # the iron ones (stand-ins: art/tools/tools_iron.png; "iron") ...
+var steel_sheet: Texture2D        # ... and the steel ones (stand-ins too: tools_steel.png; "steel")
 var fx_sheet: Texture2D           # cracks, bursts, and the pines' shake and fall (art/dig_fx/dig_fx.png) ...
 var fx_rules := {}                # ... what the Art builder says about them (the times, which crack after which blow) ...
 var fx := {}                      # ... and where each one is: name -> {box, origin or foot, frames}
@@ -348,6 +349,11 @@ func _ready() -> void:
 	for name in iron:
 		boxes[name] = (iron[name] as Dictionary).duplicate(true)
 		boxes[name]["iron"] = true
+	steel_sheet = Art.texture("tools/tools_steel.png")
+	var steel: Dictionary = Art.json("tools/tools_steel.json").get("sprites", {})
+	for name in steel:
+		boxes[name] = (steel[name] as Dictionary).duplicate(true)
+		boxes[name]["steel"] = true
 	# (Version 142: in the painted look the same pictures in the painted rock's own colours, tools/new_art/recolour_dig.py.)
 	fx_sheet = Art.texture("dig_fx/dig_fx_painted.png" if Painter.Painted.ON else "dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
@@ -1033,9 +1039,9 @@ func use(i: int) -> bool:
 			Sounds.say(p, "drink")
 			h.gained[id] = clock
 			return true
-		"chest":
+		"chest", "chest_oak":
 			# Put down in front of you, at the base (version 97: loot.gd's storage).
-			var why: String = game.loot.put_down(i) if game != null and "loot" in game and game.loot != null else "Nowhere to put it"
+			var why: String = game.loot.put_down(i, id) if game != null and "loot" in game and game.loot != null else "Nowhere to put it"
 			if why != "":
 				_tell(p, h, why)
 				Sfx.play(game, "click", -10.0, 0.6)
@@ -1060,7 +1066,7 @@ func use(i: int) -> bool:
 			h.bag.take(id, 1)
 			h.gained[id] = clock
 			game.homes.built_by(i)
-			if str(game.homes.put_kind) in PutMove.KINDS:
+			if str(game.homes.put_kind) in PutMove.KINDS and not BuildPieces.runs(id):
 				h.put.start(p, (Vector2(game.homes.aim_tile(i)) + Vector2(0.5, 0.5)) * TILE - p.global_position)
 			return true
 	return false
@@ -2355,6 +2361,8 @@ func _tex(info: Dictionary) -> Texture2D:
 		return bronze_sheet
 	if bool(info.get("iron", false)):
 		return iron_sheet
+	if bool(info.get("steel", false)):
+		return steel_sheet
 	return metal_sheet if bool(info.get("metal", false)) else sheet
 
 

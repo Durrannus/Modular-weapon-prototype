@@ -31,6 +31,7 @@ PARTS = {"bow/limbs": ["flatbow", "warbow"], "bow/grips": ["bow_grip"], "staff/b
          "staff/pommels": ["cap"], "hammer/grips": ["haft"], "hammer/pommels": ["weight"], "sword/grips": ["grip"], "sword/pommels": ["knob"]}
 ARMOUR = ["sword_helm", "hammer_helm", "bow_helm", "staff_helm", "guard_helm", "cuirass", "legplates"]
 NEW = f"{ROOT}/art/swing/new"
+NAME = "iron"                         # (make_steel.py makes steel's with the same three steps)
 
 
 def rgb(h):
@@ -72,16 +73,17 @@ def parts():
     for at, names in PARTS.items():
         kind, group = at.split("/")
         for name in names:
-            was, now = "bronze_" + name, "iron_" + name
+            was, now = "bronze_" + name, f"{NAME}_{name}"
             for path in glob.glob(f"{NEW}/{at}/{was}_*.png"):
                 end = os.path.basename(path)[len(was):]
                 if end.count("_") == 1:                     # (bronze_bow_grip_* is not a bronze_bow's)
                     iron(Image.open(path)).save(f"{NEW}/{at}/{now}{end}")
             iron(Image.open(f"{NEW}/icons/{was}.png")).save(f"{NEW}/icons/{now}.png")
-            book[kind][group][now] = json.loads(json.dumps(book[kind][group][was]))
-            book[kind][group] = dict(sorted(book[kind][group].items()))
+            shelf = book if group == "crystals" else book[kind]
+            shelf[group][now] = json.loads(json.dumps(shelf[group][was]))
+            shelf[group] = dict(sorted(shelf[group].items()))
             book["icons"][now] = "stand-in"
-            line = f"{kind} {group} {now}: the bronze one in an iron ramp (make_iron.py)"
+            line = f"{kind} {group} {now}: the bronze one in {'an iron' if NAME == 'iron' else 'a ' + NAME} ramp (make_{NAME}.py)"
             if line not in book["standins"]:
                 book["standins"].append(line)
             for table in (cells, nums):
@@ -96,39 +98,39 @@ def items():
     at = f"{ROOT}/art/items"
     for name in ARMOUR:
         gem = [rgb(c) for c in VERDIGRIS] if name == "staff_helm" else ()           # (its green is the gem)
-        iron(Image.open(f"{at}/bronze_{name}_icon.png"), keep=gem).save(f"{at}/iron_{name}_icon.png")
+        iron(Image.open(f"{at}/bronze_{name}_icon.png"), keep=gem).save(f"{at}/{NAME}_{name}_icon.png")
     sheet = Image.new("RGBA", (44, 1 + 17 * (len(ARMOUR) + 1)))
-    book = {"note": "Small pictures: STAND-INS by tools/new_art/make_iron.py.", "sprites": {}}
+    book = {"note": "Small pictures: STAND-INS by tools/new_art/make_%s.py." % NAME, "sprites": {}}
     for k, name in enumerate(ARMOUR + ["bar"]):
         y = 1 + 17 * k
         if name == "bar":
             sheet.paste(iron(Image.open(f"{at}/standins.png")).crop((1, 1, 42, 17)), (1, y))
         else:
-            im = Image.open(f"{at}/iron_{name}_icon.png").convert("RGBA")
+            im = Image.open(f"{at}/{NAME}_{name}_icon.png").convert("RGBA")
             low = made_small(im, 12)
             sheet.paste(made_small(im, 16), (1, y))
             sheet.paste(low, (18, y))
             sheet.paste(low, (30, y))
-        book["sprites"]["item_iron_" + name] = {"box": [1, y, 16, 16], "size": [16, 16]}
-        book["sprites"]["drop_iron_" + name] = {"box": [18, y, 24, 12], "frames": 2, "frame": [12, 12], "foot": [6, 12]}
-    sheet.save(f"{at}/iron_small.png")
-    json.dump(book, open(f"{at}/iron_small.json", "w"), indent=1)
+        book["sprites"][f"item_{NAME}_{name}"] = {"box": [1, y, 16, 16], "size": [16, 16]}
+        book["sprites"][f"drop_{NAME}_{name}"] = {"box": [18, y, 24, 12], "frames": 2, "frame": [12, 12], "foot": [6, 12]}
+    sheet.save(f"{at}/{NAME}_small.png")
+    json.dump(book, open(f"{at}/{NAME}_small.json", "w"), indent=1)
 
 
 def tools():
     at = f"{ROOT}/art/tools"
-    iron(Image.open(f"{at}/tools_bronze.png")).save(f"{at}/tools_iron.png")
+    iron(Image.open(f"{at}/tools_bronze.png")).save(f"{at}/tools_{NAME}.png")
     book = load(f"{at}/tools_bronze.json")
-    book["note"] = "The iron tools: STAND-INS by tools/new_art/make_iron.py (the bronze ones in an iron ramp)."
-    book["sprites"] = {k.replace("bronze", "iron"): v for k, v in book["sprites"].items()}
-    save(f"{at}/tools_iron.json", book, f"{at}/tools_bronze.json")
+    book["note"] = f"The {NAME} tools: STAND-INS by tools/new_art/make_{NAME}.py (the bronze ones in {'an iron' if NAME == 'iron' else 'a ' + NAME} ramp)."
+    book["sprites"] = {k.replace("bronze", NAME): v for k, v in book["sprites"].items()}
+    save(f"{at}/tools_{NAME}.json", book, f"{at}/tools_bronze.json")
     at = f"{ROOT}/art/body/tools"
     for body in ("man", "woman"):
         for tool in ("axe", "pickaxe"):
             for end in ("", "_up", "_carry"):
                 tin, bronze = (Image.open(f"{at}/{body}_{m}_{tool}{end}.png").convert("RGBA") for m in ("tin", "bronze"))
                 metal = (np.asarray(tin) != np.asarray(bronze)).any(-1)
-                iron(bronze, metal).save(f"{at}/{body}_iron_{tool}{end}.png")
+                iron(bronze, metal).save(f"{at}/{body}_{NAME}_{tool}{end}.png")
 
 
 if __name__ == "__main__":

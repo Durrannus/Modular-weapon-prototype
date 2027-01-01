@@ -107,8 +107,8 @@ func _pieces() -> void:
 	_check(less == {"scrap": 7, "tin": 11, "copper": 12, "bronze, sword": 22, "bronze, hammer": 22, "bronze, bow": 22, "bronze, staff": 22, "bronze, guard": 24}, "a whole set takes so much off a hit, the same with every weapon: %s" % str(less))
 	_check(is_equal_approx(Armour.through(225), 0.4) and Armour.through(224) > 0.4 and is_equal_approx(Armour.through(1200), 0.4), "225 defence, about fifteen sets up, comes to the most armour can take off (%d%%)" % roundi(Armour.DEFENCE_MOST * 100.0))
 	_check(ArmourGifts.row_of("bronze_sword_helm") == ["Sword crit", "+5%"] and ArmourGifts.row_of("bronze_legplates").is_empty()
-		and ArmourGifts.row_of("bronze_cuirass").is_empty() and ArmourGifts.GIVES.keys() == HELMS.values() + HELMS.values().map(func(id): return id.replace("bronze", "iron")),
-		"a helm's card says what it gives, and only the four weapons' helms give anything, in bronze and in iron")
+		and ArmourGifts.row_of("bronze_cuirass").is_empty() and ArmourGifts.GIVES.keys() == HELMS.values() + HELMS.values().map(func(id): return id.replace("bronze", "iron")) + HELMS.values().map(func(id): return id.replace("bronze", "steel")),
+		"a helm's card says what it gives, and only the four weapons' helms give anything, in bronze, in iron and in steel")
 
 
 func _anvil() -> void:
