@@ -1374,6 +1374,44 @@ Hollowoak's stall at the goblins' market stands empty until somebody frees its t
 
 **What is Claude's here:** that his roots are his own; where he may be; how often he calls; his thanks; that he walks off towards the forest's way in and is gone once nobody can see him; that the stall fills the next time nobody looks, not at dawn; that he has no lantern among the roots (the Bible's first idea; the picture has him wave instead). His pictures are stand-ins. **New checks:** `tests/forest_stuck.gd` (`seeds=200` by hand for more forests), and `tests/online_biomes.sh`, where one cuts him loose and the other looks on.
 
+## Controller rumble (the second builder, 1 January 2027, for version 181)
+
+Darren, 1 January: "Yes", to a list that said "Controller rumble: there isn't any, and you play on a Deck", sounds first and rumble after them.
+
+**What you feel**, lightest to strongest: a tool biting; your blow, arrow or bolt landing; a heavy blow or a finisher; a rune landing; a hammer; a hammer's finisher; a guard breaking (yours, or a brute's that you break) or a stun you land; being hit, by how hard. A full draw or charge ready is one short tick (Snipe's ring closing, Overflow charged, the hammer's Force, the sword's Focus). Kegs, Rattlecrown's slams, the Wyrm breaking through and the forge guardian are felt by whoever is near, less with distance. Nothing for walking, menus, swings that miss, or anything that drips or burns.
+
+**Whose.** Only who holds that controller, on that controller, and only while it is the last thing they touched: with the mouse or the keys nothing. Online your partner's blows are never felt by you.
+
+**Short, and never a buzz.** 0.05 to 0.3 seconds. One at a time: the strongest wins, nothing adds up, and the next one that is no stronger waits until it has ended and a twentieth of a second more. A sweep through five goblins is one knock, and so is a Quake, a wave or a spin. It stops at once on pause, on an open screen, when you are knocked out, when the land is left, when the window is not in front, when you touch the mouse and when the game closes.
+
+**Seen, done, answered** (Darren's rule). You see "Controller rumble" under "Screen shake" in Settings, Game; you move it with the controller and feel a knock of that strength; at 0 it is off.
+
+**The lab's Rumble page** plays each one on the controller touched last, makes it stronger or weaker (0 to 200%), and longer or shorter. "Copy my changes" gives the lines to send.
+
+**Claude's choices: every number here, since nobody who made this could feel it.** Light is the small fast motor, heavy the big slow one, each from 0 to 1:
+
+| What | Light | Heavy | Seconds |
+|---|---|---|---|
+| A tool bites | 0.25 | 0.12 | 0.05 |
+| A blow, arrow or bolt lands | 0.3 | 0.2 | 0.07 |
+| A full draw or charge is ready | 0.5 | 0 | 0.05 |
+| A heavy blow or a finisher | 0.4 | 0.45 | 0.11 |
+| A rune lands | 0.45 | 0.5 | 0.12 |
+| A hammer lands | 0.45 | 0.6 | 0.13 |
+| A hammer's finisher | 0.6 | 0.8 | 0.18 |
+| A guard breaks, or a stun | 0.75 | 0.7 | 0.2 |
+| You are hit, at the hardest | 0.7 | 0.9 | 0.25 |
+| A keg blows (felt to 560 units off) | 1 | 1 | 0.3 |
+| Rattlecrown's slam (620); his plain smash is 60% of it | 0.6 | 0.85 | 0.22 |
+| The Wyrm breaks through (700) | 0.9 | 1 | 0.3 |
+| The forge guardian's slam (620) | 0.65 | 0.9 | 0.24 |
+
+Also Claude's: a blow's weight goes with the weapon's heft (70 to 130%); a hit that takes a quarter of your health is felt whole, the smallest at 35% and half as long; a big thing is whole within a third of its reach; a guard's block is not felt, only its breaking; a rune is felt for the eight that land one blow (Quake, Aftershock, Hook, Nova, Leap, Shockwave, Whirlwind, Snipe) and a Weak Point, not for what strikes again and again (Orbit, Chain, Lance, Arrow Rain); a plant picked is no bite; the knock you feel when the slider moves; the setting starts at 100.
+
+**Not tried, and it can't be from here:** a real controller, a Steam Deck, and Steam Input. What is checked is that Godot is asked for the right thing at the right moment. By Godot's and Valve's own pages: a new request takes the place of the last one on that controller and only the latest is sent each frame; through Steam the game sees Steam's own controller and Steam passes the rumble on; Steam has a rumble switch of its own, in its controller settings, which wins; and a Deck's built-in controls and a second controller are two devices, so the game uses the one last touched and never "the first". If nothing at all is felt on the Deck, look at Steam's switch first; the lab's Play button says which controller it asked and whether that one says it can rumble.
+
+**How it is built.** `scripts/rumble.gd` is the only script that asks a controller to shake (a check looks); everything else says what happened in one line (`Rumble.feel(self, "ready")`, `Rumble.near(at, "keg")`). It gathers what the tick asked for and sends at most one request a frame for each controller. It throws no dice, is not in `net_state()`, and no rule reads it: the same fight with it and without comes out the same, tick for tick. `tests/rumble.gd` counts the calls.
+
 ## Eight runes drawn anew (the second builder, 1 January 2027, for version 179)
 
 Darren, 1 January, of the last round of effects: "The ring around the character on shockwave remove it", "Hook is terrible looking", "Lance doesn't even hit enemy visually now", "Quake and aftershock need to actually crack the ground", "do it in sections like a ground would crack and add the same red in middle like aftershock". Of the new ones: "Yeah those are fine till I test", and "Yes". Of others that had been redrawn: "Whirlwind was better before", "Chain was better before", "Spectre is better before".

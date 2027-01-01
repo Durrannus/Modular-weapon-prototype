@@ -18,6 +18,7 @@ extends "res://scripts/foes/wyrm_part.gd"
 
 const Part := preload("res://scripts/foes/wyrm_part.gd")
 const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 
 # --- Numbers (the lab's) ---
 static var HP := 1350.0             # (750 until version 158, 1200 until 165)
@@ -515,6 +516,7 @@ func _burst() -> void:
 	goal = _end()
 	_do("burst")
 	Sounds.say(self, "wyrm_burst")
+	Rumble.near(spot, "wyrm")
 	UniqueFx.Bits.chips(get_parent(), spot, 16, true)
 	for p in players():
 		p.shake = maxf(p.shake, 8.0)

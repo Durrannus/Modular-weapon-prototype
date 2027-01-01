@@ -23,6 +23,7 @@ extends SceneTree
 ## goes to both computers like any other (`test_go`).
 
 const Session := preload("res://scripts/net/session.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const Net := preload("res://scripts/net/net.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -42,6 +43,13 @@ const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 const FxNew := preload("res://scripts/fx/fx_new.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
+
+## Player two's controller: the check presses it, and it rumbles for what player two does, here only (rumble.gd).
+class Held extends "res://scripts/player_input.gd":
+	func _init() -> void:
+		kind = "pad"
+	func poll() -> void:
+		pass
 
 var session
 var g
@@ -179,7 +187,8 @@ func _make_game(_mode: String) -> void:
 	g.test_hook = _ordered
 	root.add_child(g)
 	session.attach(g)
-	session.local = PlayerInput.make("script")
+	session.local = PlayerInput.make("script") if me == 0 else Held.new()
+	Rumble.told = []
 	session.local.tools = true
 	session.local.using_pad = me == 1       # player one plays with the mouse, player two on a controller
 	rng.seed = 100 + me
@@ -1787,6 +1796,13 @@ func _report(ok: bool) -> void:
 		print("FAIL: %s, %d ticks on end away from its own player's ears, %d kinds of sound heard" % [role, _off_most, heard.size()])
 		ok = false
 	print("[%s] heard with its own ears: %s" % [role, ", ".join(heard.keys().map(func(k): return "%s %d" % [k, heard[k]]))])
+	var felt := {}
+	for c in Rumble.told:
+		felt[c[2]] = int(felt.get(c[2], 0)) + 1
+	print("[%s] felt on its own controller: %s" % [role, str(felt)])
+	if me == 0 and not felt.is_empty():      # (player one is on the mouse: none of player two's blows may reach them)
+		print("FAIL: player one felt player two's blows")
+		ok = false
 	var hp: Array = g.players.map(func(p): return roundi(p.hp))
 	print("[%s] did: %s" % [role, ", ".join(done.keys().map(func(k): return "%s %d" % [k, done[k]]))])
 	print("[%s] %s at tick %d (waited on %d frames, %.0f s on the clock), health %s, last checksum %d" % [role, "ok" if ok else "FAILED", session.tick, session.waits, float(Time.get_ticks_msec() - started) / 1000.0, hp, int(session._hashes.get(session._last_hash_tick, 0))])

@@ -6,6 +6,7 @@ extends Node2D
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 
@@ -79,6 +80,8 @@ func _land() -> void:
 		get_parent().add_child(n)
 		n.z_index = -4
 		n.global_position = global_position
+	if impact == "slam":
+		Rumble.near(global_position, "guardian")
 	for p in get_tree().get_nodes_in_group("player"):
 		if is_instance_valid(p) and p.rig != null:
 			p.rig.add_shake(9.0 if impact == "slam" else 4.0)

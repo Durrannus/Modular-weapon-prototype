@@ -13,6 +13,7 @@ extends Node2D
 
 const Art := preload("res://scripts/art.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const FxNew := preload("res://scripts/fx/fx_new.gd")
@@ -142,6 +143,8 @@ func _over(inside: Callable) -> void:
 ## It has hit something: this player's doing.
 func _struck() -> void:
 	Threat.dealer = by
+	if _hit.size() == 1:
+		Rumble.feel(by, "rune")      # (the first it reaches: one wave or spin is one rumble)
 	if by != null and is_instance_valid(by) and by.get("roles") != null:
 		by.roles.rune_hit(by)
 

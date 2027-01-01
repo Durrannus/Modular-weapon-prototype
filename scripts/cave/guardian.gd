@@ -21,6 +21,7 @@ extends "res://scripts/enemy.gd"
 ## two computers playing online see the same fight.
 
 const Hazard := preload("res://scripts/cave/hazard.gd")
+const Rumble := preload("res://scripts/rumble.gd")
 
 signal woke
 signal defeated(guardian)
@@ -433,6 +434,7 @@ func _rock_rain() -> void:
 
 
 func _shake(amount: float) -> void:
+	Rumble.near(global_position, "guardian", clampf(amount / 10.0, 0.0, 1.0))
 	for p in get_tree().get_nodes_in_group("player"):
 		if is_instance_valid(p) and p.rig != null:
 			p.rig.add_shake(amount)
