@@ -17,6 +17,7 @@ extends SceneTree
 ##          places             plants picked, both in and out of the Hound Den by its mouth, the blood altar's three waves
 ##          den                the Hound Den's maze: the leader's two strikes and its lair, the ice, the packed snow, his things
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
+##          oldfx              the rune effects of before 179 on this copy (`join:oldfx`): pictures, so the two stay the same
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
 ## goes to both computers like any other (`test_go`).
@@ -38,6 +39,7 @@ const Debug := preload("res://tests/bot/debug.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
 
@@ -98,6 +100,7 @@ func _initialize() -> void:
 			"hints": with_hints = true
 			"smoke": with_smoke = true
 			"room": ForgeRoom.ON = 1.0            # (the forge room, off since version 163: both copies switch it on)
+			"oldfx": FxNew.on = false              # (today's rune effects on this one: pictures, so the two stay the same)
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1

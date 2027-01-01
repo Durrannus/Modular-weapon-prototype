@@ -12,6 +12,7 @@ const Art := preload("res://scripts/art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 
 const HALF_WIDTH := 4.0        # how close its line must pass to an enemy's edge
 const HEIGHT := Vector2(0, -14)
@@ -77,7 +78,7 @@ func _ready() -> void:
 	rotation = 0.0
 	# Arrows stay bright in the dark, like the players' rims: you have to see them.
 	material = Art.unshaded()
-	if bolt != "":
+	if bolt != "" and not FxNew.has(halo):      # (Overflow's own bolt is solid)
 		# A bolt is light: it adds to what is behind it, like its streak.
 		var glow := CanvasItemMaterial.new()
 		glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -230,6 +231,10 @@ func _draw_bolt() -> void:
 	var info := BowArt.fx(name)
 	if tex == null or info.is_empty():
 		draw_circle(HEIGHT, 9.0 if heavy else 5.0, color)
+		return
+	if FxNew.has(halo):
+		FxNew.draw_bolt(self, halo, HEIGHT, flown - _hide_first())
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var n := maxi(int(info.get("frames", 4)), 1)
 	var frame := int(Time.get_ticks_msec() / 1000.0 * float(info.get("fps", 16))) % n

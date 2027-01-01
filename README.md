@@ -1352,6 +1352,20 @@ Hollowoak's stall at the goblins' market stands empty until somebody frees its t
 
 **What is Claude's here:** that his roots are his own; where he may be; how often he calls; his thanks; that he walks off towards the forest's way in and is gone once nobody can see him; that the stall fills the next time nobody looks, not at dawn; that he has no lantern among the roots (the Bible's first idea; the picture has him wave instead). His pictures are stand-ins. **New checks:** `tests/forest_stuck.gd` (`seeds=200` by hand for more forests), and `tests/online_biomes.sh`, where one cuts him loose and the other looks on.
 
+## Eight runes drawn anew (the second builder, 1 January 2027, for version 179)
+
+Darren, 1 January, of the last round of effects: "The ring around the character on shockwave remove it", "Hook is terrible looking", "Lance doesn't even hit enemy visually now", "Quake and aftershock need to actually crack the ground", "do it in sections like a ground would crack and add the same red in middle like aftershock". Of the new ones: "Yeah those are fine till I test", and "Yes". Of others that had been redrawn: "Whirlwind was better before", "Chain was better before", "Spectre is better before".
+
+**Eight change, and only in how they look:** Shockwave, Shards, Hook, Lance, Overflow, Quake, Aftershock and Arrow Rain. The other sixteen are as they were in 178. No damage, reach, time or sound changes.
+
+- **Quake and Aftershock split the ground you stand on.** The crack is not a picture laid on the floor: whatever floor is there parts, its near lip catching the light, with the ember red deep inside, and then cools and closes. Quake's opens one section after another as it runs out. It is under everybody's feet, on any ground, and at night and in the cave it is as dark as the floor round it.
+- **Hook** is an iron chain from your hand to the enemy, its prongs in their chest. **Lance**'s beam ends on whom it burns. **Shockwave** has its wave and no ring round you. **Overflow**'s bolt swells as it leaves the crystal. **Arrow Rain**'s arrows stand where they fell.
+- **Your rival's runes are drawn by the same pictures**, so his Quake cracks the ground too.
+
+**Claude's choices:** the pictures themselves (drawn by code: stand-ins, on the list for proper art); a crack in a ghost's Quake keeps the ground's colours and not the ghost's blue; the lit lip is always the one nearer the bottom of the screen, whichever way the crack runs; the rival's fallen arrows stand 0.8 seconds, as yours do.
+
+**How it is built.** `art/fx_new/fx_new.json` says which strips are new, and `scripts/fx/fx_new.gd` is the one place that reads it: a strip not in it is today's, and without the folder all of them are. A crack's strip is a map (which way each pixel of floor goes, how deep, how lit), and `shaders/ground_crack.gdshader` moves the floor by it; `rune_fx.gd crack()` is how both the player's and the rival's are made, and without the shader the map is never drawn. The shader is made ready while the game loads (`warm`), so the first Quake costs no more than the next. Nothing in the rules reads any of it: `tests/rune_fx_new.gd` fights the same fight with each of the eight, with the new pictures and with the old, and every tick is the same; online, `join:oldfx` has one of the two computers play the old pictures (`TEST=online_rival tests/online_highlands.sh <godot> minutes=9 join:oldfx`).
+
 ## Your rival, the goblin who takes the Memory you dropped (the second builder, 31 December)
 
 Darren, 31 December: "let's do the rival"; "Don't make it get stronger over time"; "Make all these new systems intuitive". The Game Bible has it in the Progression doc, "Memory rival".

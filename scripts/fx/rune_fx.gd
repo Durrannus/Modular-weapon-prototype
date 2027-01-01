@@ -15,6 +15,7 @@ const Art := preload("res://scripts/art.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 
 var kind := "wave"
 var color := Color(1.0, 0.72, 0.25)
@@ -61,6 +62,24 @@ func _ready() -> void:
 		var m := CanvasItemMaterial.new()
 		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD if kind == "wave" else CanvasItemMaterial.BLEND_MODE_MIX
 		material = m
+	if kind == "crack" and FxNew.is_crack("quake_crack"):
+		material = FxNew.crack_material("quake_crack")
+
+
+## Quake's crack, whoever makes it, running out from `at`: a split in the floor lies on the ground, under everybody; today's picture
+## of one goes on `top`, where the other effects are.
+static func crack(from: Node2D, top: Node, at: Vector2, along: Vector2, values: Dictionary) -> Node2D:
+	var n: Node2D = (load("res://scripts/fx/rune_fx.gd") as GDScript).new()
+	n.kind = "crack"
+	n.dir = along
+	for k in values:
+		n.set(k, values[k])
+	n.life = n.run + 0.45
+	var split := FxNew.is_crack("quake_crack")
+	(from.get_parent() if split else top).add_child(n)
+	n.z_index = FxNew.GROUND_Z if split else 0
+	n.global_position = at
+	return n
 
 
 var placed := false   # "text": it has found its room among the other words (scripts/fx/words.gd)
@@ -146,6 +165,8 @@ func _spin_hits() -> void:
 
 
 func _draw() -> void:
+	if FxNew.draw_rune(self):
+		return
 	var k := t / life
 	var fade := 1.0 - k
 	match kind:
@@ -265,12 +286,7 @@ func _draw() -> void:
 			draw_line(Vector2.ZERO, far, Color(0.1, 0.08, 0.16, fade), 7.0 * size)
 			draw_line(Vector2.ZERO, far, Color(color.r, color.g, color.b, fade * fade), 2.5 * size)
 		"slash":
-			var c := color
-			c.a = fade
-			var s := 30.0 * size * (0.6 + k * 0.4)
-			draw_line(Vector2(-s, -s), Vector2(s, s), c, 7.0 * fade + 2.0)
-			draw_line(Vector2(-s, s), Vector2(s, -s), c, 7.0 * fade + 2.0)
-			draw_line(Vector2(-s, -s) * 0.7, Vector2(s, s) * 0.7, Color(1, 1, 1, fade), 2.0)
+			_slash(k, fade)
 		"pulse":
 			var c := color
 			c.a = fade
@@ -286,6 +302,15 @@ func _draw() -> void:
 			c.a = solid
 			draw_string_outline(font, Vector2(-140, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 280, Art.TEXT_BOLD_SIZE * 2, 8, Color(EDGE_INK, solid))
 			draw_string(font, Vector2(-140, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 280, Art.TEXT_BOLD_SIZE * 2, c)
+
+
+func _slash(k: float, fade: float) -> void:
+	var c := color
+	c.a = fade
+	var s := 30.0 * size * (0.6 + k * 0.4)
+	draw_line(Vector2(-s, -s), Vector2(s, s), c, 7.0 * fade + 2.0)
+	draw_line(Vector2(-s, s), Vector2(s, -s), c, 7.0 * fade + 2.0)
+	draw_line(Vector2(-s, -s) * 0.7, Vector2(s, s) * 0.7, Color(1, 1, 1, fade), 2.0)
 
 
 ## How solid a word (or one of Split's small whirlwinds) is at `k` (0 to 1) of its life: whole until HOLD, then

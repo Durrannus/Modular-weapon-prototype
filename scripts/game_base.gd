@@ -26,6 +26,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Net := preload("res://scripts/net/net.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 
 const TILE := 32.0  # world units per 16 px tile
 const CHARACTERS := ["man", "woman"]   # the two base bodies (version 115)
@@ -78,6 +79,7 @@ func _make_world() -> void:
 	add_child(fx_layer)
 	rig = CameraRig.new()
 	add_child(rig)
+	FxNew.warm(self)
 
 
 ## What each player made on the making screen (scripts/ui/make_character.gd) before the cave: [{look, name}, ...]. Online,

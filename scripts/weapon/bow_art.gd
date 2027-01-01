@@ -15,6 +15,7 @@ extends RefCounted
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Art := preload("res://scripts/art.gd")
 const Joined := preload("res://scripts/weapon/joined.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 
 const DIR := "swing/bow/"
 ## The new art (version 115, Darren 4 Dec: "Add these into game"): the Art
@@ -77,8 +78,10 @@ static func _pic(kind: String, id: String, what: String, limbs := "") -> Texture
 
 ## An effect strip's numbers ({frames, frame, fps, origin}): the bow's own
 ## (bow.json "fx"), else the sword's (swing_path.json "fx"). The pictures are
-## all in art/swing/fx/.
+## all in art/swing/fx/. Eight runes have new ones in art/fx_new/ (fx_new.gd).
 static func fx(name: String) -> Dictionary:
+	if FxNew.has(name):
+		return FxNew.of(name)
 	# (The hammer's and the staff's strips are found here too: each weapon keeps
 	# its numbers in its own file.)
 	for book in [DIR + "bow.json", "swing/hammer/hammer.json", "swing/staff/staff.json"]:

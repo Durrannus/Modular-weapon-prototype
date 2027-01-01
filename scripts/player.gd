@@ -32,6 +32,7 @@ const Glint := preload("res://scripts/fx/glint.gd")
 const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
@@ -2322,12 +2323,12 @@ func _rain_falls(r: Dictionary) -> void:
 func _rain_arrow(where: Vector2, landed: bool) -> void:
 	var a := _strip("rain_arrow", where)
 	if a != null:
-		a.hold = 0.35
+		a.hold = 0.8 if FxNew.has("rain_arrow") else 0.35
 		if landed:
 			a.t = 2.0 / maxf(a.fps, 1.0)
 		else:
 			a.wait = randf() * 0.2
-	if landed:
+	if landed and not FxNew.has("rain_arrow"):      # (the new ones just stick: Darren, no puff round each)
 		_strip("rain_hit", where)
 
 
@@ -2540,7 +2541,8 @@ func _rumble(where: Vector2, patch: float, dmg: float, col: Color) -> void:
 	var crack := _strip("aftershock_crack", where, 0.0, patch)
 	if crack != null:
 		crack.life = SwingBuild.AFTERSHOCK_DELAY
-		crack.z_index = 0
+		if not FxNew.on_ground("aftershock_crack"):
+			crack.z_index = 0
 	Sfx.play(self, "rumble", -16.0, 1.5)
 
 
@@ -2605,17 +2607,7 @@ func _quake(size: float, power: float, col: Color, at := Vector2.INF, dir := Vec
 	quakes.append({"from": from, "dir": dir, "length": length, "front": 0.0, "half": SwingBuild.QUAKE_WIDTH * size,
 		"dmg": _rune_worth("quake") * SwingBuild.QUAKE_DAMAGE * power, "col": col, "size": size, "struck": {}, "stun": stun})
 	# The crack itself, cut into the floor as it runs, and rock thrown up along it as the front passes.
-	var crack := RuneFx.new()
-	crack.kind = "crack"
-	crack.dir = dir
-	crack.size = size
-	crack.reach = length
-	crack.color = col
-	crack.run = run
-	crack.life = run + 0.45
-	_fx_root().add_child(crack)
-	crack.z_index = 0
-	crack.global_position = from
+	RuneFx.crack(self, _fx_root(), from, dir, {"size": size, "reach": length, "color": col, "run": run})
 	var rocks := maxi(int(length / 70.0), 1)
 	for k in rocks:
 		var small := BowArt.fx_texture("quake_rock") != null
@@ -2696,7 +2688,7 @@ func _hook(size: float, hit: float, saved: bool, col: Color, quick := false, aga
 		if score < best_score:
 			best_score = score
 			best = e
-	var tip := _tip_world()
+	var tip := global_position + _hand_point() if FxNew.has("hook_head") else _tip_world()
 	if best == null:
 		if again:
 			return false
@@ -2708,7 +2700,7 @@ func _hook(size: float, hit: float, saved: bool, col: Color, quick := false, aga
 	var d := rel.length()
 	var toward := rel / d if d > 0.5 else -aim_dir
 	_hook_chain(tip, best, Vector2.INF, col)
-	_strip("hook_snag", best.global_position)
+	_strip("hook_snag", best.global_position + (Vector2(0.0, _hand_point().y) if FxNew.has("hook_snag") else Vector2.ZERO))
 	Sfx.play(self, "hook", -4.0)
 	_dealt()
 	best.take_hit(hit, toward, 0.0, false, col)
@@ -3548,8 +3540,9 @@ func _draw_beam(layer: Node2D, from: Vector2, to: Vector2, stage: int, size: flo
 		var fw := float(tex.get_width()) / n
 		var fh := float(tex.get_height())
 		var o: Array = info.get("origin", [0, fh * 0.5])
-		var art_len := length / Art.PIXEL
-		layer.draw_set_transform(from, d.angle(), Vector2(Art.PIXEL, Art.PIXEL * size))
+		var px := FxNew.px(name)
+		var art_len := length / px
+		layer.draw_set_transform(from, d.angle(), Vector2(px, px * size))
 		var x := 0.0
 		while x < art_len:
 			var w := minf(fw, art_len - x)
@@ -3558,11 +3551,11 @@ func _draw_beam(layer: Node2D, from: Vector2, to: Vector2, stage: int, size: flo
 		layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_fx_frame(layer, "lance_start", from, 0.8 + 0.2 * float(stage))
 	if capped:
-		_draw_fx_frame(layer, "lance_end", to, (0.6 + 0.2 * float(stage)) * sqrt(size))
+		_draw_fx_frame(layer, "lance_end", to, (0.6 + 0.2 * float(stage)) * sqrt(size), d.angle() if FxNew.has("lance_end") else 0.0)
 
 
 ## The frame a looping effect strip is on right now, drawn on `layer` at `at`.
-func _draw_fx_frame(layer: Node2D, name: String, at: Vector2, size := 1.0) -> void:
+func _draw_fx_frame(layer: Node2D, name: String, at: Vector2, size := 1.0, angle := 0.0) -> void:
 	var tex := BowArt.fx_texture(name)
 	var info := BowArt.fx(name)
 	if tex == null or info.is_empty():
@@ -3571,7 +3564,7 @@ func _draw_fx_frame(layer: Node2D, name: String, at: Vector2, size := 1.0) -> vo
 	var frame := int(anim_time * float(info.get("fps", 16))) % n
 	var fw := float(tex.get_width()) / n
 	var o: Array = info.get("origin", [fw * 0.5, tex.get_height() * 0.5])
-	layer.draw_set_transform(at, 0.0, Vector2(Art.PIXEL, Art.PIXEL) * size)
+	layer.draw_set_transform(at, angle, Vector2.ONE * FxNew.px(name) * size)
 	layer.draw_texture_rect_region(tex, Rect2(-float(o[0]), -float(o[1]), fw, tex.get_height()), Rect2(frame * fw, 0, fw, tex.get_height()))
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -4406,7 +4399,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 				if ghost:
 					w.material = _ghost_glow()
 				w.global_position = global_position + d * 30.0
-				_strip("shockwave_burst", global_position + d * 40.0, 0.0, w.size)
+				if not FxNew.has("shockwave_wave"): _strip("shockwave_burst", global_position + d * 40.0, 0.0, w.size)     # (Darren: "The ring around the character on shockwave remove it")
 			shake = maxf(shake, (4.0 if ghost else 9.0) * size)
 			Sfx.play(self, "shockwave", -10.0 if ghost else -2.0, (1.4 if ghost else 1.0) / sqrt(size))
 		"hook":
@@ -5390,12 +5383,13 @@ func _strip(name: String, where: Vector2, angle := 0.0, size := 1.0) -> Node2D:
 	var o: Array = info.get("origin", [0, 0])
 	n.origin = Vector2(o[0], o[1])
 	n.angle = angle
-	n.size = size
-	n.additive = not Art.blends_normal(str(info.get("folder", "swing/fx")), name)
-	_fx_root().add_child(n)
+	n.size = size * FxNew.size_of(name)
+	n.additive = not FxNew.blends_normal(str(info.get("folder", "swing/fx")), name)
+	(get_parent() if FxNew.on_ground(name) else _fx_root()).add_child(n)
 	if ghost_fx:
 		n.material = _ghost_glow()
 	n.global_position = where
+	FxNew.dress(n, name, _fx_root())
 	return n
 
 

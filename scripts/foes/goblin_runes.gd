@@ -11,6 +11,7 @@ const Art := preload("res://scripts/art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
+const FxNew := preload("res://scripts/fx/fx_new.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -102,12 +103,13 @@ static func play(from: Node, name: String, where: Vector2, angle := 0.0, size :=
 	var o: Array = info.get("origin", [0, 0])
 	n.origin = Vector2(o[0], o[1])
 	n.angle = angle
-	n.size = size
+	n.size = size * FxNew.size_of(name)
 	n.life = life
 	n.modulate = DULL
-	n.additive = not Art.blends_normal(str(info.get("folder", "swing/fx")), name)
+	n.additive = not FxNew.blends_normal(str(info.get("folder", "swing/fx")), name)
 	from.get_parent().add_child(n)
 	n.global_position = where
+	FxNew.dress(n, name, from.get_parent())
 	return n
 
 
@@ -198,7 +200,7 @@ func _fall_down(delta: float) -> void:
 		var turn := randf() * TAU
 		var a := play(self, "rain_arrow", global_position + Vector2(cos(turn), sin(turn)) * RAIN * sqrt(randf()))
 		if a != null:
-			a.hold = 0.3
+			a.hold = 0.8 if FxNew.has("rain_arrow") else 0.3
 			a.wait = randf() * 0.2
 	Sfx.play(self, "swing", -18.0, 1.5)
 	if fall > 2:
@@ -271,7 +273,7 @@ func _frame(name: String, at: Vector2, angle := 0.0, size := 1.0) -> bool:
 		return false
 	var o: Array = info.get("origin", [0, 0])
 	var n := maxi(int(info.get("frames", 1)), 1)
-	Art.draw_strip(self, tex, n, int(t * float(info.get("fps", 12))) % n, at, Vector2(o[0], o[1]), false, Color.WHITE, Art.PIXEL * size, angle)
+	Art.draw_strip(self, tex, n, int(t * float(info.get("fps", 12))) % n, at, Vector2(o[0], o[1]), false, Color.WHITE, FxNew.px(name) * size, angle)
 	return true
 
 
@@ -279,14 +281,15 @@ func _draw_beam() -> void:
 	var from := dir * 26.0 + Vector2(0, -12)
 	var tex := BowArt.fx_texture("lance_beam_1")
 	var info := BowArt.fx("lance_beam_1")
-	var far := (reach() - 26.0) / Art.PIXEL
+	var px := FxNew.px("lance_beam_1")
+	var far := (reach() - 26.0) / px
 	if tex == null or info.is_empty():
-		draw_line(from, from + dir * far * Art.PIXEL, color_of(rune), 4.0)
+		draw_line(from, from + dir * far * px, color_of(rune), 4.0)
 		return
 	var n := maxi(int(info.get("frames", 4)), 1)
 	var fw := float(tex.get_width()) / n
 	var fh := float(tex.get_height())
-	draw_set_transform(from, dir.angle(), Vector2(Art.PIXEL, Art.PIXEL))
+	draw_set_transform(from, dir.angle(), Vector2(px, px))
 	var x := 0.0
 	while x < far:
 		var w := minf(fw, far - x)

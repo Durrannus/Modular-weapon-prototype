@@ -1,0 +1,673 @@
+{
+ "hook_snag": {
+  "file": "fx_new/hook_snag.png",
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   24,
+   24
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend, once, not turned. Where the hook bites: iron and grit flecks and a small warm flash for two frames; 48 px (a plain hit is 80), so the goblin stays in sight. Replaces the three big claws.",
+  "replaces": "hook_snag",
+  "old_frame": [
+   56,
+   56
+  ],
+  "old_origin": [
+   28,
+   28
+  ],
+  "old_file": null
+ },
+ "lance_end": {
+  "file": "fx_new/lance_end.png",
+  "frame": [
+   110,
+   110
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   40,
+   55
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.6,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE core over a NORMAL dark rim: see blend. Loops, turned with the beam (pointing right). The beam burning in: a hot core pushed 8 px INTO the enemy, sparks splashing round it and back toward the staff to 40, 1 px dark rim so it reads on bright ground. Darren 1 Jan: 'Lance doesn't even hit enemy visually now'.",
+  "replaces": "lance_end",
+  "old_frame": [
+   40,
+   40
+  ],
+  "old_origin": [
+   20,
+   20
+  ],
+  "old_file": null,
+  "size_note": "drawn bigger than the 0.4 rule so it reads at phone size (boost.py SIZE)"
+ },
+ "lance_start": {
+  "file": "fx_new/lance_start.png",
+  "frame": [
+   60,
+   60
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   30,
+   30
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.5,
+  "lies": "at the crystal",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, loops: the flare at the crystal while the beam is held. Reach 20 (today's 8 x 2.5).",
+  "replaces": "lance_start",
+  "old_frame": [
+   24,
+   24
+  ],
+  "old_origin": [
+   12,
+   12
+  ],
+  "old_file": null,
+  "boost": "Darren 1 Jan 10:37Z: drawn at today's size or more, solid with a dark edge, normal blend (boost.py)"
+ },
+ "overflow_aura": {
+  "file": "fx_new/overflow_aura.png",
+  "frame": [
+   48,
+   48
+  ],
+  "frames": 4,
+  "fps": 10,
+  "origin": [
+   24,
+   24
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.5,
+  "lies": "at the crystal",
+  "made": "PixelLab /vfx pro",
+  "replaces": "overflow_aura",
+  "old_frame": [
+   24,
+   24
+  ],
+  "old_origin": [
+   12,
+   12
+  ],
+  "old_file": null,
+  "size_note": "drawn bigger than the 0.4 rule so it reads at phone size (boost.py SIZE)",
+  "boost": "Darren 1 Jan 10:37Z: drawn at today's size or more, solid with a dark edge, normal blend (boost.py)"
+ },
+ "overflow_glow": {
+  "file": "fx_new/overflow_glow.png",
+  "frame": [
+   176,
+   84
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   150,
+   42
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "in the air, the bolt itself",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend, loops, pointing right, turned with the bolt; origin = the bolt's head. Overflow's bolt drawn big and solid in place of the plain bolt (arrow.gd, fxnew_patch.py): a round hot head, warm body in Overflow's #ffec98, dark edge, short tail that fades; about 2.5 x today's bolt (today's 24 x 13 art px at 2 = 48 x 26 world; this 146 x 62 strip px at 0.8 = 117 x 50). The tail is clipped to what the bolt has flown, so it never shows behind the crystal.",
+  "replaces": "overflow_glow",
+  "old_frame": [
+   40,
+   28
+  ],
+  "old_origin": [
+   26,
+   14
+  ],
+  "old_file": null
+ },
+ "shards_hit": {
+  "file": "fx_new/shards_hit.png",
+  "frame": [
+   84,
+   84
+  ],
+  "frames": 5,
+  "fps": 18,
+  "origin": [
+   42,
+   42
+  ],
+  "loop": false,
+  "blend": "add",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, once, not turned. Six steel splinters burst out of the enemy and a cracked ring: Shards, never a plain hit's star. 84 px, about a plain hit (80): Darren 1 Jan 'too big on enemy' (was 140).",
+  "replaces": "shards_hit",
+  "old_frame": [
+   44,
+   44
+  ],
+  "old_origin": [
+   22,
+   22
+  ],
+  "old_file": null
+ },
+ "lance_beam_1": {
+  "file": "fx_new/lance_beam_1.png",
+  "frame": [
+   80,
+   44
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   0,
+   22
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.5,
+  "lies": "in the air, laid end to end from the crystal",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, loops, pointing right; tiles end to end along its length (origin = left end, middle row). Width 15 (today's x 2.5), core a quarter.",
+  "replaces": "lance_beam_1",
+  "old_frame": [
+   32,
+   15
+  ],
+  "old_origin": [
+   0,
+   7
+  ],
+  "old_file": null,
+  "boost": "Darren 1 Jan 10:37Z: drawn at today's size or more, solid with a dark edge, normal blend (boost.py)"
+ },
+ "lance_beam_2": {
+  "file": "fx_new/lance_beam_2.png",
+  "frame": [
+   80,
+   44
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   0,
+   22
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.5,
+  "lies": "in the air, laid end to end from the crystal",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, loops, pointing right; tiles end to end along its length (origin = left end, middle row). Width 24 (today's x 2.5), core a quarter.",
+  "replaces": "lance_beam_2",
+  "old_frame": [
+   32,
+   15
+  ],
+  "old_origin": [
+   0,
+   7
+  ],
+  "old_file": null,
+  "boost": "Darren 1 Jan 10:37Z: drawn at today's size or more, solid with a dark edge, normal blend (boost.py)"
+ },
+ "lance_beam_3": {
+  "file": "fx_new/lance_beam_3.png",
+  "frame": [
+   80,
+   44
+  ],
+  "frames": 4,
+  "fps": 16,
+  "origin": [
+   0,
+   22
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.5,
+  "lies": "in the air, laid end to end from the crystal",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, loops, pointing right; tiles end to end along its length (origin = left end, middle row). Width 34 (today's x 2.5), core a quarter.",
+  "replaces": "lance_beam_3",
+  "old_frame": [
+   32,
+   15
+  ],
+  "old_origin": [
+   0,
+   7
+  ],
+  "old_file": null,
+  "boost": "Darren 1 Jan 10:37Z: drawn at today's size or more, solid with a dark edge, normal blend (boost.py)"
+ },
+ "shockwave_wave": {
+  "file": "fx_new/shockwave_wave.png",
+  "frame": [
+   200,
+   220
+  ],
+  "frames": 6,
+  "fps": 14,
+  "origin": [
+   125,
+   110
+  ],
+  "loop": false,
+  "blend": "add",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, once, faces right, turned with the wave (rune_fx.gd 'wave'). The front is 40 ahead of the origin; half width 70 = the hit's 55 world units at size 0.4 x 2.5... matches today's strip x 2.5. Breaks up and fades by itself.",
+  "replaces": "shockwave_wave",
+  "old_frame": [
+   80,
+   88
+  ],
+  "old_origin": [
+   50,
+   44
+  ],
+  "old_file": null
+ },
+ "shards_shard": {
+  "file": "fx_new/shards_shard.png",
+  "frame": [
+   32,
+   32
+  ],
+  "frames": 4,
+  "fps": 20,
+  "origin": [
+   16,
+   16
+  ],
+  "loop": true,
+  "blend": "add",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "ADDITIVE, loops while it flies; spins by itself, never turned. A pale steel shard about 18 long.",
+  "replaces": "shards_shard",
+  "old_frame": [
+   13,
+   13
+  ],
+  "old_origin": [
+   6,
+   6
+  ],
+  "old_file": null
+ },
+ "rain_arrow": {
+  "file": "fx_new/rain_arrow.png",
+  "frame": [
+   40,
+   140
+  ],
+  "frames": 5,
+  "fps": 20,
+  "origin": [
+   20,
+   128
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.55,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend. One arrow falling in and sticking, the bow's own arrow's size and build (2 px shaft, outline, notched feathers); origin where it lands; held 0.8 s, then the code fades it.",
+  "replaces": "rain_arrow",
+  "old_frame": [
+   16,
+   48
+  ],
+  "old_origin": [
+   8,
+   44
+  ],
+  "old_file": null,
+  "size_note": "drawn bigger than the 0.4 rule so it reads at phone size (boost.py SIZE)"
+ },
+ "chain_link": {
+  "file": "fx_new/chain_link.png",
+  "frame": [
+   16,
+   10
+  ],
+  "frames": 2,
+  "fps": 1,
+  "origin": [
+   8,
+   5
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend. Hook's chain, one link: frame 0 face on, frame 1 edge on, drawn every 10 px along the line (rune_fx.gd 'chain', step from the entry). Iron, 16 x 10 (half as big again as round 2's, Overseer 1 Jan).",
+  "replaces": "chain_link",
+  "old_frame": [
+   6,
+   4
+  ],
+  "old_origin": null,
+  "old_file": null
+ },
+ "hook_head": {
+  "file": "fx_new/hook_head.png",
+  "frame": [
+   33,
+   31
+  ],
+  "frames": 1,
+  "fps": 1,
+  "origin": [
+   3,
+   15
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend. Hook's iron grapnel, eye at the left middle, turned with the chain; three prongs with warm orange tips (#ff9c32), open as it flies. 33 x 31 (half as big again, Overseer 1 Jan).",
+  "replaces": "hook_head",
+  "old_frame": [
+   16,
+   16
+  ],
+  "old_origin": [
+   2,
+   1
+  ],
+  "old_file": null
+ },
+ "hook_head_bite": {
+  "file": "fx_new/hook_head_bite.png",
+  "frame": [
+   33,
+   31
+  ],
+  "frames": 1,
+  "fps": 1,
+  "origin": [
+   3,
+   15
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend. Hook's iron grapnel, eye at the left middle, turned with the chain; three prongs with warm orange tips (#ff9c32), closed in as it bites. 33 x 31 (half as big again, Overseer 1 Jan).",
+  "replaces": "hook_head_bite",
+  "old_frame": null,
+  "old_origin": null,
+  "old_file": null
+ },
+ "hook_yank": {
+  "file": "fx_new/hook_yank.png",
+  "frame": [
+   80,
+   16
+  ],
+  "frames": 4,
+  "fps": 12,
+  "origin": [
+   76,
+   6
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend, follows the dragged enemy, turned toward the player: dust kicked up behind its feet as it is dragged. Brown-grey, no glow. Replaces today's orange swirls.",
+  "replaces": "hook_yank",
+  "old_frame": [
+   72,
+   36
+  ],
+  "old_origin": [
+   72,
+   18
+  ],
+  "old_file": null
+ },
+ "aftershock_crack": {
+  "file": "fx_new/aftershock_crack.png",
+  "frame": [
+   260,
+   200
+  ],
+  "frames": 8,
+  "fps": 13,
+  "origin": [
+   130,
+   112
+  ],
+  "loop": true,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "ground, whole (the floor splits)",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "SHADER MAP for ground_crack.gdshader, ON THE GROUND, for the whole tremble (0.6 s, one pass), never turned. The floor itself splits in seven arms (straight runs, sharp turns) with branches, out to today's full reach (115 x 71 px) from the first frame, opening wider and glowing hotter in Aftershock's #f06a2a as it gets ready.",
+  "replaces": "aftershock_crack",
+  "old_frame": [
+   128,
+   96
+  ],
+  "old_origin": [
+   64,
+   48
+  ],
+  "old_file": null,
+  "crack_parts": [
+   "aftershock_crack"
+  ],
+  "ember": "#f06a2a"
+ },
+ "aftershock_burst": {
+  "file": "fx_new/aftershock_burst.png",
+  "frame": [
+   260,
+   200
+  ],
+  "frames": 8,
+  "fps": 18,
+  "origin": [
+   130,
+   112
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "ground, whole (the floor splits); flash and dust over it; clods in the air",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "SHADER MAP (main), ON THE GROUND, once: the split floor heaves wider, flares and cools. Parts: aftershock_burst_back (colour, on the ground, drawn over the split): one short hot flash where the hammer hit (no filled shape: the heat comes out of the cracks, white-hot all along them, the floor beside them lit warm) and a dust ring rolling out to today's reach; aftershock_burst_dust (in the air): small dark clods of the torn ground and grit, none bigger than his fist (no stones).",
+  "replaces": "aftershock_burst",
+  "old_frame": [
+   128,
+   96
+  ],
+  "old_origin": [
+   64,
+   48
+  ],
+  "old_file": null,
+  "crack_parts": [
+   "aftershock_burst"
+  ],
+  "ember": "#f06a2a",
+  "parts": {
+   "aftershock_burst": "normal",
+   "aftershock_burst_back": "normal",
+   "aftershock_burst_dust": "normal"
+  }
+ },
+ "quake_crack": {
+  "file": "fx_new/quake_crack.png",
+  "frame": [
+   48,
+   64
+  ],
+  "frames": 24,
+  "fps": 1,
+  "origin": [
+   0,
+   32
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "ground, whole (the floor splits)",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "SHADER MAP for ground_crack.gdshader (not a picture): the floor itself splits along the aim, pushed apart each side, a hole 4 to 12 px wide between in straight bits with sharp turns, with branches, Aftershock's red deep in it while hot. FOUR different sections of 48 x 6 frames (24 frames: section v, frame f = v*6+f). rune_fx.gd lays them end to end in turn (ends join on the middle row), each snapping open (frames 0-2) as the front reaches it, then all cool together (3-5).",
+  "replaces": "quake_crack",
+  "old_frame": [
+   32,
+   16
+  ],
+  "old_origin": [
+   0,
+   8
+  ],
+  "old_file": null,
+  "crack_parts": [
+   "quake_crack",
+   "quake_crack_end"
+  ],
+  "ember": "#f06a2a",
+  "sections": 4
+ },
+ "quake_crack_end": {
+  "file": "fx_new/quake_crack_end.png",
+  "frame": [
+   72,
+   64
+  ],
+  "frames": 42,
+  "fps": 1,
+  "origin": [
+   0,
+   32
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "ground, whole (the floor splits)",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "SHADER MAP, the crack's tapering end: seven lengths (20 to 68 px, every 8) x 6 frames in 72 px frames (length k, frame f = k*6+f). rune_fx.gd lays the one that fits at the end of whatever is open, so the crack ends within 4 px of the game's reach and never ends in a straight cut.",
+  "replaces": "quake_crack_end",
+  "old_frame": [
+   32,
+   16
+  ],
+  "old_origin": [
+   0,
+   8
+  ],
+  "old_file": null,
+  "crack_parts": [
+   "quake_crack_end"
+  ],
+  "ember": "#f06a2a",
+  "tips": [
+   20,
+   28,
+   36,
+   44,
+   52,
+   60,
+   68
+  ]
+ },
+ "quake_rock": {
+  "file": "fx_new/quake_rock.png",
+  "frame": [
+   48,
+   40
+  ],
+  "frames": 8,
+  "fps": 16,
+  "origin": [
+   24,
+   32
+  ],
+  "loop": false,
+  "blend": "normal",
+  "size": 0.4,
+  "lies": "on the body it hits",
+  "made": "code (extra.py, runes2-4.py)",
+  "note": "NORMAL blend, once, never turned, origin = the ground under the crack. Grit and a little dust kicked up as the crack's front passes. No rocks (Darren 1 Jan 12:42Z 'Quake has some weird rocks on it'), no grass.",
+  "replaces": "quake_rock",
+  "old_frame": [
+   48,
+   48
+  ],
+  "old_origin": [
+   24,
+   40
+  ],
+  "old_file": null
+ },
+ "rain_mark": {
+  "file": "fx_new/rain_mark.png",
+  "parts": {
+   "rain_mark": "normal",
+   "rain_mark_back": "normal"
+  },
+  "frame": [
+   320,
+   240
+  ],
+  "frames": 4,
+  "fps": 8,
+  "origin": [
+   160,
+   120
+  ],
+  "size": 0.4,
+  "lies": "ground, in halves",
+  "reach": null,
+  "made": "code (ground.py), dust painted (PixelLab N1)",
+  "blend": "normal",
+  "replaces": "rain_mark",
+  "old_frame": [
+   128,
+   96
+  ],
+  "old_origin": [
+   64,
+   48
+  ],
+  "old_file": null
+ }
+}

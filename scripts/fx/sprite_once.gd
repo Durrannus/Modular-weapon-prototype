@@ -29,6 +29,7 @@ var fade_tail := 0.0      # > 0 (with life): it fades out over this many of its 
 var backwards := false    # the strip plays from its last frame to its first (something leaving the way it came)
 var ms: Array = []        # each frame's own time (Art.strip_frame); fps must then give the strip's whole length
 var t := 0.0
+var mate = null           # the strip this one is another part of: it plays in step with it and goes with it (fx_new.gd)
 
 
 func _ready() -> void:
@@ -48,6 +49,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if mate != null:
+		_with_mate()
+		return
 	if wait > 0.0:
 		wait -= delta
 		visible = wait <= 0.0
@@ -68,7 +72,18 @@ func _process(delta: float) -> void:
 		_glow.put(glow_texture, frames, _frame(), feet, origin, flip, Art.PIXEL * size, angle)
 
 
+func _with_mate() -> void:
+	if not is_instance_valid(mate):
+		queue_free()
+		return
+	for k in ["t", "life", "visible", "modulate", "fade_out", "fade_tail", "hold", "global_position"]:
+		set(k, mate.get(k))
+	queue_redraw()
+
+
 func _frame() -> int:
+	if mate != null and is_instance_valid(mate):
+		t = mate.t     # (read as it is drawn, so it is never a tick behind)
 	var frame := int(t * fps)
 	if ms.size() == frames:
 		frame = Art.frame_at(ms, t, life > 0.0)

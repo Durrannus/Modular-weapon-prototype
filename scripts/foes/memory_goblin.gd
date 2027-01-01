@@ -207,16 +207,7 @@ func _cast(to: Vector2) -> void:
 func _quake() -> void:
 	var from := global_position + _feet()
 	Runes.make(self, "crack", rune, from, {"dir": facing, "speed": 300.0, "left": Runes.LINE, "wide": 18.0})
-	var crack := Runes.RuneFx.new()
-	crack.kind = "crack"
-	crack.dir = facing
-	crack.reach = Runes.LINE
-	crack.color = Runes.color_of(rune)
-	crack.run = Runes.LINE / 300.0
-	crack.life = crack.run + 0.45
-	get_parent().add_child(crack)
-	crack.z_index = 0
-	crack.global_position = from
+	var crack := Runes.RuneFx.crack(self, get_parent(), from, facing, {"reach": Runes.LINE, "color": Runes.color_of(rune), "run": Runes.LINE / 300.0})
 	for k in 3:
 		var n := Runes.play(self, "quake_rock", from + facing * Runes.LINE * (k + 0.6) / 3.0)
 		if n != null:
