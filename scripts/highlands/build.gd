@@ -51,6 +51,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Net := preload("res://scripts/net/net.gd")
 
 const TILE := 32.0                # world units a tile
@@ -705,7 +706,7 @@ func turn(i: int) -> void:
 		turns[i] = (int(turns[i]) + 1) % 3
 		if _form(id, tile, int(turns[i])) != was:
 			break
-	Sfx.play(game, "click", -8.0, 1.15)
+	Sounds.play(game, "ui_lift", "click", -8.0, 1.15)
 
 
 ## The walls as they would be with wall `id`, turned `way`, on `tile`.
@@ -733,9 +734,10 @@ func _settle(kind: String, k: int, tile: Vector2i, from: Vector2i) -> void:
 	match kind:
 		"wall", "door":
 			var d: Dictionary = _rec(k)
+			var thud := "thud/stone" if int(d.get("mat", 0)) == Pieces.STONE else "thud"
 			for bit in ["node", "leaf", "edge"]:
 				if d.get(bit) != null and (d[bit] as Node2D).visible:
-					Settle.down(d[bit], [foot] if bit == "node" or d.get("node") == null else [], tools, "thud" if bit == "node" or bit == "edge" else "", 0.7, _wait)
+					Settle.down(d[bit], [foot] if bit == "node" or d.get("node") == null else [], tools, thud if bit == "node" or bit == "edge" else "", 0.7, _wait)
 		"thing" when tops.has(k):
 			Settle.down(tops[k]["node"], [], tools, "thud", 0.5, _wait, _reach)
 		"thing":
@@ -749,9 +751,9 @@ func _settle(kind: String, k: int, tile: Vector2i, from: Vector2i) -> void:
 			else:
 				Settle.puff(tools, foot, "thud")
 		"torch":
-			Sfx.play(game, "thud", -12.0, 1.4)
+			Sounds.play(game, "build_wood", "thud", -12.0, 1.4)
 		_:
-			Settle.puff(tools, foot - Vector2(0, 8), "click")
+			Settle.puff(tools, foot - Vector2(0, 8), "click" if int(map.laid.get(k, 0)) == Pieces.WOOD else "click/stone")
 
 
 static func _with(d: Dictionary, k: int, v: int) -> Dictionary:
@@ -967,7 +969,7 @@ func use_door(k: int, _i := -1) -> bool:
 		return false
 	d["open"] = not bool(d["open"])
 	_show_door(k)
-	Sfx.play(game, "click", -8.0, 0.7 if bool(d["open"]) else 0.55)
+	Sounds.play(game, "door_open" if bool(d["open"]) else "door_shut", "click", -8.0, 0.7 if bool(d["open"]) else 0.55)
 	return true
 
 
@@ -1258,7 +1260,7 @@ func take_down(t: Dictionary, by := -1) -> bool:
 		_:
 			return false
 	touched += 1
-	Sfx.play(game, "thud", -10.0, 1.3)
+	Sounds.play(game, "build_take", "thud", -10.0, 1.3)
 	return true
 
 

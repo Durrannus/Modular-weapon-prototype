@@ -23,6 +23,7 @@ signal start(mode: String, inputs: Array)
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Music := preload("res://scripts/music.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -176,7 +177,7 @@ func _input(event: InputEvent) -> void:
 		elif absf(jm.axis_value) > 0.6 and stick_ready.get(jm.device, true):
 			stick_ready[jm.device] = false
 			cursor = posmod(cursor + (1 if jm.axis_value > 0.0 else -1), ITEMS.size())
-			Sfx.play(self, "click", -16.0)
+			Sounds.play(self, "ui_move", "click", -16.0)
 		return
 	if not event.is_pressed() or event.is_echo():
 		return
@@ -206,10 +207,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if dy != 0:
 		cursor = posmod(cursor + dy, ITEMS.size())
-		Sfx.play(self, "click", -16.0)
+		Sounds.play(self, "ui_move", "click", -16.0)
 	if back and who in joined:
 		joined.erase(who)
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	if confirm:
 		if not (who in joined):
 			if joined.size() < MAX_PLAYERS:
@@ -220,7 +221,7 @@ func _input(event: InputEvent) -> void:
 
 func _join(who: Array) -> void:
 	joined.append(who)
-	Sfx.play(self, "pickup", -10.0, 1.2)
+	Sounds.play(self, "ui_choose", "pickup", -10.0, 1.2)
 
 
 func _choose() -> void:
@@ -228,7 +229,7 @@ func _choose() -> void:
 	if mode == "quit":
 		get_tree().quit()
 		return
-	Sfx.play(self, "click", -8.0)
+	Sounds.play(self, "ui_choose", "click", -8.0)
 	var inputs: Array = []
 	if mode == "online":
 		# Online, each computer has one player, on any device.

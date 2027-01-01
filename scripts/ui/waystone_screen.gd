@@ -12,6 +12,7 @@ const Art := preload("res://scripts/art.gd")
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const SCREEN := Vector2(640, 360)
 const W := 288.0
@@ -55,7 +56,7 @@ func open(i: int, places_: Array, from_: String) -> void:
 	opened_at = t
 	root.visible = true
 	Net.pause(get_tree(), true)
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 
 
 func close(place := {}) -> void:
@@ -142,16 +143,16 @@ func _under_mouse() -> int:
 
 func move(d: int) -> void:
 	row = posmod(row + d, maxi(places.size(), 1))
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 func confirm() -> void:
-	Sfx.play(self, "click", -10.0, 1.1)
+	Sounds.play(self, "ui_choose", "click", -10.0, 1.1)
 	close(places[clampi(row, 0, places.size() - 1)])
 
 
 func stay() -> void:
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	close()
 
 

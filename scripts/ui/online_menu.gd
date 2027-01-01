@@ -22,6 +22,7 @@ const KEPT := "The game saves by itself: the world on the host's computer, each 
 const ONLY_THEM := "Send it to your friend only: it holds your home's address."     # (the Overseer's words)
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const Pad := preload("res://scripts/input_setup.gd")
@@ -336,7 +337,7 @@ func _button(text: String, pressed: Callable, into: Control = null) -> Button:
 		if not b.disabled:
 			b.grab_focus())
 	b.pressed.connect(func():
-		Sfx.play(self, "click", -10.0)
+		Sounds.play(self, "ui_choose", "click", -10.0)
 		pressed.call())
 	(box if into == null else into).add_child(b)
 	return b
@@ -581,10 +582,10 @@ func _letters_input(event: InputEvent) -> void:
 				var bare := address_box.text.replace("-", "")
 				if bare.length() < 48:
 					address_box.text = _in_fours(bare + JoinCode.LETTERS[letter_at.y * ACROSS + letter_at.x])
-					Sfx.play(self, "click", -14.0)
+					Sounds.play(self, "ui_move", "click", -14.0)
 			JOY_BUTTON_X:
 				address_box.text = _in_fours(address_box.text.replace("-", "").left(-1))
-				Sfx.play(self, "click", -14.0, 0.8)
+				Sounds.play(self, "ui_back", "click", -14.0, 0.8)
 			JOY_BUTTON_B, JOY_BUTTON_START:
 				_shut_letters()
 				if join_button != null:
@@ -596,7 +597,7 @@ func _letters_input(event: InputEvent) -> void:
 		return
 	if step != Vector2i.ZERO:
 		letter_at = Vector2i(posmod(letter_at.x + step.x, ACROSS), posmod(letter_at.y + step.y, JoinCode.LETTERS.length() / ACROSS))
-		Sfx.play(self, "click", -18.0)
+		Sounds.play(self, "ui_move", "click", -18.0)
 	letters.queue_redraw()
 
 

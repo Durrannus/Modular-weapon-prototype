@@ -18,6 +18,7 @@ const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 signal try_at_dummy
 signal closed
@@ -167,7 +168,7 @@ func _on_changed() -> void:
 	for n in 12:
 		var a := randf_range(-PI, 0.0)
 		sparks.append([strike_at, Vector2(cos(a), sin(a)) * randf_range(40.0, 150.0), 0.0, randf_range(0.3, 0.7)])
-	Sfx.play(self, "anvil", -6.0, randf_range(0.95, 1.08))
+	Sounds.play(self, "ui_wear", "anvil", -6.0, randf_range(0.95, 1.08))
 
 
 func open() -> void:
@@ -382,7 +383,7 @@ func _drop(over: String) -> void:
 		# Dragged off the sword: take it off.
 		selected = drag_from
 		_put("")
-	Sfx.play(self, "click", -14.0)
+	Sounds.play(self, "ui_put", "click", -14.0)
 
 
 func _click(key: String) -> void:
@@ -406,13 +407,13 @@ func _click(key: String) -> void:
 			renaming = true
 			rename_text = str(build.preset_names[build.preset])
 		"back":
-			Sfx.play(self, "click", -14.0)
+			Sounds.play(self, "ui_back", "click", -14.0)
 			close()
 			return
 		"try":
 			_try()
 			return
-	Sfx.play(self, "click", -14.0)
+	Sounds.play(self, "ui_choose", "click", -14.0)
 
 
 ## Switches to loadout preset i: the whole sword changes in one click.

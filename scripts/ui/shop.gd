@@ -29,6 +29,7 @@ const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Turns := preload("res://scripts/ui/turns.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
@@ -163,7 +164,7 @@ func open(i: int, on := 0) -> void:
 	opened_at = t
 	root.visible = true
 	Net.pause(get_tree(), true)
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 
 
 func close() -> void:
@@ -284,7 +285,7 @@ func move(d: int) -> void:
 	var n := items().size()
 	row = posmod(row + d, maxi(n, 1))
 	note_until = -9.0
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 ## The cursor moves a step in the grid: across a row, or up and down the rows (round at the ends).
@@ -305,7 +306,7 @@ func step(dx: int, dy: int) -> void:
 			r = 0 if dy > 0 else (n - 1 - c) / COLS
 	row = clampi(r * COLS + c, 0, n - 1)
 	note_until = -9.0
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 ## The mouse wheel (turns.gd): his wares move a line, and the cursor keeps its place on the cloth.
@@ -317,11 +318,11 @@ func wheel(by: int) -> void:
 	row = clampi(row + (to - top) * COLS, 0, maxi(n - 1, 0))
 	top = to
 	note_until = -9.0
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 func close_by_hand() -> void:
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	close()
 
 
@@ -342,7 +343,7 @@ func confirm() -> void:
 ## What came of it ("" it is bought, else why not).
 func _bought(item: String, cost: int, why: String) -> void:
 	if why == "":
-		Sfx.play(self, "pickup", -8.0, 1.1)
+		Sounds.play(self, "ui_coins", "pickup", -8.0, 1.1)
 		if folk.said_next != "":
 			line = folk.said_next      # (the last thing he wanted sewn: errands.gd)
 		if folk.BLUEPRINTS.has(item):
@@ -366,7 +367,7 @@ func _bought(item: String, cost: int, why: String) -> void:
 		note = ""
 		note_until = -9.0
 	else:
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say(why, NOTE_TIME, true)
 
 
@@ -379,7 +380,7 @@ func turn() -> void:
 	top = 0
 	sure = ""
 	note_until = -9.0
-	Sfx.play(self, "click", -12.0, 1.1)
+	Sounds.play(self, "ui_page", "click", -12.0, 1.1)
 
 
 ## Sells him the part the cursor is on. An epic one asks to be pressed twice.
@@ -387,7 +388,7 @@ func _sell(item: String) -> void:
 	var cost := Trade.price(folk, item)
 	if Rarity.of(item) == "epic" and sure != item:
 		sure = item
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say("Sell the %s for %d coins? Press %s again." % [Rarity.name_of(item), cost, "A" if Crafted.on_pad(folk.players, who) else "E"], 4.0)
 		return
 	sure = ""
@@ -397,10 +398,10 @@ func _sell(item: String) -> void:
 ## What came of it: "" or why not, and what he says to it.
 func _sold(item: String, cost: int, why: String, said: String) -> void:
 	if why != "":
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say(why, NOTE_TIME, true)
 		return
-	Sfx.play(self, "pickup", -8.0, 0.9)
+	Sounds.play(self, "ui_coins", "pickup", -8.0, 0.9)
 	say("Sold the %s for %d coins." % [Rarity.name_of(item), cost], 3.0)
 	if said != "":
 		line = said

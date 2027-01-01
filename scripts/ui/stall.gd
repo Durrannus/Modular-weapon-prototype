@@ -70,10 +70,10 @@ func confirm() -> void:
 ## What came of it ("" it is done, else why not).
 func _dealt(item: String, cost: int, why: String) -> void:
 	if why != "":
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say(why, NOTE_TIME, true)
 		return
-	Sfx.play(self, "pickup", -8.0, 0.9 if selling else 1.1)
+	Sounds.play(self, "ui_coins", "pickup", -8.0, 0.9 if selling else 1.1)
 	if selling:
 		say("+%d" % cost)
 	elif item == folk.HORN:

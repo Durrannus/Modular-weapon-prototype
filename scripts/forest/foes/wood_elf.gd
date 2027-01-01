@@ -114,7 +114,7 @@ func _fight(delta: float) -> Vector2:
 				facing = to / dist
 			if mode_t <= 0.0:
 				_set_mode("stab", STAB_LEN)
-				Sfx.play(self, "swing", -7.0, 1.4)
+				Sounds.play(self, "foe_swing", "swing", -7.0, 1.4)
 		"stab":
 			if _lands(LANDS, STAB_LEN, delta):
 				_stab()
@@ -240,7 +240,7 @@ func _stab() -> void:
 ## The second cut comes too soon after the first for the moment nothing can hurt you: that moment is the first one's own, so
 ## the second goes through it (never through a dodge).
 func _cut(second: bool) -> void:
-	Sfx.play(self, "swing", -9.0, 1.7 if second else 1.5)
+	Sounds.play(self, "foe_swing", "swing", -9.0, 1.7 if second else 1.5)
 	for p in _before(REACH + 4.0, ARC):
 		if second and p == _cut_who and not p.dodging():
 			p.invuln = 0.0
@@ -337,7 +337,7 @@ func _death_burst() -> void:
 
 
 func _death_sound() -> void:
-	Sfx.play(self, "squish", -9.0, 1.2)
+	Sounds.play(self, "foe_falls", "squish", -9.0, 1.2)
 
 
 func net_bits() -> Array:

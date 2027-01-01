@@ -13,6 +13,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const ID := "shovel"
 const BOOK := "body/tools/shovel.json"
 const EARTH := ["5c4632", "735a40", "46362a", "8a6c4c"]
@@ -114,7 +115,7 @@ func blade(p) -> Vector2:
 func _strike(tools, i: int, p) -> void:
 	var at := blade(p)
 	tools._burst(at, 7, EARTH)
-	Sfx.play(tools.game, "thud", -9.0, 1.35)
+	Sounds.play(tools.game, "hoe", "thud", -9.0, 1.35)
 	var nib = _nib(tools)
 	if nib == null:
 		return

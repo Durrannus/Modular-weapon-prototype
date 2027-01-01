@@ -517,7 +517,7 @@ func _use_keg(keg: Keg, i: int) -> void:
 		_end_errand()
 	if game != null and "tools" in game and game.tools != null:
 		game.tools.hold_weapon(i)          # (whatever tool was in the hand is put away)
-	Sfx.play(game, "pickup", -8.0, 0.7)
+	Sounds.play(game, "pick_up", "pickup", -8.0, 0.7)
 	_place(keg)
 
 
@@ -594,7 +594,7 @@ func put_down(i: int) -> void:
 	keg.far = 0.0
 	keg.state = "ground"
 	keg.roll = 0.0
-	Sfx.play(game, "thud", -10.0, 1.1)
+	Sounds.play(game, "build_wood", "thud", -10.0, 1.1)
 	if not told_near and _near_enough(keg.at):
 		told_near = true
 		_tell(SAYS["near"])
@@ -1067,7 +1067,7 @@ func take_key(i: int) -> bool:
 	game.tools.bag_of(i).put_back(KEY)
 	key_taken = true
 	_tell(SAYS["key"])
-	Sfx.play(game, "pickup", -6.0, 1.0)
+	Sounds.play(game, "pick_up", "pickup", -6.0, 1.0)
 	Sfx.play(game, "click", -8.0, 1.3)
 	hook.queue_redraw()
 	if game.has_method("save_now"):

@@ -28,6 +28,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const WoodShop := preload("res://scripts/forest/wood_shop.gd")
@@ -492,7 +493,7 @@ func _hands(i: int, these: Array) -> bool:
 		tools.flies.append({"from": at + Vector2(0, -20), "spot": at + Vector2(14 * n - 7 * (these.size() - 1), 14), "i": i, "t": 0.0, "wait": 0.1 + 0.12 * n, "item": item})
 		n += 1
 	if n > 0:
-		Sfx.play(game, "pickup", -8.0, 0.9)
+		Sounds.play(game, "pick_up", "pickup", -8.0, 0.9)
 	return n > 0
 
 

@@ -122,6 +122,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -478,8 +479,7 @@ func open(k: int, _by := -1) -> bool:
 	for i in players.size():
 		if is_instance_valid(players[i]):
 			give(i, "memory", int(c["memory"]), at, OUT_AT + 0.1, true)
-	Sfx.play(game, "click", -7.0, 0.7)
-	Sfx.play(game, "thud", -12.0, 1.3)
+	Sounds.mix(game, "chest_open", [["click", -7.0, 0.7], ["thud", -12.0, 1.3]])
 	return true
 
 
@@ -670,10 +670,10 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 	if Accessories.has(item):
 		if _gear() != null:
 			_gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
-		Sfx.play(game, "pickup", -8.0, 1.2)
+		Sounds.play(game, "pick_up", "pickup", -8.0, 1.2)
 	elif item == STONE:
 		say("Found: a Blank stone%s. Hand it in at the forge" % ("" if players.size() == 1 else " (player %d)" % (i + 1)))
-		Sfx.play(game, "pickup", -8.0, 1.4)
+		Sounds.play(game, "pick_up", "pickup", -8.0, 1.4)
 	return got
 
 
@@ -718,11 +718,11 @@ func gift(id: String, from: Vector2, after := 0.0, front := false) -> void:
 		if who >= 0:
 			give(who, "coins", int(GIFT_COINS), from, after, front)
 		say("%s again: %d coins instead" % [Accessories.name_of(id), int(GIFT_COINS)])
-		Sfx.play(game, "pickup", -8.0, 1.2)
+		Sounds.play(game, "pick_up", "pickup", -8.0, 1.2)
 		return
 	drops.drop(id, 1, from + Vector2(0, 14))
 	say("%s lies where it fell" % Accessories.name_of(id))
-	Sfx.play(game, "pickup", -8.0, 1.2)
+	Sounds.play(game, "pick_up", "pickup", -8.0, 1.2)
 
 
 ## The player nearest a place, of those on their feet (of everybody, if nobody is): -1 if there is nobody.
@@ -885,7 +885,7 @@ func drop_part(id: String, where: Vector2, from = null) -> Dictionary:
 		return {}
 	var d := drops.drop(Rarity.part_thing(id), 1, where, false, from)
 	say("%s lies where it fell" % str(SwingBuild.part_entry(id).get("name", id)))
-	Sfx.play(game, "pickup", -8.0, 1.0)
+	Sounds.play(game, "pick_up", "pickup", -8.0, 1.0)
 	return d
 
 
@@ -1484,13 +1484,13 @@ func strike_chest(k: int, i: int, _where: Vector2, worth := 1.0) -> void:
 	var p = players[i]
 	if int(ch["state"]) == 0:
 		tools._tell(p, tools.hands[i], "Open it first")
-		Sfx.play(game, "click", -10.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -10.0, 0.6)
 		return
 	if int(ch["state"]) == 1:
 		return
 	ch["hits"] = minf(float(ch["hits"]) + worth, float(int(CHEST_BLOWS)))
 	ch["shook"] = clock
-	Sfx.play(game, "thud", -9.0, 1.1)
+	Sounds.play(game, "chop_wood", "thud", -9.0, 1.1)
 	if float(ch["hits"]) < float(int(CHEST_BLOWS)) - 0.001:
 		return
 	if tools.bag_of(i).room(BIG if is_big(k) else "chest") < 1:
@@ -1769,12 +1769,16 @@ func _process(delta: float) -> void:
 		var before: float = f["t"]
 		f["t"] = before + delta
 		if before < 0.0 and float(f["t"]) >= 0.0 and not bool(f["mote"]):
-			Sfx.play(game, "click", -16.0, 1.2 + 0.1 * float(dice.randi() % 4))
+			Sounds.play(game, "coin", "click", -16.0, 1.2 + 0.1 * float(dice.randi() % 4))
 		if float(f["t"]) >= HOP + float(f["wait"]) + FLY and int(f["i"]) < purses.size():
 			(purses[int(f["i"])] as Purse).gained[str(f["item"])] = clock      # its number lights as it arrives
 			if tools != null and int(f["i"]) < tools.hands.size():
 				tools.hands[int(f["i"])].gained[str(f["item"])] = tools.clock
-			Sfx.play(game, "click", -15.0 if bool(f["mote"]) else -12.0, (2.3 if bool(f["mote"]) else 1.7) + 0.12 * float(dice.randi() % 4))
+			var high := 0.12 * float(dice.randi() % 4)
+			if bool(f["mote"]):
+				Sfx.play(game, "click", -15.0, 2.3 + high)      # (a bit of Memory has no recording)
+			else:
+				Sounds.play(game, "coin", "click", -12.0, 1.7 + high)
 	flies = flies.filter(func(f): return float(f["t"]) < HOP + float(f["wait"]) + FLY)
 	over.queue_redraw()
 	panel.queue_redraw()

@@ -235,6 +235,10 @@ func swap_weapon(i: int, to := "") -> void:
 		tools.hold_weapon(i)
 
 
+func ground_under(p) -> String:
+	return Footsteps.on_land(map, p.global_position, null, {})
+
+
 func _make_map() -> void:
 	charts = ForestCharts.new()
 	charts.game = self

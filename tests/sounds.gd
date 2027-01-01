@@ -63,10 +63,10 @@ func _files() -> void:
 		var e: Dictionary = Sounds.BOOK[name]
 		for k in e["files"].size():
 			var s: AudioStreamOggVorbis = Sounds.stream(name, k)
-			_check(s != null and s.get_length() > 0.2 and s.loop == Sounds.is_loop(name), "%s: take %d loads" % [name, k + 1])
+			_check(s != null and s.get_length() > (0.03 if str(e["files"][k]).begins_with("everyday/") else 0.2) and s.loop == Sounds.is_loop(name), "%s: take %d loads" % [name, k + 1])
 			used[str(e["files"][k]) + ".ogg"] = true
 		_check(float(e["db"]) <= 0.0 and str(e["name"]) != "" and str(e["group"]) != "", "%s has its loudness, name and group" % name)
-	for dir in ["voices", "wyrm", "places"]:
+	for dir in ["voices", "wyrm", "places", "everyday"]:
 		for f in DirAccess.get_files_at("res://art/sounds/" + dir):
 			_check(not f.ends_with(".ogg") or used.has(dir + "/" + f), "%s/%s is in the book" % [dir, f])
 	_check(Music._load("shale_wyrm") != null, "the Wyrm has its own music")
@@ -77,6 +77,8 @@ func _names() -> void:
 	var asked := {}
 	var find := RegEx.create_from_string("Sounds\\.(?:say|hum|hush|stream|level)\\(([^\\n]*)")
 	var word := RegEx.create_from_string("\"([a-z]+(?:_[a-z]+)*)\"")
+	var moment := RegEx.create_from_string("(?:Sounds\\.(?:play|mix)\\([\\w.]+|Blows\\.shot\\(self, e), ([^,]+),")      # (what follows is the sound made in code)
+	var file := RegEx.create_from_string("\"((?:step|hit|hammer|swing|make|build)_[a-z]+)\"")      # (names kept in a table)
 	for path in _scripts("res://scripts"):
 		if path.ends_with("/sounds.gd"):
 			continue
@@ -86,11 +88,22 @@ func _names() -> void:
 					continue
 				_check(Sounds.BOOK.has(w.get_string(1)), "%s asks for %s, which is in the book" % [path.get_file(), w.get_string(1)])
 				asked[w.get_string(1)] = true
+		for m in moment.search_all(FileAccess.get_file_as_string(path)):
+			for w in word.search_all(m.get_string(1)):
+				if not w.get_string(1) in ["wood", "mote", "open"] or m.get_string(1).begins_with(w.get_string()):
+					_check(Sounds.BOOK.has(w.get_string(1)), "%s asks for %s, which is in the book" % [path.get_file(), w.get_string(1)])
+					asked[w.get_string(1)] = true
+		if path.get_file() in ["footsteps.gd", "blow_sounds.gd", "station_screen.gd"]:
+			for m in file.search_all(FileAccess.get_file_as_string(path)):
+				_check(Sounds.BOOK.has(m.get_string(1)), "%s names %s, which is in the book" % [path.get_file(), m.get_string(1)])
+				asked[m.get_string(1)] = true
 	for kind in Sounds.FOES:
 		for what in {"hound": ["notice", "bite", "hurt", "die", "howl"], "scrap_hound": ["notice", "bite", "hurt", "die"], "shaman": ["notice", "cast", "hurt", "die"]}.get(kind, ["notice", "attack", "hurt", "die"]):
 			var name := str(Sounds.OWN.get(kind + "_" + what, str(Sounds.FOES[kind]) + "_" + what))
 			_check(Sounds.BOOK.has(name), "a %s has its %s" % [kind, what])
 			asked[name] = true
+	for what in ["flesh", "stone"]:
+		asked["hit_" + what] = true      # (put together: blow_sounds.gd)
 	for who in ["man", "woman"]:
 		for what in ["attack", "hurt", "dodge", "down"]:
 			_check(Sounds.BOOK.has(who + "_" + what), "the %s has a sound for %s" % [who, what])
@@ -189,7 +202,7 @@ func _loops() -> void:
 
 func _lab() -> void:
 	Lab.setup()
-	var rows := Lab.rows.filter(func(r): return r["page"] == "Sounds")
+	var rows := Lab.rows.filter(func(r): return str(r["id"]).begins_with("sounds:BOOK/"))
 	_check(rows.size() == Sounds.BOOK.size(), "the lab lists every sound")
 	var id := "sounds:BOOK/keg_blast/db"
 	Lab.set_value(id, 3.0, false)

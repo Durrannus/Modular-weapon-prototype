@@ -181,14 +181,14 @@ func _open(i: int, s: Dictionary) -> void:
 	s["open"] = true
 	s["stands"]["piece"] = "chest_open"
 	land.restand(s["stands"])
-	Sfx.play(game, "click", -6.0, 0.6)
+	Sounds.play(game, "chest_open", "click", -6.0, 0.6)
 	Sfx.play(game, "pickup", -8.0, 0.9)
 	_give(i, SECRET if s["where"] == "secret" else CHEST, s["stands"]["at"] * TILE)
 
 
 func _hoard(i: int, q: Dictionary) -> void:
 	_taken(q, ForestMap.NEVER)
-	Sfx.play(game, "pickup", -8.0, 1.3)
+	Sounds.play(game, "pick_up", "pickup", -8.0, 1.3)
 	_give(i, HOARD, q["stands"]["at"] * TILE)
 
 
@@ -199,7 +199,7 @@ func _little(i: int, f: Dictionary) -> void:
 	land.changed(Vector2i(f["at"]))
 	game.foes.nav.tile_changed(Vector2i(f["at"]))
 	Sfx.play(game, "click", -8.0, 0.7)
-	Sfx.play(game, "pickup", -9.0, 1.1)
+	Sounds.play(game, "pick_up", "pickup", -9.0, 1.1)
 	_fly_out(i, f["holds"], f["stands"]["at"] * TILE)
 
 

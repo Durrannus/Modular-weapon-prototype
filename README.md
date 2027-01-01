@@ -613,6 +613,134 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The everyday sounds and footsteps (the sounds thread and Builder 3, 1 January, for version 181)
+
+Darren said "Yes" on 1 January to a list that began: *"Sounds: the ones you hear most are still beeps, and there are no footsteps."*
+
+**Your feet are heard.** Each time a foot comes down it makes a small sound, by the ground under that foot: grass, dirt, rock, loose stones, snow, wooden floors, the forest's leaves, and water where you wade a stream. In the forest's bog a foot splashes in the pools, squelches on the mud and is soft on the moss, as the picture under it is. Nothing is heard while you roll, stand, are held, or push against a rock. Online the other player's steps are quieter than your own.
+
+**What you hear most is recorded now.** Swings, what they land on, arrows, bolts, rolls, tools, trees, coins, doors, and everything in the menus: 67 moments in 222 recordings. Light blades, heavy blades and hammers each have their own swing, and flesh, wood, stone and a brute's shield each their own hit. The menus are wood, leather and paper.
+
+**What stays as it was.** The enemies' warning before a blow is the same sound as before, and the new ones are kept out of its way. So are all voices, music and the recordings of 23 December. The runes, Rattlecrown's fight, gates, rockfalls and the little tune of a find still have the sounds made in code, and so has a bit of Memory reaching you.
+
+**Only what you hear is new.** The animals and the goblins hear you exactly as far as before, whatever you walk on.
+
+**To change one:** the lab's **Sounds** page, as before: Play, louder, quieter. The first two lines under Footsteps switch them off and say how much quieter the other player's are.
+
+**How it is built.** `scripts/footsteps.gd` watches each walk (the walk's eight pictures have a foot coming down in the first and the fifth) and asks the land what is there. `scripts/blow_sounds.gd` says what a weapon sounds like and what was struck. Every other place says which moment it is: `Sounds.play(self, "ui_back", "click", -14.0, 0.7)` plays the recording of that name, and if its file is missing the sound made in code that follows, which is the one that was there before.
+
+**Footsteps**
+
+| Sound | Its files (`art/sounds/everyday/`) | When |
+|---|---|---|
+| On grass | `step_grass_1` to `_6` | each foot on moor grass, heather, scrub and the forest's moss |
+| On a dirt path | `step_path_1` to `_6` | on dirt: paths, the camp's yard, hoed earth, the bog's mud |
+| On rock and stone | `step_rock_1` to `_6` | on dug floors, in caves and dens, the forge room, the Scrapyard, on stone floors you built |
+| On loose stones | `step_scree_1` to `_6` | on the loose stones under a rock face |
+| On snow | `step_snow_1` to `_6` | in the snow round the Hound Den |
+| On a wooden floor | `step_wood_1` to `_6` | on wooden floors you built |
+| On leaves | `step_leaves_1` to `_6` | under Hollowoak's trees |
+| In shallow water | `step_water_1` to `_6` | in a stream, or a pool of the bog |
+
+**Blows and shots**
+
+| Sound | Its files (`art/sounds/everyday/`) | When |
+|---|---|---|
+| A light blade swung | `swing_light_1` to `_4` | a dagger, sabre or rapier is swung |
+| A heavy blade swung | `swing_heavy_1` to `_4` | a broadsword, falchion or greatsword is swung |
+| A hammer swung | `swing_hammer_1` to `_4` | a hammer is swung |
+| The last blow lands | `finisher_hit_1` to `_3` | the last blow of a chain lands (under the hit itself) |
+| The last blow misses | `finisher_miss_1` to `_2` | the last blow lands on nobody |
+| A blade lands | `hit_flesh_1` to `_5` | a blade lands on a goblin, a hound or an animal |
+| A blow on wood | `hit_wood_1` to `_4` | on a forest stump, a root or the dummy |
+| A blow on a shield | `hit_metal_1` to `_4` | on a brute's shield, or the cave's bronze creatures |
+| A blow on stone | `hit_stone_1` to `_4` | on an Ore Mite or the Shale Wyrm |
+| A hammer lands | `hammer_flesh_1` to `_4` | a hammer lands on a goblin, a hound or an animal |
+| A hammer on a shield | `hammer_metal_1` to `_4` | on a brute's shield (with the shield's own ring), or bronze |
+| A hammer on stone | `hammer_stone_1` to `_4` | on an Ore Mite or the Shale Wyrm |
+| An arrow loosed | `bow_loose_1` to `_4` | an arrow goes |
+| A heavy arrow loosed | `bow_heavy_1` to `_3` | the last, heavy arrow of a chain goes |
+| Filling the quiver | `bow_reload_1` to `_2` | you start filling the quiver |
+| An arrow lands | `arrow_hit_1` to `_4` | an arrow lands on somebody |
+| A bolt cast | `staff_cast_1` to `_4` | a bolt goes |
+| A heavy bolt cast | `staff_heavy_1` to `_3` | the chain's last, big bolt goes |
+| A bolt lands | `bolt_hit_1` to `_4` | a bolt lands |
+| A roll | `dodge_roll_1` to `_4` | you roll (under your voice) |
+| You are struck | `player_hit_1` to `_3` | something hits you (under your voice) |
+| An enemy falls | `foe_falls_1` to `_4` | an enemy goes down (under its voice) |
+| Another weapon in hand | `weapon_swap_1` to `_2` | another weapon, or something else off the bar, in hand |
+| An enemy's blade swung | `swing_heavy_1` to `_4` | a goblin's or a Wood Elf's blade comes round |
+| A brute's swing | `swing_hammer_1` to `_4` | a brute's or a Walking Stump's swing |
+| A slinger's throw | `swing_light_1` to `_4` | a slinger throws |
+
+**Tools**
+
+| Sound | Its files (`art/sounds/everyday/`) | When |
+|---|---|---|
+| The axe on wood | `chop_wood_1` to `_5` | the axe lands on a tree, or a tool on a chest |
+| The pickaxe on rock | `pick_rock_1` to `_5` | the pickaxe lands on rock |
+| The pickaxe on ore | `pick_ore_1` to `_3` | on ore |
+| Rock breaks | `rock_breaks_1` to `_4` | the rock gives |
+| A tree gives way | `tree_cracks_1` to `_2` | the trunk gives |
+| A tree comes down | `tree_lands_1` to `_2` | the tree is down |
+| A stump or log breaks | `chop_wood_1` to `_5` | a stump or a log gives |
+| A tool swung at nothing | `tool_miss_1` to `_3` | a tool swung at nothing |
+| Too hard for the tool | `too_hard_1` to `_3` | rock this tool can't dig |
+| A plant gathered | `gather_plant_1` to `_4` | heather, a flower or a crop is picked |
+| Hoe and shovel in the earth | `hoe_1` to `_3` | the hoe or the shovel bites |
+| The can pours | `water_1` to `_2` | the can is emptied over a bed |
+
+**Picking up**
+
+| Sound | Its files (`art/sounds/everyday/`) | When |
+|---|---|---|
+| Into the bag | `pick_up_1` to `_4` | something goes into the bag |
+| A coin | `coin_1` to `_4` | a coin hops out, and reaches you |
+| A chest opened | `chest_open_1` to `_2` | a chest's lid goes up |
+
+**Menus**
+
+| Sound | Its files (`art/sounds/everyday/`) | When |
+|---|---|---|
+| The cursor moves | `ui_move_1` to `_4` | the cursor goes one on |
+| Chosen | `ui_choose_1` to `_3` | a button is pressed |
+| A menu opens | `ui_open_1` to `_2` | a screen opens |
+| Back, or closed | `ui_back_1` to `_2` | a screen is closed, or back |
+| No, that can't be | `ui_no_1` to `_2` | something that can't be done |
+| A page turned | `ui_page_1` to `_3` | another page or tab |
+| A thing taken up | `ui_lift_1` to `_3` | a thing is taken up |
+| A thing put down | `ui_put_1` to `_3` | it is put down |
+| Put on, or fitted | `ui_wear_1` to `_2` | it is put on, or fitted to a weapon |
+| Bought or sold | `ui_coins_1` to `_3` | bought or sold |
+
+**Building and making**
+
+| Sound | Its files (`art/sounds/everyday/`) | When |
+|---|---|---|
+| Something wooden set down | `build_wood_1` to `_3` | something wooden is set down |
+| Something of stone set down | `build_stone_1` to `_3` | something of stone is |
+| Taken down again | `build_take_1` to `_2` | it is taken down again |
+| A door opens | `door_open_1` to `_2` | a door |
+| A door shuts | `door_shut_1` to `_2` | the same |
+| Made at the anvil | `make_anvil_1` to `_2` | something is made at the anvil or by the smith |
+| Made at the workbench | `make_bench_1` to `_2` | at the workbench |
+| Made at the smelter | `make_smelter_1` to `_2` | at the smelter |
+
+**Checks.** `tests/everyday_sounds.gd`: every ground by its name; about six even steps in two seconds of walking, none standing, rolling, held or knocked out; what each enemy is made of; a blow into a shield; each moment heard once, recorded, and as it was before without its file. `tests/sounds.gd`: every recording loads and is used. A fight against nine enemies with each weapon was measured before and after: with the music on, enemies' cries and beeps stand about as far above everything else as they did (a little further with a bow and a staff, half a dB or so less with a sword and a hammer), and far fewer moments hit full loudness (with a hammer a third to a half fewer, with a sword a handful where there were a few dozen).
+
+### Choices made here that nobody has confirmed
+- All the recordings, how each is cut and how loud it is are the sounds thread's and Claude's. Nobody has listened to them: they were picked by measuring.
+- The grounds: the forest's moss and the iron hills' count as grass, the inside of every cave, den and the Scrapyard as rock, hoed earth as dirt. Loose stones lie scattered in the grass, so there every other step or so is on a stone and the rest on grass.
+- Footsteps are quieter than any blow or voice, and all grounds are about as loud as each other. The other player's are 7 dB quieter still.
+- **Room for the warnings.** For a third of a second after an enemy's warning, its beep or its battle cry, the new sounds are 6 dB quieter. Being hit yourself is not: that comes at the same moment as the cry, and you need to hear it. The lab's "Quieter just after an enemy's warning" changes it (0: never).
+- The steps on grass are copies of the recordings with their lows (under 220 Hz) cut: they thumped on headphones and were hardly there on a small speaker.
+- A blow that hits several at once makes one sound, of the softest thing it hit. A blade that lands only on a brute's shield makes only the shield's ring.
+- A heavy weapon of its kind sounds a little lower, a light one a little higher.
+- There is now a dull blow under your own cry when you are hit, and a body falling under an enemy's when it dies. Before, there was only the voice.
+- Putting a part on a weapon in the forge sounds like a buckle and no longer like an anvil; buying and selling sounds like coins; a thing going into the bag no longer plays three notes. Finds that are rare or belong to a quest still do.
+- A hammer and a falling tree are quieter than before, because the old thump was louder than every voice.
+- Emptying the watering can has a sound of its own; filling it keeps the bottle's.
+
 ## Painted cows and crows, and animals that walk (the art thread and Builder 3, 1 January, for version 180)
 
 Darren saw them as they are now and as they would be on 1 January and said "Yep"; earlier that day Darren picked "Side-on walks only". They are stand-ins, like all the art made here.

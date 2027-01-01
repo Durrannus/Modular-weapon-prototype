@@ -855,7 +855,7 @@ func use_door(i: int) -> bool:
 		return false
 	if not _holds(i, KEY):
 		_tell(SAYS["locked"])
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	_tools().bag_of(i).take(KEY, 1)
 	Sfx.play(game, "click", -6.0, 0.8)

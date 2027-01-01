@@ -713,7 +713,7 @@ func _die() -> void:
 
 ## (An enemy with a voice of its own has that instead: foe.gd.)
 func _death_sound() -> void:
-	Sfx.play(self, "squish", -9.0)
+	Sounds.play(self, "foe_falls", "squish", -9.0)
 
 
 ## What bursts out of it as it dies. The forge's bronze creatures go back to green: a verdigris ring and bronze

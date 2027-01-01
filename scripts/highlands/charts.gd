@@ -47,6 +47,7 @@ const Pad := preload("res://scripts/input_setup.gd")      # (which controller bu
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const MapMarks := preload("res://scripts/highlands/map_marks.gd")
@@ -487,7 +488,7 @@ func open() -> bool:
 	point = _first_point() if by_pad else screen.get_local_mouse_position()
 	screen.visible = true
 	screen.queue_redraw()
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 	return true
 
 
@@ -497,7 +498,7 @@ func close() -> void:
 	is_open = false
 	screen.visible = false
 	Net.pause(get_tree(), false)
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 
 
 func _input(event: InputEvent) -> void:
@@ -662,7 +663,7 @@ func hop(way: Vector2) -> void:
 		point = best["at"]
 		var band := PAPER.grow(-EDGE * 2.0)
 		point -= _shift(point - point.clamp(band.position, band.end))
-		Sfx.play(self, "click", -18.0, 1.1)
+		Sounds.play(self, "ui_move", "click", -18.0, 1.1)
 
 
 ## Everything on the whole map that has a name: [{id, text, at (where it is drawn, dots), reach (how near the cursor
@@ -834,7 +835,7 @@ func click(at: Vector2) -> bool:
 	if to == LandMap.NOWHERE:
 		note = "Can't go there"
 		note_until = clock + NOTE_TIME
-		Sfx.play(self, "click", -8.0, 0.6)
+		Sounds.play(self, "ui_no", "click", -8.0, 0.6)
 		return false
 	go_to(to)
 	close()
@@ -862,7 +863,7 @@ func go_to(tile: Vector2i) -> void:
 		if game.has_method("_swallow_presses"):
 			game._swallow_presses()
 	reveal((Vector2(tile) + Vector2(0.5, 0.5)) * TILE)
-	Sfx.play(self, "pickup", -9.0, 0.6)
+	Sounds.play(self, "ui_choose", "pickup", -9.0, 0.6)
 
 
 func _free_beside(tile: Vector2i, taken: Array) -> Vector2i:

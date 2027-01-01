@@ -22,6 +22,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Net := preload("res://scripts/net/net.gd")
 
 const FORGE := "forge"
@@ -154,7 +155,7 @@ func leave(from: String, i: int) -> bool:
 	var why: String = folk.cannot_travel(i)
 	if why != "":
 		folk._tell(i, why)
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	if Net.away(i):
 		return true                  # (online: the list opens on their own computer)
@@ -190,7 +191,7 @@ func mend(s: Stone, i: int) -> bool:
 	var takes := need(s)
 	if not Plan.pay(folk.tools, players, i, takes):
 		folk.loot.say("Not enough yet. %s" % Plan.have_words(folk.tools, players, takes, Bag))
-		Sfx.play(game, "click", -8.0, 0.6)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)
 		return false
 	folk.stones[s.id] = true
 	s.mending = MEND_TIME

@@ -40,7 +40,7 @@ static func press(hall) -> void:
 	var ask := Salvage.asks(part) if str(part["held"]) == "" else ""
 	if ask != "" and hall.sure != str(part["id"]):
 		hall.sure = str(part["id"])
-		Sfx.play(hall, "click", -10.0, 0.8)
+		Sounds.play(hall, "ui_choose", "click", -10.0, 0.8)
 		hall.say(ask.replace("Press again", "Press %s again" % ("A" if Crafted.on_pad(hall.players, hall.who) else "E")), 6.0)
 		return
 	hall.sure = ""
@@ -50,7 +50,7 @@ static func press(hall) -> void:
 ## What came of it: "" or why not.
 static func _done(hall, part: Dictionary, why: String) -> void:
 	if why != "":
-		Sfx.play(hall, "click", -14.0, 0.7)
+		Sounds.play(hall, "ui_no", "click", -14.0, 0.7)
 		hall.say(why, 3.0)
 		return
 	Sounds.say(hall, "salvage_break")

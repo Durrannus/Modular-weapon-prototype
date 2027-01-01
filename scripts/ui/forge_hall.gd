@@ -39,6 +39,7 @@ const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Music := preload("res://scripts/music.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -145,7 +146,7 @@ func open(i: int, page := "hall") -> void:
 	give_to = -1
 	root.visible = true
 	Net.pause(get_tree(), true)
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 	_tell_unseated()
 
 
@@ -437,7 +438,7 @@ func _go_on(where: String) -> void:
 
 ## A press that came to nothing: why, in words.
 func _no(why: String, seconds := 2.5) -> void:
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 	say(why, seconds)
 	note_bad = true
 
@@ -450,7 +451,7 @@ func move(dx: int, dy: int) -> void:
 	if view == "hall":
 		if dy != 0:
 			row = posmod(row + dy, rows().size())
-			Sfx.play(self, "click", -16.0)
+			Sounds.play(self, "ui_move", "click", -16.0)
 		return
 	if view == "blanks" or view == "sparks" or view == "salvage" or view == "ore":
 		var list: Array = blank_rows() if view == "blanks" else (Sparks.rows(self) if view == "sparks" else (Ore.rows(self) if view == "ore" else Salvage.rows(self)))
@@ -459,7 +460,7 @@ func move(dx: int, dy: int) -> void:
 		if dy != 0:
 			blank_row = posmod(blank_row + dy, list.size())
 			sure = ""
-			Sfx.play(self, "click", -16.0)
+			Sounds.play(self, "ui_move", "click", -16.0)
 		return
 	Trees.move(self, dx, dy)
 
@@ -477,7 +478,7 @@ func wheel(by: int) -> void:
 		blank_row += to - list_top
 		sure = ""
 	list_top = to
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 ## The perk the trees' cursor is on.
@@ -517,28 +518,28 @@ func confirm() -> void:
 			view = "trees"           # (also while they wait for the smith's journal: to be read)
 			note = ""
 			tree_lights = {}
-			Sfx.play(self, "click", -8.0)
+			Sounds.play(self, "ui_choose", "click", -8.0)
 		BLANK_ROW:
 			view = "blanks"
 			note = ""
 			blank_row = 0
-			Sfx.play(self, "click", -8.0)
+			Sounds.play(self, "ui_choose", "click", -8.0)
 		Sparks.ROW:
 			view = "sparks"
 			note = ""
 			blank_row = 0
-			Sfx.play(self, "click", -8.0)
+			Sounds.play(self, "ui_choose", "click", -8.0)
 		Ore.ROW:
 			view = "ore"
 			note = ""
 			blank_row = 0
-			Sfx.play(self, "click", -8.0)
+			Sounds.play(self, "ui_choose", "click", -8.0)
 		Salvage.ROW:
 			view = "salvage"
 			note = ""
 			sure = ""
 			blank_row = 0
-			Sfx.play(self, "click", -8.0)
+			Sounds.play(self, "ui_choose", "click", -8.0)
 		TWICE_ROW:
 			ask("twice", "", func(why):
 				if str(why) != "":
@@ -560,18 +561,18 @@ func confirm() -> void:
 		TRAVEL_ROW:
 			_go_on("travel_for")
 		_:
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			close()
 
 
 ## GIVE YOUR MEMORY: everything you carry goes into the forge.
 func _give() -> void:
 	if levels.need(levels.level) <= 0.0:
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say("The forge remembers all it can for now.")
 		return
 	if levels.carried(who) <= 0:
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say("You carry no Memory.")
 		return
 	ask("pour", "", func(got): _poured_in(got))
@@ -608,7 +609,7 @@ func _blank_do() -> void:
 					_no(str(why))
 				_blank_after())
 		"none":
-			Sfx.play(self, "click", -14.0, 0.7)
+			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			say("Come back with another weapon in your hand.", 3.0)
 		"hand_in":
 			ask("hand_in", "", func(why):
@@ -637,7 +638,7 @@ func _blank_after() -> void:
 
 
 func go_back() -> void:
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	if asking:
 		asking = false
 	elif view == "trees" or view == "blanks" or view == "sparks" or view == "salvage" or (view == "ore" and not at_anvil):
@@ -666,7 +667,7 @@ func ask_forget() -> void:
 		_no("Forgetting your %s costs %d Memory. You carry %d." % ["perk" if had == 1 else "%d perks" % had, levels.forget_cost(who), levels.carried(who)], 4.0)
 	else:
 		asking = true
-		Sfx.play(self, "click", -12.0, 0.8)
+		Sounds.play(self, "ui_choose", "click", -12.0, 0.8)
 
 
 # --- Drawing ------------------------------------------------------------------------------

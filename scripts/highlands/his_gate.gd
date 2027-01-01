@@ -11,6 +11,7 @@ extends Node
 ## Nobody ever comes through it into the market, and nobody behind it is after anybody in there. (`foes.rooms`, `foes.haven`.)
 
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const NAME := "gatehouse"            # what the Scrapyard's book calls it (yard.gd)
 const HEARD := 900.0                 # nobody this near: the bars are simply up, or down
@@ -92,7 +93,7 @@ func use() -> void:
 				foes.quiet.erase(i)
 		crown.keep()
 	else:
-		Sfx.play(game, "click", -8.0, 0.6)      # (the prompt says what it wants)
+		Sounds.play(game, "ui_no", "click", -8.0, 0.6)      # (the prompt says what it wants)
 
 
 func _raise(to: bool) -> void:

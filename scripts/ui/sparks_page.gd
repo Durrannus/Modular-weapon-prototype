@@ -5,6 +5,7 @@ extends RefCounted
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const ROW := "Forge Sparks"          # what the row in the forge's hall is called
 
@@ -67,7 +68,7 @@ static func press(hall) -> void:
 static func _done(hall, r: Dictionary, why: String) -> void:
 	var s = of(hall)
 	if why != "":
-		Sfx.play(hall, "click", -14.0, 0.7)
+		Sounds.play(hall, "ui_no", "click", -14.0, 0.7)
 		hall.say(why, 2.5)
 		return
 	Sfx.play(hall, "anvil", -8.0, 1.1 if str(r["do"]) == "hand_in" else 1.25)

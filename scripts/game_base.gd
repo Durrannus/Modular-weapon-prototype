@@ -24,8 +24,10 @@ const LabScreenScript := preload("res://scripts/ui/lab_screen.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Net := preload("res://scripts/net/net.gd")
+const Footsteps := preload("res://scripts/footsteps.gd")
 const FxNew := preload("res://scripts/fx/fx_new.gd")
 
 const TILE := 32.0  # world units per 16 px tile
@@ -36,6 +38,7 @@ var world: Node2D
 var fx_layer: CanvasLayer
 var rig
 var players: Array = []
+var steps := Footsteps.new()          # the sound of their feet (footsteps.gd)
 var builds: Array = []
 var player              # player one
 var build: SwingBuild   # player one's sword
@@ -220,7 +223,7 @@ func swap_weapon(i: int, to := "") -> void:
 	if to == "":
 		to = order[(order.find(builds[i].weapon()) + 1) % order.size()]
 	builds[i].take(to)
-	Sfx.play(self, "click", -8.0)
+	Sounds.play(self, "weapon_swap", "click", -8.0)
 
 
 ## Puts the weapon in player i's hand on the anvil and opens the forge screen.
@@ -287,10 +290,21 @@ func is_forging(i: int) -> bool:
 	return Net.online() and i < at_forge.size() and at_forge[i]
 
 
+## Whose feet are heard: [[their number, who walks], ...] (footsteps.gd).
+func _walkers() -> Array:
+	return range(players.size()).map(func(i): return [i, players[i]])
+
+
+## What they walk on, a name in the sounds' book: the arena and the cave are rock all over.
+func ground_under(_p) -> String:
+	return "step_rock"
+
+
 ## Call every tick: someone working at the forge can't be hurt (online the game
 ## doesn't stop for them), and the test hook for health.
 func _tick_players() -> void:
 	Sim.tick += 1
+	steps.tick(_walkers(), ground_under)
 	for i in players.size():
 		players[i].note = "AT THE FORGE" if is_forging(i) and i != Net.me() else ""
 		if is_forging(i):

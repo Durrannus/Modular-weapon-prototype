@@ -177,7 +177,7 @@ func _fight(delta: float) -> Vector2:
 			if not swung and mode_t <= SWING_TIME - 0.1:
 				swung = true
 				attacks += 1
-				Sfx.play(self, "swing", -6.0, 0.6)
+				Sounds.play(self, "foe_heave", "swing", -6.0, 0.6)
 				Sounds.foe(self, "attack")
 				for p in players():
 					var rel: Vector2 = p.global_position - global_position
@@ -234,8 +234,7 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 		if _count_shield(weight):
 			return
 		_say("BLOCKED", Color("#e0e2d0"))
-		Sfx.play(self, "anvil", -15.0, 1.5)
-		Sfx.play(self, "click", -8.0, 0.5)
+		Sounds.mix(self, "hit_metal", [["anvil", -15.0, 1.5], ["click", -8.0, 0.5]])
 		return
 	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
 

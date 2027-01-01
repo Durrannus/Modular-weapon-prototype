@@ -59,6 +59,7 @@ const TAG_IN := 12.0                             # its words, in from its sides
 const FOOT := Vector2(22, 335)                   # the buttons' row (over the version's corner)
 const BOARDS := {"smelter": "board_smelter", "workbench": "board_workbench", "anvil": "board_anvil", "brew": "board_brew",
 	"hand": "board_hand", "smith": "board_smith"}
+const MADE := {"smelter": "make_smelter", "workbench": "make_bench", "anvil": "make_anvil", "smith": "make_anvil"}      # (recorded: sounds.gd)
 const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "brew": "pickup", "smith": "anvil"}
 
 var stations                  # scripts/highlands/stations.gd
@@ -141,7 +142,7 @@ func flip(dir: int) -> void:
 		return
 	page = posmod(page + dir, pages().size())
 	_to_first()
-	Sfx.play(self, "click", -12.0, 1.1)
+	Sounds.play(self, "ui_page", "click", -12.0, 1.1)
 
 
 ## The cursor on the page's first slip that is not the station made better, so nobody who presses twice for a bar spends
@@ -188,7 +189,7 @@ func open(i: int, which: String, where := -1) -> void:
 	rests = Vector2.INF
 	root.visible = true
 	Net.pause(get_tree(), true)
-	Sfx.play(self, "click", -10.0, 0.8)
+	Sounds.play(self, "ui_open", "click", -10.0, 0.8)
 
 
 func close() -> void:
@@ -335,7 +336,7 @@ func step(dx: int, dy: int) -> void:
 		var lines := (n - 1) / COLS + 1
 		row = mini(posmod(row / COLS + dy, lines) * COLS + column, n - 1)
 	_led()
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 ## The mouse wheel (turns.gd): the slips move a line, and the pick keeps its place on the screen.
@@ -346,11 +347,11 @@ func wheel(by: int) -> void:
 	row = clampi(row + (to - top) * COLS, 0, maxi(keys().size() - 1, 0))
 	column = row % COLS
 	top = to
-	Sfx.play(self, "click", -16.0)
+	Sounds.play(self, "ui_move", "click", -16.0)
 
 
 func close_by_hand() -> void:
-	Sfx.play(self, "click", -14.0, 0.7)
+	Sounds.play(self, "ui_back", "click", -14.0, 0.7)
 	close()
 
 
@@ -408,13 +409,13 @@ func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 			words = _brewed_words(words)
 			shelf.again()
 		else:
-			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
+			Sounds.play(self, str(MADE.get(kind, "make_bench")), str(SOUNDS.get(kind, "pickup")), -8.0)
 		row = keys().find(key) if key in keys() else _first_row()      # (a recipe that shows now may have come in above it)
 		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, maxi(keys().size() - 1, 0))      # (the last of a piece broken down: its slip has gone)
 		column = row % COLS
 	else:
-		Sfx.play(self, "click", -14.0, 0.7)
+		Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 		say(why, 3.0, true)
 
 

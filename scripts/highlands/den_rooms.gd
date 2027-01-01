@@ -311,7 +311,7 @@ func take(thing: String, i: int) -> void:
 	found[thing] = true
 	_show_things()
 	var at := at_of(thing)
-	Sfx.play(game, "pickup", -8.0, 1.0)
+	Sounds.play(game, "pick_up", "pickup", -8.0, 1.0)
 	if thing == "meat":
 		game.loot.give(i, "meat", 1, at)
 	if PRESENT.has(thing):

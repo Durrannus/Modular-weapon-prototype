@@ -35,6 +35,7 @@ const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const FxNew := preload("res://scripts/fx/fx_new.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const Blows := preload("res://scripts/blow_sounds.gd")      # (what a weapon sounds like)
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -960,7 +961,7 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		_overflow_dodge()
 		_spectre_dodge()
 		_dust(global_position + FEET)
-		Sfx.play(self, "dodge", -12.0)
+		Sounds.play(self, "dodge_roll", "dodge", -12.0)
 		Sounds.body(self, "dodge")
 		_trigger("dodge", [])
 		_dodge_counts()
@@ -1331,7 +1332,7 @@ func _do_move(move: String) -> void:
 	_fx_root().add_child(fx)
 	fx.global_position = global_position
 
-	Sfx.play(self, "swing", -14.0, (0.55 if _is_hammer() else 1.0) / _heft())
+	Blows.swung(self)
 	var finisher := current_step == _steps().size() - 1 and _steps().size() > 1
 	Sounds.swung(self, finisher)
 	if _is_hammer() and not finisher:
@@ -1346,17 +1347,17 @@ func _do_move(move: String) -> void:
 			# (Shorter on a fast blade, longer on a slow one, so the pause never
 			# changes how one shape's damage a second compares with another's.)
 			hit_pause = FINISHER_PAUSE / _speed()
-			Sfx.play(self, "finisher", -4.0, 1.0 / _heft())
+			Sounds.play(self, "finisher_hit", "finisher", -4.0, 1.0 / _heft(), Blows.lift(self))
 		else:
 			# (A hammer's slam still lands on the floor.)
 			shake = maxf(shake, 5.0 if shape == "impact" else 2.5)
-			Sfx.play(self, "finisher", -12.0)
+			Sounds.play(self, "finisher_miss", "finisher", -12.0)
 		fired.append_array(_trigger("finisher", hit_list))
 		# The role trees' perks that hang on a finisher that lands (Challenge, Kindle).
 		if roles != null and hits > 0:
 			roles.finisher(self, hit_list)
 	if hits > 0:
-		Sfx.play(self, "thud" if _is_hammer() else "hit", -5.0 if _is_hammer() else -8.0, 1.0 / _heft())
+		Blows.landed(self, hit_list)
 		fired.append_array(_trigger("hit", hit_list))
 		_hit_refund()
 	# Ghostwield: the ghost sword copies this swing a moment later, from the other side.
@@ -1437,7 +1438,7 @@ func _loose(info: Dictionary) -> void:
 	if snap != null:
 		snap.follow = self
 		snap.follow_offset = pose_hand
-	Sfx.play(self, "bow", -5.0 if a.heavy else -9.0, (0.8 if a.heavy else 1.0) / _heft())
+	Sounds.play(self, "bow_heavy" if a.heavy else "bow_loose", "bow", -5.0 if a.heavy else -9.0, (0.8 if a.heavy else 1.0) / _heft(), Blows.lift(self))
 	squash = Vector2(1.06, 0.95) if a.heavy else Vector2(1.03, 0.98)
 	var fired: Array = []
 	if finisher:
@@ -1540,7 +1541,7 @@ func _update_quirk() -> void:
 func _start_reload() -> void:
 	reload_t = reload_time()
 	reload_queued = false
-	Sfx.play(self, "click", -10.0, 0.7)
+	Sounds.play(self, "bow_reload", "click", -10.0, 0.7)
 
 
 ## Each tick: the reload runs down and fills the quiver; the reload button (G, or Y on a controller when there is
@@ -1583,7 +1584,7 @@ func arrow_hit(a, e) -> void:
 	_hit_enemy(e, dmg, a.dir, a.knock, a.stun, a.freeze, {}, copied, a)
 	if float(a.slow) > 0.0 and is_instance_valid(e) and e.has_method("apply_slow"):
 		e.apply_slow(float(a.slow), float(a.slow_time))     # (barbed arrows, version 101)
-	Sfx.play(self, "hit", -6.0 if a.heavy else -9.0, 1.0 if a.heavy else 1.25)
+	Blows.shot(self, e, "arrow_hit", a.heavy, 1.0 if a.heavy else 1.25)
 	if a.quiet:
 		return      # (a double shot's second arrow: runes and perks go by the first)
 	# A bow's finisher is its last, heavy shot: the role trees' perks hang on it where it lands.
@@ -1708,7 +1709,7 @@ func _cast(info: Dictionary) -> void:
 	var flash := _strip("cast_flash", _crystal_world(), dir.angle(), 1.4 if heavy else 1.0)
 	if flash != null:
 		flash.modulate = weapon.get("hit_color", Color.WHITE)
-	Sfx.play(self, "cast", -7.0 if heavy else -11.0, (0.75 if heavy else 1.0) * (1.3 if weak else 1.0) / _heft())
+	Sounds.play(self, "staff_heavy" if heavy else "staff_cast", "cast", -7.0 if heavy else -11.0, (0.75 if heavy else 1.0) * (1.3 if weak else 1.0) / _heft(), Blows.lift(self) * (1.15 if weak else 1.0))
 	squash = Vector2(1.05, 0.96) if heavy else Vector2(1.02, 0.99)
 	var fired: Array = []
 	if finisher:
@@ -1767,7 +1768,7 @@ func _bolt_hit(a, e) -> void:
 	var at: Vector2 = e.global_position
 	var copied: bool = float(a.copy) > 0.0   # a Spectre's copy of a bolt (see arrow_hit)
 	_hit_enemy(e, a.damage, a.dir, a.knock, a.stun, a.freeze, {}, copied, a)
-	Sfx.play(self, "hit", -6.0 if a.heavy else -10.0, 1.1 if a.heavy else 1.4)
+	Blows.shot(self, e, "bolt_hit", a.heavy, 1.1 if a.heavy else 1.4)
 	var hits: Array = [e]
 	if a.splash > 0.0:
 		hits.append_array(_bolt_burst(a, at, {e.get_instance_id(): true}))
@@ -5616,6 +5617,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := 
 	shake = maxf(shake, 7.0)
 	if hp > 0.0:
 		Sounds.body(self, "hurt")
+	Sounds.say(self, "player_hit")
 	var away := Vector2.UP
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()

@@ -54,7 +54,7 @@ func button(tools, i: int, item: String, fresh: bool) -> void:
 	if got[0] == "" or got[0] == "dry" and not fresh:
 		if fresh and got[1] != "":
 			tools._tell(p, h, got[1])
-			Sfx.play(tools.game, "click", -10.0, 0.6)
+			Sounds.play(tools.game, "ui_no", "click", -10.0, 0.6)
 		return
 	var way: Vector2 = (Vector2(at) + Vector2(0.5, 0.5)) * 32.0 - p.global_position
 	if got[0] == "pick" or got[0] == "sow":
@@ -62,7 +62,7 @@ func button(tools, i: int, item: String, fresh: bool) -> void:
 		if got[0] == "pick":
 			tools.farm.harvest(i, at)
 		elif tools.farm.sow(i, at, item):
-			Sfx.play(tools.game, "thud", -16.0, 1.6)
+			Sounds.play(tools.game, "hoe", "thud", -16.0, 1.6)
 		return
 	what = got[0]
 	id = item
@@ -136,7 +136,7 @@ func _hoe(tools, i: int, p) -> void:
 		done = true
 		if tools.farm.hoe(i, tile):
 			tools._burst(tools.farm.foot(tile) - Vector2(0, 6), 8, EARTH, 0.6)
-			Sfx.play(tools.game, "thud", -8.0, 1.25)
+			Sounds.play(tools.game, "hoe", "thud", -8.0, 1.25)
 			p.squash = Vector2(1.05, 0.96)
 	p.tool_look = _look(p, n)
 
@@ -150,7 +150,7 @@ func _pour(tools, i: int, p) -> void:
 		done = true
 		tools.hands[i].water = maxi(int(tools.hands[i].water) - 1, 0)
 		tools.farm.pour(tile)
-		Sounds.say(p, "bottle_fill")
+		Sounds.say(p, "water")
 		_splash(tools, tools.farm.foot(tile) - Vector2(0, 10))
 	if done and t >= _until(frames, first.size() + pour.size()) and p.input.attack_held:
 		var next: Vector2i = tools.farm.aim(i)
@@ -185,7 +185,7 @@ func _dip(tools, i: int, p) -> void:
 			Sounds.say(p, "bottle_fill")
 		else:
 			tools._tell(p, tools.hands[i], "The can is empty")
-			Sfx.play(tools.game, "click", -8.0, 0.6)
+			Sounds.play(tools.game, "ui_no", "click", -8.0, 0.6)
 	var n := _frame(frames)
 	if n < 0:
 		stop(p)

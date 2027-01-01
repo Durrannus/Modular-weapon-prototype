@@ -73,7 +73,7 @@ func _fight(delta: float) -> Vector2:
 			if mode_t <= 0.0:
 				var what := mode.trim_suffix("_windup")
 				_set_mode(what, SHOVE_LEN if what == "shove" else SMACK_LEN)
-				Sfx.play(self, "swing", -5.0, 0.6)
+				Sounds.play(self, "foe_heave", "swing", -5.0, 0.6)
 		"shove":
 			if _lands(LANDS, SHOVE_LEN, delta):
 				_shove()
