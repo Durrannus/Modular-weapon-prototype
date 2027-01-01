@@ -157,6 +157,23 @@ func _cracks() -> void:
 	_check(parts.size() == 2 and parts.all(func(c): return c.t == c.mate.t and c.size == c.mate.size), "its flash and its dust play in step with it (%d)" % parts.size())
 	await _frames(90)
 	_check(_all(m, []).is_empty(), "nothing of them is left behind")
+	# It begins in a point, ahead of the middle of the feet, and joins its first section with an end of the same height.
+	var tip: int = FxNew.of("quake_crack_end")["tips"][0]
+	var ends := FxNew.texture("quake_crack_end").get_image()
+	var first := FxNew.texture("quake_crack").get_image()
+	var point := 0
+	var same := true
+	for f in range(2, FxNew.FRAMES):
+		for y in int(FxNew.of("quake_crack_end")["frame"][1]):
+			for x in int(FxNew.of("quake_crack_end")["frame"][0]):
+				var c := ends.get_pixel(f * 72 + x, y)
+				if c.a > 0.02 and c.b8 >= 64:
+					point = maxi(point, x + 1)
+			var a := ends.get_pixel(f * 72, y)
+			var b := first.get_pixel((FxNew.FRAMES + f) * 48, y)
+			same = same and (a.b8 >= 64 and a.a > 0.02) == (b.b8 >= 64 and b.a > 0.02)
+	_check(point > 0 and point < tip + FxNew.TOE, "a crack begins in a point ahead of the feet (%d of %d)" % [point, tip + int(FxNew.TOE)])
+	_check(same, "  and its tip is as wide as the section it joins")
 	var w = Rival.new()
 	w.position = home + Vector2(60, 0)
 	p.get_parent().add_child(w)

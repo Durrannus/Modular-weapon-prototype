@@ -17,6 +17,7 @@ const NONE := {}
 const STILL := Color8(128, 128, 20)  # in a crack's map: the floor as it is
 const SNAP := [0.05, 0.1]            # a section of Quake's crack opens in three steps: seconds after the front has passed it
 const COOLS := 3                     # the first of the frames in which it cools
+const TOE := 5.0                     # Quake's crack begins in a point this far ahead of the middle of the feet (strip pixels)
 const FRAMES := 6                    # frames of each section, and of each length of its end
 const LINK := 10.0                   # Hook's chain: a link this often (strip pixels)
 const BITES := 20.0                  # its prongs, not its eye, end in the enemy's chest
@@ -206,6 +207,8 @@ static func _chain(n: Node2D) -> void:
 
 ## The floor splits in sections (Darren: "do it in sections like a ground would crack"): whole ones at their true size, each snapping
 ## open once the front has passed it, and at the end of what is open the tip that fits. Then all of it cools together.
+## It begins in a tip too, the shortest one turned round: it starts at the middle of the feet, and a flat end showed there as soon as
+## whoever made it had walked off. (Right up against a wall there is only room for the two tips, pressed together.)
 static func _crack(n: Node2D) -> void:
 	var info := of("quake_crack")
 	var wide := float(info["frame"][0])
@@ -215,23 +218,32 @@ static func _crack(n: Node2D) -> void:
 	var front := full * clampf(n.t / run, 0.0, 1.0)
 	var tips: Array = of("quake_crack_end")["tips"]
 	var least := float(tips[0])
+	var start := least + TOE
+	var tight := minf(full / (start + least), 1.0)
 	var cool := COOLS + mini(int(clampf((n.t - run) / maxf(n.life - run, 0.01), 0.0, 1.0) * COOLS), COOLS - 1) if n.t > run else 0
-	var open := mini(maxi(int((front - least) / wide), 0), maxi(int((full - least) / wide), 0))
+	var open := mini(maxi(int((front - start - least) / wide), 0), maxi(int((full - start - least) / wide), 0))
+	var root := -1   # the frame of whatever joins the tip it begins in
 	for i in open:
-		var age := (front - float(i + 1) * wide) / maxf(full, 1.0) * run
+		var age := (front - start - float(i + 1) * wide) / maxf(full, 1.0) * run
 		var frame := maxi(0 if age < SNAP[0] else (1 if age < SNAP[1] else 2), cool)
 		# (Every other one upside down and the four sections in turn, so the same bend never comes twice running.)
-		_piece(n, "quake_crack", float(i) * wide, (i * 3 + 1) % int(info["sections"]), frame, i % 2 == 1)
-	var need := front - float(open) * wide
+		_piece(n, "quake_crack", start + float(i) * wide, (i * 3 + 1) % int(info["sections"]), frame, Vector2(1, -1 if i % 2 == 1 else 1))
+		root = frame if i == 0 else root
+	var need := front / tight - start - float(open) * wide
 	if need >= least * 0.6:
-		_piece(n, "quake_crack_end", float(open) * wide, nearest(tips, need), maxi(2 if n.t >= run else 1, cool), false)
+		var frame := maxi(2 if n.t >= run else 1, cool)
+		_piece(n, "quake_crack_end", start + float(open) * wide, nearest(tips, need), frame, Vector2(tight, 1))
+		root = frame if root < 0 else root
+	if root >= 0:
+		_piece(n, "quake_crack_end", -start, 0, root, Vector2(-tight, 1))
 	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-static func _piece(n: Node2D, name: String, along: float, which: int, frame: int, over: bool) -> void:
+## `turn`: 1 as it is, -1 turned round (x) or upside down (y); then `along` counts the way it is turned.
+static func _piece(n: Node2D, name: String, along: float, which: int, frame: int, turn: Vector2) -> void:
 	var size: Array = of(name)["frame"]
 	var s := px(name)
-	n.draw_set_transform(Vector2.ZERO, n.dir.angle(), Vector2(s, s * maxf(n.size, 1.0) * (-1.0 if over else 1.0)))
+	n.draw_set_transform(Vector2.ZERO, n.dir.angle(), Vector2(s, s * maxf(n.size, 1.0)) * turn)
 	# (clip_uv off: held still at a piece's edge, the shader would not know how far a pixel is, and drew a dark line down each seam.)
 	n.draw_texture_rect_region(texture(name), Rect2(along, -float(size[1]) * 0.5, size[0], size[1]),
 		Rect2(float(which * FRAMES + frame) * float(size[0]), 0, size[0], size[1]), Color.WHITE, false, false)
