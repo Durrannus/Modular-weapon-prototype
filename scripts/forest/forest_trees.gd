@@ -24,7 +24,9 @@ static func know() -> void:
 	var book: Dictionary = Art.json("forest/trees.json")["pieces"]
 	for n: String in PIECES:
 		var r: Array = book[PIECES[n]]["rect"]
-		Painter.things[n] = {"rect": [0, 0, int(r[2] * 0.4), int(r[3] * 0.4)], "solid": SOLID.get(n, SOLID_OAK), "stump": STUMPS.get(n, "")}
+		var f: Array = book[PIECES[n]]["foot"]
+		Painter.things[n] = {"rect": [0, 0, int(r[2] * 0.4), int(r[3] * 0.4)], "solid": SOLID.get(n, SOLID_OAK), "stump": STUMPS.get(n, ""),
+			"hides": [-int(f[0] * 0.4), -int(f[1] * 0.4), int(r[2] * 0.4), int(f[1] * 0.4)]}      # (from its foot, crown and all: where nothing is let lie behind it, landing.gd)
 
 
 static func lay(gen) -> void:

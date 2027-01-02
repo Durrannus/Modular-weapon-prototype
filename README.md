@@ -1563,6 +1563,14 @@ Darren, 31 December: "I want later the pip to sell you a seed bag which stores s
 
 **Checks.** `tests/highlands_seed_bag.gd` (holds, sells, roads, screen, chest, friend, saved); `tests/online_farm.gd`: player two buys one, plants out of it and hands a stack to player one.
 
+## What you drop beside a tree in Hollowoak Forest (2 January 2027, in version 182)
+
+A thing dropped beside one of the forest's trees could come to lie hidden behind it, and the game's log got an error for every tree near by. It was so since version 177, when the forest joined the world: the Highlands' rule for where a thing may lie (`scripts/highlands/landing.gd`) looked for the forest's trees in the Highlands' own book of pictures. Found by two players' games in the forest, now that one of them drops something there.
+
+Now the forest's trees say themselves what they hide (`hides`, `scripts/forest/forest_trees.gd`), from the numbers in `art/forest/trees.json`, and the Highlands' rule holds there too: nothing is let lie anywhere behind the whole tree, crown and all, so it can land a few steps from where it was let go. The same rule places the squad after a journey. What lay there before stays where it is.
+
+**Checks.** `tests/forest_drops.gd`: things let go round every kind of tree and stump of the forest, and the Highlands' pines and rowans, in two worlds; what covers them is asked of the picture that is drawn. Version 181 fails it.
+
 ## Eight runes drawn anew (the second builder, 1 January 2027, for version 179)
 
 Darren, 1 January, of the last round of effects: "The ring around the character on shockwave remove it", "Hook is terrible looking", "Lance doesn't even hit enemy visually now", "Quake and aftershock need to actually crack the ground", "do it in sections like a ground would crack and add the same red in middle like aftershock". Of the new ones: "Yeah those are fine till I test", and "Yes". Of others that had been redrawn: "Whirlwind was better before", "Chain was better before", "Spectre is better before".

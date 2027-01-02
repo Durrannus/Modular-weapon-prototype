@@ -101,16 +101,25 @@ static func _row(map: LandMap, t: Dictionary) -> Dictionary:
 	if not info.has("rect"):
 		return {}                    # (a small plant painted into the ground)
 	var foot := Vector2(float(t["x"]), float(t["y"])) * LandView.MAP_UNIT
-	var snow := Painter.snowy_thing(map, t)
-	var r: Array = Painter.art_info(name, snow).get("rect", info["rect"])
-	var size := Vector2(float(r[2]), float(r[3]))
-	var off := LandView.foot_offset(name, snow and not Painter.art_info(name, true).is_empty(), bool(t.get("f", false)), size.x)
 	var solid := Rect2()
 	if info.has("solid"):
 		var s := Vector2(float(info["solid"][0]), float(info["solid"][1])) * LandView.MAP_UNIT
 		solid = Rect2(foot - Vector2(s.x * 0.5, s.y), s)
-	return {"foot": foot, "solid": solid,
-		"picture": Rect2(foot + off * LandView.UNIT - Vector2(0, LandView.SORT_BIAS), size * LandView.UNIT)}
+	return {"foot": foot, "solid": solid, "picture": _picture(map, t, name, info, foot)}
+
+
+## Where a thing's picture lies in the world, from the books' numbers alone (the same for everybody in a game). Another
+## biome's tree is not in the land's own book of pictures and says itself what it hides (forest_trees.gd `know`).
+static func _picture(map: LandMap, t: Dictionary, name: String, info: Dictionary, foot: Vector2) -> Rect2:
+	var flip := bool(t.get("f", false))
+	if info.has("hides"):
+		var h: Array = info["hides"]
+		return Rect2(foot + Vector2(-float(h[0]) - float(h[2]) if flip else float(h[0]), float(h[1])) * LandView.MAP_UNIT, Vector2(float(h[2]), float(h[3])) * LandView.MAP_UNIT)
+	var snow := Painter.snowy_thing(map, t)
+	var r: Array = Painter.art_info(name, snow).get("rect", info["rect"])
+	var size := Vector2(float(r[2]), float(r[3]))
+	var off := LandView.foot_offset(name, snow and not Painter.art_info(name, true).is_empty(), flip, size.x)
+	return Rect2(foot + off * LandView.UNIT - Vector2(0, LandView.SORT_BIAS), size * LandView.UNIT)
 
 
 ## No rock between the two: nobody lands in the next hollow.
