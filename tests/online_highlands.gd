@@ -112,6 +112,7 @@ func _initialize() -> void:
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
+	Rumble.told = []
 	session = Session.new()
 	session.port = port
 	session.use_router = false
@@ -188,7 +189,6 @@ func _make_game(_mode: String) -> void:
 	root.add_child(g)
 	session.attach(g)
 	session.local = PlayerInput.make("script") if me == 0 else Held.new()
-	Rumble.told = []
 	session.local.tools = true
 	session.local.using_pad = me == 1       # player one plays with the mouse, player two on a controller
 	rng.seed = 100 + me
