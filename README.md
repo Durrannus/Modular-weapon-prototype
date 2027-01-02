@@ -1382,7 +1382,7 @@ Darren, 1 January: "Yes", to a list that said "Controller rumble: there isn't an
 
 **Whose.** Only who holds that controller, on that controller, and only while it is the last thing they touched: with the mouse or the keys nothing. Online your partner's blows are never felt by you.
 
-**Short, and never a buzz.** 0.05 to 0.3 seconds. One at a time: the strongest wins, nothing adds up, and the next one that is no stronger waits until it has ended and a twentieth of a second more. A sweep through five goblins is one knock, and so is a Quake, a wave or a spin. It stops at once on pause, on an open screen, when you are knocked out, when the land is left, when the window is not in front, when you touch the mouse and when the game closes.
+**Short, and never a buzz.** 0.05 to 0.3 seconds. One at a time: the strongest wins, nothing adds up, and the next one that is no stronger waits until it has ended and a twentieth of a second more. A sweep through five goblins is one knock, and so is a Quake, a wave or a spin. It stops at once on pause, on an open screen, when you are knocked out, when the land is left, when the window is not in front, when you touch the mouse and when the game closes. Should the word that the window is back never come, the next key, click or button puts it right (a button only if the window says it is in front, or in a Steam Deck's Gaming Mode, where Steam's own menus keep the buttons to themselves while they are up), and the lab's Play says "The game's window isn't in front" when that is why nothing is felt.
 
 **Seen, done, answered** (Darren's rule). You see "Controller rumble" under "Screen shake" in Settings, Game; you move it with the controller and feel a knock of that strength; at 0 it is off.
 

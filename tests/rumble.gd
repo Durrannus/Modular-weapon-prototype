@@ -81,6 +81,7 @@ func _run() -> void:
 	await _who()
 	await _strongest()
 	await _stops()
+	await _never_back()
 	await _near_and_hurt()
 	await _setting()
 	await _online()
@@ -255,6 +256,43 @@ func _stops() -> void:
 	Rumble._node.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	_check(told.size() == 1 and Input.get_joy_vibration_strength(0) == Vector2.ZERO, "closing the game stops it")
 	await _stopped(b, "leaving the land", func(): b.queue_free())
+
+
+## The window was said to be behind, and nobody ever says it is back.
+func _never_back() -> void:
+	var b := _body("pad")
+	var press := InputEventJoypadButton.new()
+	press.pressed = true
+	press.button_index = JOY_BUTTON_X
+	var was := Rumble.gaming_mode
+	for row in [[false, false, false, "behind for good it stays still, whatever is pressed"], [true, false, true, "a press while the window is in front after all brings it back"],
+			[false, true, true, "and in a Deck's Gaming Mode the press alone does"]]:
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		await _quiet()
+		Rumble.front = row[0]
+		Rumble.gaming_mode = row[1]
+		Rumble.feel(b, "hit")
+		await _frames(1)
+		var before := told.size()
+		Rumble._node._last_pad = 0
+		_check(Rumble.try_out("hit").contains("isn't in front"), "(behind: the lab's Play says so)")
+		root.push_input(press)
+		Rumble.feel(b, "hit")
+		await _frames(1)
+		_check(before == 0 and (told.size() == 1) == row[2], row[3])
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _quiet()
+	Rumble.front = false
+	Rumble.gaming_mode = false
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	root.push_input(click)
+	_check(not Rumble._node._behind, "a click does too: only the window in front is given one")
+	Rumble.front = null
+	Rumble.gaming_mode = was
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	b.free()
 
 
 func _near_and_hurt() -> void:

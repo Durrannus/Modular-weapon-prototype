@@ -46,6 +46,8 @@ const HURT_LEAST := 0.35           # and the smallest this much of it
 
 static var STRENGTH := 1.0         # Settings, Game, "Controller rumble": 0 = none
 static var told = null             # an Array here (the checks) is handed each call: [tick, device, what, weak, strong, secs]
+static var front = null            # a check says here whether the window is in front (null: the window itself is asked)
+static var gaming_mode := OS.get_environment("SteamGamepadUI") == "1"      # a Steam Deck's own full screen (not its desktop)
 static var _node: Node = null
 static var _set_once := false
 
@@ -131,6 +133,8 @@ static func try_out(what: String) -> String:
 		return "No controller is connected."
 	if STRENGTH <= 0.0:
 		return "Controller rumble is off in Settings."
+	if n._behind:
+		return "The game's window isn't in front, so nothing is felt."
 	n._on.erase(device)
 	n._ask(device, what, 1.0, null)
 	var can := "" if Input.has_joy_vibration(device) else " (it says it cannot rumble)"
@@ -222,6 +226,20 @@ func _stop_all() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.4):
 		_last_pad = event.device
+		if _behind:
+			_behind = not _in_front()
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_behind = false      # (only the window in front is given keys and clicks)
+
+
+## Is the game in front after all? Asked when a controller is pressed after the window was said to be behind, in case the word
+## that it is back never comes: then nothing would be felt for the rest of the evening. What Godot says of the window can hang on
+## that same word (on Linux it does), so in a Steam Deck's Gaming Mode the press itself is enough: with Steam's own menus up,
+## they have the buttons and the game none.
+func _in_front() -> bool:
+	if front != null:
+		return bool(front) or gaming_mode
+	return gaming_mode or DisplayServer.window_is_focused()
 
 
 func _notification(what: int) -> void:
