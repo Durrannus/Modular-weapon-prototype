@@ -1667,8 +1667,26 @@ func put_in(k: int, i: int, n: int) -> int:
 	var bag: Bag = tools.bag_of(i)
 	if n < 0 or n >= bag.slots.size():
 		return 0
-	var id := str(bag.slots[n][0])
-	var many := int(bag.slots[n][1])
+	var went := _lay_in(k, str(bag.slots[n][0]), int(bag.slots[n][1]))
+	if went > 0:
+		bag.slots[n][1] = int(bag.slots[n][1]) - went
+		if int(bag.slots[n][1]) <= 0:
+			bag.slots.remove_at(n)
+	return went
+
+
+## The same out of their seed bag (version 182), which has no slots: a stack of that kind, or what there is of it.
+func put_seeds_in(k: int, i: int, id: String) -> int:
+	if not is_store(k) or bool(chests[k]["gone"]) or tools == null:
+		return 0
+	var bag: Bag = tools.bag_of(i)
+	var went := _lay_in(k, id, mini(bag.count(id), Bag.stack_of(id)))
+	bag.take(id, went)
+	return went
+
+
+## Up to `many` of a thing go into chest k's slots. How many did.
+func _lay_in(k: int, id: String, many: int) -> int:
 	var slots: Array = chests[k]["slots"]
 	var stack := Bag.stack_of(id)
 	var cap := grid_of(k).x * grid_of(k).y
@@ -1684,12 +1702,7 @@ func put_in(k: int, i: int, n: int) -> int:
 		var more := mini(stack, left)
 		slots.append([id, more])
 		left -= more
-	var went := many - left
-	if went > 0:
-		bag.slots[n][1] = many - went
-		if int(bag.slots[n][1]) <= 0:
-			bag.slots.remove_at(n)
-	return went
+	return many - left
 
 
 ## The land's chests taken up, for the world save: their ids, in order.

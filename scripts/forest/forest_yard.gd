@@ -226,5 +226,5 @@ static func in_metal(data: Array, metal: String) -> Array:
 
 ## What must be the same on two computers.
 func net_state() -> Array:
-	return [gear.kits.map(func(k): return k.armour.values()), range(players.size()).map(func(i): return [tools.bag_of(i).slots, tools.hands[i].belt.values()]),
+	return [gear.kits.map(func(k): return k.armour.values()), range(players.size()).map(func(i): return [tools.bag_of(i).slots, tools.bag_of(i).seed_data(), tools.hands[i].belt.values()]),
 		game.owned.map(func(o): return o.size())]

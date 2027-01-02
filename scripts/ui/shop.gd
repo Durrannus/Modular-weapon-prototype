@@ -352,6 +352,8 @@ func _bought(item: String, cost: int, why: String) -> void:
 			say("Pip sews you the %s." % name_of(item), 3.5)
 		elif Wares.is_boots(item):
 			say("Bought %s for %d coins." % [Bag.name_of(item), cost], 4.0)
+		elif item == Wares.SeedBag.ID:
+			say(Wares.SeedBag.bought_words(folk, who), 4.0)
 		elif item == "cache_map":
 			say("Pip scratches a cross on your map.", 4.0)
 		elif Accessories.has(item):
@@ -744,6 +746,6 @@ func _draw_gift(gift: String, at: Vector2, w: float) -> void:
 
 ## How many of a thing that stacks you carry (-1: not such a thing).
 func carries(item: String) -> int:
-	if selling or have_it(item) or folk.BLUEPRINTS.has(item) or Wares.SEWN.has(item) or Bag.stack_of(item) <= 1 or folk.tools == null:
+	if selling or have_it(item) or folk.BLUEPRINTS.has(item) or Wares.SEWN.has(item) or item == Wares.SeedBag.ID or Bag.stack_of(item) <= 1 or folk.tools == null:
 		return -1
 	return int(folk.tools.bag_of(who).count(item))

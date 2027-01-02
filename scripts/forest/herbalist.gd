@@ -63,7 +63,8 @@ const OPEN := ["What I pick, I'll sell you. There's a cure for their poison, too
 const GROW := ["I've seed from the moor to sell. The forest's I keep for those who can grow.",
 	"Here's foxglove seed. Grow me those, and the rest is yours to buy."]
 const NO_HOE := "You'll want a hoe. The woodcutter had one, if you can find him."
-const GROWN := ["Foxgloves, and grown straight! Keep them.", "The forest's seeds are for sale to you now."]
+const GROWN := ["Foxgloves, and grown straight! Keep them.", "The forest's seeds are for sale to you now.",
+	"Pip sews a bag for seed. Say I sent you."]
 const GREETINGS := ["Take your time. They'll not wilt.", "Cut by an elf? Drink the one with the leaf on it.", "Picked this morning, all of it."]
 
 ## What her shop's screen asks of whoever keeps a shop (ui/shop.gd): she has none of Pip's blueprints.

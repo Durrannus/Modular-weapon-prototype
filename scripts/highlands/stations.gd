@@ -911,9 +911,7 @@ func why_not(i: int, key: String, mix: Array = [], place := -1) -> String:
 			return "You need %d %s." % [int(needs[item]), what + "s" if what.ends_with(" bar") and int(needs[item]) > 1 else what]
 	if str(r["gives"]) in ["item", "bars"] or str(r["gives"]) == "boots" and not _on_feet(i, r, needs):
 		# Room for it once what it takes has come out.
-		var after := Bag.new()
-		after.pack = bag.pack
-		after.set_data(bag.data())
+		var after: Bag = bag.copy()
 		for item in needs:
 			after.take(str(item), mini(int(needs[item]), after.count(str(item))))
 		var what := str(r["bar"]) if str(r["gives"]) == "bars" else brewed(str(r["id"]), mix)

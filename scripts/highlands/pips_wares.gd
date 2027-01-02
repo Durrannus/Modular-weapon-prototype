@@ -11,6 +11,8 @@ extends RefCounted
 ## Claude's choices: the prices of the boots and the bottle, 5% for the boots, and that what you have leaves his stock.
 ## The hides are what the workbench took. Filling a bottle and brewing are not built yet.
 
+const SeedBag := preload("res://scripts/highlands/seed_bag.gd")
+
 static var BOOTS_PRICE := 40
 static var BOTTLE_PRICE := 2
 static var BOOTS_PACE := 0.03      # Wanderer's Boots: how much faster you walk (0.05 until version 172)
@@ -19,7 +21,7 @@ static var MAP_PRICE := 25         # a buried-cache map, once Rattlecrown has be
 ## What he sews from, out of the buyer's own inventory.
 static var TAKES := {"pack_hide": {"hide_small": 6, "gut": 2}, "satchel_hide": {"hide_large": 3, "gut": 2}}
 
-const ORDER := ["pack_hide", "satchel_hide", "wanderer_boots", "bottle", "cache_map"]
+const ORDER := ["pack_hide", "satchel_hide", "wanderer_boots", "bottle", "cache_map", SeedBag.ID]
 const BOOTS := ["wanderer_boots", "feathered_boots"]      # one pair, made better stage by stage (stations.gd, the workbench)
 const MOSSWEAVE := "mossweave_boots"                      # a pair of their own, the forest woodcutter's: no faster, but the bog and the thorns do half as much (ills.gd)
 const SEWN := {
@@ -49,6 +51,8 @@ static func price(item: String) -> int:
 			return int(BOTTLE_PRICE)
 		"cache_map":
 			return int(MAP_PRICE)
+		SeedBag.ID:
+			return int(SeedBag.PRICE)
 	return 0
 
 
@@ -58,7 +62,7 @@ static func takes(item: String) -> Dictionary:
 
 ## Which of them player i is offered: all but what they have already.
 static func offered(folk, i: int) -> Array:
-	return ORDER.filter(func(item): return not owns(folk, i, item) and (item != "cache_map" or maps(folk)))
+	return ORDER.filter(func(item): return not owns(folk, i, item) and (item != "cache_map" or maps(folk)) and (item != SeedBag.ID or SeedBag.unlocked(folk)))
 
 
 ## Has he a buried-cache map to sell? "After the boss: two accessories and a buried-cache map": while one lies unfound.
@@ -93,6 +97,8 @@ static func owns(folk, i: int, item: String) -> bool:
 			return int(kit.satchel) >= int(SEWN[item]["level"])
 		"wanderer_boots":
 			return BOOTS.any(func(b): return str(kit.boots) == b or bag.count(b) > 0)
+		SeedBag.ID:
+			return bag.seed_bag
 	return false
 
 

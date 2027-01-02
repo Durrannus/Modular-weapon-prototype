@@ -97,6 +97,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const SeedPage := preload("res://scripts/ui/seed_page.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const BuildLights := preload("res://scripts/highlands/build_lights.gd")
@@ -198,6 +199,9 @@ class View:
 	var shut_at := -1.0          # an emptied chest's screen closes by itself at this time
 	var page := 0                # 0 the inventory, 1 the Character page (version 92)
 	var eq := 0                  # on the Character page: 0 the weapon, 1 to 3 the head, body and legs, 4 the boots
+	var seeds := false           # Pip's seed bag is open in the inventory's place (seed_page.gd; `side` 3: the cursor is on that bag)
+	var came := 0                # the side the cursor went up to it from ...
+	var pack_slot := 0           # ... and the slot it was on when the seed bag was opened
 	var bar := 3                 # with `side` 2 the cursor is on the equipment bar: which of its slots (0 to 7)
 	var grabbed := Vector2.INF   # where the mouse's button went down on what is in hand now, while it is held (dragging)
 
@@ -284,6 +288,7 @@ func open(i: int, chest := -1) -> bool:
 	_redraw_hud()
 	v.side = 0 if chest < 0 else 1
 	v.cslot = 0
+	v.seeds = false
 	v.page = 0                   # (it always opens on the inventory: the Character page is one press away)
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
 	v.cell = Vector2i.ZERO
@@ -374,6 +379,8 @@ func _bag(i: int) -> Bag:
 ## lies past its last slot (a backpack taken off in the lab).
 func rows_of(i: int) -> int:
 	var bag := _bag(i)
+	if SeedPage.opened(self, i):
+		return SeedPage.rows()
 	return mini(ceili(float(maxi(bag.cap(), bag.slots.size())) / float(Bag.COLS)), MOST_ROWS)
 
 
@@ -513,7 +520,7 @@ func belt_slot(i: int, k: int) -> Rect2:
 ## is, with two.
 func title_of(i: int) -> String:
 	var bag := _bag(i)
-	var title := "BAG" if bag.pack_now() == 0 else str(Bag.PACKS[bag.pack_now()]["name"]).to_upper()
+	var title := "SEED BAG" if SeedPage.opened(self, i) else "BAG" if bag.pack_now() == 0 else str(Bag.PACKS[bag.pack_now()]["name"]).to_upper()
 	return "P%d %s" % [i + 1, title] if _shared() else title
 
 
@@ -806,6 +813,8 @@ static func text_of(id: String) -> String:
 ## What is in inventory slot n of player i: [id, how many], or [] if it is empty.
 func in_slot(i: int, n: int) -> Array:
 	var bag := _bag(i)
+	if SeedPage.opened(self, i):
+		return SeedPage.in_slot(self, i, n)
 	return bag.slots[n] if n >= 0 and n < bag.slots.size() else []
 
 
@@ -823,6 +832,8 @@ func under_cursor(i: int) -> Dictionary:
 		if v.eq == BOOTS_SPOT:
 			return {"id": gear.boots_of(i), "n": 1, "worn": true, "boots": true}
 		return {"id": gear.worn_in(i, eq_slot(v.eq)), "n": 1, "worn": true, "armour": eq_slot(v.eq)}
+	if v.side == SeedPage.SIDE:
+		return {"id": SeedPage.ID, "n": 1, "worn": false}
 	if v.side == 2:
 		var what: String = tools.slot_of(i, v.bar)
 		if what == "":
@@ -870,7 +881,7 @@ func _keep_in(i: int) -> void:
 const NET_NAME := "packs"
 const NET_ACTS := ["net_press"]
 const PRESSES := ["press", "turn", "quick", "drop", "to_slot", "make"]
-const SHOWN := ["side", "slot", "cell", "held", "chest", "cslot", "page", "eq", "bar"]     # what a press depends on
+const SHOWN := ["side", "slot", "cell", "held", "chest", "cslot", "page", "eq", "bar", "seeds"]     # what a press depends on
 
 
 func _ask(i: int, what: String, arg := -1) -> void:
@@ -907,6 +918,7 @@ func net_press(i: int, what: String, arg: int, shows: Array) -> void:
 		v.held = {}
 		v.chest = -1
 		v.shut_at = -1.0
+		v.seeds = false
 
 
 func _play_press(i: int, what: String, arg: int) -> void:
@@ -928,6 +940,8 @@ func move(i: int, d: Vector2i) -> void:
 		return
 	var v: View = views[i]
 	v.note_until = -9.0
+	if SeedPage.moves(self, i, d):
+		return
 	var rows := rows_of(i)
 	var size: Vector2i = gear.size_of(i)
 	if v.chest >= 0 and v.side == 1:
@@ -1020,6 +1034,9 @@ func to_bar(i: int, k: int) -> bool:
 
 ## Pick up what the cursor is on, or put down what is in hand.
 func press(i: int) -> void:
+	if is_open(i) and views[i].side == SeedPage.SIDE:
+		SeedPage.turn(self, i)
+		return
 	_ask(i, "press")
 
 
@@ -1042,6 +1059,9 @@ func _press(i: int) -> void:
 			return
 		var u := under_cursor(i)
 		if u.is_empty():
+			return
+		if v.seeds and v.side == 0:
+			SeedPage.picks(self, i, str(u["id"]))
 			return
 		if _for_hotbar(str(u["id"])) and not bool(u["worn"]):
 			if bar_reach(i):
@@ -1095,7 +1115,7 @@ func _press(i: int) -> void:
 ## turn. Shown, and pressed, while player i carries wood and holds nothing.
 func may_make(i: int) -> bool:
 	var v: View = views[i]
-	if v.chest >= 0 or v.page != 0 or not v.held.is_empty() or not BuildLights.can_make(tools, i):
+	if v.chest >= 0 or v.page != 0 or v.seeds or not v.held.is_empty() or not BuildLights.can_make(tools, i):
 		return false
 	var u := under_cursor(i)
 	return not (players[i].input.on_pad() and bool(u.get("worn", false)) and Accessories.turns(str(u.get("id", ""))))
@@ -1206,6 +1226,9 @@ func _turn(i: int) -> void:
 ## The quick way: an accessory in the inventory goes to the first place it fits in the satchel; a piece in the
 ## satchel goes back into the inventory.
 func quick(i: int) -> void:
+	if is_open(i) and views[i].side == SeedPage.SIDE and views[i].chest < 0:
+		SeedPage.turn(self, i)
+		return
 	_ask(i, "quick")
 
 
@@ -1233,6 +1256,9 @@ func _quick(i: int) -> void:
 			Sounds.play(self, "ui_put", "click", -9.0, 0.9)
 		return
 	var id := str(u["id"])
+	if v.seeds and v.side == 0:
+		SeedPage.picks(self, i, id)
+		return
 	if _for_hotbar(id):
 		_hotbar(i, id)
 		return
@@ -1285,7 +1311,7 @@ func _drop(i: int) -> void:
 	var v: View = views[i]
 	var s := in_slot(i, v.slot)
 	var id := str(s[0])
-	var n := int(s[1])
+	var n := mini(int(s[1]), Bag.stack_of(id))      # (a stack at a time out of the seed bag)
 	# (At an open chest it lies on the side of you the chest is not on, so that it is never behind or under it.)
 	var by_chest: bool = v.chest >= 0 and v.chest < loot.chests.size()
 	var went: int = loot.drops.let_go(i, id, n, players[i].global_position - loot.mouth_of(v.chest) if by_chest else Vector2.ZERO)
@@ -1359,6 +1385,7 @@ func flip(i: int, to := -1) -> void:
 	if next == v.page:
 		return
 	v.page = next
+	v.seeds = false
 	v.note_until = -9.0
 	if next == 0:
 		v.side = 0
@@ -1412,12 +1439,12 @@ func _take(i: int) -> void:
 		var s := in_slot(i, v.slot)
 		if s.is_empty():
 			return
-		var went: int = loot.put_in(v.chest, i, v.slot)
+		var went: int = loot.put_seeds_in(v.chest, i, str(s[0])) if v.seeds else loot.put_in(v.chest, i, v.slot)
 		if went <= 0:
 			say(i, "The chest is full.")
 			Sounds.play(self, "ui_no", "click", -14.0, 0.7)
 			return
-		if went < int(s[1]):
+		if went < mini(int(s[1]), Bag.stack_of(str(s[0]))):
 			say(i, "The chest is full: the rest stays with you.")
 		Sounds.play(self, "ui_put", "pickup", -9.0, 0.9)
 		_keep_in(i)
@@ -1466,13 +1493,16 @@ func _emptied(i: int) -> void:
 		v.shut_at = t + SHUT_AFTER
 
 
-## Back: lets go of what is in hand (it stays where it was), or closes the screen.
+## Back: lets go of what is in hand (it stays where it was), shuts the seed bag, or closes the screen.
 func back(i: int) -> void:
 	if not is_open(i):
 		return
 	var v: View = views[i]
 	if v.held.is_empty():
-		close(i)
+		if v.seeds:
+			SeedPage.turn(self, i)
+		else:
+			close(i)
 		return
 	if str(v.held["from"]) == "bag":
 		v.side = 0
@@ -1556,6 +1586,7 @@ func _input(event: InputEvent) -> void:
 			KEY_Q: quick(i)
 			KEY_C: flip(i)
 			KEY_G: drop(i)
+			KEY_F: SeedPage.turn(self, i)
 			KEY_T: make_torches(i)
 			KEY_ESCAPE, KEY_BACKSPACE: back(i)
 	elif event is InputEventJoypadButton:
@@ -1570,6 +1601,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_B: back(i)
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: flip(i)
 			JOY_BUTTON_BACK: drop(i)
+			JOY_BUTTON_RIGHT_STICK: SeedPage.turn(self, i)
 	elif event is InputEventMouseButton:
 		_click(i, (event as InputEventMouseButton).button_index, root.get_local_mouse_position())
 
@@ -1646,6 +1678,7 @@ func _foot_press(i: int, word: Array) -> void:
 		"q", "pad_y": quick(i)
 		"c", "pad_lb", "pad_rb": flip(i)
 		"key:G", "pad_select": drop(i)
+		"f", "stick_r": SeedPage.turn(self, i)
 		"esc", "pad_b": back(i)
 		"tab", "Tab": close(i)
 
@@ -1659,6 +1692,8 @@ func _point(i: int, m: Vector2) -> bool:
 				v.eq = n
 				return true
 		return false
+	if SeedPage.points(self, i, m):
+		return true
 	for n in _slots(i):
 		if slot_rect(i, n).has_point(m):
 			v.side = 0
@@ -1790,7 +1825,7 @@ func _draw_view(i: int) -> void:
 
 	# The inventory: BAG (or the backpack that makes it bigger), and how full it is.
 	root.draw_string(silk, Vector2(x + 1.0, y + 17.0), title_of(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if _shared() else AMBER)
-	_words(silk, Vector2(x, y + 17.0), "%d / %d" % [bag.slots.size(), bag.cap()], 8, DIM if bag.slots.size() < bag.cap() else AMBER, SLOT * 6.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	_words(silk, Vector2(x, y + 17.0), str(bag.seeds_held()) if SeedPage.opened(self, i) else "%d / %d" % [bag.slots.size(), bag.cap()], 8, DIM if bag.slots.size() < bag.cap() else AMBER, SLOT * 6.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	for n in _slots(i):
 		var at := slot_rect(i, n).position
 		var over := n >= bag.cap()
@@ -1814,6 +1849,7 @@ func _draw_view(i: int) -> void:
 			if on >= 0:
 				_words(silk, Vector2(at.x + 2.0, at.y + 8.0), str(on + 1), 8, AMBER)      # which slot of the bar it is in
 
+	SeedPage.draw(self, i)
 	if v.chest >= 0:
 		_draw_chest(i, sx, y)
 	else:
@@ -1822,7 +1858,7 @@ func _draw_view(i: int) -> void:
 	# The cursor.
 	if v.chest >= 0 and v.side == 1:
 		_draw_cursor(i, chest_rect(i, v.cslot).position)
-	elif v.chest >= 0:
+	elif v.chest >= 0 and v.side == 0:
 		_draw_cursor(i, slot_rect(i, v.slot).position)
 	_draw_foot(i)
 
@@ -1899,7 +1935,7 @@ func _draw_pouch(i: int) -> void:
 			Plain.cursor(root, sr)
 	elif v.side == 0:
 		Plain.cursor(root, slot_rect(i, v.slot))
-	else:
+	elif v.side == 1:
 		Plain.cursor(root, cell_rect(i, v.cell).grow(-1.0))
 
 
@@ -1933,8 +1969,10 @@ func _draw_sat(i: int) -> void:
 	var pouch := _sat_pouch(i)
 	# The dark toward the screen's edges, then the kit's four pieces in its order: bag, pouch, tag, belt.
 	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, _dark()))
-	for piece in [_sat_bag(i), pouch, book.get("tag", {}), book.get("belt", {})]:
+	_draw_bag(i)
+	for piece in [pouch, book.get("tag", {}), book.get("belt", {})]:
 		_draw_kit(SAT, piece)
+	SeedPage.draw(self, i)
 	Plain.tabs(root, tabs_at(i), PAGES, v.page, pad)
 	_draw_sat_bag(i)
 	# The pouch: the satchel's name over it, and under it what it is for.
@@ -1962,6 +2000,14 @@ func _draw_sat(i: int) -> void:
 	_draw_sat_prompts(i)
 
 
+## The bag's own picture: the inventory's, or the seed bag open in its place.
+func _draw_bag(i: int) -> void:
+	if SeedPage.opened(self, i):
+		SeedPage.draw_open(self)
+	else:
+		_draw_kit(SAT, _sat_bag(i))
+
+
 ## A piece of a kit, at its own place in the view.
 func _draw_kit(from: String, piece: Dictionary) -> void:
 	var tex := Art.texture(from + str(piece.get("file", "")).get_file())
@@ -1975,8 +2021,10 @@ func _draw_sat_bag(i: int) -> void:
 	var bag := _bag(i)
 	var bk := _sat_bag(i)
 	var count_at: Array = sat_book().get("count_text_centre", [286, 48])
-	Plain.text(root, Vector2(float(count_at[0]) - 40.0, float(count_at[1]) + 2.0), "%d / %d" % [bag.slots.size(), bag.cap()], "text",
-			SAT_COUNT if bag.slots.size() < bag.cap() else SAT_FULL, HORIZONTAL_ALIGNMENT_CENTER, 80.0, false)
+	if SeedPage.opened(self, i):
+		SeedPage.draw_label(self, Vector2(float(count_at[0]), float(count_at[1])))
+	else:
+		Plain.text(root, Vector2(float(count_at[0]) - 40.0, float(count_at[1]) + 2.0), "%d / %d" % [bag.slots.size(), bag.cap()], "text", SAT_COUNT if bag.slots.size() < bag.cap() else SAT_FULL, HORIZONTAL_ALIGNMENT_CENTER, 80.0, false)
 	# What is in the pockets: each thing's picture in the pocket's open part, how many on its leather lip.
 	var icon_y := float(bk.get("icon_centre_y_in_pocket", 12))
 	for n in _slots(i):
@@ -2003,8 +2051,9 @@ func _draw_chest_look(i: int) -> void:
 	var bk := _sat_chest(i)
 	var book := Art.json(CHEST_BOOK)
 	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, _dark()))
-	_draw_kit(SAT, _sat_bag(i))
+	_draw_bag(i)
 	_draw_kit(CHEST_SAT, bk)
+	SeedPage.draw(self, i)
 	var brass := take_all_rect(i)
 	var plate_is := {"file": book.get("take_all_piece", {}).get("file", ""), "x": brass.position.x, "y": brass.position.y}
 	_draw_kit(CHEST_SAT, plate_is)
@@ -2021,7 +2070,8 @@ func _draw_chest_look(i: int) -> void:
 	Plain.text(root, Vector2(x, float(bk.get("second_line_top", 84))), says, "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, room)
 	for n in mini(share.size(), _grid(i).x * _grid(i).y):
 		_draw_plain_thing(str(share[n][0]), int(share[n][1]), chest_rect(i, n))
-	_sat_cursor(chest_rect(i, v.cslot) if v.side == 1 else slot_rect(i, v.slot))
+	if v.side < 2:
+		_sat_cursor(chest_rect(i, v.cslot) if v.side == 1 else slot_rect(i, v.slot))
 	_draw_take_all(brass, pad)
 	_draw_tag(i)
 	# News of the last press, under the brass plate.
@@ -2241,7 +2291,7 @@ func card_of(i: int) -> Dictionary:
 ## A line of the buttons' words ("A: pick up     X: turn") as the row's buttons and words.
 func _prompt_items(line: String, pad: bool) -> Array:
 	var keys := {"A": "pad_a", "B": "pad_b", "X": "pad_x", "Y": "pad_y", "LB": "pad_lb", "RB": "pad_rb", "Select": "pad_select",
-		"E": "e", "Q": "q", "R": "r", "C": "c", "F": "f", "Tab": "tab", "Esc": "esc", "G": "", "T": "", "Start": "pad_start"}
+		"E": "e", "Q": "q", "R": "r", "C": "c", "F": "f", "R3": "stick_r", "Tab": "tab", "Esc": "esc", "G": "", "T": "", "Start": "pad_start"}
 	var out: Array = []
 	for part in line.split("     ", false):
 		var bits := str(part).split(": ", true, 1)
@@ -2258,7 +2308,7 @@ func _prompt_items(line: String, pad: bool) -> Array:
 			elif pic == "" or Plain.prompt_piece(pic).is_empty():
 				out.append(["", "%s: %s" % [key, bits[1]] if k == names.size() - 1 else key + ","])
 			else:
-				out.append([pic, words])
+				out.append([pic, "click: " + words if pic == "stick_r" else words])      # (as the settings say it)
 	return out
 
 
@@ -2464,7 +2514,7 @@ func _draw_satchel(i: int, sx: float, y: float) -> void:
 			_draw_cursor(i, at)
 	elif v.side == 0:
 		_draw_cursor(i, slot_rect(i, v.slot).position)
-	else:
+	elif v.side == 1:
 		_draw_cursor(i, cell_rect(i, v.cell).position)
 
 
@@ -2725,6 +2775,8 @@ func foot_of(i: int) -> Dictionary:
 			if k < tools.FIRST_ITEM:
 				return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "A tool's slot: the tools keep slots 2 to 4."}
 			return {"name": "Slot %d" % (k + 1), "state": "empty", "text": ""}
+	if v.side == SeedPage.SIDE and v.held.is_empty():
+		return SeedPage.told(self, i)
 	if u.is_empty():
 		if in_store(i):
 			return {"name": "", "state": "", "text": "The squad's chest."}
@@ -2761,7 +2813,9 @@ func hints_of(i: int) -> Array:
 	var v: View = views[i]
 	var u := under_cursor(i)
 	var pad: bool = players[i].input.on_pad()
-	var shut := "B: close" if pad else "Tab: close"
+	var shut := SeedPage.way_in(self, i, pad) + ("B: close" if pad else "Tab: close")
+	if v.seeds and v.held.is_empty():
+		shut = "B: back" if pad else "Esc: back"
 	if v.chest >= 0:
 		return [_chest_hints(i, pad), shut]
 	if v.page == 1:
@@ -2780,6 +2834,10 @@ func hints_of(i: int) -> Array:
 		if not _holds_use(v):
 			put += "     X: turn" if pad else "     R: turn"
 		return [put, "B: let go" if pad else "Esc: let go"]
+	if v.side == SeedPage.SIDE:
+		return [SeedPage.hint(self, i, pad), "%s     %s" % [other, shut]]
+	if v.seeds and v.side == 0:
+		return [("A: in your hand" if pad else "E: in your hand") if not u.is_empty() else "", shut]
 	if u.has("bar"):
 		var thing: bool = str(u["id"]) != "" and not u.has("tool")
 		return [("A: pick up     Y: take off the bar" if pad else "E: pick up     Q: take off the bar") if thing else "", "%s     %s" % [other, shut]]
@@ -2803,7 +2861,9 @@ func hints_of(i: int) -> Array:
 func _chest_hints(i: int, pad: bool) -> String:
 	var v: View = views[i]
 	var out: Array = []
-	if not under_cursor(i).is_empty() and (v.side == 1 or in_store(i)):
+	if v.side == SeedPage.SIDE:
+		out.append(SeedPage.hint(self, i, pad))
+	elif not under_cursor(i).is_empty() and (v.side == 1 or in_store(i)):
 		var does := "take" if v.side == 1 else "put it in the chest"
 		out.append(("A: %s" if pad else "E: %s") % does)
 	if loot.has_left(v.chest, i):

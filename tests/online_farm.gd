@@ -4,12 +4,14 @@ extends "res://tests/online_highlands.gd"
 ## out, turn earth back to grass, and turn to the next kind of seed; they sow heather where something else was picked, brew with
 ## what comes up, and drink it. What each asks the tile is what both games must do. Run as the others are:
 ##   TEST=online_farm OUT=/tmp/online_farm tests/online_highlands.sh /path/to/godot minutes=4
+## Player two alone buys Pip's seed bag first, sows out of it all the while, and at the end drops a stack out of it for player one.
 ## With "forest seed=7" the farm lies in Hollowoak Forest where it is part of the world, over the line where the numbers go below zero.
 
 const Spots := preload("res://tests/forest_spots.gd")
 const Plants := preload("res://scripts/highlands/farm_plants.gd")
 const Biomes := preload("res://scripts/highlands/biomes.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
+const SeedBag := preload("res://scripts/highlands/seed_bag.gd")
 const W := 6
 const H := 3
 const SEEDS := ["harebell_seed", "heather_seed", "harebell_seed", "yarrow_seed", "harebell_seed", "foxglove_seed"]
@@ -36,11 +38,70 @@ func _ordered(i: int, cmd: Array) -> bool:
 			met.get_or_add(int(cmd[1]), {})[i] = true
 		"test_days":
 			g.map.age += float(cmd[1]) * g.farm.day()
+		"test_pip_sells":
+			SeedBag.FREE = 1               # (without the herbalist's favour: tests/highlands_seed_bag.gd has that)
+			g.folk.pip = 3
+			g.folk.kept_open = true
+			g.loot.purses[i].coins += int(SeedBag.PRICE)
 		"test_water":
 			g.tools.hands[i].water = int(g.farm.HOLDS)
 		_:
 			return super(i, cmd)
 	return true
+
+
+## Player two has the seeds in slots, then buys the bag: they go in. Player one never has one.
+func _seed_bag() -> void:
+	if me == 0:
+		return
+	Net.command(["test_pip_sells"])
+	await _rest(10)
+	Net.act(g.folk, "buy", me, [SeedBag.ID])
+	await _rest(20)
+	var bag = g.tools.bag_of(me)
+	_count("bought the bag" if bag.seed_bag and bag.seeds_held() == 7 and not bag.slots.any(func(s): return Plants.is_seed(s[0])) else "NOT bought the bag")
+
+
+## At the end: player two drops a kind out of the open bag, by its screen, and player one picks it up into a slot.
+func _hand_over() -> void:
+	if me == 1:
+		Net.command(["test_give", "sloe_seed", 12])
+	await _rest(10)
+	var at: Vector2 = g.players[1].global_position
+	if me == 0:
+		await _go(at + Vector2(20, 20))
+	await _meet()
+	if me == 1:
+		fiddling = true                  # (nothing shuts it meanwhile)
+		g.packs.open(me)
+		await _rest(12)
+		g.packs.move(me, Vector2i(0, -1))
+		g.packs.press(me)
+		await _rest(4)
+		var k: int = g.tools.bag_of(me).seeds_listed().find("sloe_seed")
+		for n in k:
+			g.packs.move(me, Vector2i(1, 0))
+		g.packs.press(me)
+		await _rest(20)
+		_count("in the hand out of the bag" if g.tools.slot_of(me, g.tools.hands[me].slot) == "sloe_seed" else "NOT in the hand out of the bag")
+		g.packs.drop(me)
+		await _rest(30)
+		g.packs.close(me)
+		fiddling = false
+		_count("dropped out of the bag" if g.tools.bag_of(me).count("sloe_seed") == 0 else "NOT dropped out of the bag")
+	await _meet()
+	for n in 400 if me == 0 else 0:
+		if over or g.tools.bag_of(0).count("sloe_seed") > 0:
+			break
+		if n % 40 == 0:
+			for d in g.loot.drops.lying:
+				if d["item"] == "sloe_seed":
+					await _go(d["at"])
+		session.local.interact_pressed = n % 20 == 10
+		await _step()
+	await _rest(30)
+	await _meet()
+	_count("handed over" if g.tools.bag_of(0).slots.has(["sloe_seed", 12]) and g.tools.bag_of(1).seed_bag and not g.tools.bag_of(0).seed_bag else "NOT handed over")
 
 
 ## Nobody goes on before both are here.
@@ -175,6 +236,8 @@ func _life() -> void:
 		await _rest(2)
 	Net.command(["test_water"])
 	await _meet()
+	await _seed_bag()
+	await _meet()
 	await _each(_plots(), "iron_hoe", "hoed", func(t): return g.farm.earth(t))
 	await _meet()
 	for k in SEEDS.size():
@@ -199,13 +262,15 @@ func _life() -> void:
 	await _meet()
 	await _trees()
 	await _meet()
+	await _hand_over()
+	await _meet()
 	await _rest(120)
 	over = true
 	var bad: Array = done.keys().filter(func(k): return str(k).begins_with("NOT"))
 	if not bad.is_empty():
 		print("FAIL: not everything was done: %s" % str(done))
 	print("[%s] the farm: %s" % [role, str(g.farm.data())])
-	_report(bad.is_empty() and done.get("hoed", 0) == 6 and done.get("sown", 0) == 6 and done.has("felled"))
+	_report(bad.is_empty() and done.get("hoed", 0) == 6 and done.get("sown", 0) == 6 and done.has("felled") and done.has("handed over"))
 
 
 ## Heather each in two beds that remember what was picked there; it comes up touched, and is brewed and drunk (traces.gd).

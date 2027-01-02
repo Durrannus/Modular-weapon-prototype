@@ -63,7 +63,7 @@ const SCRIPTS := {
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
 	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "perklights": "res://scripts/ui/perk_lights.gd", "trees_wait": "res://scripts/highlands/trees_wait.gd", "hints": "res://scripts/highlands/hints.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
-	"bag": "res://scripts/highlands/bag.gd",
+	"bag": "res://scripts/highlands/bag.gd", "seed_bag": "res://scripts/highlands/seed_bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
 	"armour": "res://scripts/highlands/armour.gd", "armour_gifts": "res://scripts/highlands/armour_gifts.gd",
 	"accessories": "res://scripts/highlands/accessories.gd",
@@ -1218,6 +1218,8 @@ static func _build_rows() -> void:
 	_add(p, g, "The smelter glows after a bar for", "stations:LIT", "s", 0.5, 0.0, 60.0)
 	_add(p, g, "Small hides for the Hide Pack", "wares:TAKES/pack_hide/hide_small", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "Large hides for the Hide Satchel", "wares:TAKES/satchel_hide/hide_large", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Pip's seed bag costs, in coins", "seed_bag:PRICE", "n", 5.0, 0.0, 500.0)
+	_add(p, g, "... without the herbalist's favour (1)", "seed_bag:FREE", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Bars for a helm", ["stations:NEEDS/tin_helm/tin_bar", "stations:NEEDS/copper_helm/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a breastplate", ["stations:NEEDS/tin_mail/tin_bar", "stations:NEEDS/copper_mail/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for leg plates", ["stations:NEEDS/tin_boots/tin_bar", "stations:NEEDS/copper_boots/copper_bar"], "n", 1.0, 1.0, 20.0)

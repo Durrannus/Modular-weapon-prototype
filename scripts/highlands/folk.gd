@@ -83,6 +83,7 @@ const Music := preload("res://scripts/music.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Helpers := preload("res://scripts/highlands/helpers.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const SeedBag := preload("res://scripts/highlands/seed_bag.gd")
 const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 const Landing := preload("res://scripts/highlands/landing.gd")
 const SmokeWord := preload("res://scripts/highlands/smoke_word.gd")
@@ -1281,6 +1282,8 @@ func buy(i: int, item: String) -> String:
 		if "errands" in game and game.errands != null and game.errands.sewed(i):
 			said_next = str(game.errands.PIP["hide_done"])
 		return ""
+	if item == SeedBag.ID:
+		return SeedBag.buy(self, i)
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
 	if item == "cache_map":           # (nothing to carry: the cross goes on everybody's map)
@@ -1996,6 +1999,8 @@ func quests() -> Array:
 		out.append(game.pages.quest())
 	if game != null and "levels" in game and game.levels != null and not game.levels.trees_wait.quest().is_empty():
 		out.append(game.levels.trees_wait.quest())
+	if not SeedBag.quest(self).is_empty():
+		out.append(SeedBag.quest(self))
 	return out
 
 

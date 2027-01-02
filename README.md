@@ -729,7 +729,7 @@ Darren said "Yes" on 1 January to a list that began: *"Sounds: the ones you hear
 **Checks.** `tests/everyday_sounds.gd`: every ground by its name; about six even steps in two seconds of walking, none standing, rolling, held or knocked out; what each enemy is made of; a blow into a shield; each moment heard once, recorded, and as it was before without its file. `tests/sounds.gd`: every recording loads and is used. A fight against nine enemies with each weapon was measured before and after: with the music on, enemies' cries and beeps stand about as far above everything else as they did (a little further with a bow and a staff, half a dB or so less with a sword and a hammer), and far fewer moments hit full loudness (with a hammer a third to a half fewer, with a sword a handful where there were a few dozen).
 
 ### Choices made here that nobody has confirmed
-- All the recordings, how each is cut and how loud it is are the sounds thread's and Claude's. Nobody has listened to them: they were picked by measuring.
+- All the recordings, how each is cut and how loud it is are the sounds thread's and Claude's. They were picked by measuring; Darren listened to them on 2 January and said "Yep good". How loud each is in the game is still a guess: nobody has said how that sounds.
 - The grounds: the forest's moss and the iron hills' count as grass, the inside of every cave, den and the Scrapyard as rock, hoed earth as dirt. Loose stones lie scattered in the grass, so there every other step or so is on a stone and the rest on grass.
 - Footsteps are quieter than any blow or voice, and all grounds are about as loud as each other. The other player's are 7 dB quieter still.
 - **Room for the warnings.** For a third of a second after an enemy's warning, its beep or its battle cry, the new sounds are 6 dB quieter. Being hit yourself is not: that comes at the same moment as the cry, and you need to hear it. The lab's "Quieter just after an enemy's warning" changes it (0: never).
@@ -1539,6 +1539,29 @@ Also Claude's: a blow's weight goes with the weapon's heft (70 to 130%); a hit t
 **Not tried, and it can't be from here:** a real controller, a Steam Deck, and Steam Input. What is checked is that Godot is asked for the right thing at the right moment. By Godot's and Valve's own pages: a new request takes the place of the last one on that controller and only the latest is sent each frame; through Steam the game sees Steam's own controller and Steam passes the rumble on; Steam has a rumble switch of its own, in its controller settings, which wins; and a Deck's built-in controls and a second controller are two devices, so the game uses the one last touched and never "the first". If nothing at all is felt on the Deck, look at Steam's switch first; the lab's Play button says which controller it asked and whether that one says it can rumble.
 
 **How it is built.** `scripts/rumble.gd` is the only script that asks a controller to shake (a check looks); everything else says what happened in one line (`Rumble.feel(self, "ready")`, `Rumble.near(at, "keg")`). It gathers what the tick asked for and sends at most one request a frame for each controller. It throws no dice, is not in `net_state()`, and no rule reads it: the same fight with it and without comes out the same, tick for tick. `tests/rumble.gd` counts the calls.
+
+## Pip's seed bag (the second builder, 2 January 2027, for version 182)
+
+Darren, 31 December: "I want later the pip to sell you a seed bag which stores seeds you pick up so inventory isn't cluttered with them but u have to do something in hollowoak to unlock it". 2 January, "Yes" to: once you have brought the herbalist her five foxgloves. The Overseer looked at the screen that day and had the bag hung by the inventory on a cord.
+
+**Seen, done, answered** (Darren's rule of 31 December):
+- *What you see:* as the herbalist thanks you for her foxgloves she says "Pip sews a bag for seed. Say I sent you." In Pip's shop there is then a green bag, 60 coins. Once it is yours it hangs beside your inventory with the number of seeds on it.
+- *What you do:* nothing. Every seed and sapling you pick up goes into it by itself, with a full inventory too. In the inventory you open it with A (or a click of the right stick, or F on a keyboard) and press A on a seed to have it in your hand; you plant it as before.
+- *How you know it worked, or why not:* the moment you buy it, the seeds fly out of your inventory and their slots are free. With too few coins Pip says "That is 60 coins. You have 59."
+
+**What it does.** It takes no slot and can't be dropped or put in a chest. It is the character's and is saved with the character; whether Pip sells it is the world's, so he sells it to anybody in a world where the herbalist has her foxgloves. Seeds count wherever seeds are counted: planting, Pip's buying, the one seed slot on the bar. Without the bag nothing is different from 181.
+
+**Giving seeds to a friend.** With a chest open, the bag stands on the chest's lid: open it, and a stack goes across as anything else does. Dropping one (Select, or G) lays a stack of up to 99 on the ground. A friend with the bag finds them in theirs, one without in a slot. Seeds taken out of a chest go into the bag. What a full chest has no room for stays in the bag.
+
+**A character from 182 in version 181:** it opens as ever, and 181 shows neither the bag nor the seeds in it; new seeds it picks up lie in the slots. It keeps both in the save, and back in 182 all of them are in the bag together. The seed on the bar has to be chosen again. Nothing is lost (tried both ways with 181 itself).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): 60 coins; up to 999 of a kind; that it is green canvas and where it hangs; the right stick's click and F; a stack at most for each press when dropping or giving; "A Bag for Seed" among the goals, and the line at the top only in the forest or near the cave, once Pip has his shop; every word. The four pictures (open, full, slack, and Pip's) are STAND-INS (`tools/new_art/make_seed_bag.py`).
+
+**To try it at once:** Pause > Lab > "Pip's seed bag costs, in coins", and under it "... without the herbalist's favour".
+
+**How it is built.** The seeds are in the inventory itself: `scripts/highlands/bag.gd` has `seed_bag` (is there one) and `seeds` (kind to how many), and everything that counts, adds, takes or asks for room goes through it, so no road past it was left. Whoever reads `.slots` directly was gone through one by one: chests (`loot.gd` `put_seeds_in`), the stations' copy (`bag.copy()`), the saved characters' list, the forest's own check of state. `scripts/highlands/seed_bag.gd` is the selling and the goal, `scripts/ui/seed_page.gd` the bag on the inventory screen. Saved as the character's "seed_bag", only when they have one.
+
+**Checks.** `tests/highlands_seed_bag.gd` (holds, sells, roads, screen, chest, friend, saved); `tests/online_farm.gd`: player two buys one, plants out of it and hands a stack to player one.
 
 ## Eight runes drawn anew (the second builder, 1 January 2027, for version 179)
 
@@ -5630,6 +5653,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Pip's seed bag (2 January 2027, version 182).** Darren's: that Pip sells it, that it holds the seeds you pick up, that the herbalist's five foxgloves unlock it. Claude's: 60 coins; 999 of a kind; how it looks and where it hangs; its buttons; a stack at a time for dropping and giving; when the goal line shows; every word; the stand-in pictures.
 
 **The rival who takes your dropped Memory (31 December).** Darren's: that there is one, and that he never gets stronger. Claude's: every number and name, the minute and a half, the rune of your weapon, the quarter more, that a spoilt rune is only spoilt once, the light and the marks on the map. The whole list is in "Your rival".
 

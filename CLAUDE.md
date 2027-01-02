@@ -213,6 +213,8 @@ One line each. The detail, history and gotchas of every row are in `docs/code-no
 | `scripts/highlands/greenwood_light.gd` | FOLLOW THE LIGHT. Fires once `loot.forge_twice` is set and somebody is home; `leads()` is asked by `folk.aim` and `charts.light_tile`; the light on the ground is laid as a mesh whose corners are clear in rock (`_lay`, `_open`). |
 | `scripts/highlands/mites.gd`, `scripts/foes/ore_mite.gd` | THE ORE MITES. `make` is static, from the land before a save's digging; each nest is a group in `foes.plan` ("mites", neutral). |
 | `scripts/highlands/pips_wares.gd` | What Pip sells besides: the sewn pack and satchel (`TAKES`), Wanderer's Boots, bottles. |
+| `scripts/highlands/seed_bag.gd` | PIP'S SEED BAG (README of that name): when he sells it, the goal. The seeds themselves: `bag.gd` `seed_bag`, `seeds`. |
+| `scripts/ui/seed_page.gd` | The seed bag on the inventory screen, shut and open (hooks in `pack_screen.gd`, View `seeds`). |
 | `scripts/highlands/map_marks.gd`, `map_hills.gd` | The whole map's small marks (`known`, `pins`, `tick`) and its rock drawn as hills (`work`, on a thread); both owned by `charts.gd`. |
 | `scripts/highlands/build_rocks.gd` | Raw stone placed as rock from the hotbar: `why_not`, `put`, `_shuts_in`. |
 | `scripts/highlands/build.gd`, `build_pieces.gd`, `build_paint.gd`, `build_art.gd` | BASE BUILDING. `build_pieces.gd` (`Pieces`, pure data, no other script): `PIECES` (id to {kind: wall, floor, door, torch, thing, station; mat; size; foot; solid; block; light; sleep; floor}), `ITEMS`; more in the notes. |

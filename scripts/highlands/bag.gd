@@ -30,6 +30,7 @@ const COLS := 6
 const SLOTS := 24                 # with no backpack: four rows
 const STACK := 99
 const MOST := 96                  # what a save may hold at the very most (whatever was in it is kept)
+const SEEDS_MOST := 999           # how many of one kind Pip's seed bag holds (version 182)
 ## The backpacks, least first: what each is called and how many rows it adds.
 const PACKS := [
 	{"name": "No backpack", "rows": 0},
@@ -71,7 +72,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"herb_satchel": "Herbalist's satchel", "poison_cure": "Poison cure",
 	"mossweave_boots": "Mossweave Boots",
 	# The wee farm's (farm.gd; the seeds' and saplings' names are farm_plants.gd's).
-	"iron_hoe": "Iron hoe", "watering_can": "Watering can"}
+	"iron_hoe": "Iron hoe", "watering_can": "Watering can", "seed_bag": "Seed bag"}
 ## (30 December, Darren: "Items don't need to say anything when u pick them up unless it's quest like item ... Obviously
 ## they have a tiny description in inventory like. Heather 'plant grown, in the moor'"; "I want the player to have to use
 ## the wiki like terraria". A plain thing says in a few words what it IS, never what it is for. Quest things, rules nobody
@@ -150,6 +151,7 @@ const TEXTS := {"stone": "Loose rock from digging.", "wood": "Timber from a fell
 	"mossweave_boots": "Bog and thorns do half as much to you.",
 	"iron_hoe": "An iron hoe on an oak handle.",
 	"watering_can": "An iron can with a long spout.",
+	"seed_bag": "Green canvas, for seeds and saplings.",
 	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",
 	"water_bottle": "A bottle of fresh water.",
 	"hare_foot": "A rock hare's foot.",
@@ -184,6 +186,11 @@ var pack := 0                # the backpack this character owns (which of PACKS)
 var slots: Array = []        # [[item id, how many]], none empty
 var seen := {}               # every thing that has ever been in it (which recipes a station shows: near_chests.gd)
 var all_seen := false        # a character from before that was kept: every recipe shows
+## Pip's seed bag (version 182; seed_bag.gd sells it): once a character has it every seed and sapling lies in here and
+## takes no slot, by whatever road it came. It is part of the inventory: whoever asks `count`, `room`, `add` or `take`
+## needs to know nothing of it. Whoever reads `slots` themselves does not see the seeds: use `seeds_listed`.
+var seed_bag := false
+var seeds := {}              # seed or sapling -> how many (never 0)
 
 
 ## Things that became another (version 172, point 43: the passive and the active blank stones are one Blank stone; and
@@ -256,9 +263,40 @@ func cap() -> int:
 	return SLOTS + COLS * int(PACKS[pack_now()]["rows"])
 
 
+## Does it go in the seed bag?
+func keeps(id: String) -> bool:
+	return seed_bag and FarmPlants.is_seed(id)
+
+
+## The kinds in the seed bag, in the order the screens list them.
+func seeds_listed() -> Array:
+	return FarmPlants.SEEDS.filter(func(id): return seeds.has(id))
+
+
+## How many seeds and saplings are in the seed bag in all.
+func seeds_held() -> int:
+	var n := 0
+	for id in seeds:
+		n += int(seeds[id])
+	return n
+
+
+## The seed bag is theirs from now on: what seeds lie in the slots move into it. What moved: [[what, how many], ...].
+func get_seed_bag() -> Array:
+	seed_bag = true
+	var moved: Array = []
+	for id in FarmPlants.SEEDS:
+		var n := mini(count(id) - int(seeds.get(id, 0)), SEEDS_MOST - int(seeds.get(id, 0)))
+		if n > 0:
+			_out_of_slots(id, n)
+			seeds[id] = int(seeds.get(id, 0)) + n
+			moved.append([id, n])
+	return moved
+
+
 ## How many of one thing are in it, over all its stacks.
 func count(id: String) -> int:
-	var n := 0
+	var n := int(seeds.get(id, 0))
 	for s in slots:
 		if s[0] == id:
 			n += int(s[1])
@@ -283,6 +321,8 @@ func listed() -> Array:
 		if not here.has(plain):
 			here[plain] = {}
 		here[plain][str(s[0])] = true
+	for id in seeds:
+		here[id] = {id: true}
 	var out: Array = []
 	for id in ORDER:
 		if here.has(id):
@@ -294,6 +334,8 @@ func listed() -> Array:
 
 ## How many more of it would fit: the room left in its stacks, and every empty slot.
 func room(id: String) -> int:
+	if keeps(id):
+		return maxi(SEEDS_MOST - int(seeds.get(id, 0)), 0)
 	var stack := stack_of(id)
 	var n := maxi(cap() - slots.size(), 0) * stack
 	for s in slots:
@@ -311,6 +353,8 @@ func has_held(id: String) -> bool:
 func held() -> Array:
 	for s in slots:
 		seen[str(s[0])] = true
+	for id in seeds_listed():
+		seen[id] = true
 	return ["*"] if all_seen else seen.keys()
 
 
@@ -330,6 +374,11 @@ func add(id: String, n: int) -> int:
 	if n > 0:
 		seen[id] = true
 		seen[Traces.base(id)] = true      # (touched heather is heather: what it goes into shows)
+	if keeps(id):
+		left = clampi(n, 0, room(id))
+		if left > 0:
+			seeds[id] = int(seeds.get(id, 0)) + left
+		return left
 	for s in slots:
 		if left <= 0:
 			break
@@ -348,7 +397,10 @@ func add(id: String, n: int) -> int:
 ## of a satchel that has been made smaller). With no room it lies past the last slot until room is made.
 func put_back(id: String) -> void:
 	if add(id, 1) == 0:
-		slots.append([id, 1])
+		if keeps(id):
+			seeds[id] = int(seeds.get(id, 0)) + 1
+		else:
+			slots.append([id, 1])
 
 
 ## Takes n out, if there are that many. Returns false, and takes nothing, if there are not.
@@ -357,6 +409,16 @@ func take(id: String, n: int) -> bool:
 		return true
 	if count(id) < n:
 		return false
+	var left := n - _out_of_slots(id, n)
+	if left > 0:
+		seeds[id] = int(seeds[id]) - left
+		if int(seeds[id]) <= 0:
+			seeds.erase(id)
+	return true
+
+
+## Takes up to n out of the slots, the last stack first. How many came out.
+func _out_of_slots(id: String, n: int) -> int:
 	var left := n
 	for i in range(slots.size() - 1, -1, -1):
 		if slots[i][0] != id:
@@ -368,7 +430,7 @@ func take(id: String, n: int) -> bool:
 			slots.remove_at(i)
 		if left == 0:
 			break
-	return true
+	return n - left
 
 
 ## It as plain data, for the character save, and back. (A materials bag saved before version 47 is read as it is:
@@ -385,3 +447,33 @@ func set_data(d) -> void:
 		var s := saved(row)
 		if not s.is_empty() and slots.size() < MOST:
 			slots.append([s[0], mini(s[1], stack_of(s[0]))])
+
+
+## The seed bag for the character save: null without one (then the save has no "seed_bag"), else {what: how many}.
+func seed_data():
+	if not seed_bag:
+		return null
+	var out := {}
+	for id in seeds_listed():
+		out[id] = int(seeds[id])
+	return out
+
+
+## And back. Seeds that lie in the slots beside it (put there by a game from before it) go into it.
+func set_seed_data(d) -> void:
+	seed_bag = d is Dictionary
+	seeds = {}
+	for id in d if d is Dictionary else {}:
+		if FarmPlants.is_seed(str(id)) and (d[id] is int or d[id] is float) and int(d[id]) > 0:
+			seeds[str(id)] = mini(int(d[id]), SEEDS_MOST * 2)
+	if seed_bag:
+		get_seed_bag()
+
+
+## All of it in another one, to try something out on (is there room once this is taken?).
+func copy():
+	var b = get_script().new()
+	b.pack = pack
+	b.set_data(data())
+	b.set_seed_data(seed_data())
+	return b

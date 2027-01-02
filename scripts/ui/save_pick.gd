@@ -490,6 +490,7 @@ static func accessory_count(c: Dictionary) -> int:
 static func bag_counts(c: Dictionary) -> Array:
 	var bag := Bag.new()
 	bag.set_data(c.get("bag"))
+	bag.set_seed_data(c.get("seed_bag"))
 	var out: Array = []
 	for item in bag.listed():
 		out.append([item, bag.count(item)])

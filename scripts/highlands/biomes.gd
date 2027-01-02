@@ -22,6 +22,7 @@ const ForestTrees := preload("res://scripts/forest/forest_trees.gd")
 const ForestView := preload("res://scripts/forest/forest_view.gd")
 const ForestReady := preload("res://scripts/forest/forest_ready.gd")
 const Shape := preload("res://scripts/highlands/world_shape.gd")
+const SeedBag := preload("res://scripts/highlands/seed_bag.gd")
 const ForestLife := preload("res://scripts/forest/forest_life.gd")
 const Ways := preload("res://scripts/highlands/forest_ways.gd")
 const DeepQuarryPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
@@ -456,14 +457,18 @@ func herbalist() -> Object:
 
 ## What they ask for, as the goal's line (folk.gd `aim`): on the forest's own ground ...
 func aim_there() -> String:
-	return _life().aim() if _life() != null and all.any(func(b): return b["state"] == "here" and _nearest(b) <= 0.0) else ""
+	if _life() == null or not all.any(func(b): return b["state"] == "here" and _nearest(b) <= 0.0):
+		return ""
+	return _life().aim() if _life().aim() != "" else SeedBag.aim(game.folk)
 
 
-## ... and, near your cave, the room the woodcutter would like there.
+## ... and, near your cave, the room the woodcutter would like there, or what Pip sews for whoever did the herbalist's favour.
 func aim_home() -> String:
 	var his = _life().woodcutter if _life() != null else null
 	var home := Vector2(game.map.mouth) * TILE
-	return his.aim() if his != null and his.kept.has("asked") and game.players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(home) < HOME * TILE) else ""
+	if not game.players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(home) < HOME * TILE):
+		return ""
+	return his.aim() if his != null and his.kept.has("asked") and his.aim() != "" else SeedBag.aim(game.folk)
 
 
 ## What they have drawn on the maps, and whether the elves' hideout has been found (it is on no map before).

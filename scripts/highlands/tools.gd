@@ -501,6 +501,23 @@ func put_on(i: int, id: String, k := -1, light := true) -> int:
 	return k
 
 
+## A kind of seed straight into player i's hand (picked in the seed bag, version 182): it takes the bar's one seed slot, whatever
+## seed was there, or else the first free slot. The slot, or -1: the bar is full.
+func seed_in_hand(i: int, id: String) -> int:
+	var h: Hand = hands[i]
+	var n := h.items.find(id)
+	if n < 0:
+		n = h.items.find_custom(func(had): return FarmPlants.is_seed(str(had)))
+	if n < 0:
+		n = h.items.find("")
+	if n < 0 or h.bag.count(id) < 1:
+		return -1
+	put_on(i, id, FIRST_ITEM + n)
+	if h.slot != FIRST_ITEM + n:
+		_choose(i, FIRST_ITEM + n)
+	return FIRST_ITEM + n
+
+
 ## Takes a kind of thing off player i's hotbar (it stays in the inventory). False if it was not on it.
 func take_off(i: int, id: String) -> bool:
 	var h: Hand = hands[i]
@@ -527,7 +544,10 @@ func bag_of(i: int) -> Bag:
 ## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "places": h.places.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held(), "water": h.water}
+	var d := {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "places": h.places.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held(), "water": h.water}
+	if h.bag.seed_bag:
+		d["seed_bag"] = h.bag.seed_data()      # (Pip's seed bag, version 182: no such word, no such bag)
+	return d
 
 
 ## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
@@ -579,6 +599,7 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 	if d.has("bag"):
 		h.bag.set_data(d["bag"])
 		h.bag.set_held(d.get("held"))
+		h.bag.set_seed_data(d.get("seed_bag"))
 
 
 # --- The rules: once a tick --------------------------------------------------------------
